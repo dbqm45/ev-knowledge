@@ -1,8 +1,9 @@
 # Dane rynkowe: infrastruktura, flota, struktura cen
 
 Źródła: EIPA `[EIPA-STAT]` `[EIPA-OPIS]` `[EIPA-API]`, Eurostat `[ESTAT-EQR-20261206]` `[ESTAT-EQS-20261206]`
-`[ESTAT-ESMS]`, EAFO `[EAFO-PL-PKT-20261206]` `[EAFO-EU-KAT-20261206]` `[EAFO-CENY]`, Bundesnetzagentur `[BNETZA-LIS]`
-`[BNETZA-LSR]`. Eurostat (flota i rejestracje) i EAFO (punkty według AFIR) to migawki z 6.12.2026, pozostałe z 7.11.2026.
+`[ESTAT-ESMS]`, EAFO `[EAFO-PL-PKT-20261206]` `[EAFO-EU-KAT-20261206]` `[EAFO-CENY]`, Bundesnetzagentur `[BNETZA-LIS-20261206]`
+`[BNETZA-LSR]`. Eurostat (flota i rejestracje), EAFO (punkty według AFIR) i zestawienie BNetzA (LIS) to migawki z 6.12.2026,
+pozostałe z 7.11.2026.
 Liczby podajesz zawsze z datą i źródłem, bo zbiory są aktualizowane. Zdania **Wniosek** to obliczenia i interpretacja.
 
 ## Spis treści
@@ -100,19 +101,19 @@ Rozstrzygnięcie i oba cytaty są w rejestrze przy `[EAFO-EU-KAT-20261206]`.
 Plik zawiera te same kategorie dla wszystkich państw UE27, więc służy do porównań między krajami.
 
 ## 4. Niemcy: rejestr BNetzA
-Stan na 1.09.2026 `[BNETZA-LIS]`:
-- 119416 urządzeń ładowania, 214334 punkty (157762 zwykłe i 56572 szybkie);
-- 13003 operatorów;
-- skumulowana moc nominalna urządzeń około 9,38 GW;
-- punkty > 299 kW: 20095; 149–299 kW: 21526.
+Stan na 1.10.2026 `[BNETZA-LIS-20261206]`:
+- 121613 urządzeń ładowania, 218113 punktów (160376 zwykłych i 57737 szybkich);
+- 13091 operatorów;
+- skumulowana moc nominalna urządzeń około 9,57 GW;
+- punkty > 299 kW: 20647; 149–299 kW: 21847.
 
 Obowiązek zgłoszenia dotyczy publicznych punktów powyżej 3,7 kW uruchomionych od 17.03.2016. Punkty szybkie (> 22 kW)
-są ujęte w całości `[BNETZA-LIS]`. Dane mają licencję CC BY 4.0 z uznaniem autorstwa „Bundesnetzagentur.de”
+są ujęte w całości `[BNETZA-LIS-20261206]`. Dane mają licencję CC BY 4.0 z uznaniem autorstwa „Bundesnetzagentur.de”
 `[BNETZA-KARTE]`.
 
 **Metody płatności i klucze publiczne (lista BNetzA z 1.09.2026)** `[BNETZA-LSR]`:
 - lista ma 116443 urządzenia, w tym 85288 zwykłych i 31155 szybkich. Obejmuje tylko operatorów z zakończoną procedurą
-  zgłoszenia, więc jest mniejsza niż zestawienie (119416);
+  zgłoszenia, więc jest mniejsza niż zestawienie z tego samego dnia (119416 urządzeń, stan na 1.09.2026 `[BNETZA-LIS]`);
 - metody płatności (kolumna `Bezahlsysteme`) według mocy nominalnej urządzenia i daty uruchomienia (liczby policzone
   z pliku):
 
