@@ -1,6 +1,7 @@
 """Przeglądarka wiedzy (tools/render_site.py): generuje się z repozytorium, linkuje znaczniki i nie zawiera tekstów źródeł."""
 import importlib.util
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -117,6 +118,43 @@ class TestRenderSite(unittest.TestCase):
         self.assertGreater(body.count('class="tag"'), 1000)
         self.assertLess(body.rindex('<section id="start">'), len(body))
         self.assertGreater(body.rindex('<section id="start">'), body.rindex('<section id="zrodlo--'))   # domyślny widok na końcu
+
+    def test_server_page_is_a_shell_with_views_loaded_on_demand(self):
+        """F5-14: the page from the server embeds the first screen and search; the other views come from the server."""
+        parts = rs.render_parts(self.data)
+        shell = parts["shell"]
+        body = shell[shell.index("<main>"):shell.index("</main>")]
+        self.assertEqual(sorted(x.split('"')[1] for x in body.split("<template data-view=")[1:]), sorted(rs.SHELL_VIEWS))
+        self.assertEqual(shell.count("</script>"), 3)
+        self.assertLess(len(shell), len(parts["page"]) / 5)
+        tag = '<script id="data" type="application/json">'
+        data = json.loads(shell[shell.index(tag) + len(tag):].split("</script>")[0])
+        self.assertEqual(data["server"]["dynamic"], ["aktualizacje"])
+        self.assertIn("proces--ac-charging-rfid", data["server"]["views"])
+        self.assertEqual(set(parts["views"]), set(data["server"]["views"]) - {"aktualizacje"})
+        self.assertTrue(parts["views"]["proces--ac-charging-rfid"].startswith('<section id="proces--ac-charging-rfid">'))
+        self.assertIn("fetch(BASE+path", shell)
+        self.assertEqual(len(parts["texts"]), len(self.data["files"]))
+        self.assertFalse(any(re.search(r"<(p|a|div|span)[ >]", t) for t in parts["texts"].values()))   # plain text
+        self.assertNotIn('"server"', parts["page"])                       # the static file stays self-contained
+
+    def test_knowledge_updates_view_states(self):
+        """F5-14, F5-15: no data means a clear message, never invented values."""
+        static = rs.view_updates(None)
+        self.assertIn("static file", static)
+        self.assertIn("EV_DB_URL", rs.view_updates({"database": "not_configured"}))
+        self.assertIn("did not answer", rs.view_updates({"database": "error"}))
+        empty = rs.view_updates({"database": "ok", "summary": {"sources": 0, "enabled": 0, "synced": 0, "never_synced": 0,
+                                                               "failed": 0, "running": 0, "pending_versions": 0,
+                                                               "last_successful_sync_at": None,
+                                                               "oldest_successful_sync_at": None},
+                                 "sources": [], "changes": []})
+        self.assertIn("never", empty)
+        self.assertIn("No document has been ingested yet", empty)
+        page = rs.render(self.data)
+        self.assertIn('<section id="aktualizacje">', page)
+        self.assertIn('href="#aktualizacje"', page)
+        self.assertIn('id="sync" href="#aktualizacje" hidden', page)       # the indicator needs the server
 
 
 PL_CHARS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")

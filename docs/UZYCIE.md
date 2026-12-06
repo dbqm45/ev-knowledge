@@ -135,6 +135,17 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   `sources/niedostepne.yaml` wymaga wpisu po angielsku, bo inaczej nie przejdzie test `tests/test_render_site.py`. Warstwa zniknie po etapie E4.
 - **Mapa pokrycia, graf zależności i wyszukiwanie** w treści wszystkich skilli. Strona wymaga JavaScript (decyzja właściciela
   2026-12-06): widoki są w nieaktywnych elementach `<template>` i router wstawia je przy pierwszym wejściu.
+- **Widoki z serwera (F5-14, F5-15):** strona serwowana przez serwer (`tools/run_app.py`, `tools/ev_kb_mcp.py --transport
+  http`) zawiera tylko pierwszy ekran i wyszukiwarkę (ok. 0,5 MB zamiast 5,4 MB); pozostałe widoki przeglądarka pobiera z
+  `/site/views/<id>` przy pierwszym wejściu, teksty plików skilli do wyszukiwania z `/site/api/texts`. Logowanie jest to
+  samo co dla strony. Plik statyczny (`site`, `render_site.py`) nadal zawiera wszystkie widoki i działa bez serwera.
+- **Knowledge updates** (lewy panel) i wskaźnik **Knowledge synced** w górnym pasku: stan synchronizacji źródeł
+  (`source.sources`), ostatnie wczytania dokumentów (`ops.jobs`, `ingest.compare`) z liczbą dodanych, usuniętych,
+  zmienionych i przenumerowanych sekcji oraz rekordami do ponownego sprawdzenia. Dane pochodzą z bazy platformy
+  (`EV_DB_URL`, tylko odczyt); wskaźnik liczy się z `last_successful_sync_at`, a żółty kolor oznacza źródła z błędem albo
+  bez udanej synchronizacji. Bez bazy widok i wskaźnik mówią „no database”, w pliku statycznym wskaźnika nie ma. Tekstu
+  dokumentów nie pokazujemy (decyzja D-03). Panel czatu pojawi się dopiero ze skonfigurowanym dostawcą modelu (F5-17,
+  D-14), rejestr urządzeń po fazie 7.
 
 Przeglądarka tylko pokazuje treść: niczego nie zapisuje, a zmiany robisz jak dotąd, przez pliki i bramkę. Teksty
 dokumentów źródłowych (`.cache/`) do niej nie trafiają ze względu na licencje (m.in. CC BY-ND, eMIP poufny), więc plik

@@ -582,6 +582,7 @@ ICONS = {
     "users": ["M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z", "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6", "M16 5.5a3 3 0 0 1 0 5.5", "M18 14.3c1.8.7 3 2.4 3 4.7"],
     "code": ["m8 8-4 4 4 4", "m16 8 4 4-4 4"],
     "menu": ["M4 7h16", "M4 12h16", "M4 17h16"],
+    "sync": ["M20 11a8 8 0 0 0-14.9-4", "M4 4v4h4", "M4 13a8 8 0 0 0 14.9 4", "M20 20v-4h-4"],
 }
 
 
@@ -674,6 +675,7 @@ def tree(d: dict) -> str:
          _a("wymagania", L("Requirements", "Wymagania"), "top", icon="file"),
          _a("mapa", L("Coverage map", "Mapa pokrycia"), "top", icon="overview"),
          _a("graf", L("Dependency graph", "Graf zależności"), "top js-on", icon="graph"),
+         _a("aktualizacje", L("Knowledge updates"), "top", icon="sync"),
          '<div class="sb-sep" role="separator"></div>',
          f'<details open><summary>{L("Categories (taxonomy)", "Kategorie (taksonomia)")}</summary>']
     for dom in d["domains"]:
@@ -1401,6 +1403,10 @@ html:not(.js) .crumb{padding:12px 24px;border-bottom:1px solid var(--line)}
 .top-search input{flex:1;min-width:0;border:0;background:transparent;height:auto;padding:0;font:inherit;font-size:14px;color:var(--fg)}
 .top-search input[type=search],.top-search input[type=search]:hover,.top-search input[type=search]:focus,.top-search input[type=search]:focus-visible{border:0;border-radius:0;outline:none;box-shadow:none;background:transparent;padding:0;-webkit-appearance:none;appearance:none}
 .theme-btn{display:inline-flex;align-items:center;gap:8px;height:38px;flex:none;color:var(--fg2)}
+.sync{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 10px;border-radius:var(--r-m);font-size:13px;color:var(--fg2);text-decoration:none;flex:none;white-space:nowrap}
+.sync[hidden]{display:none}.sync:hover{background:var(--raise)}
+.sync .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}.sync.warn{color:var(--warn)}.sync.warn .dot{background:var(--warn)}
+main[aria-busy=true]{cursor:progress}
 .theme-btn .ico-sun{display:none}html[data-theme="dark"] .theme-btn .ico-sun{display:inline}html[data-theme="dark"] .theme-btn .ico-moon{display:none}
 .top-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
 button{background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:var(--r-m);padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
@@ -1590,6 +1596,7 @@ h1 .lang{vertical-align:6px}
   .top-search{width:100%;margin-left:0;order:3}
   .theme-btn{margin-left:auto;order:2}.top-search .kbd{display:none}
   .crumbs{flex:1 1 0}#theme-label{display:none}.theme-btn{width:38px;justify-content:center;padding:0}
+  .sync{order:2;width:38px;justify-content:center;padding:0}#sync-text{display:none}
   body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
   .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--side);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .bnav a,.bnav button{flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:500;color:var(--fg2);background:none;border:0;border-radius:12px;padding:4px 0;text-decoration:none}
@@ -1644,9 +1651,98 @@ def _kb_prose(node, limit: int = 3000) -> str:
     walk(node)
     return re.sub(r"\s+", " ", " ".join(out))[:limit] or str(node.get("title") or "") if isinstance(node, dict) else ""
 
+# ───────────────────────────── Knowledge updates (F5-14) ─────────────────────────────
+# A dynamic view: the server (tools/ev_web.py) renders it per request from the platform database (source sync state and
+# ingest runs, `evplatform.ingest.queries`). The static page carries only the explanation; nothing is shown instead of data.
 
-def render(data: dict) -> str:
-    d = data
+DYNAMIC_VIEWS = ("aktualizacje",)
+SYNC_STATUS = {"ok": "ok", "idle": "idle", "running": "running", "failed": "failed", "needs_human": "needs a person"}
+
+
+def _when(iso: str | None) -> str:
+    if not iso:
+        return f'<span class="muted">{L("never")}</span>'
+    return f'<time datetime="{_e(iso)}">{_e(iso[:16].replace("T", " "))} UTC</time>' if "T" in iso else _e(iso)
+
+
+def view_updates(state: dict | None = None, known=frozenset()) -> str:
+    """`state` None: the static page (no server). Otherwise the answer of `ev_web.updates_state()`:
+    {"database": "not_configured" | "error" | "ok", "summary", "sources", "changes"}."""
+    head = (f'<h1>{L("Knowledge updates")}</h1><p class="muted">'
+            + LH("Sync state of the registered sources and the latest changes of their documents, from the platform "
+                 "database. Changes are machine-generated from section locators and hashes; a person verifies a version "
+                 "before it becomes current. No document text is shown.") + "</p>")
+    crumb = L("Knowledge updates")
+    db = (state or {}).get("database")
+    if state is None:
+        msg = LH("This copy of the page is a static file, so it has no update data. Knowledge updates come from the "
+                 "platform server: run <code>python3 tools/run_app.py</code> with <code>EV_DB_URL</code> set and open the page "
+                 "it serves.")
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    if db == "not_configured":
+        msg = LH("The server runs without the platform database (<code>EV_DB_URL</code> is not set). Source sync and "
+                 "document changes are stored there, so there is nothing to show; the rest of the page works from files.")
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    if db != "ok":
+        msg = L("The platform database did not answer, so the update data cannot be shown now. Try again later; the "
+                "server log has the details.")
+        return _note(crumb, head + f'<p class="warn-box">{_e(msg)}</p>')
+    sm, sources, changes = state["summary"], state["sources"], state["changes"]
+
+    def src_link(key: str) -> str:
+        return _a_src(key) if f"zrodlo--{key}" in known else f"<code>{_e(key)}</code>"
+    parts = [_n(sm["enabled"], "source") + " enabled", f'{sm["synced"]} synced',
+             f'{sm["never_synced"]} never synced' if sm["never_synced"] else "",
+             f'<span class="gap">{sm["failed"]} failed or waiting for a person</span>' if sm["failed"] else "",
+             f'{sm["running"]} running' if sm["running"] else "",
+             _n(sm["pending_versions"], "version") + " waiting for review" if sm["pending_versions"] else ""]
+    h = [head, _props(*parts),
+         f'<p>{L("Last successful sync")}: {_when(sm["last_successful_sync_at"])}'
+         + (f' · {L("oldest")}: {_when(sm["oldest_successful_sync_at"])}'
+            if sm["oldest_successful_sync_at"] and sm["oldest_successful_sync_at"] != sm["last_successful_sync_at"] else "")
+         + "</p>",
+         f'<h2>{L("Recent document changes")}</h2>']
+    if changes:
+        h.append(f'<div class="tbl"><table><tr><th>{L("Document")}</th><th>{L("Version")}</th>'
+                 f'<th>{L("Ingested")}</th><th>{L("Sections")}</th>'
+                 f'<th>{L("Added · removed · changed · renumbered")}</th>'
+                 f'<th>{L("Records to re-check")}</th></tr>')
+        for c in changes:
+            delta = (f'{c["added"]} · {c["removed"]} · {c["changed"]} · {c["renumbered"]}' if c["compared"]
+                     else "" if c["note"] else L("first version: nothing to compare"))
+            recs = c["records_to_recheck"]
+            rec = (f'<details><summary>{len(recs)}</summary>{"<br>".join(f"<code>{_e(r)}</code>" for r in recs[:50])}'
+                   + (f'<br><span class="muted">+{len(recs) - 50}</span>' if len(recs) > 50 else "") + "</details>"
+                   if recs else '<span class="muted">0</span>')
+            ver = " ".join(x for x in (_e(c["version_label"] or ""), f'<span class="muted">{_e(c["version_status"] or c["status"])}</span>') if x)
+            note = f'{"<br>" if delta else ""}<span class="muted">{_e(c["note"])}</span>' if c["note"] else ""
+            h.append(f'<tr><td>{src_link(c["document"] or "")}</td><td>{ver}</td><td>{_when(c["finished_at"] or c["created_at"])}</td>'
+                     f'<td>{_e(c["sections"] if c["sections"] is not None else "—")}</td><td>{delta}{note}</td><td>{rec}</td></tr>')
+        h.append("</table></div>")
+    else:
+        h.append(f'<p class="muted">{L("No document has been ingested yet.")}</p>')
+    h.append(f'<h2>{L("Sources")}</h2>')
+    if sources:
+        h.append(f'<div class="tbl"><table><tr><th>{L("Source")}</th><th>{L("Delivery")}</th>'
+                 f'<th>{L("Status")}</th><th>{L("Last checked")}</th>'
+                 f'<th>{L("Last successful sync")}</th><th>{L("Current version")}</th></tr>')
+        for r in sources:
+            st = SYNC_STATUS.get(r["sync_status"], r["sync_status"])
+            st = f'<span class="gap">{_e(st)}</span>' if r["sync_status"] in ("failed", "needs_human") else _e(st)
+            off = f' <span class="muted">({L("disabled")})</span>' if not r["enabled"] else ""
+            pend = f'<br><span class="muted">{_n(r["pending_versions"], "version")} waiting for review</span>' if r["pending_versions"] else ""
+            h.append(f'<tr><td>{src_link(r["source"])}{off}<br><span class="muted">{_e(_cut(r["name"], 70))}</span></td>'
+                     f'<td>{_e(r["delivery"])}<br><span class="muted">{_e(r["update_frequency"])}</span></td><td>{st}</td>'
+                     f'<td>{_when(r["last_checked_at"])}</td><td>{_when(r["last_successful_sync_at"])}</td>'
+                     f'<td>{_e(r["current_version"] or "—")}{pend}</td></tr>')
+        h.append("</table></div>")
+    else:
+        h.append(f'<p class="muted">{L("No sources in the database yet (import the registry first).")}</p>')
+    return _note(crumb, "".join(h))
+
+
+def _views(d: dict) -> list[tuple[str, str]]:
+    """Every view of the page as (id, HTML of its <section> content), in page order; "start" is last."""
     linker = Linker({i: type("S", (), {"title": _txt(s["title"], "pl")})() for i, s in d["sources"].items()}, {})
     kb = d["kb"]
     sections = [("techniczny", view_start(d)), ("procesy", view_procesy(d)), ("akcje", view_akcje(d)), ("aktorzy", view_aktorzy(d)), ("wymagania", view_wymagania(d))]
@@ -1657,7 +1753,8 @@ def render(data: dict) -> str:
     sections += [(f"protokol--{x}", view_protokol(d, x)) for x in protocol_ids(d)]
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
     sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
-                ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d))]
+                ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d)),
+                ("aktualizacje", view_updates(None))]
     for dom in d["domains"]:
         sections.append((f"dom--{dom['id']}", view_dom(d, dom)))
         sections += [(f"sub--{s['id']}", view_sub(d, dom, s)) for s in dom["subdomains"]]
@@ -1665,7 +1762,40 @@ def render(data: dict) -> str:
     sections += [(f'plik--{f["skill"]}--{f["file"]}', view_file(d, f)) for f in d["files"]]
     sections += [(f"zrodlo--{i}", view_zrodlo(d, i, s)) for i, s in d["sources"].items()]
     sections.append(("start", view_explore(d)))   # ostatnia: widoczna domyślnie, ukrywana przez „:target ~ #start”
-    body = "\n".join(f'<template data-view="{_e(i)}"><section id="{_e(i)}">{h}</section></template>' for i, h in sections)
+    return sections
+
+
+def section_html(view_id: str, inner: str) -> str:
+    return f'<section id="{_e(view_id)}">{inner}</section>'
+
+
+# Views always embedded in the page served by the server: the first screen and the search results (search runs at once).
+SHELL_VIEWS = ("szukaj", "start")
+
+
+def render(data: dict) -> str:
+    """The whole page in one file (static mode: tools/open_site.py, artifact): every view is an embedded template."""
+    return _page(data, _views(data))
+
+
+def render_parts(data: dict) -> dict:
+    """The page split for the server (tools/ev_web.py): a small shell with the first screen, the other views as HTML
+    fragments loaded on demand, and the plain text of skill files for search. Rendered once per knowledge version."""
+    sections = _views(data)
+    views = {i: section_html(i, h) for i, h in sections if i not in DYNAMIC_VIEWS}
+    keep = [(i, h) for i, h in sections if i in SHELL_VIEWS]
+    shell = _page(data, keep, server={"views": [i for i, _ in sections], "dynamic": list(DYNAMIC_VIEWS)})
+    texts = {}
+    for i, h in sections:
+        if i.startswith("plik--"):
+            m = re.search(r"<article>(.*?)</article>", h, re.S)       # the same text the static page searches
+            texts[i[len("plik--"):]] = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", m.group(1) if m else ""))).strip()
+    return {"page": _page(data, sections), "shell": shell, "views": views, "texts": texts}
+
+
+def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) -> str:
+    kb = d["kb"]
+    body = "\n".join(f'<template data-view="{_e(i)}">{section_html(i, h)}</template>' for i, h in sections)
     js_data = {"version": d["version"], "skills": {n: {"tags": s["tags"]} for n, s in d["skills"].items()},
                "sources": {i: {"title": _txt(s["title"], "pl"), "title_en": _txt(s["title"], "en"), "registry": s["registry"],
                                 "cites": len(s["cites"])}
@@ -1679,6 +1809,8 @@ def render(data: dict) -> str:
                       for k, items in (("proces", kb["processes"]), ("akcja", kb["actions"]), ("komunikat", kb["messages"]),
                                        ("wymagania", kb["requirements"]))
                       for i, x in items.items()]}
+    if server:
+        js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
     return (PAGE.replace("__CSS__", CSS).replace("__TREE__", tree(d)).replace("__BODY__", body).replace("__DATA__", blob)
             .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
@@ -1766,7 +1898,8 @@ __TREE__</details>
 <header class="topbar"><span class="crumbs" id="crumbs"></span>
 <form class="top-search js-on" role="search" onsubmit="return false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="m20 20-3.5-3.5"/></svg>
 <input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"><kbd class="kbd" title="Press / or Ctrl+K to search">/</kbd></form>
-<button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button></header>
+<button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button>
+<a class="sync" id="sync" href="#aktualizacje" hidden><span class="dot" aria-hidden="true"></span><span id="sync-text"></span></a></header>
 <noscript><p class="nojs warn-box">This knowledge browser needs JavaScript. Open it in a regular browser with scripts enabled.</p></noscript>
 __BODY__
 </main></div>
@@ -1778,19 +1911,47 @@ const T=(en,pl)=>en;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 D.sources=Object.fromEntries(Object.entries(D.sources).map(([k,v])=>[k,Object.assign({},v,{cites:{length:v.cites}})]));
 const MAIN=document.querySelector('main');
-// Szew widoków: dziś <template data-view> osadzone w stronie; serwer może je dostarczać później (F5-14, F5-15).
-function viewSource(id){const t=document.querySelector('template[data-view="'+CSS.escape(id)+'"]');return t?t.content:null}
-function viewNode(id){return document.getElementById(id)||viewSource(id)}
-function mount(id){let s=document.getElementById(id);if(s)return s;const c=viewSource(id);if(!c)return null;
-  s=document.importNode(c,true).firstElementChild;s.hidden=true;MAIN.appendChild(s);return s}
-function curId(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}return h&&viewSource(h)?h:'start'}
+// Views: a static file embeds every view as <template data-view>. A page served by the server (D.server) embeds only the
+// first screen and loads the other views from /site/views/<id> when they are first opened; dynamic views (Knowledge
+// updates) are loaded again on every visit, because the server renders them from the database.
+const SRV=D.server||null,BASE=location.pathname.replace(/\/(index\.html|site\/?)?$/,'')+'/site/';
+const VIEWS=new Set(SRV?SRV.views:[]),DYN=new Set(SRV?SRV.dynamic:[]),VC=new Map();
+function tpl(id){return document.querySelector('template[data-view="'+CSS.escape(id)+'"]')}
+function known(id){return VIEWS.has(id)||!!tpl(id)}
+function get(path,as){return fetch(BASE+path,{credentials:'same-origin',headers:{accept:as==='json'?'application/json':'text/html'}})
+  .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return as==='json'?r.json():r.text()})}
+function viewSource(id){const t=tpl(id);if(t)return Promise.resolve(t.content);
+  if(!SRV||!VIEWS.has(id))return Promise.resolve(null);
+  if(VC.has(id))return VC.get(id);
+  const p=get('views/'+encodeURIComponent(id)).then(h=>{const t=document.createElement('template');t.innerHTML=h;return t.content});
+  if(!DYN.has(id)){VC.set(id,p);p.catch(()=>VC.delete(id))}
+  return p}
+function failed(id,err){const s=document.createElement('section');s.id=id;
+  s.innerHTML='<div class=crumb><span class=crumb-current></span></div><h1></h1><p class=warn-box></p><p><button type=button class=retry></button></p>';
+  s.querySelector('.crumb-current').textContent=T('Not loaded','');s.querySelector('h1').textContent=T('This view could not be loaded','');
+  s.querySelector('.warn-box').textContent=T('The server did not send this view ('+err.message+'). Check the connection or sign in again, then retry.','');
+  s.querySelector('.retry').textContent=T('Try again','');s.dataset.failed='1';return s}
+async function mount(id){let s=document.getElementById(id);if(s&&!DYN.has(id)&&!s.dataset.failed)return s;
+  let n;MAIN.setAttribute('aria-busy','true');
+  try{const c=await viewSource(id);if(!c)return null;n=document.importNode(c,true).firstElementChild}catch(e){n=failed(id,e)}
+  finally{MAIN.removeAttribute('aria-busy')}
+  s=document.getElementById(id);if(s&&!DYN.has(id)&&!s.dataset.failed&&!n.dataset.failed)return s;   // loaded meanwhile
+  n.hidden=true;if(s)s.replaceWith(n);else MAIN.appendChild(n);return n}
+function curId(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}return h&&known(h)?h:'start'}
 function CUR(){return document.getElementById(curId())}
-function show(id){const s=mount(id);for(const x of MAIN.children)if(x.tagName==='SECTION')x.hidden=x!==s;return s}
-let SF='all';
-function ftext(f){if(f.text===undefined){const s=viewNode('plik--'+f.skill+'--'+f.file),a=s&&s.querySelector('article');
-  f.text=a?a.textContent.replace(/\s+/g,' '):''}return f.text}
+let NAV=0;
+async function show(id){const n=++NAV,s=await mount(id);if(n!==NAV)return null;   // a later navigation won
+  for(const x of MAIN.children)if(x.tagName==='SECTION')x.hidden=x!==s;return s}
+let SF='all',TX=null,TXP=null;
+// Text of skill files for search: from the embedded views (static file) or once from /site/api/texts (server).
+function loadTexts(){if(!TXP)TXP=get('api/texts','json').then(t=>{TX=t;return t}).catch(()=>{TXP=null;return null});return TXP}
+function ftext(f){if(f.text===undefined){if(SRV){if(!TX)return '';f.text=TX[f.skill+'--'+f.file]||''}
+  else{const t=tpl('plik--'+f.skill+'--'+f.file),a=t&&t.content.querySelector('article');f.text=a?a.textContent.replace(/\s+/g,' '):''}}
+  return f.text}
 function szukaj(q){
-  q=q.trim();const out=$('#wyniki');if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
+  q=q.trim();const out=$('#wyniki');if(!out)return;
+  if(SRV&&!TX&&q.length>=2)loadTexts().then(t=>{if(t)szukaj($('#q').value)});   // files join the results once loaded
+  if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
   const words=q.toLowerCase().split(/\s+/).filter(Boolean),all=t=>words.every(w=>t.includes(w));
   const re=new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
   const snip=(text,lo)=>{const i=lo.indexOf(words[0]);return '<br><span class="muted">…'+esc(text.slice(Math.max(0,i-90),i+200)).replace(re,'<mark>$1</mark>')+'…</span>'};
@@ -1814,13 +1975,15 @@ function szukaj(q){
   html+=h(kb.length,'Processes, actions, messages, requirements','Procesy, akcje, komunikaty, wymagania')+kb.slice(0,40).map(([x])=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">— ${esc(T(...KIND[x.k]))} · ${esc(x.id)}</span>${psnip(x)}</div>`).join('');
   if(show('src'))html+=h(src.length,'Source documents','Dokumenty źródłowe')+src.slice(0,15).map(([i,s])=>`<div class="hit"><a href="#zrodlo--${esc(i)}">${esc(i)}</a> <span class="muted">— ${esc(T(s.title_en,s.title))}</span></div>`).join('');
   if(show('files'))html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
+  if(SRV&&!TX)html+='<p class="muted">'+T('Searching skill files…','')+'</p>';
   out.innerHTML=html}
-let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj');szukaj(e.target.value);if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
+let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj').then(()=>szukaj(e.target.value));if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   if((e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();$('#q').focus();$('#q').select()}
   else if(e.key==='Escape'&&t.id==='q')t.blur()});
 document.addEventListener('click',e=>{
   const f=e.target.closest('[data-sf]');if(f){SF=f.dataset.sf;szukaj($('#q').value);return}
+  if(e.target.closest('.retry')){onHash();return}
   const st=e.target.closest('a[data-step]');if(st){e.preventDefault();const sec=st.closest('section'),sm=sec&&sec.querySelector('summary[data-step="'+CSS.escape(st.dataset.step)+'"]');
     if(sm){sm.parentElement.open=true;sm.scrollIntoView({block:'center'});sm.focus()}return}
   const xb=e.target.closest('.xall');if(xb){const g=xb.closest('h2').nextElementSibling,open=xb.getAttribute('aria-expanded')!=='true';
@@ -1862,7 +2025,25 @@ document.getElementById('theme').addEventListener('click',()=>setTheme(document.
 function syncCrumbs(){const s=CUR(),c=s&&s.querySelector('.crumb');
   document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:'';const cc=document.querySelector('#crumbs .crumb-current');if(cc)cc.title=cc.textContent}
 labels();
-function onHash(){show(curId());syncCrumbs();if(curId()==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0)}
+async function onHash(){const id=curId(),s=await show(id);if(!s)return;
+  syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0);
+  if(id==='aktualizacje')syncState()}
+// "Knowledge synced" (F5-15): computed from last_successful_sync_at of the sources in the platform database, from
+// /site/api/status. A static file has no such data, so the indicator stays hidden there.
+function ago(iso){const m=Math.round((Date.now()-Date.parse(iso))/60000);
+  return m<1?T('just now',''):m<60?m+' min '+T('ago',''):m<2880?Math.round(m/60)+' h '+T('ago',''):Math.round(m/1440)+' '+T('days ago','')}
+function syncState(){if(!SRV)return;get('api/status','json').then(st=>{const el=$('#sync'),tx=$('#sync-text');let text,tip,warn=false;
+  const s=st.summary||{};
+  if(st.database==='not_configured'){text=T('Sync: no database','');tip=T('The server runs without the platform database (EV_DB_URL), so the sync state is unknown.','')}
+  else if(st.database!=='ok'){text=T('Sync state unavailable','');tip=T('The platform database did not answer.','');warn=true}
+  else if(!s.last_successful_sync_at){text=T('Never synced','');tip=T('No source has a successful sync yet.','');warn=true}
+  else{text=T('Knowledge synced','')+' '+ago(s.last_successful_sync_at);
+    tip=T('Last successful sync','')+': '+s.last_successful_sync_at.slice(0,16).replace('T',' ')+' UTC · '+s.synced+'/'+s.enabled+' '+T('sources synced','')
+      +(s.failed?' · '+s.failed+' '+T('failed or waiting for a person',''):'')+(s.never_synced?' · '+s.never_synced+' '+T('never synced',''):'');
+    warn=!!(s.failed||s.never_synced)}
+  tx.textContent=text;el.title=tip;el.setAttribute('aria-label',text+'. '+tip);el.classList.toggle('warn',warn);el.hidden=false})
+  .catch(()=>{})}
+if(SRV){syncState();setInterval(()=>{if(!document.hidden)syncState()},300000)}
 const NARROW=matchMedia('(max-width:860px)').matches;if(NARROW)document.querySelector('.treewrap').open=false;
 addEventListener('hashchange',onHash);onHash();   // :target bywa gotowe dopiero po load
 </script></body></html>

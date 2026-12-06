@@ -1,6 +1,8 @@
 """Testy tools/ev_web.py: strona wiedzy pod jednym adresem z MCP (ASGI wywoływane bezpośrednio, bez sieci)."""
 import asyncio
 import base64
+import json
+import os
 import sys
 import tempfile
 import unittest
@@ -12,6 +14,34 @@ sys.path.insert(0, str(ROOT / "tools"))
 import ev_web  # noqa: E402
 
 TOKEN = "t" * 40
+OK_STATE = {"database": "ok",
+            "summary": {"sources": 2, "enabled": 2, "synced": 1, "never_synced": 1, "failed": 1, "running": 0,
+                        "pending_versions": 1, "last_successful_sync_at": "2026-12-01T10:00:00+00:00",
+                        "oldest_successful_sync_at": "2026-12-01T10:00:00+00:00"},
+            "sources": [{"source": "a", "name": "A", "delivery": "fetched", "update_frequency": "weekly",
+                         "sync_status": "needs_human", "last_checked_at": None,
+                         "last_successful_sync_at": "2026-12-01T10:00:00+00:00", "enabled": True,
+                         "current_version": "1.0", "current_fetched_at": None, "pending_versions": 1}],
+            "changes": [{"job_id": "j", "status": "succeeded", "created_at": "2026-12-01T10:00:00+00:00",
+                         "finished_at": "2026-12-01T10:00:00+00:00", "document": "a", "source": "a",
+                         "version_label": "1.1", "version_status": "candidate", "sections": 4, "compared": True,
+                         "added": 0, "removed": 0, "changed": 1, "renumbered": 0, "records_to_recheck": ["record:x"],
+                         "note": None}]}
+
+
+class FakeParts(ev_web.SiteCache):
+    """A cache with fixed parts: view "a" and "zrodlo--a", one skill file text."""
+    def __init__(self):
+        super().__init__(ROOT, lambda root: {"shell": "<html>shell</html>",
+                                             "views": {"a": '<section id="a">A</section>', "zrodlo--a": "<section></section>"},
+                                             "texts": {"s--f.md": "text"}})
+        self.parts()
+
+    def parts(self):
+        if self._parts is None:
+            self._parts = ev_web._parts(self.renderer(self.root))
+            self.etag = '"v1"'
+        return self._parts
 
 
 def call(app, path="/", method="GET", headers=None):
@@ -111,8 +141,60 @@ class Web(unittest.TestCase):
         self.assertEqual(self.calls, 1)                              # one render, compressed once
 
     def test_real_repository_renders(self):
-        body = ev_web.SiteCache(ROOT).get()
-        self.assertIn(b'id="proces--ac-charging-rfid"', body)
+        cache = ev_web.SiteCache(ROOT)
+        shell = cache.get()
+        self.assertIn(b'id="start"', shell)                            # the first screen is in the shell
+        self.assertNotIn(b'id="proces--ac-charging-rfid"', shell)      # other views come from /site/views/<id>
+        self.assertIn(b'"server"', shell)
+        self.assertIn(b'id="proces--ac-charging-rfid"', cache.view("proces--ac-charging-rfid"))
+        self.assertNotIn("aktualizacje", cache.view_ids())             # dynamic: rendered per request
+        texts = json.loads(cache.texts())
+        self.assertTrue(texts and all("<" not in t[:200] for t in texts.values()))
+
+    def test_views_texts_and_status_from_the_server(self):
+        site = ev_web.WebSite(None, TOKEN, FakeParts(), db=lambda kind: {"database": "not_configured"})
+        self.assertEqual(call(site, "/site/views/a")["status"], 401)              # same login as the page
+        r = call(site, "/site/views/a", headers=basic(TOKEN))
+        self.assertEqual((r["status"], r["body"]), (200, b'<section id="a">A</section>'))
+        self.assertIn("connect-src 'self'", r["headers"]["content-security-policy"])
+        again = call(site, "/site/views/a", headers=basic(TOKEN) + [(b"if-none-match", r["headers"]["etag"].encode())])
+        self.assertEqual(again["status"], 304)
+        self.assertEqual(call(site, "/site/views/nope", headers=basic(TOKEN))["status"], 404)
+        self.assertEqual(call(site, "/site/views/%3Cscript%3E", headers=basic(TOKEN))["status"], 404)
+        t = call(site, "/site/api/texts", headers=basic(TOKEN))
+        self.assertEqual((t["headers"]["content-type"], json.loads(t["body"])), ("application/json", {"s--f.md": "text"}))
+        st = call(site, "/site/api/status", headers=basic(TOKEN))
+        self.assertEqual(json.loads(st["body"]), {"database": "not_configured"})
+        self.assertNotIn("etag", st["headers"])                                    # live data is not versioned
+        self.assertTrue(call(site, "/site/other", method="POST")["delegated"])
+
+    def test_updates_view_is_rendered_per_request_from_the_database(self):
+        states = iter([{"database": "not_configured"}, {"database": "error"}, OK_STATE])
+        site = ev_web.WebSite(None, None, FakeParts(), db=lambda kind: next(states))
+        first = call(site, "/site/views/aktualizacje")["body"].decode()
+        self.assertIn('<section id="aktualizacje">', first)
+        self.assertIn("EV_DB_URL", first)
+        self.assertIn("did not answer", call(site, "/site/views/aktualizacje")["body"].decode())
+        page = call(site, "/site/views/aktualizacje")["body"].decode()
+        self.assertIn("2026-12-01 10:00 UTC", page)
+        self.assertIn("record:x", page)
+        self.assertIn('href="#zrodlo--a"', page)                                  # a source with a view is linked
+        self.assertIn("needs a person", page)
+
+    def test_status_is_cached_briefly(self):
+        calls = []
+        site = ev_web.WebSite(None, None, FakeParts(), db=lambda kind: calls.append(kind) or {"database": "ok", "summary": {}})
+        call(site, "/site/api/status")
+        call(site, "/site/api/status")
+        self.assertEqual(calls, ["status"])
+
+    def test_database_state_without_configuration(self):
+        old = os.environ.pop("EV_DB_URL", None)
+        try:
+            self.assertEqual(ev_web.db_state("status"), {"database": "not_configured"})
+        finally:
+            if old is not None:
+                os.environ["EV_DB_URL"] = old
 
     def test_mcp_http_app_serves_page_and_keeps_healthz(self):
         try:

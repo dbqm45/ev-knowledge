@@ -85,3 +85,55 @@ def related_requirements(conn: Any, doc_key: str, locator: str, kind: str | None
         hits = [h for h in hits if h["kind"] == kind]
     return {"document": doc_key, "locator": locator,
             "records": [{"kind": h["kind"], "key": h["key"], "cites": h["cites"], "relation": h["relation"]} for h in hits]}
+
+
+def _iso(t: Any) -> str | None:
+    return t.isoformat() if t else None
+
+
+def sync_overview(conn: Any) -> dict:
+    """Sync state of the public registered sources (F5-14, F5-15): status, last check, last successful sync and the
+    current and newest versions. The freshness indicator is computed from `last_successful_sync_at`, never assumed.
+    Sources classified other than public are left out: the knowledge browser only shows public knowledge."""
+    rows = conn.execute(
+        "SELECT s.source_key, s.name, s.delivery, s.update_frequency, s.sync_status, s.last_checked_at, "
+        "s.last_successful_sync_at, s.enabled, cur.version_label, cur.fetched_at, "
+        "(SELECT count(*) FROM source.source_versions v WHERE v.source_id = s.id AND v.status IN ('candidate', 'verified')) "
+        "FROM source.sources s LEFT JOIN LATERAL (SELECT version_label, fetched_at FROM source.source_versions v "
+        "WHERE v.source_id = s.id AND v.status = 'current' ORDER BY v.fetched_at DESC LIMIT 1) cur ON true "
+        "WHERE s.classification = 'public' ORDER BY s.source_key").fetchall()
+    sources = [{"source": r[0], "name": r[1], "delivery": r[2], "update_frequency": r[3], "sync_status": r[4],
+                "last_checked_at": _iso(r[5]), "last_successful_sync_at": _iso(r[6]), "enabled": r[7],
+                "current_version": r[8], "current_fetched_at": _iso(r[9]), "pending_versions": r[10]} for r in rows]
+    on = [s for s in sources if s["enabled"]]
+    synced = sorted(s["last_successful_sync_at"] for s in on if s["last_successful_sync_at"])
+    summary = {"sources": len(sources), "enabled": len(on), "synced": len(synced),
+               "never_synced": len(on) - len(synced),
+               "failed": sum(s["sync_status"] in ("failed", "needs_human") for s in on),
+               "running": sum(s["sync_status"] == "running" for s in on),
+               "pending_versions": sum(s["pending_versions"] for s in on),
+               "last_successful_sync_at": synced[-1] if synced else None,
+               "oldest_successful_sync_at": synced[0] if synced else None}
+    return {"summary": summary, "sources": sources}
+
+
+def recent_changes(conn: Any, limit: int = 20) -> list[dict]:
+    """The newest ingest runs across all public documents: counts of changed sections and the records that need a
+    re-check (record keys only, no source text). `compared` is false when there was no earlier version to compare."""
+    limit = max(1, min(int(limit), 100))
+    rows = conn.execute(
+        "SELECT j.id::text, j.status, j.created_at, j.finished_at, j.payload->>'doc', j.payload->>'source', j.result, "
+        "v.version_label, v.status FROM ops.jobs j "
+        "JOIN source.sources s ON s.source_key = j.payload->>'source' AND s.classification = 'public' "
+        "LEFT JOIN source.source_versions v ON v.id::text = j.result->>'version_id' "
+        "WHERE j.job_type = 'ingest.compare' ORDER BY j.created_at DESC LIMIT %s", (limit,)).fetchall()
+    out = []
+    for jid, status, created, finished, doc, source, result, label, vstatus in rows:
+        result = result or {}
+        diff = result.get("diff") or {}
+        out.append({"job_id": jid, "status": status, "created_at": _iso(created), "finished_at": _iso(finished),
+                    "document": doc, "source": source, "version_label": label, "version_status": vstatus,
+                    "sections": result.get("sections"), "compared": "diff" in result,
+                    **{k: len(diff.get(k, [])) for k in ("added", "removed", "changed", "renumbered")},
+                    "records_to_recheck": list(result.get("records_to_recheck", [])), "note": result.get("note")})
+    return out
