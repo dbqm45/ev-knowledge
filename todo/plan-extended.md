@@ -385,7 +385,7 @@ Cel z koncepcji §2. Kryterium: źródła OCA i OCPI plus jedno regulacyjne sync
 - [ ] F3-12 Relacje errata → wymaganie (`source_relations`, `requirement_amendments`; SP-03): import z istniejących notatek o errata w `knowledge/` (G-010) (M)
 - [~] F3-10 Metryki: 100% jobów z terminalnym statusem, brak cichego pominięcia zmiany (kryterium ze spec 01 §9) (S)
  **Częściowo (2026-12-06):** zadanie synchronizacji zamyka przerwane przebiegi jako `failed`, a zmiana dokumentu daje `needs_human` (nie przesuwa `last_successful_sync_at`); brak metryk.
-- [ ] F3-11 Test odporności na prompt injection w pobranych dokumentach (treść jako dane, nie instrukcje) (S)
+- [x] F3-11 (2026-12-06: `tests/test_mcp_security.py`: fetcher zwraca tylko hashe, indeks sekcji nie trzyma treści, nagłówki oczyszczone i ograniczone, dokument z poleceniami daje tylko wersję `candidate` bez treści w bazie, fragmenty dokumentów w `ev_cite` i `ev_check` oznaczone `untrusted_content`) Test odporności na prompt injection w pobranych dokumentach (treść jako dane, nie instrukcje) (S)
 
 ### Faza 4. Knowledge Engine (wyszukiwanie hybrydowe)
 
@@ -413,10 +413,10 @@ Cel z koncepcji §4, §5, spec 03. Wszystko do odczytu.
 - [ ] F5-03 Streamable HTTP przez prywatny ALB, tożsamość usługowa (mTLS lub OIDC); stdio tylko lokalnie; bezstanowość zgodna z aktualną specyfikacją MCP (F7) (M)
 - [x] F5-04 Limity: top_k ≤ 30, rozmiar i tokeny odpowiedzi, timeout, rate limit, circuit breaker (S)
 - [~] F5-05 Testy: lista narzędzi, adnotacje `readOnlyHint`, brak narzędzi zapisujących, brak `execute_sql`, shell, dowolnego HTTP (S)
-- [ ] F5-06 Zachować `ev_confidential_check` i `ev_compare` tylko na stdio; testy, że nie są wystawione zdalnie (S)
+- [x] F5-06 (2026-12-06: serwer HTTP budowany z `remote_server()` bez tych narzędzi; poza stdio oba odmawiają z `POLICY_BLOCKED`; testy w `tests/test_mcp_security.py`) Zachować `ev_confidential_check` i `ev_compare` tylko na stdio; testy, że nie są wystawione zdalnie (S)
 
 **5B. Orkiestrator i API** (po D-02)
-- [ ] F5-06a Adnotacje MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`) i rozdział zapisów platformy od zapisów do CPMS (SP-21); test: żadne narzędzie nie ma ścieżki do CPMS (S)
+- [x] F5-06a (2026-12-06: pełne adnotacje na wszystkich narzędziach, `PLATFORM_WRITE_TOOLS` (pusta) jako jedyna dozwolona lista zapisów platformy, sesje bazy tylko do odczytu; test: brak klientów sieciowych, komend innych niż `git` i `pdftotext` oraz ustawień CPMS w kodzie osiągalnym z serwera) Adnotacje MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`) i rozdział zapisów platformy od zapisów do CPMS (SP-21); test: żadne narzędzie nie ma ścieżki do CPMS (S)
 - [ ] F5-07 **Zastąpione przez F5-17:** mała pętla wywołań narzędzi bez frameworka (LangGraph nie jest wymagany; można do niego wrócić, jeśli przepływy się skomplikują). Pierwotnie: graf LangGraph według spec 03 §6 z poprawkami SP-26, SP-29: uwierzytelnienie, `ev_route` jako pierwsza klasyfikacja (LLM przy niskiej pewności), zakres z wersjami i errata, retrieval równoległy (tylko niezależne, tylko odczyt, reduktory), wybór narzędzi, walidacja deterministyczna, synteza, kontrola cytowań, zatwierdzenie człowieka, zapis przebiegu (L)
 - [ ] F5-07a **Wariant B (wybrany w D-01):** worker audytu jako zadanie asynchroniczne z checkpointami i zatwierdzeniem człowieka, bez czatu; uruchamiany z narzędzia `ev_create_audit` i ze strony raportów (L)
 - [ ] F5-08 Węzeł polityk zatwierdza każde wywołanie narzędzia; allowlista per rola i środowisko (M)
