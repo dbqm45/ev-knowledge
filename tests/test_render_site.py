@@ -101,10 +101,16 @@ class TestRenderSite(unittest.TestCase):
         self.assertIn('<figure class="seq">', page)
         self.assertNotIn("brak w rejestrze", page)
 
-    def test_content_is_static_html(self):
-        """Treść jest w HTML, nie w JavaScript: podgląd pliku bez skryptów też ją pokazuje."""
+    def test_views_are_inert_templates_mounted_by_the_router(self):
+        """Every view is pre-rendered HTML in an inert <template>; the router mounts it on first visit (JavaScript required)."""
         page = rs.render(self.data)
         body = page[page.index("<main>"):page.index("</main>")]
+        self.assertEqual(body.count("<template data-view="), body.count("<section id="))
+        self.assertIn('<template data-view="start"><section id="start">', body)
+        self.assertIn("<noscript>", body)
+        self.assertNotIn("section:target", page)
+        for fn in ("function viewSource(id)", "function mount(id)", "function show(id)"):
+            self.assertIn(fn, page)
         self.assertIn('<section id="start">', body)
         self.assertIn('<section id="plik--ev-ocpp-expert--SKILL.md">', body)
         self.assertIn('<section id="zrodlo--OCPI230">', body)

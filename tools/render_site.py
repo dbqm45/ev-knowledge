@@ -522,8 +522,9 @@ def build_data(root: Path = ROOT) -> dict:
 
 
 # ───────────────────────────── strona: trzy panele (drzewo kategorii · notatka · kontekst) ─────────────────────────────
-# Statyczny HTML: każdy widok to <section>, przełączany przez CSS :target, więc treść działa bez JavaScript (podgląd
-# pliku). JavaScript tylko dla wyszukiwania, grafu i podświetlenia bieżącej pozycji w drzewie.
+# Każdy widok to <section> w nieaktywnym <template data-view>; router w JavaScript wstawia widok do <main> dopiero przy
+# pierwszym wejściu (decyzja właściciela 2026-12-06: strona może wymagać JavaScript). Dzięki temu DOM ma tylko otwarte
+# widoki, a funkcja viewSource() jest szwem: później widoki i dane (F5-14, F5-15) może dostarczać serwer.
 
 def _e(s) -> str:
     if isinstance(s, Bi):
@@ -1323,16 +1324,13 @@ VIEW_GRAF = (f'<h1>{L("Dependency graph", "Graf zależności")}</h1><p class="mu
              + LH("Skills (large circles on a ring) and source documents (colour = registry, size = number of citations). "
                   "Hover a node to see its connections; click to open it; drag nodes and the background; zoom with the mouse wheel.",
                   "Skille (duże koła na okręgu) i dokumenty źródłowe (kolor = rejestr, wielkość = liczba cytowań). Najedź na węzeł, "
-                  "żeby zobaczyć jego połączenia; kliknij, aby otworzyć; przeciągaj węzły i tło, kółkiem myszy przybliżaj.")
-             + f'</p><p class="js-off gap">{L("The graph needs JavaScript: open the file in a regular browser.", "Graf wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}</p>'
+                  "żeby zobaczyć jego połączenia; kliknij, aby otworzyć; przeciągaj węzły i tło, kółkiem myszy przybliżaj.")+ '</p>'
              f'<p><label><input type="checkbox" id="gss"> {L("skill–skill edges", "krawędzie skill–skill")}</label> · '
              f'<label>{L("min. citations", "min. cytowań")} <input type="number" id="gmin" value="3" min="1" style="width:5em"></label>'
              f' · <span id="ginfo" class="muted"></span></p><details id="glegwrap" open><summary>{L("Colours: source registries", "Kolory: rejestry źródeł")}</summary><div id="glegend" class="muted"></div></details>'
              f'<canvas id="gc" role="img" aria-label="{L("Dependency graph of skills and source documents; the same links are listed on each skill and source page.", "Graf zależności skilli i dokumentów źródłowych.")}"></canvas>')
 
-VIEW_SZUKAJ = (f'<h1>{L("Search", "Wyszukiwanie")}</h1><p class="js-off gap">'
-               f'{L("Search needs JavaScript: open the file in a regular browser.", "Wyszukiwanie wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}'
-               '</p><div id="wyniki"></div>')
+VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
 
 
 CSS = """
@@ -1386,7 +1384,8 @@ html.js .js-off{display:none}html:not(.js) .js-on{display:none}
 .brand-text strong{font-size:16px;font-weight:600;line-height:1.2}
 .brand-text span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{flex:1;min-width:0;min-height:100vh;background:var(--bg)}
-main>section{display:none}main>section:target{display:block}main>#start{display:block}main>section:target~#start{display:none}
+main>section[hidden]{display:none}
+.nojs{margin:24px 32px;max-width:60ch}
 
 /* górny pasek: okruszki i wyszukiwarka */
 .topbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:12px 24px;background:var(--topbar-bg);border-bottom:1px solid var(--line)}
@@ -1666,7 +1665,7 @@ def render(data: dict) -> str:
     sections += [(f'plik--{f["skill"]}--{f["file"]}', view_file(d, f)) for f in d["files"]]
     sections += [(f"zrodlo--{i}", view_zrodlo(d, i, s)) for i, s in d["sources"].items()]
     sections.append(("start", view_explore(d)))   # ostatnia: widoczna domyślnie, ukrywana przez „:target ~ #start”
-    body = "\n".join(f'<section id="{_e(i)}">{h}</section>' for i, h in sections)
+    body = "\n".join(f'<template data-view="{_e(i)}"><section id="{_e(i)}">{h}</section></template>' for i, h in sections)
     js_data = {"version": d["version"], "skills": {n: {"tags": s["tags"]} for n, s in d["skills"].items()},
                "sources": {i: {"title": _txt(s["title"], "pl"), "title_en": _txt(s["title"], "en"), "registry": s["registry"],
                                 "cites": len(s["cites"])}
@@ -1695,6 +1694,7 @@ BNAV = ('<nav class="bnav" aria-label="Main views">'
 
 
 GRAPH_JS = r"""function initGraf(){
+  if(NARROW&&!G.leg){G.leg=1;document.getElementById('glegwrap').open=false}   // na telefonie legenda zwinięta
   const cv=document.getElementById('gc'),ctx=cv.getContext('2d'),css=getComputedStyle(document.documentElement),col=v=>css.getPropertyValue(v).trim();
   const PAL=['#1f77b4','#d62728','#2ca02c','#9467bd','#ff7f0e','#17becf','#8c564b','#e377c2','#bcbd22','#7f7f7f','#393b79','#637939'];
   const regs=[...new Set(Object.values(D.sources).map(s=>s.registry))].sort(),rc=r=>PAL[regs.indexOf(r)%PAL.length];
@@ -1767,6 +1767,7 @@ __TREE__</details>
 <form class="top-search js-on" role="search" onsubmit="return false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="m20 20-3.5-3.5"/></svg>
 <input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"><kbd class="kbd" title="Press / or Ctrl+K to search">/</kbd></form>
 <button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button></header>
+<noscript><p class="nojs warn-box">This knowledge browser needs JavaScript. Open it in a regular browser with scripts enabled.</p></noscript>
 __BODY__
 </main></div>
 __BNAV__
@@ -1776,8 +1777,17 @@ const D=JSON.parse(document.getElementById('data').textContent);
 const T=(en,pl)=>en;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 D.sources=Object.fromEntries(Object.entries(D.sources).map(([k,v])=>[k,Object.assign({},v,{cites:{length:v.cites}})]));
+const MAIN=document.querySelector('main');
+// Szew widoków: dziś <template data-view> osadzone w stronie; serwer może je dostarczać później (F5-14, F5-15).
+function viewSource(id){const t=document.querySelector('template[data-view="'+CSS.escape(id)+'"]');return t?t.content:null}
+function viewNode(id){return document.getElementById(id)||viewSource(id)}
+function mount(id){let s=document.getElementById(id);if(s)return s;const c=viewSource(id);if(!c)return null;
+  s=document.importNode(c,true).firstElementChild;s.hidden=true;MAIN.appendChild(s);return s}
+function curId(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}return h&&viewSource(h)?h:'start'}
+function CUR(){return document.getElementById(curId())}
+function show(id){const s=mount(id);for(const x of MAIN.children)if(x.tagName==='SECTION')x.hidden=x!==s;return s}
 let SF='all';
-function ftext(f){if(f.text===undefined){const s=document.getElementById('plik--'+f.skill+'--'+f.file),a=s&&s.querySelector('article');
+function ftext(f){if(f.text===undefined){const s=viewNode('plik--'+f.skill+'--'+f.file),a=s&&s.querySelector('article');
   f.text=a?a.textContent.replace(/\s+/g,' '):''}return f.text}
 function szukaj(q){
   q=q.trim();const out=$('#wyniki');if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
@@ -1805,7 +1815,7 @@ function szukaj(q){
   if(show('src'))html+=h(src.length,'Source documents','Dokumenty źródłowe')+src.slice(0,15).map(([i,s])=>`<div class="hit"><a href="#zrodlo--${esc(i)}">${esc(i)}</a> <span class="muted">— ${esc(T(s.title_en,s.title))}</span></div>`).join('');
   if(show('files'))html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
   out.innerHTML=html}
-let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';szukaj(e.target.value);if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
+let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj');szukaj(e.target.value);if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   if((e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();$('#q').focus();$('#q').select()}
   else if(e.key==='Escape'&&t.id==='q')t.blur()});
@@ -1830,7 +1840,7 @@ function markBnav(h){const k=Object.keys(BN).find(p=>h.startsWith(p)),t=k?BN[k]:
 $('#bmenu').addEventListener('click',()=>{const w=$('.treewrap');w.open=!w.open;$('#bmenu').setAttribute('aria-expanded',w.open);if(w.open)window.scrollTo(0,0)});
 $('.treewrap').addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand')&&matchMedia('(max-width:860px)').matches){$('.treewrap').open=false;$('#bmenu').setAttribute('aria-expanded',false)}});
 $('.treewrap').addEventListener('toggle',()=>$('#bmenu').setAttribute('aria-expanded',$('.treewrap').open));
-$('.skip').addEventListener('click',e=>{e.preventDefault();const s=document.querySelector('main>section:target')||document.getElementById('start'),h=s&&s.querySelector('h1');
+$('.skip').addEventListener('click',e=>{e.preventDefault();const s=CUR(),h=s&&s.querySelector('h1');
   if(h){h.tabIndex=-1;h.focus();h.scrollIntoView({block:'start'})}});
 function markTree(){
   document.querySelectorAll('.tree a.cur').forEach(a=>a.classList.remove('cur'));
@@ -1849,12 +1859,12 @@ function setTheme(dark,save){const r=document.documentElement;if(dark)r.dataset.
   if(save){try{localStorage.setItem('ev-theme',dark?'dark':'light')}catch(e){}}
   if(G.stop){G.stop();initGraf()}}   // graf czyta kolory z CSS tylko przy starcie
 document.getElementById('theme').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme!=='dark',true));
-function syncCrumbs(){const s=document.querySelector('main>section:target')||document.getElementById('start'),c=s&&s.querySelector('.crumb');
+function syncCrumbs(){const s=CUR(),c=s&&s.querySelector('.crumb');
   document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:'';const cc=document.querySelector('#crumbs .crumb-current');if(cc)cc.title=cc.textContent}
 labels();
-function onHash(){syncCrumbs();if(location.hash==='#graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0)}
-if(matchMedia('(max-width:860px)').matches){document.querySelector('.treewrap').open=false;document.getElementById('glegwrap').open=false}
-addEventListener('hashchange',onHash);onHash();addEventListener('load',()=>setTimeout(()=>{if(G.stop)G.stop();onHash()},0));   // :target bywa gotowe dopiero po load
+function onHash(){show(curId());syncCrumbs();if(curId()==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0)}
+const NARROW=matchMedia('(max-width:860px)').matches;if(NARROW)document.querySelector('.treewrap').open=false;
+addEventListener('hashchange',onHash);onHash();   // :target bywa gotowe dopiero po load
 </script></body></html>
 """
 
