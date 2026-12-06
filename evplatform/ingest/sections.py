@@ -71,6 +71,17 @@ def normalize(lines: Iterable[str]) -> str:
     return re.sub(r"\s+", " ", " ".join(kept)).strip()
 
 
+MAX_TITLE = 200
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+def clean_title(title: str) -> str:
+    """A heading as stored and shown: without control and invisible formatting characters, at most MAX_TITLE
+    characters. Headings come from untrusted documents (F3-11); they are data, never instructions."""
+    text = re.sub(r"\s+", " ", _CONTROL.sub(" ", title)).strip()
+    return text if len(text) <= MAX_TITLE else text[:MAX_TITLE - 1].rstrip() + "…"
+
+
 def _anchor(line: str) -> tuple[str, str | None, int] | None:
     if DOT_LEADERS.search(line):
         return None                                     # table of contents
@@ -79,7 +90,7 @@ def _anchor(line: str) -> tuple[str, str | None, int] | None:
         return m.group(1), None, 3
     m = USE_CASE.match(line)
     if m:
-        return m.group(1), m.group(2).strip(), 2
+        return m.group(1), clean_title(m.group(2)), 2
     m = HEADING.match(line) or HEADING_LOWER.match(line)
     if m:
         num, title = m.group(1), m.group(2).strip()
@@ -89,7 +100,7 @@ def _anchor(line: str) -> tuple[str, str | None, int] | None:
         # locator ("5.16.3. Setting a profile.") is a heading. Later duplicates of a locator are ignored anyway.
         if "." not in num and title.endswith((".", ":", ",", ";")) and not title.endswith((".req", ".conf")):
             return None
-        return "§" + num, title, num.count(".") + 1
+        return "§" + num, clean_title(title), num.count(".") + 1
     return None
 
 
