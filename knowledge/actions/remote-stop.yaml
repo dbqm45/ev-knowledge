@@ -3,7 +3,7 @@ title: Zdalne zatrzymanie transakcji
 category: remote-control
 summary: CSMS prosi stację o zatrzymanie trwającej transakcji o podanym identyfikatorze.
 confidence: verified
-last_verified: 2026-12-03
+last_verified: 2026-12-06
 variants:
   - protocol: ocpp-2.0.1
     version: Edition 4
@@ -26,15 +26,15 @@ variants:
     trigger: "Jak w 2.0.1: wyzwalacz zewnętrzny prosi CSMS o zatrzymanie, a CSMS wysyła RequestStopTransactionRequest z transactionId."
     preconditions:
       - "Transakcja trwa."
-    expected_behaviour: "Zachowanie opisane w wariancie 2.0.1 obowiązuje także w 2.1: to samo pole żądania (transactionId) i te same statusy odpowiedzi (Accepted, Rejected). Porównanie tekstów obu wydań: F03 ma 9 wymagań z identycznymi identyfikatorami i treścią w obu wydaniach."
+    expected_behaviour: "Zachowanie opisane w wariancie 2.0.1 obowiązuje także w 2.1: to samo pole żądania (transactionId) i te same statusy odpowiedzi (Accepted, Rejected). Porównanie tekstów obu wydań: F03 ma 9 wymagań z identycznymi identyfikatorami i treścią w obu wydaniach. Wymagania E06 (zakończenie transakcji) też są w obu wydaniach takie same. Dla transakcji zatrzymanej przez RequestStopTransactionRequest stoppedReason musi mieć wartość Remote: w 2.1 stoi to już w tekście specyfikacji (objaśnienie pól opcjonalnych TransactionEventRequest), więc nie potrzeba do tego errata. W ReasonEnumType 2.1 oznacza wartości EnergyLimitReached, LocalOutOfCredit, SOCLimitReached i TimeLimitReached jako wycofywane (deprecated), bo zatrzymują one transfer energii, a nie transakcję; wartość Remote nie jest wycofywana."
     impact_on_session: "Jak w 2.0.1: energia przestaje być oferowana, a zakończenie transakcji zależy od TxStopPoint."
     failure_scenarios:
       - "Jak w 2.0.1: transactionId nie pasuje do aktywnej transakcji, stacja odpowiada Rejected."
     dependencies:
       - "Zmienna TxStopPoint decyduje, czy zatrzymanie od razu kończy transakcję, jak w 2.0.1."
     not_specified:
-      - "Errata 2.0.1 o wartości stoppedReason Remote ([201-E §2.12]) nie ma w sprawdzonym spisie errata 2.1 odpowiednika o tym samym tytule; czy wartość Remote jest w 2.1 wymagana tak samo, nie sprawdzono osobno. Nie sprawdzono też zmian w wymaganiach E06 dla 2.1."
-    sources: ["[21-P2 F03]", "[21-P2 §1.67]", "[21-P3]"]
+      - "Errata 2.0.1 [201-E §2.12] usuwa z tego objaśnienia zdanie o przypadkach użycia K18, K19 i Q01, których nie ma w 2.0.1. W 2.1 te przypadki użycia istnieją, więc zdanie zostaje i errata 2.1 nie ma odpowiednika; źródło nie mówi tego wprost. Wniosek: wymóg wartości Remote jest w 2.1 ten sam co w poprawionym 2.0.1."
+    sources: ["[21-P2 F03]", "[21-P2 §1.67]", "[21-P2 E06]", "[21-P2 E §1.5]", "[21-P2 §3.83]", "[201-E §2.12]", "[21-P3]"]
   - protocol: ocpp-1.6
     version: Edition 2
     messages: [ocpp-1.6/RemoteStopTransaction, ocpp-1.6/RemoteStopTransactionConf]

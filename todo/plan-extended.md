@@ -301,7 +301,7 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 - [ ] Zakres USA (23 CFR 680, NIST HB44): zarejestrować po D-12 (S)
 
 **1B. Luki w treści, kolejność wg wagi dla audytu transakcji**
-- [ ] G-018 i G-050 OCPP 2.1: warianty `ocpp-2.1` dla Reset, RemoteStart, RemoteStop, Authorize, TransactionEvent; `schema_check.py` rozpoznaje zestaw 2.1; errata `21-E` (L)
+- [x] G-018 i G-050 OCPP 2.1: warianty `ocpp-2.1` dla Reset, RemoteStart, RemoteStop, Authorize, TransactionEvent; `schema_check.py` rozpoznaje zestaw 2.1; errata `21-E` (L) (2026-12-06)
 - [ ] G-016, G-052, G-053 OCPP 1.6: proces start/stop, klucze konfiguracji, lista lokalna i cache (L)
 - [ ] G-019 B01 BootNotification jako proces (zimny start); G-022 komunikaty `BootNotification`, `MeterValues`, `TriggerMessage`, `NotifyEvent` (M)
 - [ ] G-015 typy i enumeracje użyte w polach (TriggerReason, ChargingProfile, IdTokenInfo…) z części 2 i schematów (M)
