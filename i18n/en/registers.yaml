@@ -129,6 +129,7 @@ unavailable:
 
 source_notes:
   BNETZA-LIS: "An XLSX sheet; tools/ev_kb.py does not index it, so cite without a locator. Reporting obligation: public points > 3.7 kW commissioned since 17.03.2016; points > 22 kW complete."
+  BNETZA-LIS-20261206: "An XLSX sheet; tools/ev_kb.py does not index it, so cite without a locator. Reporting obligation (sheet '1 Vorwort'): public points > 3.7 kW commissioned since 17.03.2016; points > 22 kW complete. The v= parameter in the URL is only a cache version: on 2026-12-06 v=36 and v=37 returned the same file; the BNetzA page links v=37."
   BNETZA-LSR: "55 MB, not indexed (cite without a locator). Columns include Art der Ladeeinrichtung, Nennleistung, Inbetriebnahmedatum, Bezahlsysteme, Steckertypen, EVSE-ID and Public Key for every point. According to the file header the list covers only operators who have completed the reporting procedure, so the number of devices in Germany is higher. The summaries in the skills were calculated with a script from this file."
   DE-MESSEG-33: "Only § 33 was downloaded. MessEV (including Annex 7) and the PTB requirements are not covered."
   AFIR: "The consolidated version 'is meant purely as a documentation tool and has no legal effect'. Comparison on 2026-11-07 with the original text (OJ L 234, 22.9.2023): Article 5 unchanged; Article 2 differs only in footnote numbering; Article 20(2) replaced (M2)."
@@ -139,6 +140,10 @@ source_notes:
   ESTAT-ESMS: "Describes filling gaps with EAFO and ACEA data (flag 'i'). The definition of the category 'Electricity' (glossary) was not downloaded."
   EAFO-PL-PKT: "Page: https://alternative-fuels-observatory.ec.europa.eu/transport-mode/road/poland/infrastructure (infrastructure reference date: September 2026)."
   EAFO-EU-KAT: "Page: .../transport-mode/road/european-union-eu27/country-comparison; infrastructure reference date: September 2026."
+  ESTAT-EQR-20261206: "Dataset update according to the API: 2026-12-02 (field updated: 2026-12-02T23:00:00+0100). The flag 'i' = value imputed by Eurostat or other receiving agencies."
+  ESTAT-EQS-20261206: "Dataset update according to the API: 2026-12-02. Flags: 'i' (imputed), 'b' (break in time series)."
+  EAFO-PL-PKT-20261206: "File Last-Modified: 16.11.2026. Page https://alternative-fuels-observatory.ec.europa.eu/transport-mode/road/poland/infrastructure: 'Reference dates (updated on 15 November 2026): Recharging Infrastructure: October 2026'. The last CSV row is '2026 Q4' while the quarter has not ended; Conclusion: it is the state in October 2026, not the end of the quarter."
+  EAFO-EU-KAT-20261206: "File Last-Modified: 16.11.2026. Conflicting reference dates: the comparison page (.../european-union-eu27/country-comparison, 'updated on 15 November 2026') gives 'Recharging Infrastructure : September 2026 (next update: 15 December 2026 for November 2026)' and also 'The reference date for the graphs and maps on this page is the same as for the country reports'; the country page (PL) gives 'Recharging Infrastructure: October 2026'. Resolution: October 2026, because the comparison page defers to the country report dates, the next update is for November, and the values for Poland differ from the 2026-11-07 snapshot (September 2026)."
   EAFO-CENY: "Data from Eco-Movement, 'Latest update of the data: 2024.01.16'. The text refers to Directive 2014/94 and the 'proposed' AFIR, i.e. it predates the application of AFIR."
   MID: "The consolidated version was not checked. Annex V = MI-003 (active electrical energy meters)."
   EAA: "The consolidated version was not checked. Referred to by AFIR Article 14(2)(i). The harmonised standards (Article 15) are not covered. Polish transposition: PL-DOST."

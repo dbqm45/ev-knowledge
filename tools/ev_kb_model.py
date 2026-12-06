@@ -89,12 +89,89 @@ def load_model(root: Path = ROOT) -> dict[str, dict[str, dict]]:
     return model
 
 
+# ───────────────────────────── registers (sources, unavailable documents, taxonomy, skills) ─────────────────────────────
+# The same seam as the model: with a provider (the platform database, MVP-1) the tools read the registers of the
+# current index build; without one they read the files. `registers_from_files` is what the importer stores, so both
+# backends start from the same structure (tests/test_knowledge_model.py compares them).
+
+_REGISTERS = None
+
+
+def set_registers_provider(fn) -> None:
+    """`fn()` returns the structure of `registers_from_files`; None restores the files."""
+    global _REGISTERS
+    _REGISTERS = fn
+
+
+def registers_from_files(root: Path = ROOT) -> dict[str, Any]:
+    """sources: entries of sources/*.yaml in registry order; unavailable: entries of sources/niedostepne.yaml;
+    taxonomy: taxonomy/taxonomy.yaml; skills: one entry per skill with its front matter, SKILL.md and references."""
+    root = Path(root)
+    skills = []
+    for meta in ev_kb.list_skills(root):
+        name = meta["skill"]
+        main = ev_kb.read_skill(name, None, root)
+        skills.append({"skill": name, "dir": name, "description": meta["description"], "references": meta["references"],
+                       "front_matter": _jsonable(ev_kb._frontmatter(root / "skills" / name / "SKILL.md")),
+                       "path": main["file"], "content": main["content"],
+                       "files": {ref: ev_kb.read_skill(name, ref, root)["content"] for ref in meta["references"]}})
+    tax = yaml.safe_load((root / "taxonomy" / "taxonomy.yaml").read_text(encoding="utf-8")) or {}
+    return {"sources": list(ev_kb.load_sources(root).values()), "unavailable": _jsonable(ev_kb.load_unavailable(root)),
+            "taxonomy": _jsonable(tax), "skills": skills}
+
+
+def using_registers_provider() -> bool:
+    return _REGISTERS is not None
+
+
+def registered_sources(root: Path = ROOT) -> dict[str, ev_kb.Source]:
+    if _REGISTERS is None:
+        return ev_kb.load_sources(root)
+    return {s.id: s for s in _REGISTERS()["sources"]}
+
+
+def unavailable_entries(root: Path = ROOT) -> list[dict]:
+    return ev_kb.load_unavailable(root) if _REGISTERS is None else _REGISTERS()["unavailable"]
+
+
+def unavailable_matches(text: str, root: Path = ROOT) -> list[dict]:
+    return ev_kb.unavailable_matches(text, root, None if _REGISTERS is None else _REGISTERS()["unavailable"])
+
+
+def cmd_route(task: str, limit: int, root: Path = ROOT) -> dict:
+    """Skills and taxonomy subdomains for a task (ev_route)."""
+    if _REGISTERS is None:
+        return ev_kb.cmd_route(task, limit, root)
+    reg = _REGISTERS()
+    return ev_kb.route(task, limit, reg["taxonomy"], [(s["dir"], s["front_matter"]) for s in reg["skills"]])
+
+
+def cmd_skill(name: str | None = None, file: str | None = None, root: Path = ROOT) -> dict:
+    """ev_skill: the list of skills, SKILL.md of one skill or one file of its references/ (the rules of ev_kb.read_skill)."""
+    if _REGISTERS is None:
+        return {"skills": ev_kb.list_skills(root)} if not name else ev_kb.read_skill(name, file, root)
+    skills = {s["skill"]: s for s in _REGISTERS()["skills"]}            # messages as in ev_kb.read_skill (stage E2)
+    if not name:
+        return {"skills": [{"skill": s["skill"], "description": s["description"], "references": s["references"]}
+                           for s in skills.values()]}
+    if name not in skills:
+        return {"error": f"nieznany skill: {name}", "skills": sorted(skills)}
+    s = skills[name]
+    if not file or file == "SKILL.md":
+        return {"skill": name, "file": s["path"], "references": s["references"], "content": s["content"]}
+    fname = Path(file).name
+    if fname not in s["references"]:
+        return {"error": f"brak pliku {file} w {name}/references", "references": s["references"]}
+    return {"skill": name, "file": f"skills/{s['dir']}/references/{fname}", "references": s["references"],
+            "content": s["files"][fname]}
+
+
 # ───────────────────────────── normy niedostępne ─────────────────────────────
 
 def _resolve_unavailable(names: list[str], root: Path) -> list[dict]:
     out = []
     for n in names:
-        hits = ev_kb.unavailable_matches(n, root)
+        hits = unavailable_matches(n, root)
         out.append({"requested": n, **(hits[0] if hits else {"nazwa": n, "dostep": "nieznany"})})
     return out
 
@@ -332,7 +409,7 @@ def cmd_sources(source: str | None = None, registry: str | None = None, query: s
                 limit: int = 50, offset: int = 0, root: Path = ROOT) -> dict:
     """Registered sources. No arguments: a summary per registry file. `source`: one source with its package members.
     `registry` or `query`: a page of matching sources. Content of the documents is never returned (decision D-03)."""
-    sources = ev_kb.load_sources(root)
+    sources = registered_sources(root)
     if source:
         s = sources.get(source)
         if s is None:
@@ -364,14 +441,14 @@ def cmd_sources(source: str | None = None, registry: str | None = None, query: s
                            "newest": dates[-1] if dates else None,
                            "delivered_manually": sum(1 for x in items if x.delivery == "manual")})
     return {"total": len(pool), "registries": registries,
-            "unavailable_documents": len(ev_kb.load_unavailable(root)),
+            "unavailable_documents": len(unavailable_entries(root)),
             "note": "Use `registry` or `query` for a list and `source` for one document."}
 
 
 def cmd_unavailable(query: str | None = None, access: str | None = None, root: Path = ROOT) -> dict:
     """Register of standards and documents this base does not have (paid, not yet registered, blocked host,
     confidential licence). Entries have no id and cannot be cited."""
-    entries = ev_kb.load_unavailable(root)
+    entries = unavailable_entries(root)
     if access:
         pl = ACCESS_PL.get(access, access)
         if pl not in ACCESS_EN:

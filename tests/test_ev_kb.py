@@ -57,6 +57,18 @@ class TestRegistry(unittest.TestCase):
         self.assertTrue(sources["201-P2"].url.startswith("https://openchargealliance.org/"))
         self.assertEqual(sources["AFIR"].sha_kind, "html")
 
+    def test_superseded_snapshots_point_to_a_newer_entry_of_the_same_data(self):
+        sources = ev_kb.load_sources()
+        old = [s for s in sources.values() if s.superseded_by]
+        self.assertIn("ESTAT-EQR", {s.id for s in old})
+        for s in old:
+            new = sources.get(s.superseded_by)
+            self.assertIsNotNone(new, f"{s.id}: superseded_by {s.superseded_by} is not registered")
+            same = lambda u: u.split("?")[0] if "bundesnetzagentur.de" in u else u   # BNetzA: ?v= is a cache version
+            self.assertEqual(same(new.url), same(s.url), s.id)          # the same data set
+            self.assertFalse(new.superseded_by, f"{new.id}: the newest snapshot is not superseded")
+            self.assertNotEqual(new.sha256, s.sha256, s.id)
+
     def test_every_tag_in_skills_points_to_registered_document(self):
         sources = ev_kb.load_sources()
         unknown = []

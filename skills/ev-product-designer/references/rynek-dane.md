@@ -1,7 +1,9 @@
 # Dane rynkowe: infrastruktura, flota, struktura cen
 
-Źródła: EIPA `[EIPA-STAT]` `[EIPA-OPIS]` `[EIPA-API]`, Eurostat `[ESTAT-EQR]` `[ESTAT-EQS]` `[ESTAT-ESMS]`, EAFO
-`[EAFO-PL-PKT]` `[EAFO-EU-KAT]` `[EAFO-CENY]`, Bundesnetzagentur `[BNETZA-LIS]` `[BNETZA-LSR]`. Wszystkie to migawki z 7.11.2026.
+Źródła: EIPA `[EIPA-STAT]` `[EIPA-OPIS]` `[EIPA-API]`, Eurostat `[ESTAT-EQR-20261206]` `[ESTAT-EQS-20261206]`
+`[ESTAT-ESMS]`, EAFO `[EAFO-PL-PKT-20261206]` `[EAFO-EU-KAT-20261206]` `[EAFO-CENY]`, Bundesnetzagentur `[BNETZA-LIS-20261206]`
+`[BNETZA-LSR]`. Eurostat (flota i rejestracje), EAFO (punkty według AFIR) i zestawienie BNetzA (LIS) to migawki z 6.12.2026,
+pozostałe z 7.11.2026.
 Liczby podajesz zawsze z datą i źródłem, bo zbiory są aktualizowane. Zdania **Wniosek** to obliczenia i interpretacja.
 
 ## Spis treści
@@ -27,9 +29,11 @@ Liczba punktów ładowania w EIPA na koniec roku `[EIPA-STAT]`:
 | 31.12.2025 | 6186 | 7427 | 14930 |
 | 07.11.2026 | 6693 | 8297 | 16563 |
 
-- EAFO, publicznie dostępne punkty według AFIR, Polska `[EAFO-PL-PKT]`:
+- EAFO, publicznie dostępne punkty według AFIR, Polska `[EAFO-PL-PKT-20261206]`:
   - 2025 Q4: 8398 AC i 6123 DC;
-  - 2026 Q3: 8761 AC i 7131 DC.
+  - 2026 Q3: 8761 AC i 7131 DC;
+  - 2026 Q4: 8699 AC i 7384 DC. Kwartał się nie skończył, a datą odniesienia infrastruktury EAFO jest październik
+    2026, więc to stan na październik, nie na koniec kwartału.
 - Model danych EIPA: baza (Charging Pool) → stacja → punkt → złącza. Dozorem UDT objęte są stacje. Ceny i metody
   płatności w EIPA są takie, jak dla użytkownika bez umowy `[EIPA-OPIS]`.
 - API EIPA dla operatorów (REST 2.1): bazy, stacje, punkty, złącza, ceny, status punktu, słowniki metod płatności i
@@ -42,23 +46,24 @@ Liczba punktów ładowania w EIPA na koniec roku `[EIPA-STAT]`:
 
 **Wniosek:** w latach 2021–2025 liczba punktów w EIPA wzrosła około 4,2 razy (z 3582 do 14930), a od 2019 r. około
 11,4 razy. Na stację przypada około 2 punktów (2,01 na koniec 2025 r., 2,00 w listopadzie 2026 r.). Udział DC w punktach
-EAFO wzrósł z 32% (2024 Q4: 3006 z 9555) do 45% (2026 Q3: 7131 z 15892).
+EAFO wzrósł z 31% (2024 Q4: 3006 z 9555) do 46% (październik 2026: 7384 z 16083).
 
 ## 2. Polska i UE: flota i rejestracje (Eurostat)
-Samochody osobowe, kategoria napędu „Electricity” (`mot_nrg=ELC`) `[ESTAT-EQR]` `[ESTAT-EQS]`:
+Samochody osobowe, kategoria napędu „Electricity” (`mot_nrg=ELC`), dane zbioru zaktualizowane 2.12.2026
+`[ESTAT-EQR-20261206]` `[ESTAT-EQS-20261206]`:
 
 | Rok | Nowe ELC, PL | Nowe ogółem, PL | Flota ELC, PL | Nowe ELC, UE27 | Flota ELC, UE27 |
 |---|---|---|---|---|---|
-| 2021 | 7092 (i) | 450831 (i) | 18132 | 885038 | 1941460 |
-| 2022 | 11293 (i) | 421565 | 30841 | 1129786 | 3015656 |
-| 2023 | 17078 (i) | 477258 (i) | 51364 | 1547676 | 4434882 |
-| 2024 | 16564 (i) | 554248 | 62182 | 1455122 | 5774179 |
-| 2025 | 43311 (i) | 600504 | 102710 (i) | 1888016 | 7592725 |
+| 2021 | 7092 (i) | 450831 (i) | 18132 | 885038 | 1941546 |
+| 2022 | 11293 (i) | 421565 | 30841 | 1129786 | 3015745 |
+| 2023 | 17078 (i) | 477258 (i) | 51364 | 1547676 | 4434960 |
+| 2024 | 16564 (i) | 554248 | 62182 | 1455122 | 5770950 |
+| 2025 | 43311 (i) | 600504 (i) | 122151 | 1897340 | 7527039 |
 
 - (i) oznacza wartość uzupełnioną przez Eurostat lub inną agencję. Według metadanych luki uzupełnia się danymi EAFO i
   ACEA `[ESTAT-ESMS]`.
 - Hybrydy plug-in w PL w 2025 r., benzynowe i diesla razem: 33941 nowych (27619 i 6322) i 100245 we flocie (95233 i
-  5012) `[ESTAT-EQR]` `[ESTAT-EQS]`.
+  5012); wszystkie cztery wartości mają flagę (i) `[ESTAT-EQR-20261206]` `[ESTAT-EQS-20261206]`.
 - Definicji kategorii „Electricity” z glosariusza Eurostatu nie pobrano. Nie zakładasz z pamięci, że to dokładnie BEV.
 - Metadane Eurostatu: nie wszystkie krajowe rejestry rozróżniają hybrydy plug-in i zwykłe ani hybrydy benzynowe i
   diesla `[ESTAT-ESMS §13.3]`.
@@ -68,44 +73,47 @@ Samochody osobowe, kategoria napędu „Electricity” (`mot_nrg=ELC`) `[ESTAT-E
 
 **Wniosek:**
 - udział kategorii ELC w nowych samochodach osobowych w 2025 r. wynosi w PL około 7,2% (43311 z 600504), a w UE27
-  około 17,3% (1888016 z 10937447);
-- cel AFIR z art. 3 ust. 1 (1,3 kW na BEV i 0,80 kW na PHEV) daje dla floty PL z 2025 r. około 133,5 MW plus około
-  80,2 MW, razem około 214 MW mocy publicznej `[AFIR art. 3 ust. 1]`. To przybliżenie: Eurostat podaje tylko samochody
+  około 17,3% (1897340 z 10998546);
+- cel AFIR z art. 3 ust. 1 (1,3 kW na BEV i 0,80 kW na PHEV) daje dla floty PL z 2025 r. około 158,8 MW plus około
+  80,2 MW, razem około 239 MW mocy publicznej `[AFIR art. 3 ust. 1]`. To przybliżenie: Eurostat podaje tylko samochody
   osobowe, a AFIR mówi o pojazdach lekkich. Zakładasz też, że ELC to BEV, czego źródła nie potwierdzają. Mocy
   zainstalowanej w PL baza nie zawiera, więc spełnienia celu nie da się tu sprawdzić;
-- na koniec 2025 r. na punkt w EIPA przypada około 6,9 samochodu osobowego ELC (102710 na 14930), a z hybrydami
-  plug-in około 13,6. Flota obejmuje tylko samochody osobowe, a punkty nie są przypisane do kategorii pojazdów, więc to
+- na koniec 2025 r. na punkt w EIPA przypada około 8,2 samochodu osobowego ELC (122151 na 14930), a z hybrydami
+  plug-in około 14,9. Flota obejmuje tylko samochody osobowe, a punkty nie są przypisane do kategorii pojazdów, więc to
   wskaźnik orientacyjny.
 
 ## 3. UE: punkty według kategorii AFIR (EAFO)
-Polska, wrzesień 2026 `[EAFO-EU-KAT]`:
+Polska, październik 2026 `[EAFO-EU-KAT-20261206]`:
 
 | Kategoria | Liczba |
 |---|---|
-| AC < 7,4 kW | 246 |
-| AC 7,4–22 kW | 8241 |
-| AC > 22 kW | 274 |
-| DC < 50 kW | 460 |
-| DC 50–150 kW | 4196 |
-| DC 150–350 kW | 1746 |
-| DC ≥ 350 kW | 729 |
+| AC < 7,4 kW | 252 |
+| AC 7,4–22 kW | 8180 |
+| AC > 22 kW | 267 |
+| DC < 50 kW | 442 |
+| DC 50–150 kW | 4271 |
+| DC 150–350 kW | 1825 |
+| DC ≥ 350 kW | 846 |
+
+Datę odniesienia strony EAFO podają różnie: strona porównania krajów „September 2026”, strona Polski „October 2026”.
+Rozstrzygnięcie i oba cytaty są w rejestrze przy `[EAFO-EU-KAT-20261206]`.
 
 Plik zawiera te same kategorie dla wszystkich państw UE27, więc służy do porównań między krajami.
 
 ## 4. Niemcy: rejestr BNetzA
-Stan na 1.09.2026 `[BNETZA-LIS]`:
-- 119416 urządzeń ładowania, 214334 punkty (157762 zwykłe i 56572 szybkie);
-- 13003 operatorów;
-- skumulowana moc nominalna urządzeń około 9,38 GW;
-- punkty > 299 kW: 20095; 149–299 kW: 21526.
+Stan na 1.10.2026 `[BNETZA-LIS-20261206]`:
+- 121613 urządzeń ładowania, 218113 punktów (160376 zwykłych i 57737 szybkich);
+- 13091 operatorów;
+- skumulowana moc nominalna urządzeń około 9,57 GW;
+- punkty > 299 kW: 20647; 149–299 kW: 21847.
 
 Obowiązek zgłoszenia dotyczy publicznych punktów powyżej 3,7 kW uruchomionych od 17.03.2016. Punkty szybkie (> 22 kW)
-są ujęte w całości `[BNETZA-LIS]`. Dane mają licencję CC BY 4.0 z uznaniem autorstwa „Bundesnetzagentur.de”
+są ujęte w całości `[BNETZA-LIS-20261206]`. Dane mają licencję CC BY 4.0 z uznaniem autorstwa „Bundesnetzagentur.de”
 `[BNETZA-KARTE]`.
 
 **Metody płatności i klucze publiczne (lista BNetzA z 1.09.2026)** `[BNETZA-LSR]`:
 - lista ma 116443 urządzenia, w tym 85288 zwykłych i 31155 szybkich. Obejmuje tylko operatorów z zakończoną procedurą
-  zgłoszenia, więc jest mniejsza niż zestawienie (119416);
+  zgłoszenia, więc jest mniejsza niż zestawienie z tego samego dnia (119416 urządzeń, stan na 1.09.2026 `[BNETZA-LIS]`);
 - metody płatności (kolumna `Bezahlsysteme`) według mocy nominalnej urządzenia i daty uruchomienia (liczby policzone
   z pliku):
 
@@ -143,10 +151,17 @@ wymaganiach decyduje AFIR art. 5 (skill `ev-billing-tariff-expert`).
 
 ## 6. Rozbieżności między źródłami
 - **Liczba punktów w PL na koniec 2025 r.:** EIPA podaje 14930 (31.12.2025) `[EIPA-STAT]`, a EAFO 14521 (2025 Q4:
-  8398 AC i 6123 DC) `[EAFO-PL-PKT]`.
+  8398 AC i 6123 DC) `[EAFO-PL-PKT-20261206]`.
   **Rozstrzygnięcie:** w PL rejestrem ustawowym jest EIPA `[PL-EMOB art. 42]`, więc liczby krajowe bierzesz z EIPA.
   EAFO służy do porównań między państwami. Przyczyny różnicy (definicja punktu publicznie dostępnego, data
   odniesienia) źródła nie wyjaśniają.
+
+- **Flota ELC w PL w 2025 r. w kolejnych migawkach Eurostatu:** migawka z 7.11.2026 podawała 102710 z flagą (i)
+  `[ESTAT-EQS]`, migawka z 6.12.2026 podaje 122151 bez flagi `[ESTAT-EQS-20261206]`. Zmieniła się też flota UE27 we
+  wszystkich latach tabeli, 2021–2025 (np. 2025: 7592725 → 7527039) i liczba nowych ELC w UE27 w 2025 r. (1888016 → 1897340)
+  `[ESTAT-EQR]` `[ESTAT-EQR-20261206]`.
+  **Rozstrzygnięcie:** obowiązuje nowsza migawka; Eurostat zrewidował dane (aktualizacja zbioru 2.12.2026). Przyczyny
+  rewizji źródło nie podaje.
 
 - **Umowa eMSP:** EAFO opisuje ładowanie eMSP jako umowę kierowcy z CPO `[EAFO-CENY]`, a AFIR definiuje płatność umowną
   jako płatność na rzecz dostawcy usług mobilności na podstawie umowy z nim `[AFIR art. 2 pkt 15]`.

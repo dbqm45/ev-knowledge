@@ -13,6 +13,7 @@ Git stays the source of truth: the import can be repeated at any time and gives 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as dt
 import hashlib
 import json
@@ -33,6 +34,7 @@ import ev_kb  # noqa: E402
 import ev_kb_model  # noqa: E402
 
 KINDS_WITH_FILES = ("processes", "actions", "messages", "requirements", "variables")
+REGISTER_KINDS = ("source_document", "unavailable_document", "taxonomy")   # registers as records of the build (0010)
 ENTITY_KIND = {"processes": "process", "actions": "action", "messages": "message", "variables": "variable"}
 CONFIDENCE = {"official", "verified", "observed", "hypothesis"}
 MAX_SEARCH_TEXT = 100_000
@@ -225,6 +227,7 @@ def _plan_sources(plan: Plan) -> None:
             "url": first.url or None, "authority": authority_of(first.registry), "license": first.licence or "unspecified",
             "classification": "public", "storage_mode": "locator_only", "delivery": "manual" if any(m.delivery == "manual" for m in members) else "fetched",
             "version_label": first.date or None, "fetched_at": to_date(first.date), "hash_kind": kind, "content_hash": chash,
+            "enabled": not all(m.superseded_by for m in members),     # a superseded snapshot is not synced
             "documents": [{"key": m.id, "title": m.title or m.id, "type": "package-member" if m.package else "document",
                            "url": m.url or None} for m in members]})
     # confidential sources: metadata only, never text
@@ -236,7 +239,7 @@ def _plan_sources(plan: Plan) -> None:
             "key": str(data.get("source") or path.stem), "registry": f"poufne/{path.name}", "name": str(data.get("source") or path.stem),
             "type": "confidential", "url": data.get("access_url"), "authority": "partner", "license": str(data.get("licence") or "confidential"),
             "classification": "confidential", "storage_mode": "metadata_only", "delivery": "fetched", "version_label": None,
-            "fetched_at": to_date(data.get("retrieved")), "hash_kind": "normalized", "content_hash": chash,
+            "fetched_at": to_date(data.get("retrieved")), "hash_kind": "normalized", "content_hash": chash, "enabled": True,
             "documents": [{"key": str(d["id"]), "title": str(d.get("title") or d["id"]), "type": "confidential", "url": d.get("url")} for d in docs]})
     for e in ev_kb.load_unavailable(plan.root):
         plan.unavailable.append({"title": e["nazwa"], "access": ACCESS_EN.get(e["dostep"], e["dostep"]), "topic": e["temat"] or None,
@@ -264,21 +267,31 @@ def _plan_entities(plan: Plan) -> None:
                                         data.get("title") or data.get("name") or key,
                                         data.get("confidence") if data.get("confidence") in CONFIDENCE else None,
                                         to_date(data.get("last_verified")), data, rel, search_text(data)))
-    for meta in ev_kb.list_skills(root):
-        name = meta["skill"]
-        skill = ev_kb.read_skill(name, None, root)
-        body = {"name": name, "description": meta.get("description"), "references": skill.get("references") or [],
-                "content": skill.get("content")}
-        plan.entities.append(Entity(new_id(), "skill", name, None, None, name, None, None, body, f"skills/{name}/SKILL.md",
-                                    search_text(body)))
-        for ref in skill.get("references") or []:
-            content = ev_kb.read_skill(name, ref, root).get("content")
-            rb = {"skill": name, "file": ref, "content": content}
+    registers = ev_kb_model.registers_from_files(root)
+    for pos, s in enumerate(registers["skills"]):
+        name = s["skill"]
+        body = {"name": name, "description": s["description"], "references": s["references"], "content": s["content"],
+                "dir": s["dir"], "front_matter": s["front_matter"], "position": pos}
+        plan.entities.append(Entity(new_id(), "skill", name, None, None, name, None, None, body, s["path"],
+                                    search_text({k: body[k] for k in ("name", "description", "references", "content")})))
+        for ref in s["references"]:
+            rb = {"skill": name, "file": ref, "content": s["files"][ref]}
             plan.entities.append(Entity(new_id(), "skill_reference", f"{name}/{ref}", None, None, ref, None, None, rb,
-                                        f"skills/{name}/references/{ref}", search_text(rb)))
-    by_key = {(e.kind, e.key): e for e in plan.entities}
+                                        f"skills/{s['dir']}/references/{ref}", search_text(rb)))
+    content_entities = list(plan.entities)
+    # registers: not searchable, no source links (they describe the sources, they do not cite them)
+    for pos, src in enumerate(registers["sources"]):
+        plan.entities.append(Entity(new_id(), "source_document", src.id, None, None, src.title or src.id, None,
+                                    to_date(src.date), dict(dataclasses.asdict(src), position=pos),
+                                    f"sources/{src.registry}", ""))
+    for pos, u in enumerate(registers["unavailable"]):
+        plan.entities.append(Entity(new_id(), "unavailable_document", u["nazwa"], None, None, u["nazwa"], None, None,
+                                    dict(u, position=pos), "sources/niedostepne.yaml", ""))
+    plan.entities.append(Entity(new_id(), "taxonomy", "taxonomy", None, None, "taxonomy", None, None, registers["taxonomy"],
+                                "taxonomy/taxonomy.yaml", ""))
+    by_key = {(e.kind, e.key): e for e in content_entities}
     unav_titles = {u["title"] for u in plan.unavailable}
-    for e in plan.entities:
+    for e in content_entities:
         for ref_kind, field_name in (("message", "messages"), ("variable", "variables")):
             targets: list[str] = []
             for node in _nodes_with(e.body, field_name):
@@ -371,14 +384,14 @@ def apply(conn, plan: Plan) -> dict[str, int]:
         for s in plan.sources:
             sid = conn.execute(
                 "INSERT INTO source.sources (id, source_key, registry_file, name, source_type, canonical_url, authority_level, "
-                "license_policy, storage_mode, classification, delivery, update_frequency) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'unspecified') "
+                "license_policy, storage_mode, classification, delivery, update_frequency, enabled) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'unspecified', %s) "
                 "ON CONFLICT (source_key) DO UPDATE SET registry_file = EXCLUDED.registry_file, name = EXCLUDED.name, "
                 "source_type = EXCLUDED.source_type, canonical_url = EXCLUDED.canonical_url, authority_level = EXCLUDED.authority_level, "
                 "license_policy = EXCLUDED.license_policy, storage_mode = EXCLUDED.storage_mode, "
-                "classification = EXCLUDED.classification, delivery = EXCLUDED.delivery RETURNING id",
+                "classification = EXCLUDED.classification, delivery = EXCLUDED.delivery, enabled = EXCLUDED.enabled RETURNING id",
                 (new_id(), s["key"], s["registry"], s["name"], s["type"], s["url"], s["authority"], s["license"],
-                 s["storage_mode"], s["classification"], s["delivery"])).fetchone()[0]
+                 s["storage_mode"], s["classification"], s["delivery"], s["enabled"])).fetchone()[0]
             fetched = dt.datetime.combine(s["fetched_at"] or dt.date.today(), dt.time.min, tzinfo=dt.timezone.utc)
             vid = conn.execute(
                 "INSERT INTO source.source_versions (id, source_id, version_label, fetched_at, hash_kind, content_hash, status) "

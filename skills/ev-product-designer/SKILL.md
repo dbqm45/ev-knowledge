@@ -67,7 +67,7 @@ gdy dotyczy.
 - Drugi komunikat `AlwaysFront` zastępuje pierwszy `[201-P2 O01.FR.16]`.
 - Podawanie „typowego wykorzystania” lub „czasu zwrotu” bez danych źródłowych: baza takich danych nie ma. Czas zwrotu
   liczysz skryptem `scripts/station_economics.py` tylko z liczb podanych przez użytkownika, wskazując, skąd je ma.
-- Liczby rynkowe podawaj z datą migawki i źródłem `[EIPA-STAT]` `[ESTAT-EQS]`; zbiory się zmieniają. Liczby krajowe PL
+- Liczby rynkowe podawaj z datą migawki i źródłem `[EIPA-STAT]` `[ESTAT-EQS-20261206]`; zbiory się zmieniają. Liczby krajowe PL
   bierz z EIPA, a EAFO do porównań między państwami (rozbieżność w `references/rynek-dane.md`).
 - Terminal płatniczy w ładowarce wprowadzonej do obrotu po 28.06.2025 podlega wymaganiom dostępności `[PL-DOST art. 9]`.
 - Eksport do NAP bez przeliczenia: AFIR 2025/655 podaje kraj w alfa-2, a masę i wymiary w tonach i metrach, OCPI ma

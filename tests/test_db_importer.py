@@ -87,6 +87,11 @@ class TestPlan(unittest.TestCase):
         self.assertEqual(imp.protocol_version_of(["[AFIR art. 5]"]), ("AFIR", "unversioned", None))
         self.assertEqual(imp.protocol_version_of([]), ("unspecified", "unversioned", None))
 
+    def test_superseded_snapshots_are_not_synced(self):
+        src = {x["key"]: x for x in PLAN.sources}
+        self.assertFalse(src["ESTAT-EQR"]["enabled"])
+        self.assertTrue(src["ESTAT-EQR-20261206"]["enabled"])
+
     def test_registers_are_complete_and_confidential_sources_hold_metadata_only(self):
         import ev_kb
         self.assertEqual(sum(len(s["documents"]) for s in PLAN.sources if s["classification"] == "public"),
@@ -167,6 +172,71 @@ class TestDatabase(unittest.TestCase):
             self.assertEqual(n("SELECT count(*) FROM source.unavailable_documents"), 38)
             self.assertGreater(n("SELECT count(*) FROM knowledge.entity_sources WHERE unavailable_id IS NOT NULL"), 0)
             self.assertGreater(n("SELECT count(*) FROM knowledge.entity_refs"), 0)
+
+    def _current(self, c, sql, *args):
+        return c.execute(sql.replace("{build}", "(SELECT id FROM knowledge.index_builds WHERE status = 'current')"), args).fetchall()
+
+    def test_every_tag_resolves_in_the_database_as_in_the_files(self):
+        """F2-10a: the tags in knowledge/ and skills/ are the tags of the index, and a document is known to the
+        database exactly when ev_kb check knows it."""
+        import ev_kb
+        sources = ev_kb.load_sources(ROOT)
+        files = {tag for path in ev_kb.corpus(ROOT) if path.name != "niedostepne.yaml"
+                 for _line, tag in ev_kb.extract_tags(path.read_text(encoding="utf-8"), sources)}
+        with self.conn() as c:
+            db = {r[0] for r in self._current(c, "SELECT DISTINCT s.tag FROM knowledge.entity_sources s JOIN knowledge.entities e "
+                                                 "ON e.id = s.entity_id WHERE e.build_id = {build} AND s.unavailable_id IS NULL")}
+            known = {r[0] for r in self._current(c, "SELECT key FROM knowledge.entities WHERE build_id = {build} "
+                                                    "AND kind = 'source_document'")}
+        self.assertEqual(sorted(files - db), [])
+        self.assertEqual(sorted(db - files), [])
+        self.assertEqual(known, set(sources))
+        for tag in files:
+            doc = ev_kb.split_tag(tag)[0]
+            self.assertEqual(doc in known, doc in sources, tag)
+
+    def test_unavailable_and_confidential_documents_cannot_be_cited(self):
+        """F2-10b: entries of niedostepne.yaml and sources/poufne/ have no path to a citation or to the content index."""
+        import ev_kb
+        titles = {e["nazwa"] for e in ev_kb.load_unavailable(ROOT)}
+        with self.conn() as c:
+            known = {r[0] for r in self._current(c, "SELECT key FROM knowledge.entities WHERE build_id = {build} "
+                                                    "AND kind = 'source_document'")}
+            stored = {r[0] for r in self._current(c, "SELECT key FROM knowledge.entities WHERE build_id = {build} "
+                                                     "AND kind = 'unavailable_document'")}
+            links = self._current(c, "SELECT s.doc_key, s.locator FROM knowledge.entity_sources s JOIN knowledge.entities e "
+                                     "ON e.id = s.entity_id WHERE e.build_id = {build} AND s.unavailable_id IS NOT NULL")
+            searchable = self._current(c, "SELECT kind, key FROM knowledge.entities WHERE build_id = {build} AND kind IN "
+                                          "('source_document','unavailable_document','taxonomy') AND length(search_vector) > 0")
+            confidential = {r[0] for r in c.execute("SELECT d.doc_key FROM source.documents d JOIN source.source_versions v "
+                                                     "ON v.id = d.source_version_id JOIN source.sources s ON s.id = v.source_id "
+                                                     "WHERE s.classification = 'confidential'")}
+        self.assertEqual(stored, titles)
+        self.assertFalse(stored & known)
+        self.assertTrue(links and all(doc == "UNAVAILABLE" and loc is None for doc, loc in links))
+        self.assertEqual(searchable, [])
+        self.assertTrue(confidential)
+        self.assertFalse(confidential & known)
+
+    def test_taxonomy_in_the_database_matches_the_yaml(self):
+        """F2-10c: domains, subdomains, facet values and the skills of each subdomain are all in the database."""
+        import yaml
+        tax = yaml.safe_load((ROOT / "taxonomy" / "taxonomy.yaml").read_text(encoding="utf-8"))
+        domains = tax["domains"]
+        subs = [s for d in domains for s in d.get("subdomains") or []]
+        pairs = {(d["id"], s) for d in domains for s in d.get("skills") or []} | \
+                {(s["id"], k) for s in subs for k in s.get("skills") or []}
+        facets = {(f, str(v)) for f, spec in (tax.get("facets") or {}).items() for v in (spec or {}).get("values") or []}
+        with self.conn() as c:
+            n = lambda sql: c.execute(sql).fetchone()[0]
+            self.assertEqual(n("SELECT count(*) FROM taxonomy.domains WHERE level = 1"), len(domains))
+            self.assertEqual(n("SELECT count(*) FROM taxonomy.domains WHERE level = 2"), len(subs))
+            self.assertEqual({tuple(r) for r in c.execute("SELECT facet, value FROM taxonomy.facets")}, facets)
+            self.assertEqual({tuple(r) for r in c.execute("SELECT domain_key, skill_name FROM taxonomy.domain_skills")}, pairs)
+            skills = {r[0] for r in self._current(c, "SELECT key FROM knowledge.entities WHERE build_id = {build} AND kind = 'skill'")}
+            record = self._current(c, "SELECT body FROM knowledge.entities WHERE build_id = {build} AND kind = 'taxonomy'")
+        self.assertEqual(skills, {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")})
+        self.assertEqual(record[0][0], ev_kb_model._jsonable(tax))
 
     def test_confidential_source_is_metadata_only(self):
         with self.conn() as c:

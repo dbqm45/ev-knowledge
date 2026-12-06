@@ -1,0 +1,11 @@
+# Approved removals for the "no losses" gate (python -m evplatform.db.inventory, plan task F2-10e).
+# The gate fails when an identifier of the base revision is missing from the working tree. A removal (or a rename,
+# which is a removal plus an addition) passes only when it is listed here with a reason. Kinds are the keys the gate
+# prints: process, action, message, requirement, variable, skill, skill_reference, source_document,
+# unavailable_document, taxonomy, taxonomy_domain, facet_value, source_group.
+#
+# removals:
+#   - kind: requirement
+#     key: "B11.FR.99"
+#     reason: "withdrawn by erratum 2.0.1 Edition 4 (see the source note)"
+removals: []
