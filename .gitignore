@@ -1,0 +1,11 @@
+.work/
+__pycache__/
+.cache/
+deploy/.env
+site/
+.venv-evkb/
+.venv/
+
+# IDE
+.idea/
+*.iml

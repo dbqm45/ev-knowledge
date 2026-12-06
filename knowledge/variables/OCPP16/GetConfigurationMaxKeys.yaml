@@ -1,0 +1,13 @@
+component: OCPP16
+name: GetConfigurationMaxKeys
+protocol: ocpp-1.6
+profile: Core
+title: Maximum keys in GetConfiguration
+required: true
+mutability: readonly
+datatype: integer
+description: Maximum number of keys that can be requested in one GetConfiguration.req.
+sources:
+- '[16 §9.1.9]'
+confidence: verified
+last_verified: '2026-12-04'

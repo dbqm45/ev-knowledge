@@ -1,0 +1,27 @@
+name: GetCompositeSchedule
+protocol: ocpp-2.0.1
+title: GetCompositeScheduleRequest, CSMS pyta stację o harmonogram wynikowy
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/GetCompositeScheduleResponse
+fields:
+- name: duration
+  required: true
+  type: integer
+  note: Długość okresu w sekundach, liczona od chwili odebrania żądania [201-P2 K08.FR.02].
+- name: chargingRateUnit
+  required: false
+  type: ChargingRateUnitEnumType
+  note: Jednostka; jeśli nie jest skonfigurowana zmienną ChargingScheduleChargingRateUnit, stacja zwraca Rejected [201-P2 K08.FR.07].
+- name: evseId
+  required: true
+  type: integer
+  note: EVSE; 0 oznacza łączne oczekiwane pobranie z przyłącza [201-P2 K08.FR.03].
+schema_file: GetCompositeSchedule.json
+sources:
+- '[201-P2 §1.20]'
+- '[201-P2 K08]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

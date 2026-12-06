@@ -1,0 +1,20 @@
+component: OCPP16
+name: SupportedFeatureProfiles
+protocol: ocpp-1.6
+profile: Core
+title: Supported feature profiles
+required: true
+mutability: readonly
+datatype: CSL
+values:
+- Core
+- FirmwareManagement
+- LocalAuthListManagement
+- Reservation
+- SmartCharging
+- RemoteTrigger
+description: List of the feature profiles the station supports.
+sources:
+- '[16 §9.1.29]'
+confidence: verified
+last_verified: '2026-12-04'

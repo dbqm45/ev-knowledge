@@ -1,0 +1,17 @@
+component: OCPP16
+name: TransactionMessageAttempts
+protocol: ocpp-1.6
+profile: Core
+title: Attempts to submit a transaction message
+required: true
+mutability: readwrite
+datatype: integer
+unit: times
+description: Number of attempts the station makes to deliver a transaction-related message that the Central System
+  could not process. For OCPP-J the errata sheet recommends a WebSocketPingInterval smaller than TransactionMessageAttempts
+  multiplied by TransactionMessageRetryInterval.
+sources:
+- '[16 §9.1.31]'
+- '[J16E §3.11]'
+confidence: verified
+last_verified: '2026-12-04'

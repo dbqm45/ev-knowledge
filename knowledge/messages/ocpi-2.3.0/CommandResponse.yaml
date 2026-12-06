@@ -1,0 +1,16 @@
+name: CommandResponse
+protocol: ocpi-2.3.0
+title: CommandResponse, bezpośrednia odpowiedź CPO na komendę (nie odpowiedź stacji)
+role: response
+sender: cpo
+receiver: emsp
+statuses: [NOT_SUPPORTED, REJECTED, ACCEPTED, UNKNOWN_SESSION]
+fields:
+  - {name: result, required: true, type: CommandResponseType, note: "czy CPO zrozumiał komendę i mógł ją przekazać stacji"}
+  - {name: timeout, required: true, type: int, note: "limit czasu w sekundach; po jego upływie eMSP może uznać, że wynik mógł nigdy nie nadejść"}
+  - {name: message, required: false, type: "DisplayText (lista)"}
+not_specified:
+  - "OCPI nie dopuszcza ponawiania, więc adres response_url może nigdy nie zostać wywołany (np. po błędzie HTTP 500 u eMSP). Dlatego pole timeout ma znaczenie."
+sources: ["[OCPI230 §13.3.2]", "[OCPI230 §13.4.1]", "[OCPI230 §13.2.1.1]"]
+confidence: verified
+last_verified: 2026-12-03

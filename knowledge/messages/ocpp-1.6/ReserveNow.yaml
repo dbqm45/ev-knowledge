@@ -1,0 +1,16 @@
+name: ReserveNow
+protocol: ocpp-1.6
+title: ReserveNow.req, rezerwacja złącza dla tokenu
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/ReserveNowConf
+fields:
+  - {name: connectorId, required: true, type: integer, note: "0 oznacza rezerwację bez konkretnego złącza"}
+  - {name: expiryDate, required: true, type: dateTime}
+  - {name: idTag, required: true, type: IdToken}
+  - {name: reservationId, required: true, type: integer}
+  - {name: parentIdTag, required: false, type: IdToken}
+sources: ["[16 §6.37]", "[16 §5.13]"]
+confidence: verified
+last_verified: 2026-12-03

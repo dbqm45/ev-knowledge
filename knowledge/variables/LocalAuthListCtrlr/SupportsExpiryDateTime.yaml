@@ -1,0 +1,11 @@
+component: LocalAuthListCtrlr
+name: SupportsExpiryDateTime
+title: Obsługa cacheExpiryDateTime na liście lokalnej
+required: false
+mutability: readonly
+datatype: boolean
+aliases: [LocalAuthListSupportsExpiryDateTime]
+description: "Gdy ma wartość true, stacja traktuje token z listy lokalnej jako nieobecny na liście po upływie cacheExpiryDateTime. Pole cacheExpiryDateTime nie wpływa na działanie komunikatów SendLocalList ani GetLocalListVersion."
+sources: ["[201-P2 §2.5.8]", "[201-P2 C14.FR.04]", "[201-P2 C14.FR.05]"]
+confidence: verified
+last_verified: 2026-12-03

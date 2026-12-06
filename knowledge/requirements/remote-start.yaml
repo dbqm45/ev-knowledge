@@ -1,0 +1,46 @@
+topic: remote-start
+title: Zdalny start transakcji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: remote-start.01
+    text: "Stacja wpisuje remoteStartId do pierwszego TransactionEvent nowej transakcji rozpoczętej na żądanie RequestStartTransaction."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 F02.FR.01]"]
+  - id: remote-start.02
+    text: "RequestStartTransaction zawiera IdToken, którego stacja używa w TransactionEvent wysyłanym do CSMS."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F02.FR.12]"]
+  - id: remote-start.03
+    text: "Gdy AuthorizeRemoteStart ma wartość true, a token nie jest typu Central ani NoAuthorization, stacja startuje transakcję dopiero po autoryzacji tokenu."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F02.FR.09]"]
+  - id: remote-start.04
+    text: "Gdy AuthorizeRemoteStart ma wartość false albo token jest typu Central lub NoAuthorization, stacja startuje transakcję bez sprawdzania autoryzacji, a CSMS sprawdza token przy przetwarzaniu TransactionEvent."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F02.FR.10]"]
+  - id: remote-start.05
+    text: "Żądanie może zawierać evseId, jeśli transakcja ma wystartować na konkretnym EVSE."
+    kind: may
+    artifacts: [code, story]
+    sources: ["[201-P2 F02.FR.14]"]
+  - id: remote-start.06
+    text: "Gdy żądanie nie zawiera evseId, stacja może je odrzucić."
+    kind: may
+    artifacts: [code, story]
+    sources: ["[201-P2 F02.FR.15]"]
+  - id: remote-start.07
+    text: "ChargingProfile dołączony do żądania ma cel TxProfile."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 F02.FR.17]"]
+  - id: remote-start.08
+    text: "CSMS musi umieć podać evseId w RequestStartTransaction, bo stacja może odrzucić żądanie bez evseId."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź, czy po odrzuceniu żądania bez evseId CSMS potrafi wysłać żądanie z evseId."
+    sources: ["[201-E §2.14]"]

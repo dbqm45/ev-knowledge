@@ -1,0 +1,14 @@
+component: OCPP16
+name: ResetRetries
+protocol: ocpp-1.6
+profile: Core
+title: Reset retries
+required: true
+mutability: readwrite
+datatype: integer
+unit: times
+description: How many times the station retries an unsuccessful reset.
+sources:
+- '[16 §9.1.22]'
+confidence: verified
+last_verified: '2026-12-04'

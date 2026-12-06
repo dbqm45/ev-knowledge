@@ -1,0 +1,13 @@
+component: OCPP16
+name: SendLocalListMaxLength
+protocol: ocpp-1.6
+profile: LocalAuthListManagement
+title: Maximum identifications in one SendLocalList
+required: true
+mutability: readonly
+datatype: integer
+description: Maximum number of identifications that can be sent in a single SendLocalList.req.
+sources:
+- '[16 §9.2.3]'
+confidence: verified
+last_verified: '2026-12-04'

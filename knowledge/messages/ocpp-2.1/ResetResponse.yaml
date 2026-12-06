@@ -1,0 +1,14 @@
+name: ResetResponse
+protocol: ocpp-2.1
+title: ResetResponse, whether the Charging Station will perform the reset
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected, Scheduled]
+fields:
+  - {name: status, required: true, type: ResetStatusEnumType, note: "for ImmediateAndResume the station answers Rejected when transaction resumption is not supported (TxResumptionTimeout is 0 or does not exist)"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: ResetResponse.json
+sources: ["[21-P2 §1.70]", "[21-P2 B13.FR.01]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

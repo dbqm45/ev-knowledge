@@ -1,0 +1,10 @@
+component: AuthCtrlr
+name: LocalAuthorizeOffline
+title: Start transakcji dla lokalnie autoryzowanych tokenów w trybie offline
+required: true
+mutability: readwrite
+datatype: boolean
+description: "Określa, czy stacja bez połączenia z CSMS wystartuje transakcję dla identyfikatorów autoryzowanych lokalnie."
+sources: ["[201-P2 §2.3.5]"]
+confidence: verified
+last_verified: 2026-12-03

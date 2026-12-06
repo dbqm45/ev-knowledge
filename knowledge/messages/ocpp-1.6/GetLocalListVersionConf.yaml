@@ -1,0 +1,14 @@
+name: GetLocalListVersionConf
+protocol: ocpp-1.6
+title: GetLocalListVersionConf, the version of the Local Authorization List in the Charge Point
+role: response
+sender: evse
+receiver: csms
+fields:
+  - {name: listVersion, required: true, type: integer, note: "version number of the Local Authorization List; the Central System uses it to synchronise the list"}
+not_specified:
+  - "Special values of listVersion (for example for a station without a list) are not recorded here: they are not visible in the text extract of the source."
+schema_file: GetLocalListVersionResponse.json
+sources: ["[16 §6.28]", "[16 §5.10]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

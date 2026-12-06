@@ -1,0 +1,86 @@
+topic: reservation
+title: Rezerwacja EVSE (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: reservation.01
+    text: "Gdy stacja jest skonfigurowana tak, że nie przyjmuje rezerwacji, odpowiada na ReserveNow statusem Rejected."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H01.FR.01]"]
+  - id: reservation.02
+    text: "Gdy id w ReserveNowRequest pasuje do istniejącej rezerwacji, stacja zastępuje ją nową rezerwacją z żądania."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H01.FR.02]"]
+  - id: reservation.03
+    text: "Po przyjęciu rezerwacji bez evseId stacja przez cały czas jej ważności utrzymuje jedno dostępne EVSE dla zarezerwowanego tokenu."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź, że liczba aktywnych rezerwacji nie przekracza liczby dostępnych EVSE."
+    sources: ["[201-P2 H01.FR.07]"]
+  - id: reservation.04
+    text: "Po przyjęciu rezerwacji z typem złącza stacja przez cały czas jej ważności utrzymuje jedno dostępne złącze tego typu dla zarezerwowanego tokenu."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 H01.FR.09]"]
+  - id: reservation.05
+    text: "Gdy wszystkie wskazane EVSE mają status Reserved albo Occupied, stacja odpowiada na ReserveNow statusem Occupied."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H01.FR.11]"]
+  - id: reservation.06
+    text: "Gdy wszystkie wskazane EVSE mają status Faulted, stacja odpowiada na ReserveNow statusem Faulted."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 H01.FR.12]"]
+  - id: reservation.07
+    text: "Gdy wszystkie wskazane EVSE mają status Unavailable, stacja odpowiada na ReserveNow statusem Unavailable."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 H01.FR.14]"]
+  - id: reservation.08
+    text: "Gdy rusza transakcja dla zarezerwowanego tokenu, stacja wysyła reservationId w TransactionEvent, żeby zakończyć rezerwację w CSMS."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H01.FR.15]"]
+  - id: reservation.09
+    text: "Gdy status zarezerwowanego EVSE zmienia się na Faulted albo Unavailable, stacja anuluje rezerwację i wysyła ReservationStatusUpdate ze statusem Removed."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H01.FR.16]", "[201-P2 H01.FR.17]"]
+  - id: reservation.10
+    text: "Stacja przyjmuje rezerwację bez wskazania EVSE tylko wtedy, gdy zmienna ReservationCtrlr.NonEvseSpecific ma wartość true; w przeciwnym razie ją odrzuca."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H01.FR.18]", "[201-P2 H01.FR.19]"]
+  - id: reservation.11
+    text: "Gdy w CancelReservationRequest nie ma pasującego reservationId, stacja odpowiada statusem Rejected."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H02.FR.01]"]
+  - id: reservation.12
+    text: "Po anulowaniu rezerwacji konkretnego EVSE stacja znów dopuszcza na nim ładowanie i raportuje wszystkie jego złącza jako Available (StatusNotification albo NotifyEvent)."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H02.FR.03]", "[201-P2 H02.FR.04]"]
+  - id: reservation.13
+    text: "Gdy zostanie przedstawiony token albo groupIdToken pasujący do rezerwacji, stacja uznaje rezerwację za wykorzystaną."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H03.FR.09]"]
+  - id: reservation.14
+    text: "Po wykorzystaniu rezerwacji stacja ustawia status złącza na Available, jeśli kabel nie jest wpięty, albo na Occupied, jeśli jest."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 H03.FR.10]"]
+  - id: reservation.15
+    text: "Gdy rezerwacja wygasa (expiryDateTime), stacja wysyła ReservationStatusUpdate ze statusem Expired."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H04.FR.01]"]
+  - id: reservation.16
+    text: "Po wygaśnięciu rezerwacji konkretnego EVSE stacja znów dopuszcza na nim ładowanie."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 H04.FR.02]"]

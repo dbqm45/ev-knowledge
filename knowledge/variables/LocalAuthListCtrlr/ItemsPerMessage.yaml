@@ -1,0 +1,11 @@
+component: LocalAuthListCtrlr
+name: ItemsPerMessage
+title: Największa liczba tokenów w jednym SendLocalList
+required: false
+mutability: readonly
+datatype: integer
+aliases: [ItemsPerMessageSendLocalList]
+description: "Maksymalna liczba identyfikatorów w jednym SendLocalListRequest. Wymagana, gdy lista jest obsługiwana."
+sources: ["[201-P2 §2.5.4]", "[201-P2 D01.FR.11]"]
+confidence: verified
+last_verified: 2026-12-03

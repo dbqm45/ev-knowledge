@@ -1,0 +1,14 @@
+component: OCPP16
+name: HeartbeatInterval
+protocol: ocpp-1.6
+profile: Core
+title: Heartbeat interval
+required: true
+mutability: readwrite
+datatype: integer
+unit: seconds
+description: Period of inactivity (no OCPP exchange with the Central System) after which the station sends a Heartbeat.req.
+sources:
+- '[16 §9.1.10]'
+confidence: verified
+last_verified: '2026-12-04'

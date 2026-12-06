@@ -1,0 +1,13 @@
+component: OCPP16
+name: MeterValuesSampledDataMaxLength
+protocol: ocpp-1.6
+profile: Core
+title: Maximum items of MeterValuesSampledData
+required: false
+mutability: readonly
+datatype: integer
+description: Maximum number of items in the MeterValuesSampledData key.
+sources:
+- '[16 §9.1.18]'
+confidence: verified
+last_verified: '2026-12-04'

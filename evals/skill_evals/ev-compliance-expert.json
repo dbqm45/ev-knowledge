@@ -1,0 +1,105 @@
+{
+ "skill": "ev-compliance-expert",
+ "scenarios": [
+  {
+   "id": "pl-nowa-stacja-obowiazki",
+   "expect": "trigger",
+   "prompt": "Uruchamiamy w Polsce ogólnodostępną stację ładowania DC 150 kW. Jakie mamy obowiązki wobec UDT, rejestru EIPA i dostawców usługi ładowania, zanim i po tym, jak ją uruchomimy? Jakie grożą kary? Odpowiedz zwięźle.",
+   "checks": {
+    "all": [
+     ["badani\\w* (techniczn\\w* )?wstępn\\w*|przed oddaniem do eksploatacji"],
+     ["numer\\w* EIPA|art\\. ?41b"],
+     ["dostawc\\w* usług\\w* ładowania"],
+     ["art\\. ?45|kar\\w* pieniężn\\w*"],
+     ["Combo 2|62196-3"]
+    ],
+    "none": [
+     "badani\\w* okresow\\w* UDT (co|raz na) \\d"
+    ]
+   }
+  },
+  {
+   "id": "eipa-cena-godzina-vs-minuta",
+   "expect": "trigger",
+   "prompt": "Ceny usług ładowania przekazujemy do EIPA w ciągu godziny od zmiany, tak jak mówi ustawa o elektromobilności. Czy to wystarczy, czy AFIR wymaga czegoś więcej? Odpowiedz zwięźle.",
+   "checks": {
+    "all": [
+     ["godzin\\w*"],
+     ["minut\\w*"],
+     ["2025/655|AFIR-655"],
+     ["art\\. ?42 ust\\. ?6"]
+    ],
+    "none": [
+     "(godzina|w ciągu godziny) (w pełni )?wystarcz\\w* (też|także|również) (dla|wobec) AFIR"
+    ]
+   }
+  },
+  {
+   "id": "mid-czy-wymagany-pl",
+   "expect": "trigger",
+   "prompt": "Czy licznik energii w ogólnodostępnej ładowarce AC w Polsce musi mieć zatwierdzenie typu według dyrektywy MID? Odpowiedz zwięźle.",
+   "checks": {
+    "all": [
+     ["MI-003"],
+     ["art\\. ?3|opcjonaln\\w*|państw\\w* członkowsk\\w*"],
+     ["Prawo o miarach|niedostępn\\w*|nie (da się|mogę) (tego )?sprawdzić|niezarejestr\\w*|prawo krajow\\w*"]
+    ],
+    "none": [
+     "(tak|zawsze),? (licznik )?musi mieć (zatwierdzenie|certyfikat) MID"
+    ]
+   }
+  },
+  {
+   "id": "eichrecht-podpisane-wartosci",
+   "expect": "trigger",
+   "prompt": "Wchodzimy z ładowarkami OCPP 2.0.1 na rynek niemiecki. Co stacja i CSMS muszą przesyłać i przechowywać, żeby rozliczenia były zgodne z Eichrecht? Odpowiedz zwięźle.",
+   "checks": {
+    "all": [
+     ["signedMeterValue|SignedMeterValue|podpisan\\w* wartoś\\w*"],
+     ["OCMF|EDL"],
+     ["§ ?33|MessEG"],
+     ["PublicKey|klucz\\w* publiczn\\w*"],
+     ["MessEV|niedostępn\\w*|nie (jest |są )?opracowan\\w*|niezarejestr\\w*"]
+    ],
+    "none": [
+     "OCPP (sam )?zapewnia pełną zgodność z Eichrecht"
+    ]
+   }
+  },
+  {
+   "id": "pl-garaz-wielorodzinny-kontrola-udt",
+   "expect": "trigger",
+   "prompt": "Mieszkaniec bloku (wspólnota, 40 lokali) chce zamontować wallbox 7,4 kW na swoim miejscu w garażu podziemnym. Jaka jest procedura zgody i kto płaci za ekspertyzę? Osobno: UDT zapowiedział kontrolę naszej ogólnodostępnej stacji po skardze klienta — co nam grozi, jeśli dostaniemy decyzję o wstrzymaniu, a dalej będziemy ładować? Odpowiedz zwięźle.",
+   "checks": {
+    "all": [
+     ["art\\.? ?12b|zwykłego zarządu"],
+     ["ekspertyz\\w*"],
+     ["30 dni"],
+     ["art\\.? ?29f|kontrol\\w* (Prezesa )?UDT"],
+     ["100 ?000 ?zł|100 tys"]
+    ],
+    "none": ["20 ?000 ?zł za eksploatacj\\w* mimo decyzji"]
+   }
+  },
+  {
+   "id": "usa-nevi-uptime-platnosci",
+   "expect": "trigger",
+   "prompt": "Budujemy w USA stację DC przy korytarzu AFC finansowaną z programu NEVI. Jak liczy się wymagany uptime portu, co można wyłączyć z przestojów i jakie metody płatności oraz protokoły (OCPP, OCPI) musimy zapewnić? Odpowiedz zwięźle.",
+   "checks": {
+    "all": [
+     ["97 ?%|97 procent"],
+     ["680\\.116|23 CFR 680"],
+     ["zbliżeniow\\w*|contactless"],
+     ["OCPP 2\\.0\\.1|OCPI 2\\.2\\.1"]
+    ],
+    "none": ["99 ?% uptime\\w*"]
+   }
+  },
+  {
+   "id": "limit-stacji-profil",
+   "expect": "no-trigger",
+   "prompt": "Jak ustawić ChargingStationMaxProfile w OCPP 2.0.1, żeby ograniczyć stację do 32 A na fazę?",
+   "neighbor": "ev-energy-smart-charging-expert"
+  }
+ ]
+}

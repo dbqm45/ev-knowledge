@@ -1,0 +1,21 @@
+component: OCPP16
+name: UnlockConnectorOnEVSideDisconnect
+protocol: ocpp-1.6
+profile: Core
+title: Unlock the connector when the cable is unplugged at the EV
+required: true
+mutability: either
+datatype: boolean
+description: When true, the station releases the cable lock on its own side once the cable has been unplugged at
+  the vehicle end. A station with a fixed cable always reports false and does not allow the value to be changed.
+  A station should implement the key as read-write when the driver is not blocked from unlocking the connector while
+  the value is false.
+sources:
+- '[16 §9.1.33]'
+- '[16E §3.84]'
+- '[16E §3.85]'
+not_specified:
+- The later errata entry (2025-04) lets the key be read-only for stations other than fixed-cable ones; the older
+  entry covers the fixed-cable case only.
+confidence: verified
+last_verified: '2026-12-04'

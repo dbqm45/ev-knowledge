@@ -1,0 +1,14 @@
+component: AuthCacheCtrlr
+name: LifeTime
+title: Czas życia wpisu w cache autoryzacji
+required: false
+mutability: readwrite
+datatype: integer
+unit: s
+aliases: [AuthCacheLifeTime]
+description: "Po jakim czasie od ostatniego użycia token wygasa w cache autoryzacji."
+not_specified:
+  - "Rozbieżność w OCPP 2.0.1 co do początku liczenia czasu życia wpisu: definicja zmiennej i C10.FR.08 mówią o czasie od ostatniego użycia tokenu [201-P2 §2.4.3] [201-P2 C10.FR.08], a C10.FR.10 o czasie od ostatniej aktualizacji idTokenInfo [201-P2 C10.FR.10]. Źródło nie rozstrzyga."
+sources: ["[201-P2 §2.4.3]", "[201-P2 C10.FR.08]", "[201-P2 C10.FR.10]"]
+confidence: verified
+last_verified: 2026-12-03

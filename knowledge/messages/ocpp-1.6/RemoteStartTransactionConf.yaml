@@ -1,0 +1,12 @@
+name: RemoteStartTransactionConf
+protocol: ocpp-1.6
+title: RemoteStartTransaction.conf, czy stacja spróbuje wystartować transakcję
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: RemoteStartStopStatus}
+sources: ["[16 §6.34]", "[16 §7.39]"]
+confidence: verified
+last_verified: 2026-12-03

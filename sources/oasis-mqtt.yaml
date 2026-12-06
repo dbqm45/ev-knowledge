@@ -1,0 +1,54 @@
+# Rejestr źródeł: MQTT (OASIS Message Queuing Telemetry Transport TC) — klasa A (właściciel standardu: OASIS Open).
+# Osobny plik, bo rejestr ma jedną licencję i jednego właściciela na plik (sources/urzadzenia-polowe.yaml = SunSpec,
+# Apache 2.0). Teksty HTML z docs.oasis-open.org pobrane 2026-12-01; autorytatywna jest wersja .docx/.doc
+# („This version: … (Authoritative)” na stronie tytułowej), my indeksujemy HTML tego samego wydania.
+# Pliki HTML są w kodowaniu windows-1252: po konwersji apostrofy i cudzysłowy typograficzne dają znak „�”.
+#
+# Wydania (stan katalogów docs.oasis-open.org/mqtt/mqtt/ z 2026-12-01):
+# - MQTT 5.0: jedyne wydanie OASIS Standard to os (07.03.2019), bez errat. Plik „Latest version”
+#   v5.0/mqtt-v5.0.html jest bajt w bajt identyczny z os (to samo SHA-256).
+# - MQTT 3.1.1: OASIS Standard os (29.10.2014) i „MQTT Version 3.1.1 Plus Errata 01 — OASIS Standard Incorporating
+#   Approved Errata 01” (10.12.2015). Rejestrujemy wydanie z erratą (MQTT311); „Latest version”
+#   v3.1.1/mqtt-v3.1.1.html jest identyczny z errata01/os/…-complete.html. Wydanie os bez erraty (nie cytujemy go):
+#   https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html,
+#   sha256 5ee3be2571a184beeab24b82aa332bf5c79e31c3d054d3af66a84bbd813895b0. Sam dokument erraty (lista zmian):
+#   https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/errata01/os/mqtt-v3.1.1-errata01-os.html,
+#   sha256 8dfac2c47771922ef64b21ee13351f74e569312f86ee4e2565fd1f50addf6708 (niezarejestrowany jako źródło).
+#
+# Licencja: sekcja „Notices” na stronie tytułowej każdego dokumentu (przed „Table of Contents”):
+#   MQTT5: „Copyright © OASIS Open 2019. All Rights Reserved.”; MQTT311: „Copyright © OASIS Open 2015. All Rights
+#   Reserved.” Dalej w obu: „This document and translations of it may be copied and furnished to others, and
+#   derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied,
+#   published, and distributed, in whole or in part, without restriction of any kind, provided that the above
+#   copyright notice and this section are included on all such copies and derivative works. However, this document
+#   itself may not be modified in any way, including by removing the copyright notice or references to OASIS, except
+#   as needed for the purpose of developing any document or deliverable produced by an OASIS Technical Committee
+#   (…) or as required to translate it into languages other than English.”
+# Tryb IPR: MQTT5, sekcja „Status”: „This specification is provided under the Non-Assertion Mode of the OASIS IPR
+#   Policy, the mode chosen when the Technical Committee was established.” MQTT311 w sekcji „Status” trybu nie
+#   nazywa, odsyła do strony IPR komitetu (https://www.oasis-open.org/committees/mqtt/ipr.php; host www.oasis-open.org
+#   odrzucany przez proxy sesji 2026-12-01, strona niesprawdzona).
+#
+# Lokalizatory: numer sekcji, np. [MQTT5 §4.3.2], [MQTT311 §3.1.2.4], [MQTT5 §5.4.5]. Identyfikatory wymagań
+# normatywnych [MQTT-x.y.z-n] podajesz w tekście, a znacznik wskazuje sekcję. Uwaga: spis treści w HTML nie ma
+# kropek prowadzących, więc `check` może wskazać wiersz spisu, a nie nagłówek w treści; sprawdzaj w tekście.
+# Weryfikacja: pobierz url, porównaj sha256.
+
+source_class: A
+owner: OASIS Open (OASIS Message Queuing Telemetry Transport (MQTT) TC)
+licence: "Nota OASIS „Notices” w każdym dokumencie (Copyright © OASIS Open 2019 / 2015. All Rights Reserved.): kopiowanie i prace pochodne, które komentują lub objaśniają dokument, dozwolone z notą copyright i tą sekcją; samego dokumentu nie wolno modyfikować (poza tłumaczeniem). MQTT 5.0: Non-Assertion Mode of the OASIS IPR Policy (sekcja Status). Cytujemy fakty z atrybucją i opisujemy własnymi słowami."
+retrieved: 2026-12-01
+
+documents:
+  - id: MQTT5
+    title: "MQTT Version 5.0 — OASIS Standard, 07 March 2019 (mqtt-v5.0-os.html)"
+    url: https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html
+    sha256: 16f24e2b021d86b3bbb2b39c8b5ee134b3d39f69320ba61d3c07a38af74e696c
+    date: 2019-03-07
+    note: "Bez errat (katalog v5.0/ zawiera tylko os i wcześniejsze wersje robocze). Autorytatywna wersja: mqtt-v5.0-os.docx."
+  - id: MQTT311
+    title: "MQTT Version 3.1.1 Plus Errata 01 — OASIS Standard Incorporating Approved Errata 01, 10 December 2015 (mqtt-v3.1.1-errata01-os-complete.html)"
+    url: https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/errata01/os/mqtt-v3.1.1-errata01-os-complete.html
+    sha256: fe011d676ea9db75f116f1ae64f1443b10d5307f4ce4c14795e485e3d3f722ed
+    date: 2015-12-10
+    note: "Wydanie z erratą 01 (= „Latest version” 3.1.1). Wydanie os z 29.10.2014 opisane w nagłówku pliku, nie cytujemy go. Autorytatywna wersja: …-complete.doc."

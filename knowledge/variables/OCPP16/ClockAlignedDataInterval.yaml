@@ -1,0 +1,21 @@
+component: OCPP16
+name: ClockAlignedDataInterval
+protocol: ocpp-1.6
+profile: Core
+title: Clock-aligned data interval
+required: true
+mutability: readwrite
+datatype: integer
+unit: seconds
+description: Length of the evenly spaced aggregation intervals into which each day is divided, counted from midnight
+  (900 seconds gives 96 intervals of 15 minutes). Readings are aggregated per interval (summed for flow measurands
+  such as energy, averaged for others) and sent at the end of the interval together with the interval start time.
+  The value 0 means that no clock-aligned data is sent.
+sources:
+- '[16 §9.1.5]'
+- '[16E §3.76]'
+not_specified:
+- 'The errata sheet says to ignore the text about a duration interval value in the original description: a meter
+  value has no duration.'
+confidence: verified
+last_verified: '2026-12-04'

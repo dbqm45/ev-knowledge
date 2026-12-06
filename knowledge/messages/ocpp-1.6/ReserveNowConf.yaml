@@ -1,0 +1,12 @@
+name: ReserveNowConf
+protocol: ocpp-1.6
+title: ReserveNow.conf, czy rezerwacja została dokonana
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Faulted, Occupied, Rejected, Unavailable]
+fields:
+  - {name: status, required: true, type: ReservationStatus}
+sources: ["[16 §6.38]", "[16 §7.40]"]
+confidence: verified
+last_verified: 2026-12-03

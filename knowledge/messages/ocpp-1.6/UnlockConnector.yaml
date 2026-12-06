@@ -1,0 +1,12 @@
+name: UnlockConnector
+protocol: ocpp-1.6
+title: UnlockConnector.req, odblokowanie złącza
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/UnlockConnectorConf
+fields:
+  - {name: connectorId, required: true, type: integer, note: musi być większy od 0}
+sources: ["[16 §6.53]", "[16 §5.18]"]
+confidence: verified
+last_verified: 2026-12-03

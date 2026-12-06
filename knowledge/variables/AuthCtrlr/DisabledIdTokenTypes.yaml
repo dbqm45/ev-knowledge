@@ -1,0 +1,11 @@
+component: AuthCtrlr
+name: DisabledIdTokenTypes
+title: Wyłączone typy tokenów w autoryzacji lokalnej (errata 2026-09)
+required: false
+mutability: readwrite
+datatype: MemberList
+values: [Central, eMAID, ISO14443, ISO15693, KeyCode, Local, MacAddress, NoAuthorization]
+description: "Lista typów tokenów (z IdTokenEnumType), których nie wolno użyć w autoryzacji lokalnej. Brak zmiennej oznacza, że dozwolone są wszystkie typy z SupportedIdTokenTypes. Ustawienie nie dotyczy tokenów w RequestStartTransaction."
+sources: ["[201-E §2.18]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

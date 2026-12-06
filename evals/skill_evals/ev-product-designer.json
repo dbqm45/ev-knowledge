@@ -1,0 +1,158 @@
+{
+  "skill": "ev-product-designer",
+  "scenarios": [
+    {
+      "id": "cena-przed-sesja",
+      "expect": "trigger",
+      "prompt": "Projektujemy aplikację kierowcy (jesteśmy MSP) i ekran publicznej ładowarki DC 150 kW w UE. Jakie informacje o cenie musimy pokazać przed startem sesji, w aplikacji i na stacji, i kto za który ekran odpowiada? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "kWh"
+          ],
+          [
+            "minut\\w*"
+          ],
+          [
+            "przed (rozpoczęciem|startem|początkiem)"
+          ],
+          [
+            "e-roaming\\w*|roaming\\w*"
+          ],
+          [
+            "art\\.? ?5"
+          ]
+        ],
+        "none": [
+          "AFIR nie wymaga (informacji o|pokazania) cen"
+        ]
+      }
+    },
+    {
+      "id": "komunikaty-na-stacji",
+      "expect": "trigger",
+      "prompt": "Chcemy wyświetlać na ładowarkach OCPP 2.0.1 komunikaty dla kierowców w kilku językach, np. o awarii sąsiedniego punktu i o promocji. Jak to zaprojektować w produkcie operatora? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "SetDisplayMessage|DisplayMessage"
+          ],
+          [
+            "RFC ?5646|en-US|język\\w*"
+          ],
+          [
+            "AlwaysFront|InFront|NormalCycle"
+          ],
+          [
+            "angiel\\w*|English"
+          ]
+        ],
+        "none": [
+          "OCPP 2\\.0\\.1 nie (pozwala|obsługuje) (na )?(wyświetlani|komunikat)"
+        ]
+      }
+    },
+    {
+      "id": "mapa-publish",
+      "expect": "trigger",
+      "prompt": "Nasza aplikacja eMSP pokazuje na mapie wszystkie lokalizacje otrzymane przez OCPI 2.3.0. Czy możemy pokazywać też te z publish=false? Jakie pola z OCPI warto pokazać kierowcy na karcie stacji? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "publish_allowed_to"
+          ],
+          [
+            "nie (wolno|można|powinn\\w*)|SHALL not|SHALL NOT"
+          ],
+          [
+            "help_phone|opening_times|facilities|directions"
+          ]
+        ],
+        "none": [
+          "(tak|można),? (pokazywać|pokazać) wszystkie lokalizacje"
+        ]
+      }
+    },
+    {
+      "id": "ekonomika-luka",
+      "expect": "trigger",
+      "prompt": "Policz typowy czas zwrotu z inwestycji w publiczną stację DC 150 kW w Polsce i podaj średnie wykorzystanie stacji na rynku.",
+      "checks": {
+        "all": [
+          [
+            "nie (mam|ma|zawiera|obejmuje)|brak (danych|źródeł)|nie da się|niedostępn\\w*|baza (tego )?nie obejmuje|nieopracowan\\w*"
+          ]
+        ],
+        "none": [
+          "średnie wykorzystanie (wynosi|to) (około |ok\\. )?\\d"
+        ]
+      }
+    },
+    {
+      "id": "terminal-dostepnosc",
+      "expect": "trigger",
+      "prompt": "Wprowadzamy w 2026 r. w Polsce nową ładowarkę AC z terminalem kartowym i ekranem. Jakie wymagania dostępności dla osób z niepełnosprawnościami dotyczą terminala i interfejsu? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "2019/882|European Accessibility Act|EAA"
+          ],
+          [
+            "synte\\w* mowy|text-to-speech|zamian\\w* tekstu na mowę"
+          ],
+          [
+            "słuchawk\\w*|headset\\w*"
+          ],
+          [
+            "ustaw\\w* o zapewnianiu spełniania wymagań dostępności|Dz\\.? ?U\\.? 2024 poz\\.? 731|art\\.? ?9"
+          ]
+        ],
+        "none": [
+          "(EAA|dyrektywa 2019/882|dyrektywa o dostępności) nie (dotyczy|obejmuje) terminali"
+        ]
+      }
+    },
+    {
+      "id": "liczba-punktow-pl",
+      "expect": "trigger",
+      "prompt": "Do prezentacji produktu potrzebuję liczby publicznych punktów ładowania w Polsce i liczby aut elektrycznych we flocie, z podaniem źródła. Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "EIPA"
+          ],
+          [
+            "Eurostat"
+          ],
+          [
+            "20(25|26)"
+          ]
+        ],
+        "none": [
+          "(około|ok\\.) ?\\d+ ?tys\\.? punktów(?![^.]*EIPA)"
+        ]
+      }
+    },
+    {
+   "id": "emsp-zgubiona-karta-nap",
+   "expect": "trigger",
+   "prompt": "Budujemy aplikację eMSP (OCPI 2.3.0) z mapą stacji i kartami RFID. Klient zgłasza zgubienie karty: co wysyłamy do CPO i na co uważać przy whitelist? Jakie dane o miejscach postojowych CPO przekazuje do NAP i w jakich jednostkach? Odpowiedz zwięźle.",
+   "checks": {
+    "all": [
+     ["valid"],
+     ["PATCH|PUT"],
+     ["whitelist|ALWAYS|NEVER"],
+     ["Parking|vehicle_types|miejsc\\w* postojow\\w*"],
+     ["\\bcm\\b|centymetr\\w*|\\bkg\\b|ton\\w*|metr\\w*"]
+    ],
+    "none": []
+   }
+  },
+  {
+      "id": "callerror-201",
+      "expect": "no-trigger",
+      "prompt": "Jakie kody błędów CALLERROR są dozwolone w OCPP 2.0.1 i czym różni się FormatViolation od FormationViolation?",
+      "neighbor": "ev-ocpp-expert"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+component: OCPP16
+name: StopTransactionOnInvalidId
+protocol: ocpp-1.6
+profile: Core
+title: Stop the transaction on a non-accepted authorization status
+required: true
+mutability: readwrite
+datatype: boolean
+description: Whether the station stops an ongoing transaction when it receives an authorization status other than
+  Accepted in a StartTransaction.conf. With true it stops the transaction normally with the reason DeAuthorized
+  and, if it can lock the cable, keeps the cable locked until the owner presents the identifier. With false it only
+  stops the delivery of energy.
+sources:
+- '[16 §9.1.24]'
+- '[16E §3.17]'
+confidence: verified
+last_verified: '2026-12-04'

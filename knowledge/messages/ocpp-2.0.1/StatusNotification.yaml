@@ -1,0 +1,15 @@
+name: StatusNotification
+protocol: ocpp-2.0.1
+title: StatusNotificationRequest (źródło zapowiada możliwe usunięcie w przyszłej wersji; zastąpi go monitoring urządzeń)
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/StatusNotificationResponse
+fields:
+  - {name: timestamp, required: true, type: dateTime}
+  - {name: connectorStatus, required: true, type: ConnectorStatusEnumType}
+  - {name: evseId, required: true, type: integer}
+  - {name: connectorId, required: true, type: integer}
+sources: ["[201-P2 §1.59]"]
+confidence: verified
+last_verified: 2026-12-03

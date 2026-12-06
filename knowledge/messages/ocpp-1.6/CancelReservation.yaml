@@ -1,0 +1,12 @@
+name: CancelReservation
+protocol: ocpp-1.6
+title: CancelReservation.req, anulowanie rezerwacji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/CancelReservationConf
+fields:
+  - {name: reservationId, required: true, type: integer}
+sources: ["[16 §6.5]", "[16 §5.1]"]
+confidence: verified
+last_verified: 2026-12-03

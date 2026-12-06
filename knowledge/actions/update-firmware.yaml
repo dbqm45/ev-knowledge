@@ -1,0 +1,24 @@
+id: update-firmware
+title: Aktualizacja oprogramowania sprzętowego stacji
+category: firmware
+summary: CSMS zleca stacji pobranie i instalację oprogramowania sprzętowego; stacja zgłasza kolejne stany procesu.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/UpdateFirmware, ocpp-2.0.1/UpdateFirmwareResponse, ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse]
+    trigger: "CSMS wysyła UpdateFirmwareRequest z requestId, adresem pliku, czasem pobrania (retrieveDateTime), opcjonalnie czasem instalacji, liczbą ponowień i odstępem. W aktualizacji bezpiecznej dołącza certyfikat podpisu oprogramowania."
+    preconditions:
+      - "Producent stacji dostarczył aktualizację."
+      - "Aktualizacja bezpieczna (L01) wymaga certyfikatu podpisu oprogramowania; aktualizacja niezabezpieczona (L02) go nie wymaga."
+    expected_behaviour: "Stacja odpowiada UpdateFirmwareResponse (Accepted, AcceptedCanceled, InvalidCertificate, RevokedCertificate albo Rejected), a potem przy każdej zmianie stanu wysyła FirmwareStatusNotificationRequest z tym samym requestId. W aktualizacji bezpiecznej sprawdza certyfikat, po pobraniu weryfikuje podpis (RSA-PSS albo ECSchnorr, SHA256), a po instalacji wysyła zdarzenie bezpieczeństwa FirmwareUpdated."
+    impact_on_session: "Stacja czeka z instalacją do końca transakcji. Gdy zmienna AllowNewSessionsPendingFirmwareUpdate ma wartość false albo nie istnieje, wolne EVSE są niedostępne, aż do instalacji."
+    failure_scenarios:
+      - "InvalidCertificate: certyfikat podpisu jest nieprawidłowy, a stacja wysyła zdarzenie InvalidFirmwareSigningCertificate."
+      - "InvalidSignature: weryfikacja podpisu nie powiodła się, a stacja wysyła zdarzenie InvalidFirmwareSignature."
+      - "DownloadFailed, InstallationFailed albo InstallVerificationFailed w razie niepowodzenia pobrania, instalacji albo weryfikacji."
+    not_specified:
+      - "Zmienne AllowNewSessionsPendingFirmwareUpdate i FileTransferProtocols są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
+      - "Wymagania dla certyfikatu podpisu oprogramowania opisuje sekcja źródła o właściwościach certyfikatów; ta baza jej jeszcze nie opracowała."
+    sources: ["[201-P2 L01]", "[201-P2 L02]", "[201-P2 §1.64]", "[201-P2 §1.15]", "[201-P2 §1.49]", "[201-P2 §3.33]", "[201-P2 §3.86]", "[201-P2 L01.FR.01]", "[201-P2 L01.FR.22]", "[201-P2 L01.FR.24]"]

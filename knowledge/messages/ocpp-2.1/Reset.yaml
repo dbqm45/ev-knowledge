@@ -1,0 +1,14 @@
+name: Reset
+protocol: ocpp-2.1
+title: ResetRequest, the CSMS asks the Charging Station or one EVSE to reset
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/ResetResponse
+fields:
+  - {name: type, required: true, type: ResetEnumType, note: "type of reset. Same as in 2.0.1 (Immediate, OnIdle) plus ImmediateAndResume, which resets while ongoing transactions are kept and resumed after the reset (use case B13)"}
+  - {name: evseId, required: false, type: integer, note: "reset only this EVSE instead of the whole station"}
+schema_file: ResetRequest.json
+sources: ["[21-P2 §1.70]", "[21-P2 §3.90]", "[21-P2 B13]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

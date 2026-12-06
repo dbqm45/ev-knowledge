@@ -1,0 +1,106 @@
+topic: transaction-start-stop
+title: Start i zakończenie transakcji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: transaction-start-stop.01
+    text: "Gdy TxStartPoint zawiera ParkingBayOccupancy, detektor wykrywa pojazd i transakcja jeszcze nie ruszyła, stacja startuje transakcję i wysyła TransactionEvent Started."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E01.FR.01]"]
+  - id: transaction-start-stop.02
+    text: "Gdy TxStartPoint zawiera EVConnected, stacja ma połączenie z pojazdem i na tym EVSE nie ma jeszcze transakcji, stacja startuje transakcję i wysyła TransactionEvent Started."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E01.FR.02]"]
+  - id: transaction-start-stop.03
+    text: "Gdy TxStartPoint zawiera Authorized, kierowca jest autoryzowany i transakcja jeszcze nie ruszyła, stacja startuje transakcję i wysyła TransactionEvent Started."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E01.FR.03]"]
+  - id: transaction-start-stop.04
+    text: "Gdy TxStartPoint zawiera DataSigned, licznik podpisuje odczyty (SampledDataSignReadings równe true) i stacja dostała podpisany odczyt, stacja startuje transakcję i wysyła Started."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E01.FR.04]"]
+  - id: transaction-start-stop.05
+    text: "Gdy TxStartPoint zawiera PowerPathClosed, kierowca jest autoryzowany i stacja ma połączenie z pojazdem, stacja startuje transakcję i wysyła Started."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E01.FR.05]"]
+  - id: transaction-start-stop.06
+    text: "Gdy TxStartPoint zawiera EnergyTransfer i energia zaczyna płynąć, stacja startuje transakcję i wysyła Started."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E01.FR.06]"]
+  - id: transaction-start-stop.07
+    text: "Identyfikator transakcji nadany przez stację jest unikalny dla każdej transakcji, także po restarcie, naprawie i aktualizacji oprogramowania."
+    kind: must
+    artifacts: [code]
+    check_hint: "Sprawdź, czy generator identyfikatorów nie zaczyna od początku po restarcie."
+    sources: ["[201-P2 E01.FR.08]"]
+  - id: transaction-start-stop.08
+    text: "Po wysłaniu Started dla złącza stacja nie startuje innej transakcji na innym złączu tego samego EVSE, dopóki ta transakcja nie zakończy się."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E01.FR.14]"]
+  - id: transaction-start-stop.09
+    text: "Po autoryzacji kierowcy stacja wysyła TransactionEvent zawierający informacje o IdToken."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E01.FR.10]"]
+  - id: transaction-start-stop.10
+    text: "CSMS sprawdza ważność identyfikatora przesłanego w TransactionEvent."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E01.FR.11]"]
+  - id: transaction-start-stop.11
+    text: "CSMS odpowiada TransactionEventResponse z idTokenInfo zawierającym status autoryzacji i groupIdToken, jeśli istnieje dla tego tokenu."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E01.FR.12]"]
+  - id: transaction-start-stop.12
+    text: "Gdy TxStopPoint zawiera ParkingBayOccupancy, a detektor przestaje wykrywać pojazd, stacja kończy transakcję i wysyła TransactionEvent Ended."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E06.FR.01]"]
+  - id: transaction-start-stop.13
+    text: "Gdy TxStopPoint zawiera EVConnected, a połączenie stacji z pojazdem zostaje utracone, stacja kończy transakcję i wysyła Ended."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E06.FR.02]"]
+  - id: transaction-start-stop.14
+    text: "Gdy TxStopPoint zawiera Authorized, a kierowca jest uprawniony do zatrzymania transakcji, stacja kończy transakcję i wysyła Ended."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E06.FR.03]"]
+  - id: transaction-start-stop.15
+    text: "Gdy TxStopPoint zawiera PowerPathClosed, a połączenie z pojazdem zostaje utracone albo autoryzacja się kończy lub token zostaje zdeautoryzowany, stacja kończy transakcję i wysyła Ended."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E06.FR.06]"]
+  - id: transaction-start-stop.16
+    text: "Gdy TxStopPoint zawiera EnergyTransfer, a przepływ energii ustaje, stacja kończy transakcję i wysyła Ended."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E06.FR.07]"]
+  - id: transaction-start-stop.17
+    text: "Jeśli transakcji nie zakończył kierowca lokalnie na stacji, stacja podaje stoppedReason w TransactionEvent z eventType Ended."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E06.FR.08]"]
+  - id: transaction-start-stop.18
+    text: "Gdy kierowca zakończył transakcję lokalnie (np. przedstawił token), stacja może pominąć stoppedReason, a CSMS rozumie to jako Local."
+    kind: may
+    artifacts: [code]
+    sources: ["[201-P2 E06.FR.09]"]
+  - id: transaction-start-stop.19
+    text: "Przy normalnym zakończeniu transakcji stacja odblokowuje kabel, jeśli nie jest przymocowany na stałe."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E06.FR.10]"]
+  - id: transaction-start-stop.20
+    text: "Gdy transakcję zatrzymał błąd lub awaria, stacja wysyła TransactionEvent Ended z triggerReason równym AbnormalCondition."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E06.FR.16]"]

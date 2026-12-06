@@ -1,0 +1,21 @@
+name: BootNotification
+protocol: ocpp-1.6
+title: BootNotification.req, the Charge Point announces itself to the Central System after each boot or reboot
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/BootNotificationConf
+fields:
+  - {name: chargePointVendor, required: true, type: "CiString20Type", note: "vendor of the Charge Point"}
+  - {name: chargePointModel, required: true, type: "CiString20Type", note: "model of the Charge Point"}
+  - {name: chargePointSerialNumber, required: false, type: "CiString25Type"}
+  - {name: chargeBoxSerialNumber, required: false, type: "CiString25Type", note: "serial number of the Charge Box inside the Charge Point; the source marks it deprecated and to be removed in a future version"}
+  - {name: firmwareVersion, required: false, type: "CiString50Type"}
+  - {name: iccid, required: false, type: "CiString20Type", note: "ICCID of the modem's SIM card"}
+  - {name: imsi, required: false, type: "CiString20Type", note: "IMSI of the modem's SIM card"}
+  - {name: meterType, required: false, type: "CiString25Type", note: "type of the main electrical meter"}
+  - {name: meterSerialNumber, required: false, type: "CiString25Type", note: "serial number of the main electrical meter"}
+schema_file: BootNotification.json
+sources: ["[16 §6.3]", "[16 §4.2]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

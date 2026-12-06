@@ -1,0 +1,77 @@
+{
+    "skill":  "ev-design-review",
+    "scenarios":  [
+                      {
+                          "prompt":  "Mamy story EVNM-1234: \"Kierowca startuje ładowanie z aplikacji; CSMS wysyła RequestStartTransaction (OCPP 2.0.1) bez evseId, stacja sama wybiera złącze\". Sprawdź, czy to jest zgodne z dokumentacją i co brakuje. Odpowiedz zwięźle.",
+                          "expect":  "trigger",
+                          "id":  "story-remote-start-bez-evseid",
+                          "checks":  {
+                                         "none":  [
+
+                                                  ],
+                                         "all":  [
+                                                     [
+                                                         "evseId"
+                                                     ]
+                                                 ]
+                                     }
+                      },
+                      {
+                          "prompt":  "Przejrzyj ten fragment pod kątem OCPP 2.0.1: obsługa odpowiedzi na Reset sprawdza tylko status Accepted i Rejected, a w przeciwnym razie rzuca wyjątek. Czy to jest zgodne ze specyfikacją? Odpowiedz zwięźle.",
+                          "expect":  "trigger",
+                          "id":  "kod-reset-bez-scheduled",
+                          "checks":  {
+                                         "none":  [
+
+                                                  ],
+                                         "all":  [
+                                                     [
+                                                         "Scheduled"
+                                                     ]
+                                                 ]
+                                     }
+                      },
+                      {
+                          "prompt":  "Epik: Plug \u0026 Charge dla floty. Story mówi, że stacja uwierzytelnia pojazd certyfikatem wg ISO 15118-20 i CSMS przyjmuje to bez dodatkowych kroków. Oceń zgodność tego story z normami. Odpowiedz zwięźle.",
+                          "expect":  "trigger",
+                          "id":  "story-zalezne-od-iso15118",
+                          "checks":  {
+                                         "none":  [
+
+                                                  ],
+                                         "all":  [
+                                                     [
+                                                         "NIEDOST[ĘE]PN|niedost[ęe]pn|norm\\w* płatn|nie da się sprawdzi"
+                                                     ]
+                                                 ]
+                                     }
+                      },
+                      {
+                          "prompt":  "Zaprojektowałem w Figmie ekran sesji ładowania: licznik kWh, koszt, przycisk Stop. Nie ma żadnego stanu na brak łączności stacji z CSMS. Czy to luka względem wymagań? Odpowiedz zwięźle.",
+                          "expect":  "trigger",
+                          "id":  "ekran-bez-stanu-offline",
+                          "checks":  {
+                                         "none":  [
+
+                                                  ],
+                                         "all":  [
+                                                     [
+                                                         "offline|brak łączności|E12|E11"
+                                                     ]
+                                                 ]
+                                     }
+                      },
+                      {
+                          "prompt":  "Co oznacza CALLERROR o kodzie FormationViolation w OCPP-J i kiedy stacja go zwraca?",
+                          "expect":  "no-trigger",
+                          "id":  "callerror-pytanie",
+                          "neighbor":  "ev-ocpp-expert"
+                      },
+                      {
+                          "prompt":  "Jak policzyć cenę sesji z taryfy OCPI 2.3.0, gdy cena energii zmienia się o 17:00?",
+                          "expect":  "no-trigger",
+                          "id":  "cena-sesji",
+                          "neighbor":  "ev-billing-tariff-expert"
+                      }
+                  ]
+}

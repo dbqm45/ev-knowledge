@@ -1,0 +1,11 @@
+component: AuthCacheCtrlr
+name: Available
+title: Obsługa cache autoryzacji
+required: false
+mutability: readonly
+datatype: boolean
+aliases: [AuthCacheAvailable]
+description: "Gdy zmienna istnieje i ma wartość true, cache autoryzacji jest obsługiwany, ale niekoniecznie włączony."
+sources: ["[201-P2 §2.4.2]"]
+confidence: verified
+last_verified: 2026-12-03

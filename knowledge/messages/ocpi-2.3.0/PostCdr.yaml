@@ -1,0 +1,43 @@
+name: PostCdr
+protocol: ocpi-2.3.0
+title: POST CDRs, CPO przekazuje eMSP pełny i końcowy rekord rozliczeniowy sesji
+role: request
+sender: cpo
+receiver: emsp
+fields:
+  - {name: country_code, required: true, type: "CiString(2)"}
+  - {name: party_id, required: true, type: "CiString(3)"}
+  - {name: id, required: true, type: "CiString(39)", note: "unikalny dla pary country_code i party_id; zwykły CDR ma najwyżej 36 znaków, a dłuższy identyfikator jest dla Credit CDR"}
+  - {name: start_date_time, required: true, type: DateTime}
+  - {name: end_date_time, required: true, type: DateTime}
+  - {name: cdr_token, required: true, type: CdrToken}
+  - {name: auth_method, required: true, type: AuthMethod, note: "w CDR podaje się ostatnią użytą metodę"}
+  - {name: cdr_location, required: true, type: CdrLocation, note: "lokalizacja z danymi z chwili startu sesji, tylko z odpowiednim EVSE i złączem"}
+  - {name: currency, required: true, type: "string(3)"}
+  - {name: charging_periods, required: true, type: "ChargingPeriod (co najmniej jeden)"}
+  - {name: total_cost, required: true, type: Price}
+  - {name: total_energy, required: true, type: number, note: kWh}
+  - {name: total_time, required: true, type: number, note: "godziny, razem z czasem bez ładowania"}
+  - {name: last_updated, required: true, type: DateTime}
+  - {name: session_id, required: false, type: "CiString(36)", note: "można pominąć tylko gdy CPO nie ma modułu Sessions albo CDR dotyczy rezerwacji, która nie stała się sesją"}
+  - {name: authorization_reference, required: false, type: "CiString(36)"}
+  - {name: meter_id, required: false, type: "string(255)"}
+  - {name: tariffs, required: false, type: "Tariff (lista)"}
+  - {name: signed_data, required: false, type: SignedData}
+  - {name: total_fixed_cost, required: false, type: Price}
+  - {name: total_energy_cost, required: false, type: Price}
+  - {name: total_time_cost, required: false, type: Price}
+  - {name: total_parking_time, required: false, type: number, note: godziny}
+  - {name: total_parking_cost, required: false, type: Price}
+  - {name: total_reservation_cost, required: false, type: Price}
+  - {name: remark, required: false, type: "string(255)"}
+  - {name: invoice_reference_id, required: false, type: "CiString(39)"}
+  - {name: credit, required: false, type: boolean, note: "true oznacza Credit CDR i wymaga credit_reference_id"}
+  - {name: credit_reference_id, required: false, type: "CiString(39)", note: "wymagane w Credit CDR; id korygowanego CDR"}
+  - {name: home_charging_compensation, required: false, type: boolean}
+not_specified:
+  - "Różnica wersji: typ Price ma w OCPI 2.3.0 pola before_taxes (wymagane) i taxes (lista TaxAmount: name, amount, opcjonalnie account_number i percentage) [OCPI230 §17.8], a w OCPI 2.2.1 pola excl_vat (wymagane) i incl_vat (opcjonalne) [OCPI221 §16.5]. Dotyczy wszystkich pól typu Price w tym komunikacie."
+  - "Odpowiedź eMSP zawiera nagłówek Location z adresem nowego CDR w jego systemie, ale OCPI nie określa struktury tego adresu."
+sources: ["[OCPI221 §16.5]", "[OCPI230 §17.8]", "[OCPI230 §10.2.2.2]", "[OCPI230 §10.3.1]"]
+confidence: verified
+last_verified: 2026-12-03

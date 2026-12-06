@@ -1,0 +1,13 @@
+component: OCPP16
+name: NumberOfConnectors
+protocol: ocpp-1.6
+profile: Core
+title: Number of connectors
+required: true
+mutability: readonly
+datatype: integer
+description: Number of physical charging connectors of the station.
+sources:
+- '[16 §9.1.21]'
+confidence: verified
+last_verified: '2026-12-04'

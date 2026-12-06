@@ -1,0 +1,393 @@
+#!/usr/bin/env python3
+"""Dostęp do wiedzy ustrukturyzowanej z knowledge/ (procesy, akcje, komunikaty, wymagania, zmienne).
+
+Rdzeń narzędzi MCP `ev_process`, `ev_action`, `ev_message`, `ev_requirements`, `ev_variable` oraz poleceń
+`tools/ev_kb.py process|action|message|requirements|variable`. Tylko odczyt. Format plików: docs/KNOWLEDGE-MODEL.md.
+
+Kroki, warianty i komunikaty z polem `unavailable` dostają `unavailable_details`: wpis z sources/niedostepne.yaml
+(dostęp, znacznik normy płatnej, decyzja o braku zakupu, linki) oraz zbiorcze `unavailable` i `notice` na poziomie wyniku,
+żeby odpowiedź podała w pierwszym zdaniu, której normy nie da się sprawdzić.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ev_kb  # noqa: E402
+
+ROOT = ev_kb.ROOT
+KINDS = ("processes", "actions", "messages", "requirements", "variables")
+_CACHE: dict[str, tuple[tuple, dict]] = {}
+
+
+def _files(root: Path, kind: str) -> list[Path]:
+    base = root / "knowledge" / kind
+    if not base.is_dir():
+        return []
+    return sorted(p for p in base.rglob("*.yaml") if not p.name.startswith("_"))
+
+
+def _signature(root: Path) -> tuple:
+    files = [p for k in KINDS for p in _files(root, k)]
+    return (len(files), max((p.stat().st_mtime_ns for p in files), default=0))
+
+
+def _jsonable(node: Any) -> Any:
+    """Daty z YAML na tekst RRRR-MM-DD, żeby wynik dało się zapisać jako JSON."""
+    if isinstance(node, dict):
+        return {k: _jsonable(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_jsonable(x) for x in node]
+    if isinstance(node, (dt.date, dt.datetime)):
+        return node.isoformat()
+    return node
+
+
+# Seam for another store of the model (the platform database, evplatform/knowledge/model.py). Unset: files.
+_PROVIDER = None
+
+
+def set_model_provider(fn) -> None:
+    """`fn()` returns the same structure as `load_model`; None restores the files."""
+    global _PROVIDER
+    _PROVIDER = fn
+
+
+def load_model(root: Path = ROOT) -> dict[str, dict[str, dict]]:
+    """{rodzaj: {identyfikator: dane}}; identyfikatory: id pliku, `protokół/Nazwa` (komunikaty), `temat` (wymagania),
+    `Komponent.Zmienna` (zmienne). Wynik jest w pamięci podręcznej do zmiany plików (serwer długo działa)."""
+    if _PROVIDER is not None:
+        return _PROVIDER()
+    root = Path(root).resolve()
+    sig = _signature(root)
+    key = str(root)
+    if key in _CACHE and _CACHE[key][0] == sig:
+        return _CACHE[key][1]
+    model: dict[str, dict[str, dict]] = {k: {} for k in KINDS}
+    for kind in KINDS:
+        for p in _files(root, kind):
+            data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            if not isinstance(data, dict):
+                continue
+            if kind == "messages":
+                ident = f"{p.parent.name}/{p.stem}"
+            elif kind == "variables":
+                ident = f"{p.parent.name}.{p.stem}"
+            elif kind == "requirements":
+                ident = str(data.get("topic") or p.stem)
+            else:
+                ident = str(data.get("id") or p.stem)
+            model[kind][ident] = _jsonable(data)
+    _CACHE[key] = (sig, model)
+    return model
+
+
+# ───────────────────────────── normy niedostępne ─────────────────────────────
+
+def _resolve_unavailable(names: list[str], root: Path) -> list[dict]:
+    out = []
+    for n in names:
+        hits = ev_kb.unavailable_matches(n, root)
+        out.append({"requested": n, **(hits[0] if hits else {"nazwa": n, "dostep": "nieznany"})})
+    return out
+
+
+def _annotate(node: Any, root: Path, collected: list[dict]) -> Any:
+    """Kopia struktury z `unavailable_details` obok każdego pola `unavailable`; zbiera wpisy do `collected`."""
+    if isinstance(node, dict):
+        out = {k: _annotate(v, root, collected) for k, v in node.items()}
+        names = node.get("unavailable")
+        if isinstance(names, list) and names and all(isinstance(x, str) for x in names):
+            details = _resolve_unavailable(names, root)
+            out["unavailable_details"] = details
+            collected.extend(details)
+        return out
+    if isinstance(node, list):
+        return [_annotate(x, root, collected) for x in node]
+    return node
+
+
+def _finish(result: dict, root: Path, collected: list[dict]) -> dict:
+    if collected:
+        seen, uniq = set(), []
+        for d in collected:
+            if d.get("nazwa") not in seen:
+                seen.add(d.get("nazwa"))
+                uniq.append({k: v for k, v in d.items() if k != "requested"})
+        result["unavailable"] = uniq
+        result["notice"] = ev_kb.unavailable_notice(uniq)
+    return result
+
+
+def _score(query: str, *texts: str) -> int:
+    terms = ev_kb.terms(query)
+    return sum(ev_kb.score(terms, t) for t in texts if t)
+
+
+# ───────────────────────────── procesy ─────────────────────────────
+
+def process_summary(p: dict) -> dict:
+    return {"id": p.get("id"), "title": p.get("title"), "summary": p.get("summary"), "actors": p.get("actors"),
+            "variants": [{"id": v.get("id"), "title": v.get("title"), "condition": v.get("condition")}
+                         for v in p.get("variants") or []]}
+
+
+def cmd_process(id: str | None = None, query: str | None = None, variant: str | None = None, root: Path = ROOT) -> dict:
+    model = load_model(root)["processes"]
+    if id:
+        p = model.get(id)
+        if p is None:
+            return {"error": f"nieznany proces {id!r}", "known": sorted(model)}
+        collected: list[dict] = []
+        result = {"process": _annotate(p, root, collected)}
+        if variant:
+            v = next((x for x in p.get("variants") or [] if x.get("id") == variant), None)
+            if v is None:
+                return {"error": f"nieznany wariant {variant!r}", "known_variants": [x.get("id") for x in p.get("variants") or []]}
+            by_id = {s.get("id"): s for s in p.get("steps") or []}
+            collected = []
+            result = {"process": {"id": p.get("id"), "title": p.get("title"), "confidence": p.get("confidence"),
+                                  "last_verified": p.get("last_verified")},
+                      "variant": _annotate(v, root, collected),
+                      "steps_in_order": [_annotate(by_id[s], root, collected) for s in v.get("sequence") or [] if s in by_id]}
+        return _finish(result, root, collected)
+    if query:
+        scored = []
+        for p in model.values():
+            text = " ".join([str(p.get("title")), str(p.get("summary"))] +
+                            [f"{s.get('name')} {s.get('description')}" for s in p.get("steps") or []] +
+                            [f"{v.get('title')} {v.get('condition')}" for v in p.get("variants") or []])
+            sc = _score(query, text)
+            if sc:
+                scored.append((sc, p))
+        hits = [process_summary(p) | {"score": sc} for sc, p in sorted(scored, key=lambda x: -x[0])[:5]]
+        # trafienia na poziomie kroków i wariantów (do wskazania, który wariant dotyczy pytania)
+        parts = []
+        for p in model.values():
+            for v in p.get("variants") or []:
+                sc = _score(query, f"{v.get('title')} {v.get('condition')}")
+                if sc:
+                    parts.append({"process": p.get("id"), "variant": v.get("id"), "title": v.get("title"), "score": sc})
+            for s in p.get("steps") or []:
+                sc = _score(query, f"{s.get('name')} {s.get('description')}")
+                if sc:
+                    parts.append({"process": p.get("id"), "step": s.get("id"), "name": s.get("name"), "score": sc})
+        parts = sorted(parts, key=lambda x: -x["score"])[:8]
+        return {"processes": hits, "matches": parts,
+                "note": "" if hits else "Brak trafień: baza nie ma takiego procesu. Nie uzupełniaj z pamięci."}
+    return {"processes": [process_summary(p) for p in model.values()]}
+
+
+# ───────────────────────────── akcje ─────────────────────────────
+
+def _match_version(variant: dict, version: str | None) -> bool:
+    return not version or version.lower() in str(variant.get("version", "")).lower()
+
+
+def cmd_action(name: str | None = None, protocol: str | None = None, version: str | None = None,
+               category: str | None = None, root: Path = ROOT) -> dict:
+    model = load_model(root)["actions"]
+    if not name:
+        rows = [{"id": a.get("id"), "title": a.get("title"), "category": a.get("category"), "summary": a.get("summary"),
+                 "protocols": sorted({v.get("protocol") for v in a.get("variants") or []})}
+                for a in model.values() if not category or a.get("category") == category]
+        return {"actions": rows}
+    key = name.strip().lower()
+    action = model.get(name) or next((a for i, a in model.items() if i.lower() == key or str(a.get("title", "")).lower() == key), None)
+    if action is None:
+        scored = sorted(((_score(name, f"{a.get('id')} {a.get('title')} {a.get('summary')}"), a) for a in model.values()),
+                        key=lambda x: -x[0])
+        close = [a.get("id") for sc, a in scored if sc][:5]
+        return {"error": f"nieznana akcja {name!r}", "similar": close, "known": sorted(model)}
+    variants = [v for v in action.get("variants") or []
+                if (not protocol or str(v.get("protocol", "")).lower() == protocol.lower()) and _match_version(v, version)]
+    if not variants:
+        return {"error": "brak wariantu o takim protokole i wersji (źródło tego wariantu nie opracowano)",
+                "available": [{"protocol": v.get("protocol"), "version": v.get("version")} for v in action.get("variants") or []]}
+    collected: list[dict] = []
+    result = {"action": _annotate({k: v for k, v in action.items() if k != "variants"} | {"variants": variants}, root, collected)}
+    return _finish(result, root, collected)
+
+
+# ───────────────────────────── komunikaty ─────────────────────────────
+
+def cmd_message(protocol: str | None = None, name: str | None = None, version: str | None = None, root: Path = ROOT) -> dict:
+    model = load_model(root)["messages"]
+    if not name:
+        rows = [{"id": i, "protocol": m.get("protocol"), "name": m.get("name"), "role": m.get("role"), "title": m.get("title")}
+                for i, m in model.items() if not protocol or str(m.get("protocol", "")).lower().startswith(protocol.lower())]
+        return {"messages": rows}
+    candidates = [i for i in model if i.rsplit("/", 1)[-1].lower() == name.lower() or i.lower() == name.lower()]
+    if protocol:
+        candidates = [i for i in candidates if i.split("/", 1)[0].lower().startswith(protocol.lower())]
+    if version:
+        candidates = [i for i in candidates if version.lower() in i.split("/", 1)[0].lower()]
+    if not candidates:
+        similar = sorted(i for i in model if name.lower() in i.lower())[:8]
+        return {"error": f"nieznany komunikat {name!r}", "similar": similar}
+    collected: list[dict] = []
+    out = []
+    for i in candidates:
+        m = dict(model[i])
+        exp = m.get("expected_response")
+        item = {"id": i, **_annotate(m, root, collected)}
+        if exp and exp in model:
+            item["expected_response_message"] = {"id": exp, **_annotate(model[exp], root, collected)}
+        out.append(item)
+    return _finish({"messages": out}, root, collected)
+
+
+# ───────────────────────────── wymagania ─────────────────────────────
+
+def cmd_requirements(topic: str | None = None, artifact: str | None = None, kind: str | None = None,
+                     query: str | None = None, root: Path = ROOT) -> dict:
+    model = load_model(root)["requirements"]
+    if not topic and not query and not artifact and not kind:
+        return {"topics": [{"topic": t, "title": d.get("title"), "count": len(d.get("requirements") or [])} for t, d in model.items()]}
+    rows = []
+    topics = [topic] if topic else list(model)
+    if topic and topic not in model:
+        return {"error": f"nieznany temat {topic!r}", "known": sorted(model)}
+    for t in topics:
+        d = model[t]
+        for r in d.get("requirements") or []:
+            if artifact and artifact not in (r.get("artifacts") or []):
+                continue
+            if kind and r.get("kind") != kind:
+                continue
+            sc = _score(query, f"{r.get('text')} {r.get('check_hint', '')} {d.get('title')}") if query else 1
+            if query and not sc:
+                continue
+            rows.append((sc, {"id": r.get("id"), "topic": t, "text": r.get("text"), "kind": r.get("kind"),
+                              "artifacts": r.get("artifacts"), "check_hint": r.get("check_hint"),
+                              "sources": r.get("sources"), "unavailable": r.get("unavailable"),
+                              "not_specified": r.get("not_specified")}))
+    rows.sort(key=lambda x: -x[0])
+    reqs = [{k: v for k, v in r.items() if v is not None} for _, r in rows[:60]]
+    collected: list[dict] = []
+    result = {"requirements": _annotate(reqs, root, collected), "count": len(rows),
+              "note": "Parafrazy wymagań z oficjalnych dokumentów, nie cytaty. Siłę wymagania opisuje `kind`: must, should, may albo undefined (źródło nie określa)."}
+    if len(rows) > 60:
+        result["truncated"] = True
+    if not rows:
+        result["note"] = "Brak wymagań dla tych kryteriów: baza tego nie obejmuje. Nie uzupełniaj z pamięci."
+    return _finish(result, root, collected)
+
+
+# ───────────────────────────── zmienne ─────────────────────────────
+
+def cmd_variable(id: str | None = None, query: str | None = None, root: Path = ROOT) -> dict:
+    model = load_model(root)["variables"]
+    if id:
+        v = model.get(id)
+        if v is None:
+            alias = next((i for i, d in model.items() if id in (d.get("aliases") or []) or id.split(".")[-1] in (d.get("aliases") or [])), None)
+            if alias is None:
+                return {"error": f"nieznana zmienna {id!r}", "known": sorted(model)}
+            v, id = model[alias], alias
+        collected: list[dict] = []
+        return _finish({"variable": {"id": id, **_annotate(v, root, collected)}}, root, collected)
+    if query:
+        scored = sorted(((_score(query, f"{i} {d.get('title')} {d.get('description')} {' '.join(d.get('aliases') or [])}"), i, d)
+                         for i, d in model.items()), key=lambda x: -x[0])
+        return {"variables": [{"id": i, "title": d.get("title"), "datatype": d.get("datatype"), "score": sc}
+                              for sc, i, d in scored if sc][:8]}
+    return {"variables": [{"id": i, "title": d.get("title"), "datatype": d.get("datatype")} for i, d in model.items()]}
+
+
+# ───────────────────────────── source register tools ─────────────────────────────
+
+ACCESS_EN = {"platna": "paid", "niezarejestrowana": "unregistered", "zablokowany": "blocked",
+             "licencja_poufna": "confidential_license"}
+ACCESS_PL = {v: k for k, v in ACCESS_EN.items()}
+PURCHASE_EN = {"nie-planowany": "not-planned"}
+MAX_PAGE = 100
+
+
+def _age_days(date: str) -> int | None:
+    try:
+        return (dt.date.today() - dt.date.fromisoformat(str(date)[:10])).days
+    except ValueError:
+        return None
+
+
+def _source_entry(s: ev_kb.Source, root: Path, full: bool = False) -> dict:
+    entry = {"id": s.id, "title": s.title, "package": s.package or None, "registry": s.registry, "date": s.date or None,
+             "age_days": _age_days(s.date), "delivery": s.delivery or "fetched",
+             "text_indexed": (ev_kb.docs_dir(None, root) / f"{s.id}.txt").is_file()}
+    if full:
+        entry.update({"url": s.url or None, "sha256": s.sha256 or None, "hash_kind": s.sha_kind or None,
+                      "licence": s.licence or None, "file": s.file or None, "note": s.note[:600] or None})
+    return entry
+
+
+def cmd_sources(source: str | None = None, registry: str | None = None, query: str | None = None,
+                limit: int = 50, offset: int = 0, root: Path = ROOT) -> dict:
+    """Registered sources. No arguments: a summary per registry file. `source`: one source with its package members.
+    `registry` or `query`: a page of matching sources. Content of the documents is never returned (decision D-03)."""
+    sources = ev_kb.load_sources(root)
+    if source:
+        s = sources.get(source)
+        if s is None:
+            import difflib
+            return {"error": f"unknown source {source!r}", "similar": difflib.get_close_matches(source, list(sources), 5, 0.5)}
+        members = [x.id for x in sources.values() if s.package and x.package == s.package and x.id != s.id]
+        return {"source": _source_entry(s, root, full=True), "package_members": members}
+    pool = list(sources.values())
+    if registry:
+        pool = [s for s in pool if s.registry == registry or s.registry == f"{registry}.yaml"]
+    if query:
+        q = query.lower()
+        pool = [s for s in pool if q in f"{s.id} {s.title} {s.package} {s.file}".lower()]
+    if registry or query:
+        limit, offset = max(1, min(int(limit), MAX_PAGE)), max(0, int(offset))
+        page = pool[offset:offset + limit]
+        res: dict[str, Any] = {"total": len(pool), "offset": offset, "limit": limit,
+                               "sources": [_source_entry(s, root) for s in page]}
+        if offset + limit < len(pool):
+            res["next_offset"] = offset + limit
+        return res
+    groups: dict[str, list[ev_kb.Source]] = {}
+    for s in pool:
+        groups.setdefault(s.registry, []).append(s)
+    registries = []
+    for name, items in sorted(groups.items()):
+        dates = sorted(d for d in (str(x.date)[:10] for x in items) if d)
+        registries.append({"registry": name, "documents": len(items), "oldest": dates[0] if dates else None,
+                           "newest": dates[-1] if dates else None,
+                           "delivered_manually": sum(1 for x in items if x.delivery == "manual")})
+    return {"total": len(pool), "registries": registries,
+            "unavailable_documents": len(ev_kb.load_unavailable(root)),
+            "note": "Use `registry` or `query` for a list and `source` for one document."}
+
+
+def cmd_unavailable(query: str | None = None, access: str | None = None, root: Path = ROOT) -> dict:
+    """Register of standards and documents this base does not have (paid, not yet registered, blocked host,
+    confidential licence). Entries have no id and cannot be cited."""
+    entries = ev_kb.load_unavailable(root)
+    if access:
+        pl = ACCESS_PL.get(access, access)
+        if pl not in ACCESS_EN:
+            return {"error": f"unknown access value {access!r}", "valid": sorted(ACCESS_PL)}
+        entries = [e for e in entries if e["dostep"] == pl]
+    if query:
+        q = query.lower()
+        by_key = {e["nazwa"] for e in entries if any(re.search(r"(?<![\w.])" + re.escape(k) + r"(?![\w])", q) for k in e["keys"])}
+        entries = [e for e in entries if e["nazwa"] in by_key or q in f"{e['nazwa']} {e['temat']} {e['uwaga']}".lower()]
+    out = [{"name": e["nazwa"], "access": ACCESS_EN.get(e["dostep"], e["dostep"]), "topic": e["temat"] or None,
+            "note": e["uwaga"] or None, "purchase": PURCHASE_EN.get(e["zakup"], e["zakup"]) or None,
+            "publishers": e["wydawcy"], "links": e["linki"], "referenced_by": e["przywolana_przez"],
+            "referenced_in_skills": e["przywolana_w"]} for e in entries]
+    res: dict[str, Any] = {"count": len(out), "entries": out}
+    if any(e["purchase"] == "not-planned" for e in out):
+        res["decision"] = "No purchase of paid standards is planned (owner decision, 2026-12-03); a purchase needs separate approval."
+    if not out:
+        res["note"] = "No matching entry. This does not mean the standard is available: check ev_sources."
+    return res

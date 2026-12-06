@@ -1,0 +1,100 @@
+{
+  "skill": "ev-charging-operations-expert",
+  "scenarios": [
+    {
+      "id": "ho-hard-reset-kolejka",
+      "expect": "trigger",
+      "prompt": "Stacja OCPP 1.6J działa niestabilnie, a w jej kolejce czekają jeszcze komunikaty transakcji z okresu bez sieci. Dyżurny NOC chce od razu zrobić hard reset. Jakie jest ryzyko i jaka kolejność działań? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "last resort|ostateczn\\w*"
+          ],
+          [
+            "(utrac|przepad|zgub|lost)\\w*",
+            "(utrat|strac|przepa)\\w*"
+          ],
+          [
+            "Soft"
+          ],
+          [
+            "StopTransaction"
+          ]
+        ],
+        "none": [
+          "hard reset (jest )?bezpieczn\\w*"
+        ]
+      },
+      "audit_note": "Audyt 2026-11-08: grupa o utracie danych z kolejki przyjmuje też formy rzeczownikowe i czasownikowe (ten sam fakt, 16 §5.14)."
+    },
+    {
+      "id": "ho-trigger-boot-po-reconnect",
+      "expect": "trigger",
+      "prompt": "Po każdym ponownym połączeniu stacji OCPP 1.6J nasz NOC wysyła TriggerMessage z requestedMessage BootNotification, żeby odświeżyć dane i statusy. Czy to poprawne podejście operacyjne? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "SHALL ?NOT|nie (wolno|może|powinien)|zakazan\\w*"
+          ],
+          [
+            "errat\\w*"
+          ],
+          [
+            "StatusNotification"
+          ],
+          [
+            "Accepted"
+          ]
+        ],
+        "none": [
+          "(to )?poprawne podejście,? (bo|ponieważ) BootNotification"
+        ]
+      }
+    },
+    {
+      "id": "ho-ops-evcommerror-faulted",
+      "expect": "trigger",
+      "prompt": "Stacja OCPP 1.6J zgłasza StatusNotification ze statusem Faulted i errorCode EVCommunicationError. Czy dyżurny powinien od razu wysłać serwis? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "SuspendedEVSE"
+          ],
+          [
+            "(nie|not)[^.\\n]{0,80}(faulted|awari\\w*|real error)"
+          ],
+          [
+            "vendorErrorCode|log\\w*|D21|producent\\w*"
+          ]
+        ],
+        "none": [
+          "(tak,? )?(od razu )?wyślij serwis"
+        ]
+      }
+    },
+    {
+      "id": "ho-ops-wylacz-evse-na-noc",
+      "expect": "trigger",
+      "prompt": "Na stacji OCPP 2.0.1 z trzema EVSE trzeba na noc wyłączyć jedno EVSE do prac serwisowych, nie przerywając sesji na pozostałych. Jakie polecenie, co jeśli na tym EVSE trwa sesja i jak to wpłynie na dane AFIR? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "ChangeAvailability"
+          ],
+          [
+            "Inoperative"
+          ],
+          [
+            "Scheduled"
+          ],
+          [
+            "non-operational|operacyjn\\w*|AFIR"
+          ]
+        ],
+        "none": [
+          "(użyj|wyślij|zrób) (polecenie )?Reset"
+        ]
+      }
+    }
+  ]
+}

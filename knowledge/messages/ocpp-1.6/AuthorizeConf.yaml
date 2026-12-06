@@ -1,0 +1,13 @@
+name: AuthorizeConf
+protocol: ocpp-1.6
+title: Authorize.conf, the Central System decision on the identifier
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Blocked, Expired, Invalid, ConcurrentTx]
+fields:
+  - {name: idTagInfo, required: true, type: IdTagInfo, note: "status (AuthorizationStatus, listed in statuses), optional expiry date and optional parent id tag. The expiry date says when the idTag should be removed from the Authorization Cache; without it the status has no end date"}
+schema_file: AuthorizeResponse.json
+sources: ["[16 §6.2]", "[16 §7.2]", "[16 §7.27]", "[16 §4.1]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,20 @@
+id: send-cdr
+title: Przekazanie CDR do rozliczenia
+category: payments-tariffs
+summary: CPO przekazuje eMSP rekord rozliczeniowy sesji (push) albo eMSP pobiera go od CPO (pull); korekty tylko przez Credit CDR.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpi-2.3.0
+    version: "2.3.0"
+    messages: [ocpi-2.3.0/PostCdr, ocpi-2.3.0/GetCdr, ocpi-2.3.0/GetCdrs]
+    trigger: "Sesja roamingowa się zakończyła, a CPO utworzył CDR. W modelu push CPO wysyła POST na CDRs eMSP; w modelu pull eMSP wywołuje GET na CDRs CPO."
+    preconditions:
+      - "Sesja jest zakończona, a CPO ma dane do rozliczenia."
+      - "eMSP implementuje interfejs odbiorcy (push) albo odpytuje interfejs nadawcy (pull)."
+    expected_behaviour: "POST zawiera pełny i końcowy CDR, a eMSP odpowiada nagłówkiem Location z adresem CDR w swoim systemie. Wysłanego CDR nie wolno zmienić ani zastąpić: korekta to Credit CDR (credit true, credit_reference_id, ujemne total_cost), a potem opcjonalnie nowy CDR z nowym id."
+    impact_on_session: "CDR zamyka rozliczenie sesji: zawiera okresy ładowania i dane taryfy z chwili startu sesji, więc eMSP może zweryfikować koszt."
+    failure_scenarios:
+      - "Zmiana wysłanego CDR przez PUT albo PATCH nie jest możliwa (interfejs odbiorcy ich nie udostępnia)."
+      - "Czas, do kiedy można wysłać Credit CDR, OCPI nie określa."
+    sources: ["[OCPI230 §10.1]", "[OCPI230 §10.1.1]", "[OCPI230 §10.1.2]", "[OCPI230 §10.1.3]", "[OCPI230 §10.2.1]", "[OCPI230 §10.2.2]", "[OCPI230 §10.2.2.2]"]

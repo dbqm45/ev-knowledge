@@ -1,0 +1,24 @@
+id: set-charging-profile
+title: Ustawienie profilu ładowania
+category: smart-charging
+summary: CSMS ustawia stacji profil ograniczający moc albo prąd na EVSE lub całej stacji.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    trigger: "CSMS wysyła SetChargingProfileRequest z evseId i chargingProfile (może to zrobić m.in. w odpowiedzi na TransactionEvent albo na zdarzenie z zewnętrznego systemu)."
+    preconditions:
+      - "Blok funkcjonalny Smart Charging jest zainstalowany."
+      - "TxProfile wymaga aktywnej transakcji na EVSE i transactionId w profilu."
+    expected_behaviour: "Stacja odpowiada SetChargingProfileResponse ze statusem Accepted albo Rejected. Po przyjęciu przelicza zbiór profili i ustala, który jest aktywny (wyższy stackLevel wygrywa w obrębie tego samego przeznaczenia). Profil o znanym id zastępuje poprzedni (poza ChargingStationExternalConstraints). Profile przetrwają restart. Stacja odrzuca m.in. TxProfile bez aktywnej transakcji (TxNotFound), nieobsługiwaną jednostkę (UnsupportedRateUnit), nieznane EVSE (UnknownEVSE) i niewykonalną liczbę faz (InvalidSchedule)."
+    impact_on_session: "TxProfile obowiązuje w danej transakcji. TxDefaultProfile z evseId 0 działa na wszystkie EVSE, a trwająca transakcja przechodzi na nowy profil. Harmonogram startuje od startSchedule, a profile Relative od gotowości do dostarczania energii."
+    failure_scenarios:
+      - "Stacja bez ładowania inteligentnego odpowiada CALLERROR NotSupported albo NotImplemented."
+      - "Rejected z reasonCode, gdy profil nie może zostać zastosowany."
+    dependencies:
+      - "Wymagania w ev_requirements, temat smart-charging-central."
+    not_specified:
+      - "Zmienne konfiguracji bloku Smart Charging (m.in. SmartChargingCtrlr.Enabled i ChargingScheduleChargingRateUnit) są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
+    sources: ["[201-P2 K01]", "[201-P2 K02]", "[201-P2 §1.51]", "[201-P2 §3.14]", "[201-P2 K01.FR.05]", "[201-P2 K01.FR.09]", "[201-P2 K01.FR.14]", "[201-P2 K01.FR.17]", "[201-P2 K01.FR.27]", "[201-P2 K01.FR.29]"]

@@ -1,0 +1,13 @@
+name: Authorize
+protocol: ocpp-1.6
+title: Authorize.req, the Charge Point asks the Central System to authorize an identifier
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/AuthorizeConf
+fields:
+  - {name: idTag, required: true, type: "IdToken (CiString20Type)", note: "the identifier that needs to be authorized"}
+schema_file: Authorize.json
+sources: ["[16 §6.1]", "[16 §4.1]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

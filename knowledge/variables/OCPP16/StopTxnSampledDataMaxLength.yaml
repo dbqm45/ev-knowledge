@@ -1,0 +1,13 @@
+component: OCPP16
+name: StopTxnSampledDataMaxLength
+protocol: ocpp-1.6
+profile: Core
+title: Maximum items of StopTxnSampledData
+required: false
+mutability: readonly
+datatype: integer
+description: Maximum number of items in the StopTxnSampledData key.
+sources:
+- '[16 §9.1.28]'
+confidence: verified
+last_verified: '2026-12-04'

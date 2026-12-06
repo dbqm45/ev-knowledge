@@ -1,0 +1,558 @@
+#!/usr/bin/env python3
+"""Serwer MCP „ev-intelligence”: wiedza EV z kontrolą źródeł dla dowolnego klienta Claude.
+
+Cienka nakładka na tools/ev_kb.py (te same funkcje, te same wyniki). Protokół obsługuje oficjalny Python SDK MCP
+(pakiet `mcp`, wersja 2.x, klasa MCPServer).
+
+Transporty:
+  stdio            klient uruchamia serwer jako proces (Claude Code, Claude Desktop):
+                   python3 tools/ev_kb_mcp.py
+  streamable-http  serwer pod adresem URL (dla klientów, które łączą się przez sieć):
+                   python3 tools/ev_kb_mcp.py --transport http [--host 127.0.0.1] [--port 8765]
+                   Domyślnie tylko localhost. Inny adres wymaga EV_KB_TOKEN (≥ 32 znaki): każde żądanie musi mieć
+                   nagłówek `Authorization: Bearer <token>` albo adres `/<token>/mcp`.
+                   Szczegóły i licencje: docs/EV-KB-MCP.md.
+
+Zmienne: EV_KB_TOKEN (token HTTP), EV_KB_ALLOWED_HOSTS / EV_KB_ALLOWED_ORIGINS (domena za proxy), PORT, EV_KB_RATE_LIMIT (żądań na minutę na adres klienta, domyślnie 120, 0 wyłącza; po przekroczeniu HTTP 429), EV_KB_MAX_RESPONSE (największa odpowiedź narzędzia w bajtach, domyślnie 200000), EV_KB_BACKEND (files albo db) i EV_DB_URL (baza platformy), EV_KB_VERSION (wersja wiedzy w obrazie), EV_KB_ROOT (katalog repozytorium z wiedzą; domyślnie to repozytorium), EV_KB_DOCS (kopie dokumentów), EV_KB_POUFNE (teksty źródeł poufnych; tylko werdykt).
+"""
+from __future__ import annotations
+
+import argparse
+import functools
+import hmac
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent))      # evplatform/ (the database tools)
+import ev_envelope  # noqa: E402
+import ev_kb  # noqa: E402
+import ev_limits  # noqa: E402
+import ev_kb_model  # noqa: E402
+import ev_kb_poufne  # noqa: E402
+import ev_process_check  # noqa: E402
+import ev_profile  # noqa: E402
+
+try:
+    from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver.prompts.base import Prompt
+    from mcp.server.transport_security import TransportSecuritySettings
+    from mcp.types import ToolAnnotations
+except ImportError:  # pragma: no cover
+    sys.stderr.write("Brak pakietu `mcp` w wersji 2.x (pip install 'mcp>=2,<3').\n")
+    raise
+
+ROOT = Path(os.environ.get("EV_KB_ROOT") or ev_kb.ROOT).resolve()
+LOCAL_TOOLS = False   # włącza tylko transport stdio (main); narzędzia czytające pliki projektu nie działają przez HTTP
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+RULES = """Zasady: (1) nic z pamięci — fakty o protokołach, normach i regulacjach bierz z tych narzędzi i podawaj ze
+znacznikiem [ID §sekcja] oraz nazwą dokumentu słowami; (2) kolejność: ev_route → ev_skill (procedura, pułapki,
+references) → ev_search / ev_cite → ev_check gotowego tekstu; dane strukturalne: ev_process (przepływ i warianty),
+ev_action, ev_message (pola i statusy), ev_requirements (do przeglądów kodu, story i projektów), ev_variable; stan źródeł: ev_sources, ev_unavailable; pokrycie i kontrola procesu: ev_process_coverage, ev_process_validate; (3) rekomendacje oznaczaj „Wniosek”; (4) czego baza nie
+obejmuje, mów wprost; (5) gdy odpowiedź zależy od normy płatnej lub dokumentu niedostępnego (pole `unavailable`
+w wynikach, status UNAVAILABLE), napisz to w pierwszym zdaniu odpowiedzi: której normy nie da się sprawdzić i dlaczego;
+(6) źródła poufne (np. eMIP): tylko ev_confidential_check — podajesz werdykt, informację o poufności i link do wydawcy,
+nigdy treści dokumentu ani własnych przypuszczeń o niej."""
+
+INSTRUCTIONS_LIMIT = 4096   # Claude Code ucina dłuższe instrukcje serwera (code.claude.com/docs/en/mcp.md, tool search)
+
+
+def release_version(root: Path = ROOT) -> str:
+    """Wersja wydania z pliku VERSION (SemVer, docs/RELEASING.md); pusty napis, gdy pliku nie ma."""
+    try:
+        return (root / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def knowledge_version(root: Path = ROOT) -> str:
+    """Wersja wydania i commit repozytorium wiedzy, np. „0.1.0 (1dcf72b0a1b2)”."""
+    rel, commit = release_version(root), commit_version(root)
+    return f"{rel} ({commit})" if rel else commit
+
+
+def commit_version(root: Path = ROOT) -> str:
+    """Commit repozytorium wiedzy (gdy jest git) — żeby odpowiedź dało się przypisać do wersji bazy."""
+    if os.environ.get("EV_KB_VERSION"):                  # obraz kontenera nie ma .git; wersję podaje build
+        return os.environ["EV_KB_VERSION"][:12]
+    head = root / ".git" / "HEAD"
+    try:
+        ref = head.read_text(encoding="utf-8").strip()
+        if ref.startswith("ref: "):
+            path = root / ".git" / ref[5:]
+            if path.is_file():
+                return path.read_text(encoding="utf-8").strip()[:12]
+            packed = root / ".git" / "packed-refs"
+            for line in packed.read_text(encoding="utf-8").splitlines():
+                if line.endswith(" " + ref[5:]):
+                    return line.split()[0][:12]
+        return ref[:12]
+    except OSError:
+        return "nieznana"
+
+
+def build_instructions(root: Path = ROOT) -> str:
+    """Instrukcje serwera = katalog skilli (odpowiednik opisów zainstalowanych skilli) + zasady źródeł."""
+    head = ("EV Intelligence: wiedza o ładowaniu pojazdów elektrycznych z cytatami ze źródeł oficjalnych (OCA, "
+            "EVRoaming Foundation, EUR-Lex). Używaj przy każdym zadaniu z elektromobilności: CPMS/CSMS, OCPP, OCPI i "
+            "roaming, ładowarki, operacje NOC, taryfy i rozliczenia, AFIR. Skille (treść: ev_skill):\n")
+    lines = [f"- {s['skill']}: {s['description']}" for s in ev_kb.list_skills(root)]
+    text = head + "\n".join(lines) + "\n" + RULES + f"\nWersja wiedzy: {knowledge_version(root)}."
+    if len(text) > INSTRUCTIONS_LIMIT:                    # zapas: skracamy katalog do nazw, zasady zostają
+        text = head + ", ".join(s["skill"] for s in ev_kb.list_skills(root)) + "\n" + RULES
+    return text
+
+
+INSTRUCTIONS = build_instructions()
+
+server = MCPServer(
+    name="ev-intelligence",
+    title="EV Intelligence",
+    description="Wiedza EV (OCPP, OCPI, CPMS, AFIR, taryfy) z kontrolą źródeł oficjalnych",
+    instructions=INSTRUCTIONS,
+    version="0.2.0",
+)
+
+
+def _register_skill_prompts(root: Path = ROOT) -> None:
+    """Każdy skill jako prompt MCP (w Claude Code komenda /ev-intelligence:<skill>) z treścią SKILL.md."""
+    def make(name: str):
+        def render(task: str = "") -> str:
+            skill = ev_kb.read_skill(name, None, root)
+            refs = ", ".join(skill["references"]) or "brak"
+            return (skill["content"] + f"\n\nPliki references (czytaj przez ev_skill): {refs}."
+                    + (f"\n\nZadanie: {task}" if task else ""))
+        return render
+
+    for meta in ev_kb.list_skills(root):
+        server.add_prompt(Prompt.from_function(make(meta["skill"]), name=meta["skill"], title=meta["skill"],
+                                               description=meta["description"]))
+
+_register_skill_prompts()
+
+def _docs() -> Path:
+    return ev_kb.docs_dir(None, ROOT)
+
+
+def _clip(text: str | None, limit: int = 200) -> str | None:
+    return None if text is None else text.strip()[:limit]
+
+
+@functools.lru_cache(maxsize=1)
+def _registry_sources() -> dict:
+    """Source registry, loaded once per process (it only changes with a new release of the knowledge base)."""
+    return ev_kb.load_sources(ROOT)
+
+
+BREAKER = ev_limits.CircuitBreaker()
+
+
+def _use_database_backend() -> bool:
+    return os.environ.get("EV_KB_BACKEND", "files").lower() == "db"
+
+
+def _model_unavailable():
+    """Exception class of the database model loader (a class that is never raised when the backend is the files)."""
+    try:
+        from evplatform.knowledge.model import ModelUnavailable
+        return ModelUnavailable
+    except ImportError:
+        return type("ModelUnavailable", (Exception,), {})
+
+
+def enable_database_backend(url: str | None = None) -> None:
+    """Makes ev_process, ev_action, ev_message, ev_requirements, ev_variable and the process checks answer from the
+    platform database (EV_DB_URL). Called at start when EV_KB_BACKEND=db."""
+    from evplatform.knowledge import model as dbmodel
+    url = url or os.environ.get("EV_DB_URL")
+    if not url:
+        raise SystemExit("EV_KB_BACKEND=db needs EV_DB_URL")
+    ev_kb_model.set_model_provider(dbmodel.provider(url))
+
+
+if _use_database_backend() and os.environ.get("EV_DB_URL"):
+    enable_database_backend()
+
+
+def _enveloped(fn):
+    """Adds the response envelope (tools/ev_envelope.py) to a tool result without removing existing fields."""
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        db = _use_database_backend()
+        try:
+            if db:
+                BREAKER.check()
+            result = fn(*args, **kwargs)
+            if db:
+                BREAKER.success()
+        except ev_limits.CircuitOpen as exc:                     # the database failed repeatedly; do not hammer it
+            result = {"error": str(exc), "code": "TEMPORARILY_UNAVAILABLE"}
+        except _model_unavailable() as exc:                      # the database backend cannot be reached
+            if db:
+                BREAKER.failure()
+            result = {"error": f"the knowledge database is unavailable: {exc}", "code": "NOT_CONFIGURED"}
+        result = ev_limits.cap_response(result, int(os.environ.get("EV_KB_MAX_RESPONSE", ev_limits.MAX_RESPONSE_BYTES)))
+        return ev_envelope.build(fn.__name__, result, _registry_sources(), knowledge_version(ROOT), local_tools=LOCAL_TOOLS)
+    return inner
+
+@server.tool(title="Dobór skilli i domen", annotations=READ_ONLY)
+@_enveloped
+def ev_route(task: str, limit: int = 5) -> dict[str, Any]:
+    """Które skille EV Intelligence i które poddomeny taksonomii dotyczą zadania. Zwraca też skille zaplanowane,
+    ale jeszcze nieopracowane (wtedy baza tej wiedzy nie ma). Wywołaj na początku zadania z branży EV."""
+    return ev_kb.cmd_route(task, max(1, min(limit, 20)), ROOT)
+
+
+@server.tool(title="Treść skilla", annotations=READ_ONLY)
+@_enveloped
+def ev_skill(name: str | None = None, file: str | None = None) -> dict[str, Any]:
+    """Bez argumentów: lista skilli z opisami i plikami references. Z `name`: treść SKILL.md (procedura, przykład,
+    pułapki). Z `name` i `file`: plik z references/ (np. "taryfy-ocpi.md")."""
+    if not name:
+        return {"skills": ev_kb.list_skills(ROOT)}
+    return ev_kb.read_skill(name, file, ROOT)
+
+
+@server.tool(title="Szukaj w wiedzy", annotations=READ_ONLY)
+@_enveloped
+def ev_search(query: str, limit: int = 5, protocol: str | None = None, version: str | None = None) -> dict[str, Any]:
+    """Fragmenty skilli i knowledge/ pasujące do pytania, każdy z plikiem, linią i znacznikami źródeł.
+    Pusta lista oznacza, że baza tego nie obejmuje. Z `EV_KB_BACKEND=db` szuka w bazie platformy (PostgreSQL FTS): trafienia
+    mają protokół i wersję, a `protocol` ("OCPP", "OCPI") i `version` ("1.6", "2.0.1", "2.1", "2.2.1", "2.3.0") zawężają
+    wynik; bez nich wynik mieszający wersje jednego protokołu dostaje ostrzeżenie."""
+    if os.environ.get("EV_KB_BACKEND", "files").lower() == "db":
+        from evplatform.knowledge import search as dbsearch
+        res = _with_db(lambda c: dbsearch.search(c, _clip(query, 200) or "", limit, protocol, version))
+    else:
+        sources = ev_kb.load_sources(ROOT)
+        hits = ev_kb.cmd_search(query, max(1, min(limit, 20)), sources, ROOT)
+        res = {"hits": hits, "note": "" if hits else "Brak trafień: baza tego nie obejmuje. Nie uzupełniaj z pamięci."}
+    missing = ev_kb.unavailable_matches(query, ROOT)
+    if missing:
+        res["unavailable"] = missing
+        res["notice"] = ev_kb.unavailable_notice(missing)
+    return res
+
+@server.tool(title="Proces ładowania", annotations=READ_ONLY)
+@_enveloped
+def ev_process(id: str | None = None, query: str | None = None, variant: str | None = None) -> dict[str, Any]:
+    """Procesy z kroków, granic komunikacji (ev-evse, evse-csms, cpo-emsp, payment…) i wariantów kolejności. Bez
+    argumentów: lista procesów z wariantami. Z `id`: cały proces (kroki z komunikatami, zmiennymi i źródłami). Z `id` i
+    `variant`: kroki tego wariantu w kolejności. Z `query`: które procesy, warianty i kroki pasują do pytania. Kroki zależne
+    od normy płatnej mają `unavailable` ze znacznikiem płatności, informacją, że zakup nie jest planowany, i linkami."""
+    return ev_kb_model.cmd_process(id, _clip(query, 300), variant, ROOT)
+
+
+@server.tool(title="Akcja z katalogu", annotations=READ_ONLY)
+@_enveloped
+def ev_action(name: str | None = None, protocol: str | None = None, version: str | None = None,
+              category: str | None = None) -> dict[str, Any]:
+    """Akcje (Reset, remote-start, reservation…): wyzwalacz, warunki wstępne, zachowanie stacji, wpływ na sesję, scenariusze
+    błędów, zależności, źródła; osobny wariant na protokół i wersję (np. protocol="ocpp-2.0.1"). Bez `name`: lista akcji
+    (z opcjonalną `category`, np. "remote-control"). Pusty wariant oznacza, że baza go nie opracowała."""
+    return ev_kb_model.cmd_action(name, protocol, version, category, ROOT)
+
+
+@server.tool(title="Komunikat protokołu", annotations=READ_ONLY)
+@_enveloped
+def ev_message(name: str | None = None, protocol: str | None = None, version: str | None = None) -> dict[str, Any]:
+    """Komunikat OCPP albo OCPI: kierunek, pola z wymagalnością, statusy odpowiedzi i oczekiwana odpowiedź (zwracana
+    razem z komunikatem). Np. name="Reset", protocol="ocpp-2.0.1". Bez `name`: lista komunikatów protokołu. Pola OCPP
+    są zgodne z oficjalnymi schematami JSON (kontrola `tools/schema_check.py`)."""
+    return ev_kb_model.cmd_message(protocol, name, version, ROOT)
+
+
+@server.tool(title="Wymagania do przeglądu", annotations=READ_ONLY)
+@_enveloped
+def ev_requirements(topic: str | None = None, artifact: str | None = None, kind: str | None = None,
+                    query: str | None = None) -> dict[str, Any]:
+    """Sprawdzalne wymagania z oficjalnych dokumentów jako parafrazy (nie cytaty), każde z siłą (`kind`: must, should,
+    may, undefined), rodzajem artefaktu (`artifact`: code, story, design), wskazówką sprawdzenia i znacznikami źródeł.
+    Bez argumentów: lista tematów. Użyj przy przeglądzie kodu, story albo ekranu: zestaw wymagania z artefaktem."""
+    return ev_kb_model.cmd_requirements(topic, artifact, kind, _clip(query, 300), ROOT)
+
+
+@server.tool(title="Zmienna konfiguracji", annotations=READ_ONLY)
+@_enveloped
+def ev_variable(id: str | None = None, query: str | None = None) -> dict[str, Any]:
+    """Zmienna konfiguracji z modelu urządzenia (np. id="TxCtrlr.TxStartPoint"; rozpoznaje też nazwy z nagłówków, np.
+    "AuthEnabled"): typ, zmienność, wartości, opis i źródła. Klucze konfiguracji OCPP 1.6 mają komponent OCPP16 (np.\n    id="OCPP16.HeartbeatInterval"). Bez argumentów: lista zmiennych."""
+    return ev_kb_model.cmd_variable(id, _clip(query, 300), ROOT)
+
+
+@server.tool(title="Registered sources", annotations=READ_ONLY)
+@_enveloped
+def ev_sources(source: str | None = None, registry: str | None = None, query: str | None = None,
+               limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """Which official sources the base is built on. No arguments: summary per registry file (documents, oldest and newest
+    date, manual deliveries). With `registry` (for example "oca-ocpp") or `query`: a page of matching sources with
+    date, age in days and delivery. With `source` (for example "201-P2"): one source with registry file, URL, SHA-256,
+    licence and package members. Never returns document text."""
+    return ev_kb_model.cmd_sources(source, registry, _clip(query, 200), limit, offset, ROOT)
+
+
+@server.tool(title="Unavailable standards and documents", annotations=READ_ONLY)
+@_enveloped
+def ev_unavailable(query: str | None = None, access: str | None = None) -> dict[str, Any]:
+    """Register of standards and documents this base does not have, with the reason (`access`: paid, unregistered,
+    blocked, confidential_license), who refers to them, publisher links and the purchase decision. Entries have no id
+    and cannot be cited. Use it to explain that an answer depends on a missing standard. `query` filters by number or
+    name (for example "15118")."""
+    return ev_kb_model.cmd_unavailable(_clip(query, 200), access, ROOT)
+
+@server.tool(title="Requirement coverage of a process", annotations=READ_ONLY)
+@_enveloped
+def ev_process_coverage(process: str, variant: str | None = None, topics: list[str] | None = None,
+                        requirement_ids: list[str] | None = None) -> dict[str, Any]:
+    """How well a reference process documents the requirements, by shared source tags: covered (a step cites the
+    requirement's own locator), partial (a step cites only its section or use case), missing (no step cites it). By
+    default only requirements that the process cites at least at section level are listed; with `topics` (as in
+    ev_requirements) or `requirement_ids` the matrix covers exactly those, so missing ones show up. `variant` limits the
+    steps to one variant. This is not a statement about an implementation. Steps that depend on unavailable documents are
+    listed separately."""
+    return ev_process_check.cmd_process_coverage(process, variant, topics, requirement_ids, ROOT)
+
+
+@server.tool(title="Validation of a process definition", annotations=READ_ONLY)
+@_enveloped
+def ev_process_validate(process: str) -> dict[str, Any]:
+    """Deterministic checks of a reference process against the knowledge model: messages exist, message protocols are
+    declared by the step, a variant does not mix incompatible versions of OCPP or OCPI, steps have sources, and steps whose
+    direction differs from their messages or that depend on unavailable documents are reported as unknown. Each check is
+    pass, fail or unknown with evidence. It never approves anything."""
+    return ev_process_check.cmd_process_validate(process, ROOT)
+
+def _with_db(fn):
+    """Runs `fn(conn)` against the platform database (EV_DB_URL). Without a database the tool says so; it never falls back
+    to guessing. The connection is read-only for the session."""
+    url = os.environ.get("EV_DB_URL")
+    if not url:
+        return {"error": "the platform database is not configured (EV_DB_URL); document versions are stored there",
+                "code": "NOT_CONFIGURED"}
+    try:
+        import psycopg
+        from evplatform.ingest import queries  # noqa: F401
+    except ImportError:
+        return {"error": "psycopg is not installed (pip install -r evplatform/requirements.txt)", "code": "NOT_CONFIGURED"}
+    try:
+        conn = psycopg.connect(url, autocommit=True, connect_timeout=5)
+    except psycopg.OperationalError as exc:
+        raise _model_unavailable()(str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__) from exc
+    with conn:
+        conn.execute("SET default_transaction_read_only = on")
+        return fn(conn)
+
+
+@server.tool(title="Compare two versions of a document", annotations=READ_ONLY)
+@_enveloped
+def ev_compare_versions(document: str, old_version: str | None = None, new_version: str | None = None) -> dict[str, Any]:
+    """Sections added, removed, changed and renumbered between two ingested versions of a document (for example
+    "201-P2"), and the records of this base that cite them and need a re-check. Default: the newest version against the
+    current one. Machine-generated from locators and hashes; returns no document text."""
+    from evplatform.ingest import queries
+    return _with_db(lambda c: queries.compare_versions(c, document, old_version, new_version))
+
+
+@server.tool(title="Recent changes of a document", annotations=READ_ONLY)
+@_enveloped
+def ev_document_changes(document: str, limit: int = 10) -> dict[str, Any]:
+    """Ingest runs of a document, newest first: version status, counts of added, removed, changed and renumbered
+    sections, and how many records need a re-check. Use `ev_compare_versions` for the details."""
+    from evplatform.ingest import queries
+    return _with_db(lambda c: queries.document_changes(c, document, limit))
+
+
+@server.tool(title="Records related to a section", annotations=READ_ONLY)
+@_enveloped
+def ev_related_requirements(document: str, locator: str, kind: str | None = "requirement") -> dict[str, Any]:
+    """Records of this base that cite a section of a document, its parent or its child (relation: exact, cites_a_parent,
+    cites_a_child). `locator` is for example "§1.48" or "B11.FR.06"; `kind` is requirement (default), process, action,
+    message, variable, skill, or empty for all."""
+    from evplatform.ingest import queries
+    return _with_db(lambda c: queries.related_requirements(c, document, locator, kind or None))
+
+
+@server.tool(title="Profil implementacji a wymagania", annotations=READ_ONLY)
+@_enveloped
+def ev_compare(topics: list[str] | None = None, profile: str | None = None) -> dict[str, Any]:
+    """Zestawia profil implementacji projektu (domyślnie `.ev-intelligence/profile.yaml` w katalogu projektu) z wymaganiami z
+    bazy: macierz wymaganie × status (implemented, declared, not-compliant, unknown), lista `attention_must` i ostrzeżenia.
+    Działa tylko lokalnie (stdio): profil jest poufny i nie trafia do serwera zdalnego. `topics`: zawęża do tematów z
+    ev_requirements. Wynik jest poufny, nie przekazuj go innym narzędziom."""
+    if not LOCAL_TOOLS:
+        return {"error": "ev_compare działa tylko w trybie lokalnym (stdio): profil implementacji jest poufny i nie jest "
+                         "czytany przez serwer HTTP. Uruchom serwer lokalnie w katalogu projektu (integrations/claude-code/README.md)."}
+    return ev_profile.cmd_compare(profile, topics, ROOT)
+
+
+@server.tool(title="Źródło znacznika", annotations=READ_ONLY)
+@_enveloped
+def ev_cite(tag: str) -> dict[str, Any]:
+    """Rozwija znacznik, np. "[OCPI230 §10.3.1]" albo "AFIR art. 5 ust. 4": dokument z rejestru (tytuł, URL, data,
+    SHA-256, licencja) i, gdy jest lokalna kopia, początek wskazanej sekcji."""
+    sources = ev_kb.load_sources(ROOT)
+    tag = tag.strip().strip("`").strip("[]")
+    doc_id, _ = ev_kb.split_tag(tag)
+    if doc_id not in sources:
+        missing = ev_kb.unavailable_matches(tag, ROOT)
+        if missing:
+            return {"tag": tag, "reason": "UNAVAILABLE", "unavailable": missing,
+                    "notice": ev_kb.unavailable_notice(missing)}
+        return {"tag": tag, "reason": "UNKNOWN_DOCUMENT", "known_ids": sorted(sources)}
+    r = ev_kb.check_tag(tag, sources, _docs(), {})
+    return {"source": ev_kb.asdict(sources[doc_id]), "result": ev_kb.asdict(r)}
+
+
+@server.tool(title="Sprawdzenie w źródle poufnym", annotations=READ_ONLY)
+@_enveloped
+def ev_confidential_check(terms: list[str], source: str = "emip") -> dict[str, Any]:
+    """Czy nazwy komunikatów, pól lub wartości występują w dokumencie poufnym wewnętrznie (np. source="emip").
+    Zwraca tylko werdykt PRESENT / ABSENT dla każdego terminu (do 10 terminów, limit na minutę), bez treści,
+    fragmentów i numerów sekcji, oraz `notice` z linkiem do wydawcy, które trzeba przekazać w odpowiedzi."""
+    return ev_kb_poufne.verify(terms, source, ROOT)
+
+
+@server.tool(title="Kontrola znaczników", annotations=READ_ONLY)
+@_enveloped
+def ev_check(text: str, require_text: bool = False) -> dict[str, Any]:
+    """Sprawdza wszystkie znaczniki `[ID §…]` w tekście (np. opis PR, odpowiedź, dokument): czy dokument jest w
+    rejestrze i czy sekcja istnieje w jego tekście. ok=false przy nieznanym dokumencie albo nieznalezionej sekcji."""
+    sources = ev_kb.load_sources(ROOT)
+    texts: dict = {}
+    results = []
+    for line, tag in ev_kb.extract_tags(text, sources):
+        r = ev_kb.check_tag(tag, sources, _docs(), texts)
+        results.append(dict(ev_kb.asdict(r), line=line))
+    failing = {"UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "UNAVAILABLE"} | ({"NO_TEXT"} if require_text else set())
+    res: dict[str, Any] = {"ok": not any(r["status"] in failing for r in results), "count": len(results),
+                           "results": results}
+    missing = ev_kb.unavailable_matches(text, ROOT)
+    if missing:   # tekst powołuje się na normy niedostępne: odpowiedź musi to powiedzieć wprost
+        res["unavailable"] = missing
+        res["notice"] = ev_kb.unavailable_notice(missing)
+    return res
+
+
+async def _plain(send, status: int, text: str, extra: list | None = None) -> None:
+    await send({"type": "http.response.start", "status": status,
+                "headers": [(b"content-type", b"text/plain; charset=utf-8")] + (extra or [])})
+    await send({"type": "http.response.body", "body": text.encode()})
+
+
+class Health:
+    """ASGI: `/healthz` bez uwierzytelnienia (kontrola stanu kontenera), reszta do aplikacji."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path") == "/healthz":
+            await _plain(send, 200, "ok\n")
+            return
+        await self.app(scope, receive, send)
+
+
+class BearerAuth:
+    """ASGI: `/healthz` zawsze; pozostałe żądania przechodzą, gdy mają nagłówek `Authorization: Bearer <token>` albo ścieżkę `/<token>/mcp`.
+
+    Druga forma jest dla konektorów bez obsługi nagłówków (claude.ai: „No sign-in”). Porównanie stałoczasowe.
+    """
+
+    def __init__(self, app, token: str):
+        self.app, self.token = app, token.encode()
+        self.expected = b"Bearer " + self.token
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path") == "/healthz":
+            await _plain(send, 200, "ok\n")
+            return
+        if scope["type"] == "http":
+            got = dict(scope.get("headers") or []).get(b"authorization", b"")
+            path = scope.get("path", "")
+            parts = path.split("/", 2)                    # ["", "<token>", "mcp…"]
+            if hmac.compare_digest(got, self.expected):
+                pass
+            elif len(parts) == 3 and hmac.compare_digest(parts[1].encode(), self.token):
+                scope = dict(scope, path="/" + parts[2], raw_path=("/" + parts[2]).encode())
+            else:
+                await _plain(send, 401, "Brak lub zły token.\n", [(b"www-authenticate", b"Bearer")])
+                return
+        await self.app(scope, receive, send)
+
+
+class RateLimit:
+    """ASGI: a token bucket per client address (EV_KB_RATE_LIMIT requests a minute, default 120, 0 turns it off).
+    `/healthz` is never limited. Over the limit: 429 with Retry-After."""
+
+    def __init__(self, app, limiter: "ev_limits.RateLimiter"):
+        self.app, self.limiter = app, limiter
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path") != "/healthz":
+            ok, wait = self.limiter.allow((scope.get("client") or ("-",))[0])
+            if not ok:
+                await _plain(send, 429, "Too many requests.\n", [(b"retry-after", str(int(wait) + 1).encode())])
+                return
+        await self.app(scope, receive, send)
+
+
+def _csv_env(name: str) -> list[str]:
+    return [x.strip() for x in os.environ.get(name, "").split(",") if x.strip()]
+
+
+def transport_security(bind_host: str) -> "TransportSecuritySettings | None":
+    """Ochrona przed DNS rebinding (walidacja Host i Origin w SDK).
+
+    Localhost: domyślne ustawienia SDK. Adres publiczny: hosty z EV_KB_ALLOWED_HOSTS (np. domena za reverse proxy),
+    originy z EV_KB_ALLOWED_ORIGINS (domyślnie https://<host>). Żądanie bez nagłówka Origin SDK przepuszcza.
+    """
+    if bind_host in ("127.0.0.1", "localhost", "::1"):
+        return None
+    hosts = _csv_env("EV_KB_ALLOWED_HOSTS")
+    if not hosts:
+        sys.stderr.write("Uwaga: brak EV_KB_ALLOWED_HOSTS — walidacja nagłówka Host wyłączona.\n")
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    origins = _csv_env("EV_KB_ALLOWED_ORIGINS") or [f"https://{h}" for h in hosts]
+    return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
+
+
+def http_app(token: str | None, bind_host: str = "127.0.0.1"):
+    """Aplikacja Streamable HTTP (bezstanowa, odpowiedzi JSON) z opcjonalnym tokenem."""
+    app = server.streamable_http_app(stateless_http=True, json_response=True, host=bind_host,
+                                     transport_security=transport_security(bind_host))
+    inner = BearerAuth(app, token) if token else Health(app)
+    inner = RateLimit(inner, ev_limits.RateLimiter(int(os.environ.get("EV_KB_RATE_LIMIT", "120"))))
+    if os.environ.get("EV_KB_WEB", "1") == "0":
+        return inner
+    import ev_web                                          # strona wiedzy pod `/`, MCP pod `/mcp` (jeden adres)
+    return ev_web.WebSite(inner, token, ev_web.SiteCache(ROOT), public=os.environ.get("EV_KB_SITE_PUBLIC") == "1")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Serwer MCP ev-intelligence")
+    ap.add_argument("--transport", choices=["stdio", "http"], default="stdio")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
+    a = ap.parse_args(argv)
+    if a.transport == "stdio":
+        global LOCAL_TOOLS
+        LOCAL_TOOLS = True
+        server.run("stdio")
+        return 0
+    token = os.environ.get("EV_KB_TOKEN") or None
+    local = a.host in ("127.0.0.1", "localhost", "::1")
+    if not local and (not token or len(token) < 32):
+        sys.stderr.write("Odmowa: adres inny niż localhost wymaga EV_KB_TOKEN (co najmniej 32 znaki).\n")
+        return 2
+    import uvicorn
+    # access_log=False: przy tokenie w ścieżce adres zawiera sekret
+    uvicorn.run(http_app(token, a.host), host=a.host, port=a.port, log_level="info", access_log=not token)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

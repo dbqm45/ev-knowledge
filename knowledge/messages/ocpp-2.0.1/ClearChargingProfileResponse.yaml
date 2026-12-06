@@ -1,0 +1,25 @@
+name: ClearChargingProfileResponse
+protocol: ocpp-2.0.1
+title: ClearChargingProfileResponse, czy stacja usunęła profile
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Unknown
+fields:
+- name: status
+  required: true
+  type: ClearChargingProfileStatusEnumType
+  note: Unknown, gdy brak pasujących profili albo wszystkie pasujące mają przeznaczenie ChargingStationExternalConstraints [201-P2 K10.FR.01] [201-P2 K10.FR.08].
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: ClearChargingProfileResponse.json
+sources:
+- '[201-P2 §1.7]'
+- '[201-P2 §3.18]'
+- '[201-P2 K10]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

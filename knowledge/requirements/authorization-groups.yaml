@@ -1,0 +1,55 @@
+topic: authorization-groups
+title: Grupy tokenów i token Master Pass (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: authorization-groups.01
+    text: "Tokeny z jednej grupy mają wspólny groupIdToken w idTokenInfo."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C09.FR.02]"]
+  - id: authorization-groups.02
+    text: "CSMS dołącza groupIdToken do AuthorizeResponse i TransactionEventResponse, gdy token ma powiązaną grupę."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C09.FR.09]", "[201-P2 C09.FR.12]"]
+  - id: authorization-groups.03
+    text: "Kierowca z innym ważnym tokenem z tym samym groupIdToken może zatrzymać transakcję rozpoczętą innym tokenem z grupy."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C09.FR.03]"]
+  - id: authorization-groups.04
+    text: "Gdy nowego tokenu z jego grupą nie ma na liście lokalnej ani w cache, stacja wysyła AuthorizeRequest, zanim zatrzyma transakcję."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C09.FR.05]"]
+  - id: authorization-groups.05
+    text: "Gdy przedstawiony token jest tym, który rozpoczął autoryzację, albo jest ważny, ma tę samą grupę i jest na liście lokalnej lub w cache, stacja kończy autoryzację bez AuthorizeRequest."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C09.FR.07]"]
+  - id: authorization-groups.06
+    text: "Token z tej samej grupy, który nie ma statusu Accepted, nie zatrzymuje transakcji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C09.FR.11]"]
+  - id: authorization-groups.07
+    text: "Pole idToken.type tokenu grupowego powinno mieć wartość Central."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 C09.FR.13]"]
+  - id: authorization-groups.08
+    text: "Gdy token z groupId równym MasterPassGroupId zostanie przedstawiony na stacji z interfejsem, stacja pokazuje wybór transakcji do zatrzymania, a na stacji bez interfejsu zatrzymuje wszystkie trwające transakcje."
+    kind: must
+    artifacts: [code, story, design]
+    sources: ["[201-P2 C16.FR.01]", "[201-P2 C16.FR.02]"]
+  - id: authorization-groups.09
+    text: "Tokeny z groupId równym MasterPassGroupId nie mogą startować transakcji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C16.FR.03]"]
+  - id: authorization-groups.10
+    text: "Transakcja zatrzymana kartą Master Pass kończy się TransactionEvent Ended ze stoppedReason równym MasterPass."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C16.FR.08]"]

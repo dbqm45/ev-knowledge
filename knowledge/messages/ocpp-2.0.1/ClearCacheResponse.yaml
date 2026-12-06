@@ -1,0 +1,14 @@
+name: ClearCacheResponse
+protocol: ocpp-2.0.1
+title: ClearCacheResponse, czy stacja wyczyściła cache autoryzacji
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: ClearCacheStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: ClearCacheResponse.json
+sources: ["[201-P2 §1.6]", "[201-P2 §3.17]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

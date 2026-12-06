@@ -1,0 +1,94 @@
+"""Tests of the database search (evplatform/knowledge/search.py). The database part runs when EV_DB_URL is set (CI)."""
+import os
+import sys
+import unittest
+import uuid
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from evplatform.knowledge import search as ks  # noqa: E402
+
+try:
+    import psycopg
+    from evplatform.db import importer as imp
+    from evplatform.db import migrate as mg
+    HAVE_PSYCOPG = True
+except ImportError:  # pragma: no cover
+    HAVE_PSYCOPG = False
+DB_URL = os.environ.get("EV_DB_URL")
+
+
+class TestPure(unittest.TestCase):
+    def test_terms_drop_stop_words_and_short_tokens(self):
+        self.assertEqual(ks.terms("How does the BootNotification.req work?"), ["bootnotification.req", "work"])
+        self.assertEqual(ks.terms("a to of"), [])
+
+    def test_terms_are_bounded(self):
+        self.assertEqual(len(ks.terms(" ".join(f"word{i}" for i in range(40)))), ks.MAX_TERMS)
+
+    def test_version_of(self):
+        self.assertEqual(ks.version_of("ocpp-2.0.1", None, []), ("OCPP", "2.0.1"))
+        self.assertEqual(ks.version_of(None, None, ["16"]), ("OCPP", "1.6"))
+        self.assertEqual(ks.version_of(None, None, ["OCPI230"]), ("OCPI", "2.3.0"))
+        self.assertIsNone(ks.version_of(None, None, []))
+
+
+@unittest.skipUnless(HAVE_PSYCOPG and DB_URL, "needs psycopg and EV_DB_URL")
+class TestDatabase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        base, _, _ = DB_URL.rpartition("/")
+        cls.name = "evi_" + uuid.uuid4().hex[:12]
+        cls.url = base + "/" + cls.name
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'CREATE DATABASE "{cls.name}"')
+        mg.migrate(cls.url)
+        imp.import_knowledge(cls.url, ROOT, keep=2)
+
+    @classmethod
+    def tearDownClass(cls):
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
+
+    def conn(self):
+        return psycopg.connect(self.url, autocommit=True)
+
+    def test_finds_records_with_versions_and_tags(self):
+        with self.conn() as c:
+            r = ks.search(c, "Reset charging station", 10)
+        self.assertTrue(r["hits"])
+        self.assertTrue(any(h["version"] for h in r["hits"]))
+        self.assertTrue(any(h["tags"] for h in r["hits"]))
+
+    def test_version_filter_is_strict(self):
+        with self.conn() as c:
+            r = ks.search(c, "Reset", 30, protocol="OCPP", version="2.1")
+        self.assertTrue(r["hits"])
+        self.assertTrue(all((h["protocol"], h["version"]) == ("OCPP", "2.1") for h in r["hits"]))
+
+    def test_mixed_versions_get_a_warning(self):
+        with self.conn() as c:
+            r = ks.search(c, "Reset", 30, protocol="OCPP")
+        versions = {h["version"] for h in r["hits"]}
+        if len(versions) > 1:
+            self.assertTrue(any("mix versions" in w for w in r.get("warnings", [])))
+
+    def test_unknown_term_is_an_empty_result_with_a_note(self):
+        with self.conn() as c:
+            r = ks.search(c, "zzzqqqxxx")
+        self.assertEqual(r["hits"], [])
+        self.assertIn("memory", r["note"])
+
+    def test_requirements_rank_before_skills(self):
+        with self.conn() as c:
+            r = ks.search(c, "Reset", 30)
+        ranks = [ks.KIND_RANK.get(h["kind"], 9) for h in r["hits"]]
+        self.assertEqual(ranks, sorted(ranks))
+
+
+if __name__ == "__main__":
+    unittest.main()

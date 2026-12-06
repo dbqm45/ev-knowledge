@@ -1,0 +1,27 @@
+name: TransactionEvent
+protocol: ocpp-2.1
+title: TransactionEventRequest, transaction event (Started, Updated, Ended)
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/TransactionEventResponse
+fields:
+  - {name: eventType, required: true, type: TransactionEventEnumType, note: "the first event of a transaction is Started, the last is Ended, all others are Updated"}
+  - {name: timestamp, required: true, type: dateTime}
+  - {name: triggerReason, required: true, type: TriggerReasonEnumType, note: "2.1 adds values: CostLimitReached, LimitSet, OperationModeChanged, RunningCost, SoCLimitReached, TariffChanged, TariffNotAccepted, TxResumed"}
+  - {name: seqNo, required: true, type: integer, note: "incremental sequence number within the transaction"}
+  - {name: transactionInfo, required: true, type: TransactionType}
+  - {name: idToken, required: false, type: IdTokenType, note: "required when the driver becomes authorized for the transaction"}
+  - {name: evse, required: false, type: EVSEType}
+  - {name: meterValue, required: false, type: "MeterValueType (0..*)", note: "which measurands are sent depends on the SampledData and AlignedData variables for Started, Updated and Ended"}
+  - {name: offline, required: false, type: boolean}
+  - {name: numberOfPhasesUsed, required: false, type: integer}
+  - {name: cableMaxCurrent, required: false, type: integer}
+  - {name: reservationId, required: false, type: integer}
+  - {name: preconditioningStatus, required: false, type: PreconditioningStatusEnumType, note: "new in 2.1: preconditioning status of the EV battery management system; Unknown when absent"}
+  - {name: evseSleep, required: false, type: boolean, note: "new in 2.1: true when the EVSE electronics are in sleep mode for this transaction; false when absent"}
+  - {name: costDetails, required: false, type: CostDetailsType, note: "new in 2.1: only in Ended and only when the station calculated the cost locally"}
+schema_file: TransactionEventRequest.json
+sources: ["[21-P2 §1.84]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

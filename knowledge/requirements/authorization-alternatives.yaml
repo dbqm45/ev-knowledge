@@ -1,0 +1,81 @@
+topic: authorization-alternatives
+title: Pozostałe metody autoryzacji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: authorization-alternatives.01
+    text: "Przy starcie transakcji przyciskiem stacja wysyła TransactionEvent z tokenem typu NoAuthorization i pustym polem idToken."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C02.FR.01]"]
+  - id: authorization-alternatives.02
+    text: "CSMS odpowiada na TransactionEvent z tokenem typu NoAuthorization statusem Accepted."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C02.FR.02]"]
+  - id: authorization-alternatives.03
+    text: "Stacja z cache autoryzacji nie zapisuje IdTokenInfo dla tokenów typu NoAuthorization ani Central."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C02.FR.03]", "[201-P2 C03.FR.02]", "[201-P2 C05.FR.02]"]
+  - id: authorization-alternatives.04
+    text: "Po odebraniu RequestStartTransaction z tokenem typu Central stacja nie wysyła AuthorizeRequest dla tego tokenu."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C03.FR.01]", "[201-P2 C05.FR.01]"]
+  - id: authorization-alternatives.05
+    text: "CSMS odpowiada na AuthorizeRequest z nieważnym kodem KeyCode statusem Invalid, a z ważnym kodem kierowcy uprawnionego do ładowania statusem Accepted."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C04.FR.01]", "[201-P2 C04.FR.02]"]
+  - id: authorization-alternatives.06
+    text: "Stacja i CSMS nie pokazują tokenu typu KeyCode w żadnych logach."
+    kind: must
+    artifacts: [code]
+    check_hint: "Sprawdź logi i ślady diagnostyczne pod kątem kodów PIN."
+    sources: ["[201-P2 C04.FR.04]"]
+  - id: authorization-alternatives.07
+    text: "Przy tokenach typu KeyCode zaleca się zabezpieczenie przed zgadywaniem kodu, np. rosnący czas oczekiwania po błędnych próbach."
+    kind: should
+    artifacts: [code, story, design]
+    sources: ["[201-P2 C04.FR.06]"]
+  - id: authorization-alternatives.08
+    text: "Stacja może zapisywać tokeny typu KeyCode w cache autoryzacji."
+    kind: may
+    artifacts: [code]
+    sources: ["[201-P2 C04.FR.03]"]
+  - id: authorization-alternatives.09
+    text: "Po RequestStartTransaction stacja podaje remoteStartId co najmniej raz w TransactionEvent oraz idToken raz w pierwszym TransactionEvent po tym żądaniu."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C05.FR.03]", "[201-P2 C05.FR.05]"]
+  - id: authorization-alternatives.10
+    text: "Gdy kierowca przedstawia token typu Local, stacja wysyła AuthorizeRequest do CSMS."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C06.FR.02]"]
+  - id: authorization-alternatives.11
+    text: "Przy autoryzacji certyfikatem kontraktu stacja online wysyła AuthorizeRequest z eMAID i danymi do zapytania OCSP o certyfikat i jego łańcuch."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C07.FR.01]", "[201-P2 C07.FR.02]"]
+  - id: authorization-alternatives.12
+    text: "CSMS sprawdza ważność certyfikatu i łańcucha przez OCSP w czasie rzeczywistym albo z cache."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C07.FR.05]"]
+  - id: authorization-alternatives.13
+    text: "Gdy stacja jest offline, a ContractValidationOffline ma wartość false, stacja nie pozwala ładować na podstawie certyfikatu kontraktu."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C07.FR.07]"]
+  - id: authorization-alternatives.14
+    text: "CSMS zwraca certificateStatus zgodny z przyczyną: CertificateExpired z tokenem Expired, CertificateRevoked z tokenem Invalid, CertChainError z tokenem Invalid."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C07.FR.15]", "[201-P2 C07.FR.16]", "[201-P2 C07.FR.17]"]
+  - id: authorization-alternatives.15
+    text: "Przy zewnętrznym środku identyfikacji w komunikacji ISO 15118 stacja wysyła identyfikator do CSMS do walidacji."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C08.FR.01]"]

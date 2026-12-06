@@ -1,0 +1,579 @@
+# Plan wdrożenia: EV Intelligence jako platforma (Knowledge + Process Intelligence + CPMS Auditor)
+
+Stan na 2026-12-04. Dokument jest checklistą: odhaczamy `[x]` w kolejności wykonania.
+Legenda: `[ ]` do zrobienia, `[x]` zrobione, `[~]` zrobione częściowo (opis w nawiasie), `[!]` blokada wymaga człowieka.
+Rozmiar: **S** (do 1 dnia), **M** (kilka dni), **L** (tygodnie). Rozmiary są moją oceną, nie wynikiem pomiaru.
+
+## 0. Skąd ten plan i jak go czytać
+
+Podstawa:
+- `todo/concept-extended-2.md` (koncepcja rozszerzona: platforma, MCP, audytor, MVP 12 tygodni),
+- `todo/specs/01…03_*.docx` (specyfikacje v0.9 z 2026-12-03: architektura AWS, baza PostgreSQL, MCP i agent). Katalog
+  zawiera tylko te trzy pliki; w plikach nie ma obrazów, komentarzy ani ukrytej treści (sprawdzone w archiwum `.docx`),
+  więc przeczytany tekst jest całością. Przegląd krytyczny: sekcja 2.3, mapa pokrycia: sekcja 9,
+- repozytorium infrastruktury `circlek-global/evnm-infrastructure` (Terraform, workflowy; sekcja 2.5), które rozstrzyga D-05 i część D-07 i D-11,
+- `todo/plan-gaps.md` (rejestr luk G-001…G-057) oraz `todo/tf-pack-ev/analiza/luki-*.md` (≈504 luki pack-ev; stan w `STATUS.md`).
+  Użyte jako uzupełnienie (faza 1), bo to one opisują, czego brakuje w treści bazy,
+- `todo/plan.md` (zamknięty plan bazy wiedzy: etapy 0 do 7), `docs/DO-ZROBIENIA.md`.
+
+**To jest propozycja.** Tam, gdzie widzę lepsze rozwiązanie niż w koncepcji lub specyfikacjach, piszę to wprost
+(sekcje 2.3 i 2.4) i oznaczam jako **Propozycja** do Twojej decyzji.
+
+Zasady (`CLAUDE.md`) obowiązują w całości: nic z pamięci modelu, każdy fakt ze znacznikiem `[id §sekcja]`, brak
+dostępu do źródła zgłaszamy człowiekowi, **Wniosek** dla rekomendacji, bramka `python3 tools/skill_check.py`, Conventional Commits.
+
+**Wniosek ogólny:** to, co istnieje (baza w Git, `ev_*` MCP tylko do odczytu, strona, bramki), jest warstwą wiedzy
+„Knowledge Engine” z koncepcji, i to warstwą wiarygodniejszą niż proponowany RAG, bo każdy fakt ma sprawdzoną sekcję.
+Rozszerzenie dobudowuje do niej: automatyczne pobieranie, indeks wektorowy, stan runtime w bazie, orkiestrator,
+integrację z CPMS i audytora. Nie zastępuje jej.
+
+## 0a. Zasada zachowania dorobku (decyzja właściciela, 2026-12-04)
+
+**Nic z istniejącego dorobku nie jest usuwane, zastępowane ani przemianowywane.** Nowe elementy rozbudowują aplikację
+(nowe funkcje, nowy charakter), ale stoją na tym, co jest, i ma to zostać widoczne w danych, narzędziach i na stronie.
+
+| Element | Gdzie jest dziś | Co zostaje bez zmian | Jak nowe elementy go wykorzystują |
+|---|---|---|---|
+| **Taksonomia i kategorie** | `taxonomy/taxonomy.yaml` (źródło prawdy), `TAXONOMY.md`, `TAXONOMY-TREE.md`; fasety `actor`, `lifecycle`, `layer`, `knowledge_type`, `source_class`, `confidence`, `boundary`, `region`, `segment`; domeny i poddomeny (np. D00.01, D07.04, D12.06) | klucze domen i poddomen, wartości faset, wersja taksonomii (G-033), 14 kategorii katalogu akcji | filtry wyszukiwania (`domain`, `facet`), podział pokrycia, uprawnienia i klasyfikacja danych, routing intencji (`ev_route`) |
+| **Skille** | `skills/ev-*` (14: m.in. `ev-ocpp-expert`, `ev-ocpi-roaming-expert`, `ev-compliance-expert`, `ev-design-review`), `references/`, `scripts/`, `evals/` | nazwy, `description`, `metadata.slowa`, bramka `skill_check.py`, scenariusze dev i holdout | skille pozostają procedurami dla Claude'a; narzędzia platformy je wywołują i cytują, nie zastępują |
+| **Źródła i ich opis** | `sources/*.yaml` (19 plików, m.in. `oca-ocpp`, `evrf-ocpi`, `hubject-oicp`, `eu-afir`, `eclearing-ochp`, `modbus`, `sunspec`, `safe-ocmf`): `id` dokumentu (np. `201-P2`, `16E`, `J16`, `S16`), tytuł, data, SHA-256, licencja, `dostarczenie` | identyfikatory `id`, format znacznika `[id §sekcja]`, hashe, opisy i licencje, reguła „nic z pamięci” | `id` jest naturalnym kluczem w bazie (`source_key`); lokalizator = ta sama składnia znacznika; rejestr w bazie jest generowany z tych plików |
+| **Normy i dokumenty niedostępne** | `sources/niedostepne.yaml` (bez pola `id`, pola `dostep`, `przywolana_przez`, `przywolana_w`, `klucze`, `decyzja_platne`, linki do wydawców) | brak `id` (nie wolno cytować), status NIEDOSTĘPNE, znacznik „norma płatna”, „zakup: nie-planowany”, linki | stan pokrycia `source_unavailable` (SP-15), pierwsze zdanie odpowiedzi o braku normy, `unavailable` w kopercie MCP, wiersze w audycie i na stronie |
+| **Źródła poufne** | `sources/poufne/*.yaml` (eMIP, Gireve), `tools/ev_kb_poufne.py`, `ev_confidential_check` | tekst tylko lokalnie, werdykt zamiast treści, brak treści w repozytorium i PR | w bazie tylko metadane i klasyfikacja `confidential`; nigdy w indeksie, embeddingach ani w modelu |
+| **Procesy** | `knowledge/processes/*.yaml` (7: m.in. `ac-charging-rfid`, `reservation`, `smart-charging-central`, `firmware-update`, `roaming-registration`, `cdr-settlement`, `locations-sync`), kroki, `boundary`, warianty | `id` procesów i kroków, granice, warianty, `unavailable` w krokach | wzorce odniesienia dla procesów firmy, walidacji, symulacji i audytu |
+| **Akcje, komunikaty, zmienne, wymagania** | `knowledge/actions`, `messages`, `variables`, `requirements` | identyfikatory, schemat z `docs/KNOWLEDGE-MODEL.md`, znaczniki źródeł, `not_specified`, `confidence`, `last_verified` | podstawa reguł audytu, pokrycia wymagań i śladu (traceability) |
+| **Narzędzia i bramki** | `tools/ev_*.py`, `skill_check.py`, `knowledge_check.py`, `schema_check.py`, 12 narzędzi MCP `ev_*` | nazwy i zachowanie narzędzi, stdio i HTTP, zasada „tylko odczyt” | nowe narzędzia dochodzą obok, obecne nie zmieniają kontraktu (F2-04, F2-05) |
+| **Strona** | widoki Explore, Processes, Actions, Actors, Technical | wszystkie widoki i ich funkcje, motywy, brak zasobów zewnętrznych | nowe widoki dochodzą (aktualizacje źródeł, raporty audytu, rejestr urządzeń) |
+| **Historia z fabryki tf** | `todo/tf-pack-ev/` | do czasu rozliczenia pozycji (`STATUS.md`) | to jedyne miejsce, gdzie plan przewiduje usunięcie (po scaleniu, osobny PR, jak ustalono 2026-11-15); nie dotyczy żadnego z elementów powyżej |
+
+Reguły wynikające z tej zasady (obowiązują wszystkie fazy):
+- Zmiany w tych elementach są **tylko addytywne**: nowe pola, wartości, wpisy. Przemianowanie lub usunięcie klucza, `id`, domeny, skilla, procesu, wpisu rejestru wymaga Twojej decyzji.
+- Obecne reguły cyklu życia zostają: wpis w `niedostepne.yaml` znika dopiero po zdobyciu dokumentu i zarejestrowaniu go w `sources/` (reguła z nagłówka tego pliku); to nie jest usunięcie dorobku, tylko jego zamknięcie.
+- Baza i API są **widokiem** na te pliki (S1): każdy rekord ma `git_commit` i `path` pliku źródłowego; edycja następuje w Git.
+- Bramki (`skill_check.py`, `ev_kb check`) pozostają obowiązkowe i obejmują także nowe elementy.
+- Platforma musi umieć **odtworzyć** wszystkie powyższe elementy z bazy bez straty (test w F2-10).
+
+## 1. Stan wyjściowy (sprawdzone w repozytorium)
+
+| Obszar z koncepcji | Co jest dziś | Czego brakuje |
+|---|---|---|
+| Knowledge Base | `knowledge/` (166 plików: 83 komunikaty, 34 zmienne, 26 wymagań, 15 akcji, 7 procesów), 14 skilli, 19 rejestrów `sources/` | luki z `plan-gaps.md`, pack-ev |
+| Source Registry | `sources/*.yaml` z SHA-256, licencją, `niedostepne.yaml`, `poufne/` | rejestr w bazie, harmonogram, statusy synchronizacji |
+| Pobieranie i change detection | ręczne: `ev_kb.py index`, hash w rejestrze | crawlery, ETag/Last-Modified, diff wersji, kolejka zatwierdzeń |
+| Cytowanie, wersje | `[id §sekcja]`, `ev_kb check`, `ev_cite`, edycje (2.0.1 Ed. 4, 2.1 Ed. 2, errata 2026-09) | cytowanie w odpowiedzi agenta (automatycznie) |
+| Wyszukiwanie | `ev_search`, `ev_route` (słowa kluczowe, bez wektorów) | FTS w bazie, pgvector, hybryda, benchmark PL/EN |
+| MCP | 12 narzędzi `ev_*`, tylko odczyt, stdio i HTTP z tokenem, Docker + Caddy | serwery `process`, `code`, `cpms`, `observability`, `device`, `audit`, `roaming`, `architecture` |
+| Procesy | 7 procesów YAML z granicami, wariantami, `unavailable` | walidacja procesu, symulacja, generowanie test cases, BPMN |
+| Traceability | `ev_requirements`, `ev_compare` (profil implementacji, lokalnie) | relacje wymaganie–proces–komponent–test w bazie |
+| Audyt kodu | skill `ev-design-review` (kod, Jira, Figma), ręcznie | silnik audytu, findings z dowodami, snapshot repo |
+| Strona | 5 widoków (Explore, Processes, Actions, Actors, Technical), tylko EN | chat, Audit Workspace, Process Designer |
+| Ewaluacja | `evals/` dev i holdout, `skill_eval.py` (płatne, za zgodą) | benchmark retrieval, regresja modeli i embeddingów |
+| Wdrożenie | Docker + Caddy, token, adres wewnętrzny planowany | AWS, IaC, SSO, KMS, sieć do CPMS |
+
+## 2. Weryfikacja koncepcji i specyfikacji
+
+Sprawdzone w rejestrze źródeł, w lokalnych kopiach dokumentów (`.cache/ev-kb/`) i w oficjalnych stronach.
+Status: **POTWIERDZONE**, **SPRZECZNE** (z naszą bazą lub wewnętrznie), **NIEZWERYFIKOWANE** (brak źródła w sesji).
+
+### 2.1. Fakty zewnętrzne
+
+| # | Twierdzenie | Status | Podstawa |
+|---|---|---|---|
+| F1 | OCPP 2.0.1 Edition 4 i OCPP 2.1 Edition 2 są aktualnymi wydaniami | POTWIERDZONE | `sources/oca-ocpp.yaml` (`201-P*`, `21-P*`, daty 2025-12-03) |
+| F2 | OCPP 2.0.1 nie jest zgodny wstecz z 1.6 | POTWIERDZONE | `[201-P0]` (tekst: „not backward compatible with OCPP 1.6”); numer sekcji do wpisania przy cytowaniu (`ev_kb.py cite`) |
+| F3 | `TransactionEvent` ma typy zdarzeń Started, Updated, Ended | POTWIERDZONE | `knowledge/messages/ocpp-2.0.1/TransactionEvent.yaml` (sprawdzone ze schematem JSON). W przykładzie koncepcji kierunek „ChargePoint → CSMS”: w 2.x to Charging Station |
+| F4 | IEC 63584 to oddzielna norma obok OCPP (lista „ISO/IEC/EN”) | SPRZECZNE | OCA: OCPP 2.1 został opublikowany przez IEC jako IEC 63584-210 (`OCA-N1`, `OCA-N2` w `oca-ocpp.yaml`). To OCPP 2.1, nie osobny standard. Koncepcja z iTeh już skorygowana (`plan.md`, etap 0) |
+| F5 | ISO 15118, IEC 61851 i inne normy da się indeksować „w zakresie licencji” | SPRZECZNE z założeniem automatu | Normy płatne; decyzja właściciela 2026-12-03: bez zakupu. Zostaje status NIEDOSTĘPNE (`niedostepne.yaml`). ISO 27001 to norma bezpieczeństwa informacji, nie norma EV |
+| F6 | Dokumentacja OCA wolno indeksować i serwować fragmentami | WYMAGA DECYZJI | Licencja CC BY-ND 4.0 (`oca-ocpp.yaml`). Dziś nie publikujemy treści źródeł (strona, `ev_requirements` bez cytatów). Specyfikacja 03 zwraca `content` fragmentu i sekcje dokumentu, a 02 trzyma `document_chunks.content`. Patrz D-03 |
+| F7 | MCP: stdio i Streamable HTTP | POTWIERDZONE | `modelcontextprotocol.io/specification/…/basic/transports` (wersja specyfikacji 2026-07-28). Uwaga: ta wersja opiera się na metadanych w każdym żądaniu, bez sesji i handshake `initialize`, a serwer nie wysyła własnych żądań. Projekt serwerów ma być bezstanowy; sprawdzić zgodność z `mcp==2.3.0` z `deploy/requirements.lock` |
+| F8 | RFC 9457 Problem Details dla błędów API | POTWIERDZONE | rfc-editor.org/rfc/rfc9457 (lipiec 2023, unieważnia RFC 7807) |
+| F9 | pgvector: HNSW i IVFFlat, `vector(1536)` | POTWIERDZONE | github.com/pgvector/pgvector: indeksowanie `vector` do 2000 wymiarów, `halfvec` do 4000. Wymiar 1536 mieści się; większe modele wymagają `halfvec` |
+| F10 | LangGraph: checkpointy w Postgresie i przerwania do zatwierdzenia przez człowieka | POTWIERDZONE | docs.langchain.com (persistence): `PostgresSaver`, `AsyncPostgresSaver`. Nazwę paczki pip sprawdzić przy instalacji |
+| F11 | `uuidv7()` jako klucz główny | POTWIERDZONE warunkowo | `uuidv7()` jest w dokumentacji PostgreSQL (current). Od której wersji i czy RDS ją oferuje, nie sprawdzono. Do ADR: generować UUIDv7 w aplikacji, jeśli RDS jej nie ma |
+| F12 | AFIR, rozporządzenie 2025/655 (NAP, płatności ad hoc, ceny) | NIEZWERYFIKOWANE | EUR-Lex odpowiada HTTP 202 z wyzwaniem zapory (G-004). Człowiek musi dostarczyć plik. Wzmianka o eIDAS i GDPR na liście „Prawo UE” nie ma oparcia w tekście, którego nie mamy |
+| F13 | Usługi AWS (Fargate, RDS Multi-AZ, Bedrock w `eu-central-1`, PrivateLink) | NIEZWERYFIKOWANE | Poza zasadą źródeł dla wiedzy EV, ale to decyzje kosztowe i prawne. Specyfikacja 01 sama oznacza je jako ADR do potwierdzenia |
+| F14 | Czasy (3–4, 3–5, 4–6, 4–8 tygodni; MVP 12 tygodni; zespół 3–4 osoby) | NIEZWERYFIKOWANE | Koncepcja zastrzega, że to orientacyjne. Nie przenoszę ich do planu jako terminów |
+
+### 2.2. Sprzeczności wewnętrzne i z istniejącą bazą
+
+| # | Sprzeczność | Rozstrzygnięcie proponowane (Wniosek) |
+|---|---|---|
+| S1 | Spec 02: „PostgreSQL jest systemem rekordowym” dla wiedzy. Nasza zasada (`docs/PLAN.md`, `plan.md`): Git jest jedynym źródłem prawdy, indeks jest generowany | **Git zostaje źródłem prawdy dla `knowledge/`, `skills/`, `sources/`.** Baza jest indeksem pochodnym (przebudowywalnym) i jedynym zapisem dla danych, których w Git nie ma: ingestion, snapshoty, rozmowy, audyty, evidence |
+| S2 | Koncepcja i spec 03: własny czat, LangGraph, LLM Gateway. `plan.md`: „Claude przez MCP, bez własnego czatu” | Decyzja właściciela D-02. Do czasu decyzji budujemy to, co działa w obu wariantach (MCP, ingestion, baza) |
+| S3 | Nazwy narzędzi: spec 03 (`search_knowledge`, `get_requirement`, `compare_spec_versions`…) a istniejące `ev_search`, `ev_requirements`, `ev_cite`… | Nie łamiemy klientów. Zostają `ev_*` jako publiczny kontrakt; nowe narzędzia też z prefiksem `ev_`. Tabela mapowania w F2-04 |
+| S4 | Spec 03 §2: tylko Streamable HTTP przez prywatny ALB, mTLS lub OIDC. Dziś: token Bearer, Caddy, stdio dla poufnych | Przejście etapami (D-05). Poufne (eMIP, profil implementacji) zostają na stdio, nigdy na serwerze zdalnym |
+| S5 | Koncepcja: Temporal; spec 01: SQS + EventBridge + Step Functions „lub Temporal”; koncepcja: Kafka lub RabbitMQ, Kong, LiteLLM, Redis, OpenSearch, Neo4j | Baza odniesienia = spec 01 (SQS, EventBridge, ECS, PostgreSQL FTS + pgvector, graf w PostgreSQL). Pozostałe tylko po ADR z pomiarem |
+| S6 | Koncepcja §2 (D.): wszystkie źródła automatycznie; zasada źródeł: tylko oficjalne dokumenty właściciela standardu, regulatora, UE | Producenci EVSE (ABB, Alpitronic…) to źródło deklaracji o własnym urządzeniu, nie standard. Wymaga D-04. Rozróżnienie normatywne / projektowe / zaobserwowane jest zgodne z naszą klasą D i `confidence` |
+| S7 | Spec 02: wymagania importowane lub „candidate” z ekstrakcji; zasada: numer sekcji sprawdzany w tekście, nie z pamięci modelu | Ekstrakcja LLM daje wyłącznie `candidate`. Publikacja po `ev_kb check` i przeglądzie eksperta. Rekomendacja z wymagania to Wniosek |
+| S8 | Spec 02 `requirements.normative_level` i koncepcja „mandatory”; nasz model: MUST / SHOULD / niezdefiniowane, `artifact` (code, story, design) | Mapowanie 1:1 w migracji (F2-02). Atomowość wymagań już spełniona w `knowledge/requirements/` |
+| S9 | Spec 03: `confidence` 0..1 dla findings. Model wiedzy: `confidence` = official/verified/observed/hypothesis | Dwa różne pojęcia. W bazie osobne kolumny (`evidence_level` z naszej enumeracji, `confidence` liczbowa tylko dla findings) |
+| S10 | Spec 01/03: „rezydencja danych w UE, provider LLM do wyboru”. Dane poufne (kod, logi, token RFID) | `plan.md`: na serwer zdalny trafiają tylko terminy. W platformie to samo rozstrzyga D-06 (które dane wolno wysyłać do modelu) |
+| S11 | Koncepcja: roadmapa 5 etapów (~19–30 tygodni) a „MVP 12 tygodni” | Etap 1 koncepcji (baza, cytowanie, wersje, RAG) jest w większości zrobiony ręcznie. Plan poniżej liczy od faktycznego stanu |
+| S12 | Koncepcja używa CPMS, OCPP 2.x używa CSMS | Konwencja już w repozytorium: CPMS w dokumentach produktowych, CSMS w cytowanych źródłach OCPP |
+
+### 2.3. Przegląd specyfikacji `todo/specs` (v0.9): błędy i braki
+
+Sprawdzone zdanie po zdaniu względem naszego modelu (`docs/KNOWLEDGE-MODEL.md`), rejestru źródeł i własnych konwencji
+specyfikacji. Nazwy w nawiasie to dokument i sekcja (01 = architektura, 02 = baza, 03 = MCP i agent).
+Wszystkie pozycje trafiają do rewizji specyfikacji v1.0 (zadanie F2-03).
+
+**Baza danych (02)**
+
+| # | Problem | Skutek | Poprawka |
+|---|---|---|---|
+| SP-01 | `source_versions UNIQUE(source_id, checksum_sha256)` zakłada, że ten sam dokument ma ten sam hash (02 §5.1). Nasz rejestr zapisuje, że strony OCA generowane dynamicznie dają **inny SHA-256 przy każdym pobraniu** (`OCA-OSCP`, `OCA-DL-OSCP` w `oca-ocpp.yaml`) | każde sprawdzenie strony tworzy „nową wersję”, fałszywe powiadomienia | dla stron dynamicznych porównywać znormalizowany ekstrakt (lista pozycji i wersji), a nie bajty; kolumny `hash_kind` (`bytes` / `normalized`) i `version_label` |
+| SP-02 | Brak tabeli sekcji dokumentu. Są tylko `document_chunks.section_path` i `locator jsonb` | nie da się sprawdzić `[id §sekcja]` w bazie, a diff wersji (01 §5.1) nie ma jednostki porównania | dodać `source.document_sections` (dokument, numer, tytuł, rodzic); lokalizator we wszystkich tabelach = ten sam format co znacznik `ev_kb` |
+| SP-03 | Errata nie ma miejsca. `protocol_versions(edition)` nie wyraża, że `201-E` zmienia wymagania z `201-P2` (np. B12.FR.11-14, G-010) | audyt oceniłby według wymagania sprzed errata | relacja `source.source_relations(type: amends / supersedes / references)` i `knowledge.requirement_amendments`; stan „errata zastosowana” jest parametrem wyszukiwania |
+| SP-04 | Brak typów, które mamy w `knowledge/`: komunikaty, pola, zmienne konfiguracji, akcje i ich warianty, kroki `unavailable`. Model wymagań ma `description NOT NULL`, a nasza zasada to parafraza, bez dosłownego cytatu | trzeba by przemodelować cały `knowledge/`, a pole `description` zachęca do wklejania treści normy (licencja) | **Propozycja:** tabela ogólna `knowledge.entity(kind, key, protocol, version, body jsonb, git_commit, path)` plus `knowledge.entity_ref` (krawędzie z odwołań w YAML). Jedna tabela generowana z Git, zamiast ręcznie modelować każdy rodzaj. Typowane tabele tylko dla tego, co trzeba filtrować w SQL (wymagania, procesy). Kolumna `description` → `paraphrase` + `source_tag` + `kind` + `artifact` + `not_specified` |
+| SP-05 | ERD wymienia `process_steps`, `process_transitions`, DDL ich nie ma; jest tylko `definition jsonb`. Nasz model procesu ma `variants` i kolejność kroków, nie przejścia | niespójna specyfikacja; `simulate_process_scenario` (03) nie ma formalnego modelu stanów | zdecydować: proces = JSONB zgodny ze schematem z `knowledge/processes/`, a symulacja liczy się na automacie skończonym wyprowadzonym z wariantów (zadanie F6-03) |
+| SP-06 | Kolumny tablicowe `repository_snapshot_ids uuid[]`, `protocol_version_ids uuid[]` w `audit_runs` | brak kluczy obcych, brak integralności, trudne zapytania | tabele łączące `audit_run_snapshots`, `audit_run_protocol_versions` |
+| SP-07 | Własna konwencja (02 §4): statusy jako `CHECK` lub enum. W DDL brak `CHECK` dla: `protocol_versions.status`, `repository_snapshots.status`, `audit_runs.status`, `audit_findings.severity`, `.classification`, `.status`, `coverage_status` | ta sama klasa błędów, której konwencja miała unikać | dopisać `CHECK` z wartościami z 03 §7 (klasyfikacja, severity) |
+| SP-08 | `requirements`: `UNIQUE(protocol_version_id, requirement_code)` przy `protocol_version_id` dopuszczającym NULL | w PostgreSQL NULL-e nie kolidują, więc wymagania firmowe (bez wersji protokołu) mogą się dublować | osobna kolumna `scope` (`standard` / `internal`) i `NOT NULL` dla standardowych, unikalność częściowa (`WHERE`) dla firmowych |
+| SP-09 | Embedding w tej samej tabeli co fragment (`embedding vector(1536)`, `embedding_model`), a notatka pod DDL mówi, że przy zmianie modelu trzeba osobnej tabeli | sprzeczność wewnętrzna; zmiana modelu = migracja całej tabeli | od początku `knowledge.chunk_embeddings(chunk_id, model, dims, embedding)` z indeksem częściowym per model; dla większych wymiarów `halfvec` (F9) |
+| SP-10 | Koncepcja miała `data_access_policies`, `knowledge_lineage`, tabele ewaluacji; w 02 ich nie ma, a 03 §9 wymaga regresji | brak miejsca na klasyfikację danych i wyniki ewaluacji | kolumna `classification` (`public` / `internal` / `confidential` / `client-restricted`, jak pole `confidentiality` z `docs/PLAN.md`) w `sources` i `documents`; schemat `eval` (przypadki, przebiegi, wyniki, wersje modelu i promptu) |
+| SP-11 | UUIDv7 jako klucz (02 §4) | zależne od wersji PostgreSQL w RDS (F11) | generować w aplikacji; nie uzależniać migracji od funkcji bazy |
+| SP-12 | Wielodostępność: pytanie otwarte (02 §11), a `iam` jej nie obsługuje | późna zmiana jest kosztowna | jeśli D-08 = wielu klientów: `tenant_id` we wszystkich tabelach i Row Level Security od pierwszej migracji; jeśli jedna firma: zapisać wprost, że nie ma |
+
+**Architektura (01)**
+
+| # | Problem | Poprawka |
+|---|---|---|
+| SP-13 | Rejestr źródeł ma `license_policy`, ale pipeline (01 §5.1) go nie egzekwuje. Przechowywanie i zwracanie treści zależy od D-03 | tryb przechowywania per źródło: `metadata_only` / `locator_only` / `paraphrase` / `full_text_internal`; parser i publisher odmawiają zapisu treści ponad tryb. Źródła `poufne` i `niedostepne` wchodzą tylko jako metadane |
+| SP-14 | Zakłada, że wszystko da się pobrać automatycznie. W naszej sieci część hostów odrzuca pobranie (EUR-Lex HTTP 202 z wyzwaniem, `modbus.org` i `sunspec.org` 403, `www.iea.org` 403; `docs/DO-ZROBIENIA.md`), a część dokumentów dostarczono ręcznie (`dostarczenie: reczne`) | druga ścieżka wejścia: **ręczne wgranie** pliku z hashem i metadanymi (endpoint administratora), status źródła `wymaga człowieka` zamiast ponawiania w nieskończoność |
+| SP-15 | Normy płatne i poufne nie występują w modelu. Spec 03 mówi, że „nieznane nie jest niezgodnością”, ale nie ma statusu „źródło niedostępne” | osobny stan pokrycia `source_unavailable` (NIEDOSTĘPNE) odróżniony od `unknown`; wymaganie z normy płatnej nie jest ani zgodne, ani niezgodne |
+| SP-16 | Kontrakt API (01 §6) nie ma zasobów: zatwierdzenia (wersje źródeł, wymagania, findings), wymagania, impact, ewaluacje, przyjęcie webhooka Git | dopisać `/v1/approvals`, `/v1/requirements`, `/v1/impact`, `/v1/evals`, `/v1/webhooks/git` |
+| SP-17 | RDS Multi-AZ i dostępność 99,5% od MVP dla systemu tylko do odczytu, z jedną firmą jako użytkownikiem | **Propozycja:** dev i staging jednostrefowo, prod Multi-AZ dopiero po zmierzeniu użycia; PITR i test odtworzenia od początku (RPO 15 min jest wykonalne bez Multi-AZ) |
+| SP-18 | EventBridge + SQS + ECS dla kilkunastu źródeł | **Propozycja:** na start zaplanowane zadanie ECS (EventBridge Scheduler → RunTask) z tabelą jobów w bazie; kolejka i DLQ, gdy pojawi się drugi typ pracownika lub kolejka zadań > jednego procesu |
+| SP-19 | Brak budżetu kosztów i kosztu na użytkownika, brak środowiska ewaluacyjnego | model kosztów (AWS + LLM + embeddingi) w ADR; środowisko `eval` z odtwarzalną kopią bazy |
+| SP-20 | CI platformy nie ma odpowiednika naszej bramki `skill_check.py` | bramka platformy: testy kontraktów MCP i API, testy migracji, test odtworzenia indeksu z Git, kontrola licencji i sekretów |
+
+**MCP i agent (03)**
+
+| # | Problem | Poprawka |
+|---|---|---|
+| SP-21 | Wewnętrzna sprzeczność: „nie udostępniać tooli mutujących w MVP” (§8), a `create_audit` i `verify_finding` zapisują dane | rozdzielić: **zapisy w stanie platformy** (audyt, decyzja recenzenta; dozwolone, z rolą i kluczem idempotencji) oraz **zapisy do CPMS** (zakazane). Oznaczyć w adnotacjach MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`) |
+| SP-22 | Koperta (§3) ma `status: ok | partial | not_found | denied | error`, bez wartości dla naszych wymogów (`CLAUDE.md`: pole `unavailable`, status NIEDOSTĘPNE) | dodać `unavailable` oraz `usage_policy` w `provenance` (czy wolno cytować, czy tylko parafrazować) |
+| SP-23 | `search_knowledge` filtruje po `versions[]`, bez wydania i stanu errata (SP-03) | parametry `edition` i `errata: applied | ignored`; domyślnie najnowsze wydanie z zastosowanymi errata, a w odpowiedzi jawnie podane, co zastosowano |
+| SP-24 | `get_document_section` i `get_document` zwracają treść | zależne od D-03; do czasu decyzji zwraca lokalizator, parafrazę z naszej bazy i link do źródła |
+| SP-25 | Dziewięć serwerów i ≈55 narzędzi. Duża liczba narzędzi pogarsza wybór narzędzia przez model, a nasz serwer ma limit 4096 znaków instrukcji (`plan.md`, etap 3) | **Propozycja:** podział według granic uprawnień, nie domen: `ev-knowledge` (wiedza + procesy + urządzenia + roaming, tylko jawne dane), `ev-system` (kod, CPMS, architektura, obserwowalność; wymaga uprawnień do CPMS), `ev-audit` (zapisy w stanie platformy). Domeny jako przestrzenie nazw (`ev_roaming_*`). Rozdzielać serwer, gdy różni się tożsamość lub sieć |
+| SP-26 | LLM klasyfikuje intencję w każdym przebiegu (§6.2), a mamy już deterministyczny `ev_route` oparty o taksonomię | `ev_route` jako pierwszy etap, LLM tylko przy niskiej pewności: taniej i powtarzalnie |
+| SP-27 | Maskowanie logów („zredagowane”) może zniszczyć korelację (`transactionId`, token RFID) | pseudonimizacja stabilna (HMAC z kluczem środowiska): ta sama wartość → ten sam znacznik; odwrócenie tylko w roli audytora i z rejestrem |
+| SP-28 | Brak wersjonowania kontraktów narzędzi i testów kontraktowych | semver per serwer, pliki wzorcowe (golden) dla wejścia i wyjścia, deprecjacja z okresem przejściowym |
+| SP-29 | Stan grafu `EVState` nie zawiera zakresu źródeł (wersje, errata, `unavailable`, polityka licencji); równoległe węzły `retrieve_*` zapisują do wspólnych pól | dodać pola; scalanie wyników równoległych przez reduktory (sprawdzić w dokumentacji LangGraph przed implementacją) |
+| SP-30 | Tożsamość: „service identity” orkiestratora i MCP | przekazywać tożsamość użytkownika do serwera MCP (wymiana tokenu on-behalf-of), inaczej serwer MCP widzi tylko usługę, a RBAC użytkownika przestaje działać (confused deputy, który sama specyfikacja wymienia w 01 §8) |
+| SP-31 | Brak `annotations` i `outputSchema` dla narzędzi, brak limitów rozmiaru wyniku per narzędzie w tabelach | uzupełnić w v1.0; testy sprawdzają, że każde narzędzie ma schemat i adnotację |
+
+### 2.4. Propozycje usprawnień całości (do Twojej decyzji)
+
+**P-A. Strangler zamiast budowy od zera.** Nie zastępować obecnej bazy platformą, tylko dobudowywać warstwy w kolejności
+wartości, a każda wartościowa bez następnej:
+1. **Krok 0:** obecny serwer (`/` i `/mcp`) w sieci wewnętrznej (zadanie z `docs/DO-ZROBIENIA.md`, bez nowej bazy).
+2. **Krok 1:** automatyczne pobieranie, diff i impact po znacznikach (faza 3). Daje wartość, której dziś nie ma, i **nie wymaga ani LLM, ani wektorów**.
+3. **Krok 2:** baza jako indeks pochodny i kolejne serwery MCP.
+4. **Krok 3:** audytor jako zadanie wsadowe z checkpointami.
+
+**P-B. Wektory dopiero po pomiarze.** Nasza wiedza jest ustrukturyzowana (identyfikatory komunikatów, wymagań, zmiennych,
+znaczniki `[id §…]`). Wyszukiwanie po identyfikatorze, słowie kluczowym i taksonomii może wystarczyć na większość pytań.
+Benchmark (F4-04) ma więc **trzy ramiona:** obecny `ev_search`, PostgreSQL FTS, FTS + pgvector. Decyzja o pgvector zapada na wyniku, a nie z góry.
+
+**P-C. Trzy warianty produktu (D-01/D-02).**
+
+| Wariant | Co | Za | Przeciw |
+|---|---|---|---|
+| A | Tylko serwery MCP i ingestion; pytania zadaje Claude (Claude Code, Desktop, claude.ai) | najmniej kodu, zgodne z decyzją `plan.md`, brak własnego agenta do utrzymania | brak własnego interfejsu czatu; audyty długie trudniej uruchamiać |
+| B (**rekomendacja**) | A + silnik audytu jako zadania asynchroniczne (checkpointy, zatwierdzenie człowieka) i strona z raportami; bez własnego czatu | audyt (największa wartość z koncepcji) bez kosztu czatu i LLM Gateway | wymaga bazy i workerów |
+| C | pełna platforma: własny czat, LangGraph, LLM Gateway, Process Designer | pełna kontrola doświadczenia | najwyższy koszt i ryzyko; powiela to, co dają klienci MCP |
+
+**P-D. Audytor najpierw deterministyczny.** Reguły generowane z naszych `knowledge/requirements` (rodzaj MUST), z
+`schema_check` i z przypadków testowych OCA (`201-P6`). LLM wskazuje miejsca w kodzie i pisze opis, ale nie stwierdza zgodności.
+To zgodne z zasadą specyfikacji 03 §6.4, a tańsze i powtarzalne.
+
+**P-E. Jeden pierwszy komponent, jeden pierwszy przepływ.** Nie „audyt CPMS”, tylko: Transaction Service × cykl życia
+transakcji OCPP 2.0.1 (proces `ac-charging-rfid` już mamy). Wymaga F7-02 do F7-05 tylko dla jednego repozytorium.
+
+**P-F. Własny konwencjonalny kontrakt jakości.** Przenieść do platformy to, co sprawdza obecna bramka (znacznik źródła
+w każdym fakcie, brak treści źródeł, `unavailable` dla norm), jako **testy kontraktowe odpowiedzi** agenta (F5-09), a nie
+jako zalecenie w prompcie.
+
+### 2.5. Dopasowanie do istniejącej infrastruktury (`evnm-infrastructure`)
+
+Źródło: prywatne repozytorium `circlek-global/evnm-infrastructure` (opis „EVNM Application infrastructure repository”, ostatnia zmiana 2026-11-06), czytane 2026-12-04. Poniżej same fakty z kodu Terraform i workflowów, bez identyfikatorów kont i sekretów. Pozycje oznaczone „wniosek” są moją interpretacją.
+
+| Obszar | Co jest w infrastrukturze | Ślad w repozytorium |
+|---|---|---|
+| Środowiska i konta | Osobne konto AWS na środowisko: test, qa, perf, prod. Region `eu-central-1`. VPC `euc1-<env>` jest importowane (podsieci prywatne i prywatne izolowane). Domeny wewnętrzne `evnm-test` i `evnm-prod` | `tfvars/<env>/variables.tfvars`, `data.tf` |
+| Obliczenia | Klaster ECS Fargate `evnm-<env>` z Container Insights. Usługa `charger-infrastructure`: 2 zadania, port 8080, autoskalowanie. Definicję zadania w Terraform zastępuje atrapa, a wdrożenie obrazu robi pipeline aplikacji (`ignore_changes` na definicji zadania) | `ecs-cluster.tf`, `service-charger-infrastructure-ecs.tf` |
+| Ruch | Wewnętrzny ALB (`internal = true`), HTTPS 443 z certyfikatem ACM, rekordy Route53. Do RDS mają dostęp reguły dla VPN FortiClient | `alb-private.tf`, `service-*-route53.tf`, `rds.tf` |
+| Baza danych | Jedna instancja RDS PostgreSQL 18.3, Multi-AZ, szyfrowanie KMS, retencja kopii 30 dni na prod, uwierzytelnianie IAM, ochrona przed usunięciem. Osobna baza i rola na usługę z listy `service_databases` (nazwa, rola, schematy, **rozszerzenia**); tworzy je Terraform i funkcja Lambda | `rds.tf`, `terraform/databases-alpaque-<env>` |
+| pgvector | Dla PostgreSQL 18.3 na RDS jest dostępny pgvector 0.8.1 (dokumentacja AWS: wydania rozszerzeń PostgreSQL). Listę rozszerzeń per baza podaje się w `service_databases` | AWS docs; `tfvars` baz danych |
+| Sekrety | HashiCorp Vault (dostęp z workflowów przez JWT z OIDC GitHuba) oraz SSM Parameter Store. Nie Secrets Manager | `providers.tf`, `rds.tf`, `ssm.tf` |
+| Komunikaty | SNS (także FIFO) i SQS z kolejkami DLQ dla zdarzeń domenowych (m.in. evse, site, charger, ocpp, cpms_hub, refund) | `service-charger-infrastructure-sns.tf`, `-sqs.tf` |
+| Magazyn | S3 z szyfrowaniem, blokadą publicznego dostępu i cyklem życia (raporty, dokumenty stacji) | `service-charger-infrastructure-s3.tf` |
+| Kopie zapasowe | AWS Backup: skarbce dla EFS, EC2 i RDS, kopia do osobnego konta, alarm przy błędzie zadania | `backup.tf` |
+| Obserwowalność | Kolektor OpenTelemetry wysyła metryki do Prometheusa w koncie Watch. Logi ALB trafiają do S3, stamtąd Logstash na ECS wysyła je do OpenSearch w koncie Watch. Jest też Fluent Bit | `service-otel-collector.tf`, `logstash/`, `fluent-bit/` |
+| CI i CD | GitHub Actions: wspólny workflow `arp-global-workflow-run-terraform`, runner CodeBuild, role z OIDC, środowiska GitHuba `<env>-plan` i `<env>-apply`, cotygodniowy raport dryfu. Terraform ≥ 1.14, dostawca AWS ~> 6.30. Kontrole checkov, tflint, pre-commit | `.github/workflows/`, `.checkov.yaml`, `.pre-commit-config.yaml` |
+| Tożsamość | AWS IAM Identity Center z Okta (wniosek: użytkownicy przez Okta) | `lambda.tf` w `databases-alpaque-*` |
+| Aplikacja CPMS | Metryki z `/actuator/prometheus` (wniosek: Java ze Spring Boot) | `service-otel-collector.tf` |
+| Git | GitHub, organizacja `circlek-global`; istnieje aplikacja GitHub „reader” tylko do odczytu | workflowy |
+
+**Wnioski dla planu (Wniosek):**
+1. **Nie budujemy własnej infrastruktury.** Platforma jest jeszcze jedną usługą w istniejącym klastrze: obraz w ECR, usługa Fargate, reguła ALB, nowa baza na współdzielonej instancji RDS z rozszerzeniem `vector`, bucket S3 i klucz KMS. Obniża to koszt i skraca fazę 2.
+2. **Specyfikacja 01 wymaga poprawek** (do rewizji F2-03): Secrets Manager → Vault i SSM; Cognito → Okta przez IAM Identity Center; CloudWatch i X-Ray → OpenTelemetry i konta Watch; CodePipeline → GitHub Actions z wspólnym workflow; osobny Multi-AZ RDS → nowa baza na istniejącej instancji; Step Functions i Temporal → zaplanowane zadania ECS i kolejki SQS z istniejącego wzorca; połączenie VPN lub Direct Connect do CPMS → ta sama VPC i grupy bezpieczeństwa.
+3. **Faza 7 jest tańsza.** Logi i metryki CPMS już są w kontach Watch, więc `ev-observability` czyta je tylko do odczytu zamiast budować własny strumień. Repozytoria są w GitHubie, a CPMS w tym samym koncie.
+4. **Wdrożenie obecnego serwera (krok 0)** zmienia się z Docker + Caddy na usługę ECS za wewnętrznym ALB. Dostęp „tylko z sieci firmowej” jest wtedy spełniony z założenia (wewnętrzny ALB, VPN).
+5. **Środowiska:** test → qa → prod (perf pomijamy). Zgodne z wymaganiem dev, staging, prod ze specyfikacji 01.
+6. **Bramki jakości infrastruktury** (checkov, tflint) obowiązują także nasze pliki Terraform, jeśli trafią do tego repozytorium (D-13).
+
+**Pytania do zespołu infrastruktury (Q-INF), blokują fazę 2 tylko w części wskazanej:**
+- **Q-INF-1 Wyjście do internetu (częściowo wyjaśnione):** usługa `charger-infrastructure` działa w podsieciach z tagiem `Tier=private`, bez publicznych adresów, z grupą bezpieczeństwa dopuszczającą cały ruch wychodzący, i korzysta z zewnętrznych integracji (m.in. EIPA w SSM). Wniosek: podsieci `private` mają wyjście na zewnątrz, a `private-isolated` (używane tylko przez Lambdę baz) nie. Sama trasa (NAT) nie jest w repozytorium, bo VPC jest importowane, więc wymaga potwierdzenia. Nasza usługa używa `Tier=private`. Blokuje fazę 3 do potwierdzenia.
+- **Q-INF-2 Rozszerzenia bazy (mechanizm istnieje):** `service_databases` ma pole `extensions`, a Terraform tworzy rozszerzenia zasobem `postgresql_extension`. Dla istniejącej usługi lista jest pusta, więc nie ma przykładu użycia. Do potwierdzenia na środowisku test, że `vector` da się utworzyć (pgvector jest dostępny dla PostgreSQL 18.3 na RDS), oraz czy współdzielona instancja (dysk 40 GB, limit 50 GB) ma zapas na naszą bazę.
+- **Q-INF-3 SSO:** w repozytorium nie ma uwierzytelniania OIDC na ALB (ani Cognito, ani Okta). Dziś dostęp do aplikacji chroni sieć wewnętrzna (wewnętrzny ALB, VPN). Na start wystarczy to samo plus token MCP; SSO na ALB to osobna prośba do zespołu infrastruktury (D-07).
+- **Q-INF-4 Model dla czatu: brama Claude apps gateway (wyjaśnione z Confluence i dokumentacji Anthropic, 2026-12-04):** to brama dla klientów Claude Code i Claude Desktop. Użytkownik loguje się przez Okta (przepływ urządzenia w przeglądarce) i dostaje krótko żyjący token (domyślnie 1 godzina); brama trzyma poświadczenie dostawcy modelu (Bedrock lub inny), a grupy Okta wyznaczają dozwolone modele i limity. Dostęp tylko z VPN Fortinet albo sieci biura w Warszawie; osobne bramy test i prod, dostęp przez grupę Okta i wniosek w ServiceNow. Dokumentacja nie opisuje drogi dla aplikacji serwerowej z własną tożsamością: sesje nieinteraktywne (`claude -p`, Agent SDK) używają sesji zalogowanego programisty. Q-AIGW-1 do Q-AIGW-4 (pytania do właściciela produktu AIGW) są w `todo/infra-request-ev-intelligence.md`. Czat jest opcjonalny, więc to nie blokuje serwerów MCP ani ingestion (D-14).
+- **Q-INF-5 Pipeline aplikacji (otwarte):** w `evnm-infrastructure` nie ma workflowu wdrażającego obrazy (usługa ma atrapę definicji zadania, a `task_definition` jest w `ignore_changes`). Wdrożenie obrazu robi pipeline w repozytorium aplikacji. Trzeba ustalić wzorzec (workflow budujący obraz, wypychający do ECR i aktualizujący usługę ECS) oraz nazwę projektu CodeBuild dla naszego repozytorium (`{repo}-{account_type}-gha` wg konwencji nazw).
+- **Q-INF-6 Zmiany w `evnm-infrastructure` (wyjaśnione):** CODEOWNERS wymaga przeglądu zespołów `evnm-infrastructure-admins` i `global-infrastructure-admins` dla całego repozytorium. Szablon PR wymaga historyjki Jira (`ARP-XXXX`), przeglądu planu Terraform, sprawdzenia numerów kont, zgodności nazw z konwencją (Confluence „Naming convention preposition based on Harvard standard”) i dokumentacji. Gałęzie: `feature/{JiraTicket}-opis`. Konwencję nazw dla naszych zasobów opisuje szkic `todo/infra-request-ev-intelligence.md`.
+### 2.6. Kolejność: najpierw lokalnie, infrastruktura na końcu (decyzja właściciela, 2026-12-04)
+
+Aplikacja ma dać się uruchomić i dopracować lokalnie, bez czekania na odpowiedzi infrastruktury. Konkretna konfiguracja AWS (Terraform, sieć, SSO, brama modelu, role do kont Watch) idzie do fazy 10 na końcu. Do tego czasu każda zależność od środowiska siedzi za **szwem** (interfejsem z implementacją lokalną i z placeholderem), więc docelowe rozwiązanie podmienia się konfiguracją, a nie przeróbką kodu.
+
+| Zależność od środowiska | Szew (interfejs) | Implementacja lokalna teraz | Docelowo (faza 10) |
+|---|---|---|---|
+| Baza danych | adres z `EV_DB_URL`, migracje Alembic | brak bazy: tryb plikowy (jak dziś); z bazą: dowolny PostgreSQL z pgvector, który wskaże `EV_DB_URL` | baza `ev_intelligence` na współdzielonej instancji RDS |
+| Pobieranie źródeł | `Fetcher` z listą dozwolonych hostów | pliki lokalne i wzorce (`file://`), pobieranie sieciowe wyłączone, ręczne wgranie (drop) | pobieranie z podsieci `Tier=private` (Q-INF-1) |
+| Model dla czatu | adapter dostawcy (F5-17) | dostawca „mock” i adapter protokołu zgodnego z OpenAI do lokalnego testu | brama Claude apps gateway albo Bedrock (D-14, Q-AIGW) |
+| Tożsamość | token (jest) z interfejsem pod OIDC | token z zmiennej środowiskowej | Okta przez ALB (Q-INF-3) |
+| Kod i logi CPMS | konektory z interfejsem tylko do odczytu | repozytoria lokalne (`file://`), próbki logów i dane syntetyczne | GitHub App, OpenSearch i Prometheus w kontach Watch |
+| Kolejka i zadania | tabela zadań w bazie, uruchamianie z linii poleceń | `python tools/...` | zadanie ECS z harmonogramem |
+| Sekrety | zmienne środowiskowe | plik `.env` poza repozytorium | Vault i SSM |
+
+**Testowanie bazy bez lokalnego PostgreSQL.** Ta maszyna nie ma Dockera ani PostgreSQL, a pakiet `pgserver` (PostgreSQL w pip) nie ma kół dla Pythona 3.13 i nie był wydawany od 2024. Dlatego: testy bazy czytają `EV_DB_URL` i są pomijane, gdy go nie ma (jak `schema_check`), a w CI działają na kontenerze usługi `pgvector/pgvector` (workflow `checks`). Jeśli lokalnie jest Docker albo PostgreSQL z pgvector, te same testy da się uruchomić u siebie. To weryfikuje ręcznie napisane DDL ze specyfikacji 02 bez infrastruktury.
+
+**Co się zmienia w planie:** faza 2 (F2-00, F2-08) i pytania Q-INF przechodzą do fazy 10; fazy 3 do 9 buduje się lokalnie na szwach z tabeli; F2-09 (migracje) i F2-10 (importer) startują od razu.
+## 3. Decyzje właściciela (blokują kolejne fazy)
+
+Nie rozstrzygam ich z własnej inicjatywy. Pozycje z `docs/DO-ZROBIENIA.md` są powtórzone tylko tam, gdzie wpływają na ten plan.
+
+- [x] **D-01 Zakres produktu.** Decyzja 2026-12-04: wariant B (serwery MCP, ingestion, asynchroniczny audyt). **Zmiana 2026-12-04: wariant B+**: dodatkowo opcjonalny panel czatu na stronie (pytania „jak coś działa”, tylko zakres bazy wiedzy). Czat jest wygodą nad tymi samymi narzędziami, nie jedyną drogą dostępu. Zadania czatu (F5-07, F5-12 do F5-14) są znów aktywne w okrojonej postaci (F5-17 i F5-18).
+- [x] **D-02 Brak zależności od dostawcy modelu.** Decyzja 2026-12-04 (zmieniona tego samego dnia): MCP jest dodatkiem, który pozwala używać narzędzi z dowolnego klienta (konsola, IDE; Claude, Gemini CLI, Codex i inne), z dowolnym modelem. Czat na stronie używa adaptera dostawcy modelu, więc model wybiera się konfiguracją. Dostęp do wiedzy nigdy nie wymaga modelu. Sprawdzone w dokumentacji: Gemini CLI obsługuje serwery MCP przez stdio i Streamable HTTP (`httpUrl`, `headers`), Codex CLI przez stdio i Streamable HTTP (`url`, `bearer_token_env_var`), a Gemini API ma punkt zgodny z OpenAI z wywoływaniem narzędzi (beta).
+- [x] **D-03 Licencje a indeksowanie treści.** **Decyzja 2026-12-04: tylko lokalizatory i parafrazy.** Baza trzyma metadane, lokalizatory `[id §sekcja]` i nasze parafrazy, bez dosłownej treści źródeł (zasada obecnej bazy). Skutki: wszystkie źródła mają tryb `locator_only` albo `paraphrase` (F3-02a), indeks wyszukiwania powstaje z `knowledge/` i skilli, a nie z pełnego tekstu dokumentów OCA i EVRF, `get_document_section` zwraca lokalizator, parafrazę i link do źródła. Pełny tekst wymagałby osobnej decyzji i zgody OCA i EVRF.
+- [ ] **D-04 Dokumentacja producentów EVSE.** (S6) Czy i jak wchodzi do rejestru (klasa B, deklarowane możliwości), czy tylko jako obserwacje klasy D z modelem i firmware.
+- [x] **D-05 Hosting.** Rozstrzygnięte przez istniejącą infrastrukturę (sekcja 2.5, repozytorium `evnm-infrastructure`): AWS, region `eu-central-1`, osobne konto na środowisko (test, qa, perf, prod), ECS Fargate, wewnętrzny ALB, współdzielone RDS PostgreSQL. Do potwierdzenia przez zespół infrastruktury: wyjście do internetu z podsieci (pobieranie źródeł OCA i EVRF), polityka rozszerzeń bazy, SSO na ALB (pytania Q-INF w sekcji 2.5).
+- [ ] **D-06 Dane CPMS i model.** Które repozytoria, logi i schematy baz może czytać platforma. Jak maskujemy PII, tokeny RFID, dane płatnicze. Czy cokolwiek z tego może trafić do modelu zewnętrznego.
+- [ ] **D-07 Tożsamość.** Infrastruktura używa AWS IAM Identity Center z Okta (sekcja 2.5), a nie Cognito. Do potwierdzenia: logowanie do aplikacji przez Okta (OIDC na ALB albo w aplikacji). Lista ekspertów zatwierdzających wymagania i findings nadal do ustalenia.
+- [ ] **D-08 Wielodostępność.** Jedna firma czy wielu klientów (spec 02, pyt. otwarte). Wpływa na schemat `iam` i izolację.
+- [ ] **D-09 Normy płatne.** Bez zmian (bez zakupu). Potwierdzić, że audytor ma oznaczać wymagania ISO 15118 i IEC 61851 jako NIEDOSTĘPNE, a nie pomijać.
+- [ ] **D-10 Płatne ewaluacje i embeddingi.** Zgoda na koszt benchmarku embeddingów i ewaluacji modelu (zawsze najpierw `--dry-run`, `CLAUDE.md`).
+- [ ] **D-11 Pytania otwarte ze specyfikacji 01 i 02.** Część rozstrzygnięta przez infrastrukturę (sekcja 2.5): Git provider = GitHub (organizacja `circlek-global`), CPMS w tym samym koncie AWS co platforma, stack obserwowalności = konta Watch (OpenSearch i Prometheus). Zostają: języki CPMS (z metryk `/actuator/prometheus` wynika Java z Spring Boot, do potwierdzenia), wolumeny (repozytoria, logi na dobę, użytkownicy), retencja, RPO i RTO.
+- [x] **D-13 Gdzie leży Terraform platformy.** **Decyzja 2026-12-04: w `evnm-infrastructure`**, według konwencji repozytorium (pliki `service-ev-intelligence-*.tf` w katalogach środowisk, workflowy plan i apply, checkov i tflint), przez PR do repozytorium zespołu infrastruktury (Q-INF-6: kto zatwierdza). Wpływa na F2-08.
+- [ ] **D-14 Dostawca modelu dla czatu na stronie.** Stan 2026-12-04: Claude jest dostępny przez Claude apps gateway, który obsługuje klientów (Claude Code, Desktop) z logowaniem Okta, a nie aplikacje serwerowe. Drogi dla panelu czatu: (A) czat używa tokenu zalogowanej osoby (Okta) i woła bramę w jej imieniu: wymaga potwierdzenia, że brama przyjmie żądania od klienta spoza Claude; (B) tożsamość usługi w bramie (poświadczenia klienta), jeśli AIGW ją oferuje; (C) bezpośrednio Bedrock z roli zadania ECS: wymaga Bedrock w koncie `evnm` i omija kontrolę grup i limitów bramy, więc wymaga zgody właściciela AIGW i bezpieczeństwa; (D) bez czatu w pierwszej wersji. **Rekomendacja:** zacząć od (D): ludzie z dostępem do bramy już dziś mogą pytać o wiedzę przez Claude Code i Desktop z naszym serwerem MCP (Desktop: lokalny serwer stdio, bo Connectors nie działają przy logowaniu przez bramę), a panel czatu dodać po odpowiedzi AIGW (A lub B), z (C) jako ostatecznością. Adapter dostawcy (F5-17) zostaje wymienny.
+- [ ] **D-12 USA, słownik, nowe skille, nazwa CPMS/CSMS.** Decyzje 2 do 5 z `luki-podsumowanie.md` (częściowo podjęte 2026-11-15: USA w zakresie, praktyka P tylko jako Wniosek).
+
+## 3a. MVP (decyzja właściciela, 2026-12-04)
+
+**Cel MVP:** wiedza z bazy PostgreSQL dostępna przez MCP z dowolnego klienta, razem z obsługą zmian dokumentów. Działa lokalnie
+(zasada local-first, sekcja 2.6). Poza MVP: CPMS (faza 7), CPMS Auditor (8), ciągła zgodność (9), czat na stronie
+(F5-17..F5-20, wymaga D-14) i wdrożenie na AWS (faza 10). Zakres może wrócić do rozmowy, gdy MVP będzie gotowe.
+
+- [~] MVP-1 **MCP z bazy zamiast z plików** (F5-00, F4-01, F4-03, F4-05, F4-06): `ev-knowledge` czyta z derived index, wyszukiwanie pełnotekstowe (wektory opcjonalnie, po benchmarku F4-04), blokada mieszania wersji protokołu. Pliki YAML zostają jako tryb zapasowy i źródło prawdy. **Częściowo (ten PR):** `ev_search` z `EV_KB_BACKEND=db` (FTS, `protocol` i `version`, ostrzeżenie o mieszaniu wersji); `ev_process`, `ev_action`, `ev_message`, `ev_requirements`, `ev_variable` i sprawdzenia procesów czytają model z bazy (PR `feat/mvp-db-model`, test zgodności z plikami); zostają `ev_sources`, `ev_unavailable`, skille i `ev_route` (rejestry z plików).
+- [x] MVP-2 **Narzędzia zmian dokumentów** (F5-01): `ev_compare_versions`, `ev_document_changes`, `ev_related_requirements` na danych z `ops.jobs` i `source.*`. **Zrobione (ten PR):** `evplatform/ingest/queries.py`, narzędzia w `ev_kb_mcp.py`.
+- [x] MVP-3 **Ręczne wgrywanie i zatwierdzanie wersji** (F3-02b, F3-06): polecenie CLI dla administratora (plik → kandydat → zatwierdzenie), bez S3 (szew `keep`). **Zrobione (ten PR):** `python -m evplatform.ingest.cli`.
+- [~] MVP-4 **Testy akceptacyjne MVP:** test pomyłki wersji i „nie zmyślaj parametrów” (F4-09), benchmark F4-04 na pytaniach PL i EN, limity i adnotacje (F5-04, F5-05), brak regresji `skill_check`. **Częściowo (ten PR):** `tests/test_mvp_acceptance.py` (pomyłka wersji, "nie zmyślaj", powierzchnia narzędzi, oba backendy), `evals/retrieval/questions.yaml` (26 pytań PL i EN, wersja robocza do zatwierdzenia przez eksperta) i `python -m evplatform.knowledge.benchmark`; wynik z CI: ramię plikowe recall@5 0,577, MRR 0,421; ramię bazodanowe (FTS) recall@5 0,692, MRR 0,622. F5-04 zrobione (`tools/ev_limits.py`: rate limit HTTP, circuit breaker bazy, limit rozmiaru odpowiedzi). Zostają: ramię pgvector i zatwierdzenie pytań przez eksperta.
+
+**Uruchomienie lokalne:** docs/LOCAL-RUN.md i deploy/local/compose.yaml (kontener PostgreSQL; nie sprawdzone lokalnie przez agenta, bo na jego maszynie nie ma Dockera, sprawdza je właściciel).
+
+**Kryterium wyjścia:** klient MCP (stdio i Streamable HTTP, uruchomiony lokalnie) odpowiada na pytania o OCPP 1.6/2.0.1/2.1 i OCPI
+z bazy, zwraca kopertę z `provenance`, a nowa wersja dokumentu wgrana ręcznie daje raport „do ponownego sprawdzenia”.
+## 4. Fazy
+
+Kolejność: najpierw luki bazy i źródła (nie wymagają decyzji D-01 do D-08), równolegle kontrakty i szkielet platformy,
+potem ingestion i wyszukiwanie, na końcu orkiestrator, integracja z CPMS i audytor. Fazy 1 i 2 mogą iść równolegle.
+
+### Faza 1. Domknięcie luk w bazie wiedzy (bez nowych decyzji)
+
+Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, które sprawdza.
+
+**1A. Źródła do dostarczenia i rejestracji** (część wymaga człowieka)
+- [!] G-004 AFIR i rozporządzenie 2025/655: człowiek dostarcza plik HTML (`CELEX:02023R1804-20260108`); potem `ev_kb.py index`, SHA-256 do rejestru (M po dostarczeniu)
+- [ ] Sprawdzić w EUR-Lex (po dostarczeniu pliku lub innym dopuszczonym kanale) istnienie zmiany MID 2026/706; jeśli jest, poprawić `ev-compliance-expert/references/metrologia.md`
+- [ ] Zarejestrować akty UE (RED III art. 20a, EPBD art. 14 i 16, NIS2, CRA, Data Act 2023/2854, RED DA 2022/30 i 2026/339, dyrektywa 2000/84/WE), SHA-256, licencja (S)
+- [ ] Zarejestrować OCMF (`safe-ocmf.yaml` jest; sprawdzić kompletność), RFC 6455, repozytorium `ocpi/ocpi` (tagi, przykłady JSON), strony certyfikacji OCA i OCTT (S)
+- [ ] G-005 zdecydować, które dokumenty `SPOZA_REJESTRU` dopisać do `oca-ocpp.yaml` (OCPP 1.6 Security `ocpp-s`, 2.1 części 1, 5, 6) (S)
+- [ ] G-048 pobrać rozszerzenia OCPI 2.3.0 (booking 1.1, e-accessibility 1.0.0), dopisać do `evrf-ocpi.yaml` (S)
+- [ ] Wpisy do `niedostepne.yaml`: SAE J1772, SAE J3400, IEC 62955; poprawić niespójność PSD2 (`niedostepne.yaml` a `eu-inne.yaml`) (S)
+- [ ] Zakres USA (23 CFR 680, NIST HB44): zarejestrować po D-12 (S)
+
+**1B. Luki w treści, kolejność wg wagi dla audytu transakcji**
+- [ ] G-018 i G-050 OCPP 2.1: warianty `ocpp-2.1` dla Reset, RemoteStart, RemoteStop, Authorize, TransactionEvent; `schema_check.py` rozpoznaje zestaw 2.1; errata `21-E` (L)
+- [ ] G-016, G-052, G-053 OCPP 1.6: proces start/stop, klucze konfiguracji, lista lokalna i cache (L)
+- [ ] G-019 B01 BootNotification jako proces (zimny start); G-022 komunikaty `BootNotification`, `MeterValues`, `TriggerMessage`, `NotifyEvent` (M)
+- [ ] G-015 typy i enumeracje użyte w polach (TriggerReason, ChargingProfile, IdTokenInfo…) z części 2 i schematów (M)
+- [ ] G-042 pozostałe zmienne konfiguracji (SampledDataCtrlr, AlignedDataCtrlr, TxCtrlr…) (M)
+- [ ] G-036 poprawki errata do przypadków testowych E (TC_E_39, 41, 42, 50, 51) (S)
+- [ ] G-055 smart charging K03, K04, K11 do K14; K15 do K17 jako NIEDOSTĘPNE tam, gdzie zależą od ISO 15118 (M)
+- [ ] G-056 firmware L03, L04, GetLog, LogStatusNotification, 1.6 UpdateFirmware (M)
+- [ ] G-057 i G-023 kategorie akcji bez kart: `charging`, `availability`, `metering`, `certificates-security`, `connectivity`, `error-handling` (L)
+- [ ] G-046, G-049 OCPI: ChargingProfiles, HubClientInfo, model Location/EVSE/Connector, Payments, porównanie Types z 2.2.1 (L)
+- [ ] G-047 dokończyć porównanie OCPI 2.2.1 z 2.3.0 (pozostałe moduły) (M)
+- [ ] G-024 procesy: DC (z luką ISO 15118 / IEC 61851), Plug & Charge (NIEDOSTĘPNE), rozliczenia, roaming end-to-end (L)
+- [ ] G-054 wymagania `design` i `story` (OCPI Tariffs i Payments, OCPP DisplayMessage; AFIR po G-004) (M)
+- [ ] G-021 przypadki testowe i profile certyfikacji (`201-P5`, `201-P6`): wyciągnąć wymagania sprawdzalne w kodzie. Wejście do audytora i do `requirement_test_links` (L)
+- [ ] G-030 pole odesłań do `skills/*/references/` w modelu, jeśli narzędzia MCP tego potrzebują (S)
+
+**1C. Scalanie pack-ev (fale 2 do 4 z `luki-podsumowanie.md`)**
+- [x] Pilot OCPP i fala 1 (OCPI, OICP, rozliczenia, kalkulator taryf), 2026-11-15
+- [ ] Fala 2 skrypty: `composite_schedule` (po przebudowie na reguły OCA K06.FR.02), `uptime_kpi` bez NEVI; unittest zamiast własnego `main()` (M)
+- [ ] Fala 3: treść zależna od aktów UE z 1A, `ocmf_check` (M)
+- [ ] Fala 4: tematy bez skilla (identyfikatory i role rynku → `ev-domain-expert`, platforma eMSP → `ev-product-designer`, bateria i floty), po D-12 (M)
+- [ ] Poprawki skryptów: `charge_sim.py`, `ocpp_ws.py` (`Charging` przed `StartTransaction`, handshake bez podprotokołu wg `[J16 §3.2]`) (S)
+- [ ] Na końcu: usunięcie `todo/tf-pack-ev` z fabryki tf (osobny PR, nota migracyjna) (S)
+
+**1D. Jakość i narzędzia**
+- [ ] G-032 przegląd wyrywkowy treści względem źródła przy każdym PR z `knowledge/` (proces, nie kod) (S)
+- [ ] G-034 `.gitattributes` i odciski w `evals/skill-gate.json` na Windows (S)
+- [ ] G-035 ujednolicić kontrolę znaczników w nawiasach kwadratowych (S)
+- [ ] G-033 podniesienie wersji taksonomii przy następnej zmianie skilla (S)
+- [ ] Bramka `skill_check.py` i testy zielone po każdej paczce; commity `feat(knowledge): …` (ciągle)
+
+### Faza 2. Kontrakty i fundament platformy (po D-01, D-05)
+
+Cel: zatwierdzone kontrakty, zanim powstanie kod. Specyfikacje v0.9 to punkt wyjścia, nie finał.
+
+- [ ] F2-01 Zamknąć ADR z `01 §10` i `03 §13` oraz decyzje D-02 do D-08; zapis w `docs/adr/` (S)
+- [ ] F2-02 Mapowanie modelu YAML → schematy bazy (`source`, `knowledge`, `process`, …): komunikat, zmienna, wymaganie, proces, krok, wariant; reguła „Git źródłem prawdy, baza pochodną” (S1) (M)
+- [ ] F2-03 **Rewizja specyfikacji do v1.0** wg sekcji 2.3 (SP-01 do SP-31): sekcje dokumentów, errata, tabela ogólna `knowledge.entity`, tabele łączące zamiast tablic, `CHECK` na statusach, osobna tabela embeddingów per model, klasyfikacja danych, schemat `eval`, tryby przechowywania treści, ręczne wgrywanie źródeł, status `source_unavailable`, rozdział zapisów platformy i CPMS, przestrzenie nazw MCP, adnotacje i `outputSchema`. Rewizja jako nowe pliki w `docs/specs/` (Markdown, wersjonowane w Git); `.docx` zostają jako wersja 0.9 (M)
+- [ ] F2-04 Tabela mapowania narzędzi: spec 03 → `ev_*` (S3), z zachowaniem obecnych nazw i adnotacji `readOnlyHint`; podział serwerów wg uprawnień (SP-25) (S)
+- [x] F2-05 (zrobione 2026-12-04: `tools/ev_envelope.py`, testy `tests/test_ev_envelope.py`; semver i pliki wzorcowe kontraktów zostają do F2-04/F5) Koperta odpowiedzi MCP (`status` z wartością `unavailable`, `data`, `provenance` z `usage_policy`, `warnings`, `trace_id`, kody błędów) wprowadzona także do obecnych narzędzi bez łamania ich pól; semver i pliki wzorcowe kontraktów (SP-22, SP-28) (M)
+- [ ] F2-06 Kontrakt API platformy w OpenAPI (`/v1/chat` opcjonalny, za flagą (wariant B+), `/v1/knowledge/search`, `/v1/sources`, `/v1/audits`, `/v1/approvals`, `/v1/requirements`, `/v1/impact`, `/v1/evals`, `/v1/webhooks/git`), RFC 9457, paginacja kursorem, klucze idempotencji (M)
+- [ ] F2-07 Szkielet repozytorium platformy (układ z koncepcji §12 dostosowany do tego, co jest: osobny katalog `platform/` albo osobne repozytorium) i decyzja, gdzie leży kod (S)
+- [ ] (przeniesione do fazy 10, F10-03) F2-00 **Krok 0 (P-A):** obecny serwer (`/` i `/mcp`) jako usługa ECS Fargate w środowisku test za wewnętrznym ALB, według wzorca z `evnm-infrastructure` (ECR, usługa z atrapą definicji zadania, grupa docelowa, reguła nasłuchu, rekord Route53). Caddy i własny certyfikat odpadają (TLS na ALB). Token zostaje do czasu SSO (D-07). Zastępuje wdrożenie Docker + Caddy z `docs/DEPLOY.md` (M)
+- [ ] (przeniesione do fazy 10, F10-02) F2-08 IaC (Terraform) według konwencji `evnm-infrastructure` (sekcja 2.5, decyzja D-13): pliki `service-ev-intelligence-*.tf` (ECR, ECS, ALB, IAM, SSM i Vault, S3, KMS) per środowisko, nowa baza w istniejącej instancji RDS przez `service_databases` (rozszerzenie `vector`, pgvector 0.8.1 jest dostępne dla PostgreSQL 18.3 na RDS), checkov i tflint bez wyjątków, workflow plan i apply przez wspólny workflow `arp-global-workflow-run-terraform` (L)
+- [~] F2-09 (zrobione 2026-12-04 jako zwykłe migracje SQL z małym uruchamiaczem, `evplatform/db`, `docs/PLATFORM-DB.md`; testy na prawdziwej bazie w CI, zadanie `database`; zostaje test na instancji w środowisku test) Migracje (Alembic), test migracji na pustej bazie, seed (protokoły, statusy, uprawnienia) (M)
+- [~] F2-10 (zrobione 2026-12-04: `evplatform/db/importer.py`, bramka „bez ubytków” w `--verify`; sekcje dokumentów dojdą z ingestion; F2-10a do F2-10e: źródła, niedostępne, taksonomia i bramka są w importerze, test okrężny YAML → baza → YAML dla skilli i procesów zostaje) Importer `knowledge/`, `sources/`, `skills/`, `taxonomy/` do bazy (indeks pochodny); test: odtworzenie bazy z Git daje ten sam wynik (M)
+- [ ] F2-10a **Źródła:** `source_key` = `id` z `sources/*.yaml` (np. `201-P2`), z tytułem, datą, SHA-256, licencją, `dostarczenie`; składnia lokalizatora identyczna ze znacznikiem `[id §sekcja]`; test: każdy znacznik w `knowledge/` i `skills/` rozwiązuje się w bazie tak samo jak w `ev_kb check` (M)
+- [ ] F2-10b **Niedostępne i poufne:** `source.unavailable_documents` z `niedostepne.yaml` (bez `id`, z `dostep`, `przywolana_przez`, `przywolana_w`, `decyzja_platne`, linkami) oraz metadane `sources/poufne/`; test: wpisy niedostępne nie mają ścieżki do cytowania ani do indeksu treści (S)
+- [ ] F2-10c **Taksonomia:** `taxonomy.facet`, `taxonomy.domain` z kluczami (np. D07.04) i powiązaniem poddomena → skille; fasety i `boundary` dostępne jako filtry w bazie, wyszukiwaniu i API; test: liczba domen, poddomen, faset i skilli w bazie = w `taxonomy.yaml` (M)
+- [ ] F2-10d **Skille i procesy:** rejestr skilli (nazwa, `description`, `metadata.slowa`, odesłania do `references/`, G-030) i procesy z krokami, granicami, wariantami; test okrężny YAML → baza → YAML bez różnic (M)
+- [ ] F2-10e **Bramka „bez ubytków”:** w CI porównanie liczby i identyfikatorów (źródła, domeny, skille, procesy, komunikaty, wymagania, wpisy niedostępne) z poprzednim wydaniem; spadek wymaga jawnego zatwierdzenia (S)
+- [ ] F2-11 Tożsamość: Okta przez AWS IAM Identity Center (OIDC), role i uprawnienia (`iam`), allowlista narzędzi per rola; dostęp do platformy tylko z sieci firmowej (wewnętrzny ALB, VPN) (M)
+- [ ] F2-12 Observability zgodna z infrastrukturą: metryki przez kolektor OpenTelemetry do Prometheusa w koncie Watch, logi aplikacji przez Fluent Bit i Logstash do OpenSearch w koncie Watch; `trace_id` w każdym wywołaniu, rejestr wywołań MCP z redakcją parametrów. Bez CloudWatch jako głównego systemu (M)
+- [ ] F2-13 Model zagrożeń (prompt injection, exfiltracja, confused deputy, wyciek poświadczeń, dostęp między tenantami) zapisany i powiązany z testami bezpieczeństwa; przekazywanie tożsamości użytkownika do serwerów MCP (SP-30) (M)
+- [ ] F2-13a Bramka platformy (SP-20): testy kontraktów MCP i API, testy migracji, test odtworzenia indeksu z Git, kontrola licencji (brak treści źródeł ponad tryb przechowywania) i sekretów; w CI obok `skill_check.py` (M)
+- [ ] F2-13b Model kosztów (AWS, LLM, embeddingi) i budżet na środowisko (SP-19) (S)
+- [ ] F2-14 Przegląd architektury przez człowieka; punkt decyzyjny **P2: czy startujemy fazy 3 do 5** (S)
+
+### Faza 3. Automatyczne pobieranie i analiza zmian (Knowledge Ingestion)
+
+Cel z koncepcji §2. Kryterium: źródła OCA i OCPI plus jedno regulacyjne synchronizują się same, wersjonują i raportują błędy.
+
+- [ ] F3-01 Rejestr źródeł w bazie wypełniany z `sources/*.yaml` (pola: licencja, częstotliwość, `last_checked_at`, `sync_status`, hash); `niedostepne` i `poufne` nie są pobierane (M)
+- [x] F3-02 Polityka pobierania per źródło: respektuje licencję, robots i limity; bez obchodzenia logowania i paywalli; zablokowane hosty (EUR-Lex, `www.iea.org` …) kończą się statusem `wymaga człowieka`, nie ponawianiem (M) **Zrobione (PR #63):** `evplatform/ingest/fetcher.py`, polityka z rejestru, `NEEDS_HUMAN` dla zablokowanych hostów.
+- [ ] F3-02a Tryb przechowywania treści per źródło (`metadata_only` / `locator_only` / `paraphrase` / `full_text_internal`) egzekwowany przez parser i publisher (SP-13); początkowo wszystkie OCA/EVRF na `locator_only` do decyzji D-03 (S)
+- [x] F3-02b Ręczne wgrywanie źródeł (SP-14): endpoint administratora, hash i metadane, `dostarczenie: reczne`; status `wymaga człowieka` dla EUR-Lex, Modbus, SunSpec i innych zablokowanych hostów (M) **Częściowo (PR #63):** dokumenty `dostarczenie: reczne` dają `NEEDS_HUMAN`; wgrywanie ręczne przez CLI (MVP-3).
+- [~] F3-03 Fetcher: ETag, Last-Modified, SHA-256, zapis oryginału w S3 z wersjonowaniem; strony dynamiczne (np. lista pobrań OCA) porównywane po znormalizowanym ekstrakcie (lista pozycji i wersji), nie po hashu bajtów (SP-01) (M) **Częściowo (PR #63):** ETag, hash, znormalizowany HTML; zapis do S3 to szew `keep` (faza 10).
+- [~] F3-04 Parser PDF/HTML/JSON/ZIP schematów; błędy do kolejki DLQ; test na dokumentach z rejestru (zgodność z `ev_kb.py index`) (L) **Częściowo (PR #62):** indeks sekcji z tekstu (`sections.py`); brak parsera PDF/ZIP i DLQ.
+- [x] F3-05 Diff wersji dokumentu: sekcje dodane, usunięte, zmienione (wyniki oznaczone „wygenerowane maszynowo”) (L) **Zrobione (PR #62):** `sections.diff`, CLI `python -m evplatform.ingest.compare`.
+- [~] F3-06 Statusy wersji: `candidate` → `verified` → `current` → `superseded` / `withdrawn`; nowa wersja nigdy nie nadpisuje starej; zatwierdza ekspert przy zmianach o dużym wpływie (M) **W toku (ten PR):** `pipeline.ingest` i `pipeline.promote`, testy bazodanowe w CI.
+- [x] F3-07 Impact Analysis dokumentów: zmienione sekcje → wymagania, komunikaty, zmienne, procesy w `knowledge/` (po znacznikach `[id §…]`, deterministycznie, bez LLM) → raport „do ponownego sprawdzenia” (M) **Zrobione (PR #62, zapis raportu w ten PR):** `sections.impact`, raport w `ops.jobs.result`.
+- [ ] F3-08 Powiadomienia o zmianach (kanał do ustalenia: issue w Git, Jira, e-mail), raport miesięczny po angielsku (zmiana względem `docs/PLAN.md` etap 2, wg reguły językowej z 2026-12-04) (S)
+- [ ] F3-09 Orkiestracja: na start zaplanowane zadanie ECS (EventBridge Scheduler → RunTask) z tabelą jobów w bazie (SP-18); kolejka SQS z DLQ według wzorca infrastruktury (SNS i SQS są już używane) tylko gdy zajdzie potrzeba; Step Functions lub Temporal dopiero po ADR (M)
+- [ ] F3-12 Relacje errata → wymaganie (`source_relations`, `requirement_amendments`; SP-03): import z istniejących notatek o errata w `knowledge/` (G-010) (M)
+- [ ] F3-10 Metryki: 100% jobów z terminalnym statusem, brak cichego pominięcia zmiany (kryterium ze spec 01 §9) (S)
+- [ ] F3-11 Test odporności na prompt injection w pobranych dokumentach (treść jako dane, nie instrukcje) (S)
+
+### Faza 4. Knowledge Engine (wyszukiwanie hybrydowe)
+
+Cel z koncepcji §3. Kryterium: odpowiedzi z cytowaniem do źródła, wersji i lokalizatora; odmowa przy braku dowodu.
+
+- [ ] F4-01 Chunking po strukturze dokumentu (przypadek użycia, wymaganie FR, komunikat), a nie po liczbie znaków; lokalizator = sekcja zgodna z `ev_kb` (L)
+- [ ] F4-02 (D-03 rozstrzygnięte: tylko lokalizatory i parafrazy) Zakres przechowywanej treści zgodny z D-03 (pełny tekst, parafraza albo tylko lokalizator) (S)
+- [~] F4-03 FTS w PostgreSQL (konfiguracja `simple` nie robi stemmingu: sprawdzić wpływ na PL i EN) oraz, jeśli benchmark F4-04 to uzasadni, pgvector (HNSW); parametry i `EXPLAIN ANALYZE` na danych testowych (M)
+- [~] F4-04 Benchmark na pytaniach PL i EN (nazwy pól i komunikatów) z **trzema ramionami** (P-B): obecny `ev_search`, PostgreSQL FTS, FTS + pgvector (modele embeddingowe do wyboru). Decyzja o pgvector na wyniku; wymaga D-10 dla części płatnej (M)
+- [~] F4-05 Wyszukiwanie strukturalne po wersji protokołu, wydaniu i errata, z blokadą mieszania niezgodnych wersji (1.6 / 2.0.1 / 2.1) (M)
+- [~] F4-06 Retrieval łączony: wymagania, komunikaty, procesy, zmienne i skille; kolejność źródeł według klasy autorytetu (M)
+- [ ] F4-07 Graf relacji w PostgreSQL (rekurencyjne zapytania) z jawnymi typami relacji; Neo4j dopiero przy zmierzonej potrzebie (M)
+- [ ] F4-08 Zestaw 100 do 200 pytań referencyjnych zatwierdzonych przez eksperta (start: 104 pytania z pack-ev po weryfikacji faktów i `evals/`) z metrykami: poprawność, wersja, cytowanie, recall@k, MRR, nDCG (L)
+- [~] F4-09 Test pomyłki wersji (OCPP 1.6 / 2.0.1 / 2.1) i test „nie zmyślaj parametrów” (S)
+- [ ] F4-10 Cache zapytań z unieważnianiem po zmianie wersji źródła (S)
+
+### Faza 5. Serwery MCP, orkiestrator, API i interfejs (po D-01, D-02)
+
+Cel z koncepcji §4, §5, spec 03. Wszystko do odczytu.
+
+**5A. Serwery MCP** (niezależne od D-02)
+- [ ] F5-00 Podział serwerów według uprawnień (SP-25): `ev-knowledge` (wiedza, procesy, urządzenia, roaming), `ev-system` (kod, CPMS, architektura, obserwowalność), `ev-audit` (zapisy w stanie platformy); domeny jako przestrzenie nazw narzędzi; lista narzędzi zależna od roli (S)
+- [~] F5-01 (zrobione 2026-12-04 z plików, bez bazy: `ev_sources` i `ev_unavailable`; zostają `ev_compare_versions`, `ev_document_changes`, `ev_related_requirements` oraz parametry `edition` i `errata`) Narzędzia wiedzy oparte na bazie: obecne `ev_search`, `ev_cite`, `ev_requirements` + nowe `ev_compare_spec_versions`, `ev_document_changes`, `ev_related_requirements`; parametry `edition` i `errata` (SP-23) (M)
+- [~] F5-02 (zrobione 2026-12-04 dla procesów referencyjnych, z plików: `ev_process_coverage` i `ev_process_validate`; zostają symulacja i diagramy oraz procesy firmy po schemacie z bazy) Narzędzia procesów: `ev_process` rozszerzony o walidację procesu, macierz pokrycia wymagań, symulację scenariusza na automacie skończonym z wariantów (jawne założenia), diagram Mermaid i BPMN walidowany składniowo (L)
+- [ ] F5-03 Streamable HTTP przez prywatny ALB, tożsamość usługowa (mTLS lub OIDC); stdio tylko lokalnie; bezstanowość zgodna z aktualną specyfikacją MCP (F7) (M)
+- [x] F5-04 Limity: top_k ≤ 30, rozmiar i tokeny odpowiedzi, timeout, rate limit, circuit breaker (S)
+- [~] F5-05 Testy: lista narzędzi, adnotacje `readOnlyHint`, brak narzędzi zapisujących, brak `execute_sql`, shell, dowolnego HTTP (S)
+- [ ] F5-06 Zachować `ev_confidential_check` i `ev_compare` tylko na stdio; testy, że nie są wystawione zdalnie (S)
+
+**5B. Orkiestrator i API** (po D-02)
+- [ ] F5-06a Adnotacje MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`) i rozdział zapisów platformy od zapisów do CPMS (SP-21); test: żadne narzędzie nie ma ścieżki do CPMS (S)
+- [ ] F5-07 **Zastąpione przez F5-17:** mała pętla wywołań narzędzi bez frameworka (LangGraph nie jest wymagany; można do niego wrócić, jeśli przepływy się skomplikują). Pierwotnie: graf LangGraph według spec 03 §6 z poprawkami SP-26, SP-29: uwierzytelnienie, `ev_route` jako pierwsza klasyfikacja (LLM przy niskiej pewności), zakres z wersjami i errata, retrieval równoległy (tylko niezależne, tylko odczyt, reduktory), wybór narzędzi, walidacja deterministyczna, synteza, kontrola cytowań, zatwierdzenie człowieka, zapis przebiegu (L)
+- [ ] F5-07a **Wariant B (wybrany w D-01):** worker audytu jako zadanie asynchroniczne z checkpointami i zatwierdzeniem człowieka, bez czatu; uruchamiany z narzędzia `ev_create_audit` i ze strony raportów (L)
+- [ ] F5-08 Węzeł polityk zatwierdza każde wywołanie narzędzia; allowlista per rola i środowisko (M)
+- [ ] F5-09 Walidator cytowań i twierdzeń: zdanie normatywne bez znacznika `[id §…]` jest odrzucane (wykorzystać logikę `ev_check`) (M)
+- [ ] F5-10 Obsługa konfliktu źródeł: pokazać oba cytaty i hierarchię autorytetu, jak w `CLAUDE.md` (S)
+- [ ] F5-11 Odpowiedź zawiera zakres, wersje standardów, dowody i ograniczenia; pierwsze zdanie informuje o zależności od normy NIEDOSTĘPNEJ (M)
+- [ ] F5-12 (czat opcjonalny, F5-18) API FastAPI zgodne z F2-06, streaming, checkpointy w PostgreSQL (`PostgresSaver`) (L)
+- [ ] F5-13 (w okrojonej formie: limity i koszty na użytkownika, bez routingu modeli) Routing modeli (tańszy do klasyfikacji, mocniejszy do syntezy), limity kosztów i koszty per przebieg (M)
+
+**5C. Interfejs**
+- [ ] F5-14 Rozszerzyć obecną stronę (`tools/render_site.py`) o: Chat, Knowledge Updates (zmiany źródeł), Device Registry (po fazie 7); pozostałe widoki bez zmian (L)
+- [ ] F5-14a Nowe widoki korzystają z istniejących kategorii i rejestrów: filtr po domenach i fasetach taksonomii, pokrycie per domena, wskaźnik źródeł (`id`, wersja, data sprawdzenia), lista norm NIEDOSTĘPNYCH przy każdym wyniku audytu i procesu, odnośniki do skilli. Istniejące widoki bez zmian funkcjonalnych (S)
+- [ ] F5-15 Wskaźnik świeżości wiedzy („Knowledge synced”) liczony z `last_successful_sync_at`, nie atrapa z makiety koncepcji (S)
+- [ ] F5-17 Adapter dostawcy modelu dla czatu: jeden wewnętrzny interfejs (czat z wywoływaniem narzędzi i strumieniowaniem); pierwszy adapter dla drogi wybranej w D-14 (brama Claude apps gateway z tokenem użytkownika, tożsamość usługi albo Bedrock; do ustalenia w Q-INF-4), kolejne dodawane osobno (np. protokół zgodny z OpenAI, który oferuje m.in. Gemini API); dostawca, model i klucz jako konfiguracja (SSM i Vault) per środowisko; bez skonfigurowanego dostawcy panel czatu jest ukryty, a reszta działa. Pętla wywołań narzędzi używa tych samych funkcji co serwer MCP (jedna implementacja) (L)
+- [ ] F5-18 Panel czatu na stronie: zakres tylko wiedza (bez danych CPMS do czasu D-06), cytowanie źródeł z wyników narzędzi, kontrola twierdzeń normatywnych bez znacznika, informacja o zależności od źródła NIEDOSTĘPNEGO, limity na użytkownika, brak zapisu rozmów domyślnie (opcjonalny schemat `chat` z retencją), odporność na wstrzyknięcia w dokumentach (M)
+- [ ] F5-19 Przewodnik klientów MCP niezależny od dostawcy (`docs/MCP-CLIENTS.md`, dodany) i test z co najmniej dwoma różnymi klientami i modelami; każde narzędzie działa bez modelu po stronie platformy (S)
+- [ ] F5-20 Ewaluacja narzędzi na więcej niż jednym modelu (zestaw z F4-08 i `evals/`), wyniki zapisane per model; wymaga D-10 dla części płatnej (M)
+- [ ] F5-16 Makiety koncepcji (liczba dokumentów, kafle) traktować jako ilustrację; wartości w UI tylko z danych (S)
+
+### Faza 6. Process Intelligence i Requirement Traceability
+
+Cel z koncepcji §6 i §9.
+
+- [ ] F6-01 Biblioteka procesów firmy w modelu procesów (wersje `draft` → `review` → `approved` → `retired`), import z BPMN i Mermaid (L)
+- [ ] F6-02 Tabele relacji: `process_requirement_links`, `process_component_links`, `requirement_component_links`, `requirement_test_links`; każdy link ma status `confirmed` / `inferred` / `proposed` / `rejected` i dowód. Linki wnioskowane przez LLM są tylko `proposed` (M)
+- [ ] F6-03 Procesy wzorcowe z `knowledge/processes/` jako punkt odniesienia; porównanie procesu firmy z wzorcem krok po kroku. Formalny automat skończony (stany, przejścia, warunki) wyprowadzony z kroków i wariantów, jako podstawa symulacji i generowania testów (SP-05) (L)
+- [ ] F6-04 `validate_process`: wynik pass / fail / unknown z dowodami, bez automatycznego zatwierdzania; brak informacji w dokumentacji to `unknown`, nigdy dowód błędu (M)
+- [ ] F6-05 Projektowanie nowego procesu (§6 koncepcji): wymagane protokoły, stany i przejścia, wyjątki, synchronizacja, skutki dla rozliczeń i CDR, diagram; elementy zależne od norm płatnych oznaczone NIEDOSTĘPNE (L)
+- [ ] F6-06 Generowanie test cases dla procesu (normal flow, ładowarka offline, hub niedostępny, duplikat zdarzenia, opóźniony CDR, nieprawidłowy token, brak końcowego MeterValue, restart w trakcie transakcji) z odesłaniem do `201-P6` tam, gdzie istnieje przypadek OCA (M)
+- [ ] F6-07 Pytania traceability („które wymagania OCPP 2.0.1 nie mają pokrycia w testach”) jako gotowe zapytania z wynikiem i listą braków dowodu (M)
+- [ ] F6-08 Wymagania firmowe i projektowe (klasa „Designed Behavior”) przechowywane osobno od normatywnych, nigdy mieszane (zasada trzech rodzajów wiedzy z koncepcji §5) (S)
+
+### Faza 7. Integracja z CPMS (tylko odczyt; po D-05, D-06, D-11)
+
+Cel z koncepcji §4.3 do 4.5 i spec 01 §5.2, §7.
+
+- [ ] F7-01 Połączenie sieciowe do CPMS: CPMS działa w tym samym koncie AWS i VPC, więc wystarczą reguły grup bezpieczeństwa do wewnętrznego ALB i usług (bez VPN i Direct Connect dla aplikacji; VPN FortiClient jest tylko dla ludzi). Test i rejestr ryzyk (S)
+- [ ] F7-02 Konektor Git: GitHub, organizacja `circlek-global`; aplikacja GitHub tylko do odczytu (w organizacji istnieje już wzorzec aplikacji „reader”), webhook z podpisem, indeks po `commit SHA`, wykluczenie sekretów i plików binarnych (M)
+- [ ] F7-03 Indeks kodu (Tree-sitter): symbole, definicje, referencje, graf wywołań; snapshot niezmienny i przypięty do SHA (L)
+- [ ] F7-04 Parsowanie OpenAPI, migracji bazy i konfiguracji do struktur ustandaryzowanych (M)
+- [ ] F7-05 Serwery `ev-code` i `ev-cpms`: katalog usług, definicje API, schemat bazy (tylko katalog, bez wartości rekordów), konfiguracja po redakcji sekretów; **bez SQL od modelu** (L)
+- [ ] F7-06 Wspólny model zdarzeń niezależny od formatu logów usług; korelacja: `chargePointId`, `evseId`, `transactionId`, `correlationId`, `messageId`, `sessionId`, CDR id (L)
+- [ ] F7-06a Partycjonowanie `event_references` po miesiącu i retencja (02 §10), decyzja po poznaniu wolumenu logów (D-11) (S)
+- [ ] F7-07 Serwer `ev-observability`: zapytania tylko do odczytu do OpenSearch w koncie Watch (rola między kontami) i do Prometheusa; własnego strumienia logów nie budujemy. Wyszukiwanie logów z redakcją, sekwencja komunikatów OCPP, wymiana OCPI, porównanie przepływu oczekiwanego z zaobserwowanym; limit zakresu czasu, dłuższe analizy jako job (L)
+- [ ] F7-08 Maskowanie PII, tokenów RFID, danych płatniczych i sekretów przed indeksowaniem, embeddingiem i wysłaniem do modelu; testy na danych syntetycznych (M)
+- [ ] F7-09 Serwer `ev-architecture`: mapa komponentów, profil komponentu, zakres wpływu zmiany, porównanie snapshotów (L)
+- [ ] F7-10 Rejestr urządzeń i możliwości (po D-04): producent, model, firmware, capability ze statusem „deklarowane / certyfikowane / zaobserwowane”, każdy wpis ze źródłem (L)
+- [ ] F7-11 Serwer `ev-roaming`: profil partnera, macierz endpointów OCPI, analiza wymiany (wersje 2.2.1 i 2.3.0 rozdzielone) (L)
+- [ ] F7-12 Repozytorium konsumenta: drugi rejestr źródeł (dokumentacja producenta CPMS) i profil implementacji; próba `ev_compare` na prawdziwym projekcie (z `plan.md`, etap 6, wciąż otwarte) (M)
+
+### Faza 8. CPMS Auditor
+
+Cel z koncepcji §5 i spec 03 §7. Najpierw precyzja, potem pełność.
+
+- [ ] F8-01 Model findingu: `classification` (`confirmed_violation`, `potential_issue`, `design_risk`, `missing_evidence`, `improvement_opportunity`), `severity`, `confidence`, dowody (źródło normatywne, kod, API, log, konfiguracja, test) z lokalizatorem i hashem (M)
+- [ ] F8-02 Reguły deterministyczne najpierw (schematy JSON OCA przez `schema_check`, sekwencje, pola wymagane); LLM tylko do wskazania miejsc i opisu, nigdy do samodzielnego stwierdzenia zgodności (L)
+- [ ] F8-03 Pierwszy obszar audytu: cykl życia transakcji (idempotencja zdarzeń, duplikaty, retry, trwałość zdarzeń, offline, synchronizacja czasu, uzgadnianie CDR). To klasy ryzyka z koncepcji, nie twierdzenie, że system je ma (L)
+- [ ] F8-04 `audit_requirement_coverage`: brak testu lub kodu to `missing_evidence`, a nie niezgodność (M)
+- [ ] F8-05 Weryfikacja findingu przez eksperta (rola `reviewer`), zapis decyzji i uzasadnienia (M)
+- [ ] F8-06 Raport (JSON, Markdown, PDF) z zakresem, SHA snapshotu, wersjami standardów, dowodami i ograniczeniami; pierwszy audyt jednego komponentu w staging (L)
+- [ ] F8-07 Generowanie testów regresyjnych dla findingów i propozycji poprawek jako propozycje; wykonanie zostaje po stronie człowieka i CI/CD (M)
+- [ ] F8-08 Metryki: precision findingów ważniejsza niż recall na starcie; mierzone fałszywe alarmy; zestaw defektów syntetycznych (M)
+- [ ] F8-09 Test bezpieczeństwa: brak ścieżki, która pozwala narzędziu zmodyfikować CPMS (M)
+
+### Faza 9. Ciągła zgodność
+
+- [ ] F9-01 Automatyczny impact analysis od zmiany standardu do procesów, komponentów i testów (M)
+- [ ] F9-02 Okresowe audyty zaplanowanych komponentów, analiza regresji, powiadomienia o nowych ryzykach (M)
+- [ ] F9-03 Integracja z Jirą i procesem developmentu; komentarze w Jirze tylko za zgodą (domyślnie wyłączone, `plan.md`) (M)
+- [ ] F9-04 Comiesięczny przegląd źródeł i `last_verified` starszych niż 12 miesięcy (S)
+- [ ] F9-05 Regresja po zmianie modelu, promptu, parsera lub embeddingu (zestaw z F4-08) (S)
+
+### Faza 10. Wdrożenie na infrastrukturę EVNM (na końcu, po lokalnym MVP)
+
+Wszystko, co wymaga środowiska AWS. Szkic prośby: `todo/infra-request-ev-intelligence.md`.
+
+- [ ] F10-01 Odpowiedzi infrastruktury Q-INF-1 do Q-INF-6 i właściciela AIGW Q-AIGW-1 do 4
+- [ ] F10-02 Jira (ARP) i PR do `evnm-infrastructure`: Terraform dla środowiska test (pliki `service-ev-intelligence-*.tf`, baza w `service_databases` z `vector`), checkov i tflint czyste (dawne F2-08)
+- [ ] F10-03 Serwer jako usługa ECS za wewnętrznym ALB, pipeline obrazu do ECR i aktualizacji usługi (dawne F2-00, Q-INF-5)
+- [ ] F10-04 Pobieranie źródeł z podsieci prywatnej: dozwolone hosty, test na rzeczywistych adresach (Q-INF-1)
+- [ ] F10-05 Droga modelu dla czatu wybrana w D-14 i pierwszy adapter produkcyjny (Q-AIGW)
+- [ ] F10-06 Role tylko do odczytu: konta Watch (OpenSearch, Prometheus) i aplikacja GitHub dla repozytoriów w zakresie
+- [ ] F10-07 SSO (Okta) na ALB, jeśli zespół infrastruktury je włączy (Q-INF-3)
+- [ ] F10-08 Testy dymne w teście, potem qa i prod; przegląd bezpieczeństwa i kopii zapasowych
+## 5. Przekrojowe wymagania (sprawdzane w każdej fazie)
+
+- [ ] **Zachowanie dorobku (sekcja 0a):** taksonomia, skille, rejestry źródeł z `id`, `niedostepne.yaml`, `poufne/`, procesy, akcje, komunikaty, zmienne i wymagania pozostają; zmiany tylko addytywne; bramka „bez ubytków” zielona
+- [ ] **Źródła:** każdy nowy fakt ze znacznikiem i sprawdzoną sekcją; wpisy do `niedostepne.yaml` dla braków; odpowiedź zależna od takiej normy mówi o tym w pierwszym zdaniu
+- [ ] **Licencje:** brak treści źródeł w interfejsie i odpowiedziach do czasu D-03; eMIP i inne źródła poufne tylko lokalnie
+- [ ] **Tylko odczyt:** żaden komponent nie zapisuje do CPMS; narzędzia mutujące nie istnieją w tej wersji (zatwierdzenie człowieka dla każdej przyszłej operacji)
+- [ ] **Bezpieczeństwo:** treść dokumentów, kodu i logów to dane niezaufane; sekrety nigdy w promptach, wynikach narzędzi i logach
+- [ ] **Koszt:** płatne ewaluacje i embeddingi tylko po `--dry-run` i za zgodą
+- [ ] **Testy i bramka:** `python3 tools/skill_check.py` i `tests/` zielone przed każdym PR; Conventional Commits po angielsku; `VERSION` i `CHANGELOG.md` liczy CI
+- [ ] **Dokumentacja:** `docs/EV-KB.md`, `docs/EV-KB-MCP.md`, `docs/DEPLOY.md`, `docs/UZYCIE.md` zgodne ze stanem
+- [ ] **Język (decyzja 2026-12-04, `CLAUDE.md`):** wszystko nowe powstaje po angielsku (UI, treść, komunikaty narzędzi, statusy, dokumentacja, testy, komentarze, commity). Istniejąca polska treść zostaje do etapów E2 do E6 (`todo/plan-english.md`, odłożone na koniec). Ten plan i specyfikacje robocze w `todo/` zostają po polsku jako historia; **nowe dokumenty (rewizja specyfikacji v1.0, ADR, API, schemat bazy) piszemy po angielsku**
+
+## 6. Punkty decyzyjne i kryteria wyjścia
+
+| Punkt | Kiedy | Kryterium |
+|---|---|---|
+| P1 | po D-01, D-02, D-03 | zakres platformy i licencje rozstrzygnięte |
+| P2 | koniec fazy 2 | zatwierdzone kontrakty (API, baza, MCP), ADR zamknięte, IaC działa w dev |
+| P3 | koniec fazy 4 | benchmark: poprawność, cytowanie i wersje na poziomie uzgodnionym z ekspertem, brak pomyłek wersji OCPP |
+| P4 | koniec fazy 5 | agent odmawia przy braku dowodów; test bezpieczeństwa (prompt injection, obejście polityk) bez krytycznego obejścia |
+| P5 | koniec fazy 7 | snapshot repozytorium, OpenAPI i schemat bazy dostępne dla agenta; żadnych ścieżek zapisu |
+| P6 | koniec fazy 8 | pierwszy audyt jednego komponentu z dowodami zaakceptowany przez eksperta; mierzone fałszywe alarmy |
+
+## 7. Ryzyka
+
+| Ryzyko | Skutek | Środek |
+|---|---|---|
+| Licencje (CC BY-ND, eMIP, normy płatne) | spór prawny, wymuszone wycofanie treści | D-03 przed F4-01; bez treści źródeł do czasu decyzji |
+| Dwie prawdy (Git i baza) | rozjazd wiedzy | S1: baza pochodna, test odtworzenia z Git (F2-10) |
+| Fałszywe alarmy audytu | utrata zaufania | reguły deterministyczne, `unknown` zamiast `confirmed`, precision przed recall |
+| Ekstrakcja wymagań przez LLM | zmyślone numery sekcji | status `candidate`, `ev_kb check`, przegląd eksperta |
+| Wyciek danych CPMS do modelu | incydent bezpieczeństwa | D-06, maskowanie, brak surowych logów i repozytoriów w kontekście |
+| Zbyt szeroki zakres | płytka treść | fazy 1 do 4 przed 7 i 8; MVP audytu jednego komponentu |
+| Brak dostępu do źródeł (EUR-Lex, normy) | luki w audycie | NIEDOSTĘPNE, zgłoszenie człowiekowi, nie pamięć modelu |
+| Zmiany specyfikacji MCP | niezgodność klientów | testy zgodności z aktualną specyfikacją, przypięte wersje SDK |
+
+## 8. Najbliższe kroki
+
+1. D-01, D-02, D-03 i D-13 rozstrzygnięte 2026-12-04 (wariant B, Claude przez MCP, tylko lokalizatory i parafrazy, Terraform w `evnm-infrastructure`). Następne decyzje: D-06 (dane CPMS i model), D-08 (wielodostępność), D-10 (płatne ewaluacje).
+2. Człowiek dostarcza plik AFIR (G-004), odblokowuje fazę 1A.
+3. Lokalnie najpierw (sekcja 2.6): migracje i importer bazy (F2-09, F2-10) z testami w CI na kontenerze pgvector, potem ingestion na lokalnych wzorcach (faza 3). Pytania Q-INF i wdrożenie na końcu (faza 10). Równolegle faza 1B (OCPP 2.1 i 1.6) i rewizja specyfikacji (F2-03).
+4. Po P2 faza 3 (pobieranie, diff, impact po znacznikach), bo daje wartość bez LLM i wektorów.
+
+## 9. Mapa pokrycia specyfikacji `todo/specs`
+
+Każda sekcja specyfikacji v0.9 ma co najmniej jedną pozycję planu. „Zmiana” oznacza, że pozycja wynika z poprawki z sekcji 2.3.
+
+| Specyfikacja | Sekcja | Pozycje planu |
+|---|---|---|
+| 01 | §1 cel i zakres, §2 decyzje | D-01, D-02, D-05, F2-01 |
+| 01 | §3 architektura logiczna | F2-07, F2-08, F5-00 (zmiana: podział wg uprawnień) |
+| 01 | §4 AWS i sieć | F2-08 (zmiana SP-17), F7-01 |
+| 01 | §5.1 ingestion | F3-01…F3-12 (zmiany SP-01, SP-13, SP-14, SP-18) |
+| 01 | §5.2 Git i architektura CPMS | F7-02…F7-04, F7-09 |
+| 01 | §5.3 pytanie i audyt | F5-07, F5-07a, F8-* |
+| 01 | §6 kontrakty API | F2-06 (zmiana SP-16) |
+| 01 | §7 kontrakty integracyjne | F7-02, F7-05, F7-07, F7-08 |
+| 01 | §8 bezpieczeństwo | F2-11, F2-13, F2-13a, F3-11 |
+| 01 | §9 SLO | F2-14 (przegląd), F3-10; nowe pomiary w F2-12; RPO i RTO w D-11 |
+| 01 | §10 ADR, §12 pytania otwarte | D-02, D-05, D-07, D-11, F2-01 |
+| 01 | §11 kryteria akceptacji MVP | P2, P3, P4, P5, P6 |
+| 02 | §2 schematy, §3 ERD, §5 DDL | F2-03 (SP-02…SP-12), F2-09, F2-10 |
+| 02 | §4 konwencje | F2-03 (SP-07, SP-11) |
+| 02 | §6 indeksy | F4-03, F4-04 |
+| 02 | §7 wersjonowanie i lineage | F3-06, F3-12, F2-03 (SP-03) |
+| 02 | §8 traceability | F6-02, F6-07 |
+| 02 | §9 migracje | F2-09 |
+| 02 | §10 retencja i prywatność | F7-08, D-06, D-11; partycjonowanie `event_references`: **brak pozycji, dodać po poznaniu wolumenu (D-11)** |
+| 02 | §11 decyzje otwarte | D-08, F4-04 |
+| 03 | §2 zasady MCP, §3 koperta, §5 walidacja | F2-05, F5-03…F5-06a (zmiany SP-21, SP-22, SP-28, SP-31) |
+| 03 | §4.1 Knowledge | F5-01 |
+| 03 | §4.2 Process | F5-02, F6-04 |
+| 03 | §4.3 Code, §4.4 CPMS | F7-05 |
+| 03 | §4.5 Observability | F7-06, F7-07 |
+| 03 | §4.6 Device, §4.8 Roaming | F7-10, F7-11 |
+| 03 | §4.7 Audit | F8-*, F5-07a |
+| 03 | §4.9 Architecture | F7-09 |
+| 03 | §6 LangGraph | F5-07 (tylko wariant C), F5-07a (wariant B) |
+| 03 | §7 klasyfikacja findings | F8-01 |
+| 03 | §8 bezpieczeństwo MCP i agentów | F2-11, F2-13, F5-03, F5-06 |
+| 03 | §9 ewaluacja | F4-08, F4-09, F8-08, F9-05; schemat `eval` w F2-03 |
+| 03 | §10 observability i koszty AI | F2-12, F2-13b, F5-13 |
+| 03 | §11 plan wdrożenia MCP (MVP-A, B, C, P2) | fazy 5, 7, 8 (MVP-A = F5-01, F5-02; MVP-B = F7-02…F7-05; MVP-C = F7-07, F8-*) |
+| 03 | §12 przykład kontraktu audytu | F8-03, F5-07a |
+| 03 | §13 decyzje do zatwierdzenia | D-02, D-06, D-07, D-11 |

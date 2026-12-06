@@ -1,0 +1,16 @@
+component: OCPP16
+name: StopTransactionMaxMeterValues
+protocol: ocpp-1.6
+profile: Core
+title: Maximum meter values in a StopTransaction
+required: false
+mutability: readonly
+datatype: integer
+description: Maximum number of meter values the station can report in the transactionData of a StopTransaction.req.
+  When more are collected, the station may drop intermediate values, but never the start and stop values; it is
+  recommended to drop intermediate values (for example every second one) or to remove duplicates first, not to drop
+  from the start or stop storing new values. The key was added by the errata sheet.
+sources:
+- '[16E §3.91]'
+confidence: verified
+last_verified: '2026-12-04'

@@ -1,0 +1,10 @@
+component: TxCtrlr
+name: StopTxOnInvalidId
+title: Deautoryzacja trwającej transakcji po odrzuceniu tokenu
+required: true
+mutability: readwrite
+datatype: boolean
+description: "Określa, czy stacja deautoryzuje trwającą transakcję, gdy w TransactionEventResponse dostanie status autoryzacji inny niż Accepted."
+sources: ["[201-P2 §2.6.8]", "[201-P2 E05]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,32 @@
+topic: authorization
+title: Autoryzacja kierowcy tokenem RFID (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: authorization.01
+    text: "Gdy w konfiguracji włączono AuthEnabled, stacja oferuje energię dopiero po autoryzacji."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź, czy start oferowania energii zależy od wyniku autoryzacji."
+    sources: ["[201-P2 C01.FR.01]"]
+  - id: authorization.02
+    text: "Jeśli token nie jest na liście lokalnej ani w cache autoryzacji, stacja wysyła do CSMS AuthorizeRequest."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź kolejność: lista lokalna i cache przed zapytaniem do CSMS."
+    sources: ["[201-P2 C01.FR.02]"]
+  - id: authorization.03
+    text: "Token, który rozpoczął autoryzację, może ją zakończyć bez wysyłania AuthorizeRequest (to samo dotyczy tokenu z tej samej grupy, obecnego na liście lokalnej lub w cache i ważnego)."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C01.FR.03]"]
+  - id: authorization.04
+    text: "AuthorizeRequest służy wyłącznie do autoryzacji identyfikatora."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C01.FR.04]"]
+  - id: authorization.05
+    text: "Gdy token jest na liście lokalnej lub w cache, stacja może mimo to wysłać AuthorizeRequest do CSMS."
+    kind: may
+    artifacts: [code, story]
+    sources: ["[201-P2 C01.FR.05]"]

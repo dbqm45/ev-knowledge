@@ -1,0 +1,13 @@
+component: OCPP16
+name: ReserveConnectorZeroSupported
+protocol: ocpp-1.6
+profile: Reservation
+title: Reservations on connector 0
+required: false
+mutability: readonly
+datatype: boolean
+description: If the key is present and true, the station supports reservations on connector 0.
+sources:
+- '[16 §9.3.1]'
+confidence: verified
+last_verified: '2026-12-04'

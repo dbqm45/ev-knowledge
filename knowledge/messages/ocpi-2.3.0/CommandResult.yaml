@@ -1,0 +1,15 @@
+name: CommandResult
+protocol: ocpi-2.3.0
+title: CommandResult, asynchroniczny wynik komendy ze stacji, przekazany przez CPO do eMSP
+role: request
+sender: cpo
+receiver: emsp
+statuses: [ACCEPTED, CANCELED_RESERVATION, EVSE_OCCUPIED, EVSE_INOPERATIVE, FAILED, NOT_SUPPORTED, REJECTED, TIMEOUT, UNKNOWN_RESERVATION]
+fields:
+  - {name: result, required: true, type: CommandResultType, note: "wynik komendy wysłanej do stacji (lista w statuses)"}
+  - {name: message, required: false, type: "DisplayText (lista)"}
+not_specified:
+  - "CPO wywołuje metodą POST adres podany przez eMSP w polu response_url komendy. CPO może też anulować rezerwację, wywołując ten sam adres z wynikiem CANCELED_RESERVATION."
+sources: ["[OCPI230 §13.3.3]", "[OCPI230 §13.4.2]", "[OCPI230 §13.2.2.2]"]
+confidence: verified
+last_verified: 2026-12-03

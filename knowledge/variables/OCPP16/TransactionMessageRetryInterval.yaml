@@ -1,0 +1,15 @@
+component: OCPP16
+name: TransactionMessageRetryInterval
+protocol: ocpp-1.6
+profile: Core
+title: Retry interval for transaction messages
+required: true
+mutability: readwrite
+datatype: integer
+unit: seconds
+description: Waiting time before the station sends again a transaction-related message that the Central System could
+  not process.
+sources:
+- '[16 §9.1.32]'
+confidence: verified
+last_verified: '2026-12-04'

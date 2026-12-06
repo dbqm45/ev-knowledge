@@ -1,0 +1,85 @@
+topic: local-authorization-list
+title: Lokalna lista autoryzacji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: local-authorization-list.01
+    text: "Gdy obsługiwane są cache i lista lokalna, wpisy listy lokalnej mają pierwszeństwo przed wpisami cache dla tych samych identyfikatorów."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C13.FR.01]", "[201-P2 C14.FR.01]"]
+  - id: local-authorization-list.02
+    text: "Gdy stacja jest offline, OfflineTxForUnknownIdEnabled ma wartość false, a LocalAuthListSupportsExpiryDateTime nie istnieje albo jest false, ładować mogą tylko tokeny z listy lokalnej o statusie Accepted."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C13.FR.02]"]
+  - id: local-authorization-list.03
+    text: "Gdy stacja jest offline, a OfflineTxForUnknownIdEnabled ma wartość true, ładować mogą też identyfikatory, których nie ma ani w cache, ani na liście lokalnej."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C13.FR.04]", "[201-P2 C13.FR.06]"]
+  - id: local-authorization-list.04
+    text: "Gdy stacja obsługuje cacheExpiryDateTime, ładować offline mogą tylko tokeny z listy o statusie Accepted, którym nie minął cacheExpiryDateTime."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C13.FR.05]"]
+  - id: local-authorization-list.05
+    text: "Token z listy lokalnej ze statusem Accepted pozwala wystartować ładowanie bez AuthorizeRequest."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C14.FR.02]", "[201-P2 C14.FR.04]"]
+  - id: local-authorization-list.06
+    text: "Token z listy lokalnej ze statusem innym niż Accepted, a także token, któremu minął cacheExpiryDateTime, stacja sprawdza przez AuthorizeRequest."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C14.FR.03]", "[201-P2 C14.FR.05]"]
+  - id: local-authorization-list.07
+    text: "SendLocalList zawiera typ aktualizacji (updateType) i numer wersji (versionNumber), który stacja przypisuje liście po aktualizacji; numer wersji jest większy od 0."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 D01.FR.01]", "[201-P2 D01.FR.18]"]
+  - id: local-authorization-list.08
+    text: "Aktualizacja Full zastępuje listę; bez tokenów w żądaniu usuwa wszystkie tokeny, a numer wersji i tak jest ustawiany."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 D01.FR.04]", "[201-P2 D01.FR.15]"]
+  - id: local-authorization-list.09
+    text: "Aktualizacja Differential bez listy lub z pustą listą nie zmienia listy, ale numer wersji jest ustawiany."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 D01.FR.05]"]
+  - id: local-authorization-list.10
+    text: "Aktualizacja Differential dodaje lub aktualizuje wpisy z idTokenInfo i usuwa wpisy bez idTokenInfo."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 D01.FR.16]", "[201-P2 D01.FR.17]"]
+  - id: local-authorization-list.11
+    text: "Tokeny na liście lokalnej są unikalne."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 D01.FR.06]"]
+  - id: local-authorization-list.12
+    text: "Stacja zmienia listę lokalną tylko po odebraniu SendLocalList od CSMS."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 D01.FR.09]"]
+  - id: local-authorization-list.13
+    text: "Lista lokalna powinna być w pamięci nieulotnej i przetrwać restart oraz zanik zasilania."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 D01.FR.10]"]
+  - id: local-authorization-list.14
+    text: "Przy aktualizacji Differential z numerem wersji mniejszym lub równym bieżącemu stacja odmawia i odpowiada VersionMismatch."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 D01.FR.19]"]
+  - id: local-authorization-list.15
+    text: "Po Failed lub VersionMismatch przy aktualizacji różnicowej CSMS powinien wysłać pełną listę."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[201-P2 D01.FR.03]"]
+  - id: local-authorization-list.16
+    text: "GetLocalListVersion zwraca numer wersji listy, a wartość 0, gdy lista nie istnieje albo nie jest włączona."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 D02.FR.01]", "[201-P2 D02.FR.02]", "[201-P2 D02.FR.03]"]

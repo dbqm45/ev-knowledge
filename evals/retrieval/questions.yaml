@@ -1,0 +1,31 @@
+﻿# Retrieval benchmark (plan F4-04, F4-08): where does a question land in the search results?
+# DRAFT, written by the agent and NOT yet approved by an expert (F4-08). The expected files are records of this base
+# (knowledge/), chosen by looking at the records, not at the standards; they test the search, not the facts.
+# A hit counts when its file ends with one of the `expect` paths. Languages: en, pl.
+questions:
+  - {id: q01, lang: en, q: "How does a charging station reset in OCPP 2.1", expect: [knowledge/messages/ocpp-2.1/Reset.yaml, knowledge/actions/reset.yaml]}
+  - {id: q02, lang: en, q: "BootNotification request fields", expect: [knowledge/messages/ocpp-2.0.1/BootNotification.yaml, knowledge/messages/ocpp-1.6/BootNotification.yaml]}
+  - {id: q03, lang: en, q: "heartbeat interval configuration key OCPP 1.6", expect: [knowledge/variables/OCPP16/HeartbeatInterval.yaml]}
+  - {id: q04, lang: en, q: "cold boot process of a charging station", expect: [knowledge/processes/cold-boot.yaml, knowledge/requirements/cold-boot.yaml]}
+  - {id: q05, lang: en, q: "remote start of a transaction", expect: [knowledge/actions/remote-start.yaml, knowledge/requirements/remote-start.yaml]}
+  - {id: q06, lang: en, q: "reserve a connector", expect: [knowledge/actions/reservation.yaml, knowledge/processes/reservation.yaml, knowledge/requirements/reservation.yaml]}
+  - {id: q07, lang: en, q: "send local authorization list", expect: [knowledge/actions/send-local-authorization-list.yaml, knowledge/requirements/local-authorization-list.yaml]}
+  - {id: q08, lang: en, q: "OCPI tariffs", expect: [knowledge/requirements/ocpi-tariffs.yaml]}
+  - {id: q09, lang: en, q: "OCPI credentials registration handshake", expect: [knowledge/requirements/ocpi-credentials.yaml, knowledge/processes/roaming-registration.yaml]}
+  - {id: q10, lang: en, q: "clear the authorization cache", expect: [knowledge/actions/clear-authorization-cache.yaml, knowledge/requirements/authorization-cache.yaml]}
+  - {id: q11, lang: en, q: "firmware update of a station", expect: [knowledge/processes/firmware-update.yaml, knowledge/actions/update-firmware.yaml, knowledge/requirements/firmware-update.yaml]}
+  - {id: q12, lang: en, q: "unlock connector", expect: [knowledge/actions/unlock-connector.yaml, knowledge/requirements/unlock-connector.yaml]}
+  - {id: q13, lang: en, q: "TransactionEvent message", expect: [knowledge/messages/ocpp-2.0.1/TransactionEvent.yaml, knowledge/messages/ocpp-2.1/TransactionEvent.yaml]}
+  - {id: q14, lang: en, q: "smart charging from the central system", expect: [knowledge/processes/smart-charging-central.yaml, knowledge/requirements/smart-charging-central.yaml]}
+  - {id: q15, lang: en, q: "MeterValues sampled data", expect: [knowledge/messages/ocpp-2.0.1/MeterValues.yaml, knowledge/messages/ocpp-1.6/MeterValues.yaml]}
+  - {id: q16, lang: en, q: "retry of transaction related messages", expect: [knowledge/requirements/message-retry.yaml]}
+  - {id: q17, lang: pl, q: "jak zdalnie uruchomić transakcję ładowania", expect: [knowledge/actions/remote-start.yaml, knowledge/requirements/remote-start.yaml]}
+  - {id: q18, lang: pl, q: "rezerwacja złącza", expect: [knowledge/actions/reservation.yaml, knowledge/processes/reservation.yaml, knowledge/requirements/reservation.yaml]}
+  - {id: q19, lang: pl, q: "aktualizacja oprogramowania stacji", expect: [knowledge/processes/firmware-update.yaml, knowledge/actions/update-firmware.yaml, knowledge/requirements/firmware-update.yaml]}
+  - {id: q20, lang: pl, q: "cache autoryzacji", expect: [knowledge/requirements/authorization-cache.yaml, knowledge/actions/clear-authorization-cache.yaml]}
+  - {id: q21, lang: pl, q: "lista lokalnej autoryzacji", expect: [knowledge/requirements/local-authorization-list.yaml, knowledge/actions/send-local-authorization-list.yaml]}
+  - {id: q22, lang: pl, q: "taryfy OCPI", expect: [knowledge/requirements/ocpi-tariffs.yaml]}
+  - {id: q23, lang: pl, q: "rozruch stacji po restarcie", expect: [knowledge/processes/cold-boot.yaml, knowledge/requirements/cold-boot.yaml]}
+  - {id: q24, lang: pl, q: "resetowanie stacji ładowania", expect: [knowledge/actions/reset.yaml, knowledge/requirements/reset.yaml]}
+  - {id: q25, lang: pl, q: "odblokowanie złącza", expect: [knowledge/actions/unlock-connector.yaml, knowledge/requirements/unlock-connector.yaml]}
+  - {id: q26, lang: pl, q: "profil ładowania i harmonogram", expect: [knowledge/actions/set-charging-profile.yaml, knowledge/processes/smart-charging-central.yaml, knowledge/requirements/smart-charging-central.yaml]}

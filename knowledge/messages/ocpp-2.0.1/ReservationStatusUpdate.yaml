@@ -1,0 +1,14 @@
+name: ReservationStatusUpdate
+protocol: ocpp-2.0.1
+title: ReservationStatusUpdateRequest, stacja informuje, że rezerwacja wygasła albo została usunięta
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/ReservationStatusUpdateResponse
+fields:
+  - {name: reservationId, required: true, type: integer}
+  - {name: reservationUpdateStatus, required: true, type: ReservationUpdateStatusEnumType, note: "Expired (rezerwacja wygasła) albo Removed (rezerwacja usunięta)"}
+schema_file: ReservationStatusUpdateRequest.json
+sources: ["[201-P2 §1.46]", "[201-P2 H04]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

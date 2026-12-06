@@ -1,0 +1,14 @@
+component: OCPP16
+name: AuthorizeRemoteTxRequests
+protocol: ocpp-1.6
+profile: Core
+title: Authorize remote start requests
+required: true
+mutability: either
+datatype: boolean
+description: Whether a remote start (RemoteStartTransaction.req) is authorized first, in the same way as a start
+  at the station. The source leaves it to the implementation whether the key is read-only or read-write.
+sources:
+- '[16 §9.1.3]'
+confidence: verified
+last_verified: '2026-12-04'

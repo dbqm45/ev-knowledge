@@ -1,0 +1,13 @@
+component: OCPP16
+name: LocalAuthListMaxLength
+protocol: ocpp-1.6
+profile: LocalAuthListManagement
+title: Maximum size of the Local Authorization List
+required: true
+mutability: readonly
+datatype: integer
+description: Capacity of the Local Authorization List, as a number of identifications.
+sources:
+- '[16 §9.2.2]'
+confidence: verified
+last_verified: '2026-12-04'

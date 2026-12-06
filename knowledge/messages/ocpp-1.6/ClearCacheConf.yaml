@@ -1,0 +1,13 @@
+name: ClearCacheConf
+protocol: ocpp-1.6
+title: ClearCache.conf, whether the Authorization Cache was cleared
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: ClearCacheStatus, note: "Accepted means the command has been executed"}
+schema_file: ClearCacheResponse.json
+sources: ["[16 §6.12]", "[16 §7.20]", "[16 §5.4]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,15 @@
+name: SendLocalList
+protocol: ocpp-1.6
+title: SendLocalList.req, the Central System sends a Local Authorization List update to the Charge Point
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/SendLocalListConf
+fields:
+  - {name: listVersion, required: true, type: integer, note: "full update: version number of the full list; differential update: version number of the list after the update is applied. The Charge Point associates this number with the list"}
+  - {name: updateType, required: true, type: UpdateType, note: "Differential (apply the changes to the current list) or Full (replace the current list)"}
+  - {name: localAuthorizationList, required: false, type: "AuthorizationData (0..*)", note: "full: the new list; differential: the changes. Each element holds an idTag and optional idTagInfo. All idTags must be unique. The maximum number of elements is given by the configuration key SendLocalListMaxLength. A Full update without elements removes all identifiers from the list; a Differential update without elements has no effect"}
+schema_file: SendLocalList.json
+sources: ["[16 §6.41]", "[16 §7.1]", "[16 §7.48]", "[16 §5.15]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

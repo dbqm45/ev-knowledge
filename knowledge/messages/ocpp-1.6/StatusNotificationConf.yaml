@@ -1,0 +1,11 @@
+name: StatusNotificationConf
+protocol: ocpp-1.6
+title: StatusNotification.conf, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified: [Response fields. The source states that no fields are defined.]
+schema_file: StatusNotificationResponse.json
+sources: ["[16 §6.48]", "[16 §4.9]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

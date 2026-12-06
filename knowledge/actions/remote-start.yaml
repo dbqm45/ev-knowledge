@@ -1,0 +1,72 @@
+id: remote-start
+title: Zdalny start transakcji
+category: remote-control
+summary: CSMS prosi stację o rozpoczęcie transakcji, np. na polecenie operatora albo z aplikacji kierowcy.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/RequestStartTransaction, ocpp-2.0.1/RequestStartTransactionResponse]
+    trigger: "Zewnętrzny wyzwalacz (operator stacji albo aplikacja kierowcy) prosi CSMS o zdalny start. CSMS wysyła RequestStartTransactionRequest."
+    preconditions:
+      - "F01: kabel wpięty najpierw. Transakcja już wystartowała, a RequestStartTransactionResponse zawiera jej transactionId."
+      - "F02: zdalny start przed wpięciem kabla."
+    expected_behaviour: "Stacja odpowiada RequestStartTransactionResponse ze statusem Accepted albo Rejected. Żądanie zawiera remoteStartId i idToken. Stacja wpisuje remoteStartId do pierwszego TransactionEvent nowej transakcji i używa podanego idToken. Gdy AuthorizeRemoteStart ma wartość true, a idToken.type nie jest Central ani NoAuthorization, stacja zachowuje się jak przy lokalnym starcie: najpierw autoryzuje token (lista lokalna, cache i/lub AuthorizeRequest) i startuje transakcję dopiero po autoryzacji. W przeciwnym razie startuje bez sprawdzania autoryzacji, a CSMS sprawdza token przy przetwarzaniu TransactionEvent. Żądanie może zawierać evseId i ChargingProfile o celu TxProfile. Bez evseId o wyborze EVSE decyduje stacja i może ona odrzucić żądanie. Dlatego CSMS musi umieć podać evseId w żądaniu (wymaganie F01.FR.27 i F02.FR.28 dodane errata 2026-06), żeby współpracować ze stacjami, które żądania bez evseId nie przyjmują. Stacja może zgłosić, że obsługuje żądania bez evseId, opcjonalną zmienną TxCtrlr.RemoteStartWithoutEvseId (errata 2026-09, tylko do odczytu)."
+    impact_on_session: "Transakcja startuje po wpięciu kabla (F01) albo po autoryzacji, gdy kabel nie jest jeszcze wpięty (F02). Gdy kierowca nie wepnie kabla przed upływem EVConnectionTimeOut, stacja kończy transakcję (TransactionEvent Ended, stoppedReason Timeout, triggerReason EVConnectTimeout), a gdy TxStopPoint zawiera ParkingBayOccupancy, tylko deautoryzuje transakcję."
+    failure_scenarios:
+      - "Stacja odpowiada Rejected: polecenie nie zostanie wykonane."
+      - "Wymagana autoryzacja tokenu nie została uzyskana: transakcja startuje dopiero po autoryzacji, więc bez niej nie wystartuje."
+      - "RequestStartTransaction z tokenem typu NoAuthorization: jeśli stacja wspiera lokalne zatrzymanie transakcji, może ją zatrzymać każdy. Źródło ostrzega, że operator powinien to uwzględnić."
+    dependencies:
+      - "Zewnętrzny wyzwalacz: operator (CSO) albo aplikacja kierowcy."
+      - "Zmienne konfiguracji AuthorizeRemoteStart, TxStartPoint, TxStopPoint i EVConnectionTimeOut zmieniają moment startu i kolejność komunikatów."
+      - "Transakcja kończąca rezerwację dla danego tokenu wpisuje reservationId w następnym TransactionEvent."
+      - "Zmienna AuthCtrlr.DisabledIdTokenTypes (errata 2026-09) wyłącza wybrane typy tokenów w autoryzacji lokalnej, ale nie wpływa na tokeny użyte w RequestStartTransaction."
+    not_specified:
+      - "Źródło odradza zdalny start bez evseId (nie wiadomo, które EVSE zostanie uruchomione, a kierowca może stać przy innym) i dopuszcza odrzucenie takiego żądania przez stację, ale go nie zabrania."
+    sources: ["[201-P2 F01]", "[201-P2 F02]", "[201-P2 §1.44]", "[201-P2 §3.71]", "[201-E §2.14]", "[201-E §2.18]", "[201-E §2.19]", "[201-P2 F02.FR.07]", "[201-P2 §3.82]", "[201-P3]"]
+  - protocol: ocpp-2.1
+    version: Edition 2
+    messages: [ocpp-2.1/RequestStartTransaction, ocpp-2.1/RequestStartTransactionResponse]
+    trigger: "Jak w 2.0.1: zewnętrzny wyzwalacz (operator stacji albo aplikacja kierowcy) prosi CSMS o zdalny start, a CSMS wysyła RequestStartTransactionRequest."
+    preconditions:
+      - "Przypadki użycia F01 (kabel wpięty najpierw) i F02 (zdalny start przed wpięciem kabla) mają w 2.1 te same identyfikatory wymagań co w 2.0.1."
+    expected_behaviour: "Zachowanie opisane w wariancie 2.0.1 obowiązuje także w 2.1: te same pola żądania i odpowiedzi (remoteStartId, idToken, evseId, chargingProfile, groupIdToken; statusy Accepted i Rejected) i te same wymagania. Porównanie tekstów obu wydań: F01 ma 26 wymagań, a F02 27, z identycznymi identyfikatorami i treścią. Różnice 2.1 dotyczą typów zagnieżdżonych: typ tokena jest otwartym tekstem (wartości standardowe w dodatku, a nie zamknięta enumeracja), a profil ładowania ma rozszerzone enumeracje (rodzaj Dynamic, cele PriorityCharging i LocalGeneration, nowe tryby pracy). Errata 2026-06 i 2026-09 wprowadzają do 2.1 te same zmiany co do 2.0.1: wymagania F01.FR.27 i F02.FR.28 (CSMS umie podać evseId), zmienną RemoteStartWithoutEvseId i zmienną DisabledIdTokenTypes."
+    impact_on_session: "Jak w 2.0.1: transakcja startuje po wpięciu kabla (F01) albo po autoryzacji, gdy kabel nie jest wpięty (F02)."
+    failure_scenarios:
+      - "Jak w 2.0.1: status Rejected, brak wymaganej autoryzacji tokenu, ostrzeżenie o tokenie NoAuthorization."
+    dependencies:
+      - "Zmienne AuthorizeRemoteStart, TxStartPoint, TxStopPoint i EVConnectionTimeOut zmieniają moment startu, jak w 2.0.1."
+    not_specified:
+      - "Nie sprawdzono, czy w 2.1 zmieniła się treść wymagań E01 i E02, do których F01 i F02 się odwołują, ani czy dochodzą wymagania dotyczące trybów pracy z 2.1 w kontekście zdalnego startu. Zmienne konfiguracji 2.1 nie mają tu jeszcze plików."
+    sources: ["[21-P2 F01]", "[21-P2 F02]", "[21-P2 §1.66]", "[21-E §2.13]", "[21-E §2.31]", "[21-E §2.32]", "[21-P3]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/RemoteStartTransaction, ocpp-1.6/RemoteStartTransactionConf]
+    variables: [OCPP16.AuthorizeRemoteTxRequests]
+    trigger: "Central System wysyła RemoteStartTransaction.req, np. gdy operator pomaga kierowcy, który ma problem ze startem, albo gdy transakcją steruje aplikacja lub SMS."
+    expected_behaviour: "Stacja odpowiada RemoteStartTransaction.conf ze statusem, czy przyjęła żądanie i spróbuje wystartować transakcję. Skutek zależy od klucza AuthorizeRemoteTxRequests. Przy true stacja zachowuje się jak przy lokalnym starcie: najpierw autoryzuje idTag (lista lokalna, cache i/lub Authorize.req) i startuje transakcję dopiero po autoryzacji. Przy false od razu próbuje wystartować, a Central System sprawdza idTag przy StartTransaction.req. Żądanie zawiera idTag, a connectorId jest opcjonalny (większy od 0). Bez connectorId o wyborze złącza decyduje stacja i może odrzucić żądanie."
+    impact_on_session: "Transakcja startuje tak samo jak przy StartTransaction: stacja wysyła StartTransaction.req. Central System może dołączyć ChargingProfile o celu TxProfile. Przyjęty profil stacja ma użyć, a stacja bez Smart Charging powinna go zignorować. Errata doprecyzowuje, że przy profilu w żądaniu cel musi mieć wartość TxProfile, a transactionId nie może być ustawione. Stacja stosuje profil do nowo rozpoczętej transakcji, a identyfikator transakcji nada Central System w StartTransaction.conf. Gdy stacja dostanie później SetChargingProfile.req dla tej transakcji z tym samym stackLevel, zastępuje profil z żądania, a w przeciwnym razie instaluje nowy obok istniejących."
+    dependencies:
+      - "Klucz konfiguracji AuthorizeRemoteTxRequests."
+    sources: ["[16 §5.11]", "[16 §6.33]", "[16 §6.34]", "[16 §7.39]", "[16 §9.1.3]", "[16E §3.32]", "[16E §3.41]", "[16E §3.42]"]
+  - protocol: ocpi-2.3.0
+    version: "2.3.0"
+    messages: [ocpi-2.3.0/StartSession, ocpi-2.3.0/CommandResponse, ocpi-2.3.0/CommandResult]
+    trigger: "eMSP (np. aplikacja kierowcy) wysyła komendę START_SESSION metodą POST na punkt końcowy Commands CPO."
+    preconditions:
+      - "Token w komendzie jest autoryzowany wcześniej przez eMSP i należy do tego eMSP; tokeny innych eMSP są niedozwolone."
+    expected_behaviour: "Moduł działa asynchronicznie. CPO od razu odpowiada CommandResponse (czy zrozumiał komendę i może ją przekazać stacji), a potem przekazuje komendę stacji innym protokołem (w przykładach OCPI jest to RemoteStartTransaction.req z OCPP 1.6, co OCPI zaznacza jako nie wymóg). Wynik ze stacji CPO wysyła metodą POST na adres response_url jako CommandResult. Wynik ACCEPTED nie oznacza, że sesja wystartowała: w przykładzie źródła sesja nie powstaje, gdy pojazd nie zostanie wpięty przed upływem czasu. CPO nie sprawdza ważności tokenu przed przekazaniem go stacji. Gdy stacja sama autoryzuje token przez OCPP, CPO robi autoryzację w czasie rzeczywistym u eMSP tylko dla tokenu typu RFID i tylko wtedy, gdy START_SESSION dla niego przyszedł ponad 15 minut wcześniej."
+    impact_on_session: "Udana komenda kończy się nową sesją (Session) utworzoną przez CPO z odniesieniem authorization_reference podanym przez eMSP. Informacje o tokenie z komendy trafiają do Session i CDR, nawet gdy token nie był wcześniej przekazany w module Tokens."
+    failure_scenarios:
+      - "CommandResponse inny niż ACCEPTED (NOT_SUPPORTED lub REJECTED): komenda nie zostaje przekazana stacji."
+      - "CommandResult wskazuje m.in. EVSE_OCCUPIED, EVSE_INOPERATIVE, FAILED, REJECTED, NOT_SUPPORTED albo TIMEOUT."
+      - "Adres response_url może nigdy nie zostać wywołany, bo OCPI nie przewiduje ponawiania; eMSP korzysta z pola timeout w CommandResponse."
+    dependencies:
+      - "Moduły Locations i Sessions (zależność modułu Commands)."
+      - "Gdy stacja jest OCPP 1.x, EVSE jest mapowane na złącze (connector), więc CPO powinien przedstawić złącza jednego EVSE jako osobne EVSE (zgodnie z notą aplikacyjną OCA o wielu złączach na EVSE w OCPP 1.x)."
+    not_specified:
+      - "Nie ma jednego opisu mapowania komend OCPI na komunikaty OCPP. Przykłady OCPI używają OCPP 1.6. Odpowiednikiem dla OCPP 2.0.1 jest RequestStartTransaction (akcja remote-start), ale to wniosek, bo OCPI tego nie mapuje."
+      - "Odrzucenie RemoteStartTransaction przez stację daje w przykładzie z rysunku 29 CommandResult równy FAILED, a odrzucenie ReserveNow w rysunku 33 daje REJECTED. Enumeracja opisuje REJECTED jako odrzucenie przez stację, a FAILED jako niepowodzenie wykonania. Źródło tego nie ujednolica."
+    sources: ["[OCPI230 §13.1]", "[OCPI230 §13.3.5]", "[OCPI230 §13.3.2]", "[OCPI230 §13.3.3]", "[OCPI230 §13.4.1]", "[OCPI230 §13.4.2]", "[OCPI230 §13.2.1.1]"]

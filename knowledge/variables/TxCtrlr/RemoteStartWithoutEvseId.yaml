@@ -1,0 +1,10 @@
+component: TxCtrlr
+name: RemoteStartWithoutEvseId
+title: Obsługa zdalnego startu bez evseId (errata 2026-09)
+required: false
+mutability: readonly
+datatype: boolean
+description: "Wartość true oznacza, że stacja obsługuje RequestStartTransaction bez evseId, czyli sama wybiera EVSE. Pozwala CSMS sprawdzić, czy może wysłać takie żądanie."
+sources: ["[201-E §2.19]"]
+confidence: verified
+last_verified: 2026-12-03

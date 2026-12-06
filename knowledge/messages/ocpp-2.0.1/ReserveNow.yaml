@@ -1,0 +1,18 @@
+name: ReserveNow
+protocol: ocpp-2.0.1
+title: ReserveNowRequest, rezerwacja EVSE, złącza danego typu albo dowolnego wolnego EVSE
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/ReserveNowResponse
+fields:
+  - {name: id, required: true, type: integer, note: identyfikator rezerwacji}
+  - {name: expiryDateTime, required: true, type: dateTime}
+  - {name: idToken, required: true, type: IdTokenType, note: "token, dla którego robiona jest rezerwacja"}
+  - {name: connectorType, required: false, type: ConnectorEnumType}
+  - {name: evseId, required: false, type: integer, note: "bez niego stacja wybiera EVSE; wymaga to zmiennej ReservationCtrlr.NonEvseSpecific równej true"}
+  - {name: groupIdToken, required: false, type: IdTokenType}
+schema_file: ReserveNowRequest.json
+sources: ["[201-P2 §1.47]", "[201-P2 H01]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,10 @@
+component: AuthCtrlr
+name: MacAddressInAdditionalInfo
+title: Adres MAC pojazdu w additionalInfo tokenu (errata 2026-09)
+required: false
+mutability: readwrite
+datatype: boolean
+description: "Gdy ma wartość true, stacja dodaje adres MAC pojazdu (jeśli dostępny) do additionalInfo tokenu użytego do autoryzacji, o ile token nie ma typu MacAddress. Adres jest dodawany jako additionalIdToken z type równym MacAddress."
+sources: ["[201-E §2.18]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,20 @@
+id: clear-charging-profile
+title: Usunięcie profili ładowania
+category: smart-charging
+summary: CSMS usuwa jeden profil ładowania albo grupę profili wskazaną kryteriami.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/ClearChargingProfile, ocpp-2.0.1/ClearChargingProfileResponse]
+    trigger: "CSMS wysyła ClearChargingProfileRequest z id profilu albo kryteriami (stackLevel, evseId, chargingProfilePurpose)."
+    preconditions:
+      - "Co najmniej jeden profil ładowania jest zainstalowany."
+    expected_behaviour: "Stacja usuwa pasujące profile i odpowiada Accepted albo Unknown (brak pasujących profili). Profili o przeznaczeniu ChargingStationExternalConstraints nie usuwa: dla nich odpowiada Unknown. Po usunięciu przelicza harmonogram wynikowy i ustawia nowe maksimum dla wszystkich trwających transakcji."
+    impact_on_session: "Transakcja rozpoczęta z TxDefaultProfile jest kontynuowana tak, jakby go nie było."
+    failure_scenarios:
+      - "Unknown, gdy brak pasującego profilu albo pasują tylko profile ChargingStationExternalConstraints."
+    not_specified:
+      - "Zmienne konfiguracji bloku Smart Charging (m.in. SmartChargingCtrlr.Enabled i ChargingScheduleChargingRateUnit) są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
+    sources: ["[201-P2 K10]", "[201-P2 §1.7]", "[201-P2 §3.18]", "[201-P2 K10.FR.01]", "[201-P2 K10.FR.05]", "[201-P2 K10.FR.07]", "[201-P2 K10.FR.08]"]

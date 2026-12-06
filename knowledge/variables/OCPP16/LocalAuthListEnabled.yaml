@@ -1,0 +1,13 @@
+component: OCPP16
+name: LocalAuthListEnabled
+protocol: ocpp-1.6
+profile: LocalAuthListManagement
+title: Local Authorization List enabled
+required: true
+mutability: readwrite
+datatype: boolean
+description: Whether the Local Authorization List is enabled.
+sources:
+- '[16 §9.2.1]'
+confidence: verified
+last_verified: '2026-12-04'

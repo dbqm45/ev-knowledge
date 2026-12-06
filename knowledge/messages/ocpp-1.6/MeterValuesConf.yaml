@@ -1,0 +1,11 @@
+name: MeterValuesConf
+protocol: ocpp-1.6
+title: MeterValues.conf, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified: [Response fields. The source states that no fields are defined.]
+schema_file: MeterValuesResponse.json
+sources: ["[16 §6.32]", "[16 §4.7]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

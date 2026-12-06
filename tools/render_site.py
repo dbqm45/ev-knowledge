@@ -1,0 +1,1675 @@
+#!/usr/bin/env python3
+"""Przeglądarka wiedzy EV Intelligence: jeden plik HTML do czytania offline (docs/UZYCIE.md, sekcja 7).
+
+Tylko podgląd. Niczego nie zmienia w repozytorium i nie da się w niej edytować: treść zmienia się wyłącznie przez
+pliki w `skills/`, `sources/` i `taxonomy/` oraz bramkę `tools/skill_check.py`.
+
+Widoki: mapa pokrycia (taksonomia → skill → pliki, liczba cytatów, luki), skill, plik, źródło (metadane z rejestru
+i wszystkie miejsca, które je cytują), normy niedostępne, wyszukiwanie. Znaczniki `[ID §…]` i odwołania do plików
+stają się linkami. Teksty dokumentów źródłowych (`.cache/`) NIE trafiają do pliku — licencje (CC BY-ND, eMIP poufny).
+
+  python3 tools/render_site.py                  # → site/ev-intelligence.html
+  python3 tools/render_site.py --out plik.html
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import sys
+import urllib.parse
+from collections import defaultdict
+from pathlib import Path
+
+import yaml
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import ev_kb  # noqa: E402
+import ev_kb_model  # noqa: E402
+import export_structurizr  # noqa: E402
+
+DEFAULT_OUT = ROOT / "site" / "ev-intelligence.html"
+
+
+# ───────────────────────────── Markdown → HTML (podzbiór używany w skillach) ─────────────────────────────
+
+def _frontmatter(text: str) -> tuple[dict, str]:
+    m = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S)
+    return ((yaml.safe_load(m.group(1)) or {}), m.group(2)) if m else ({}, text)
+
+
+class Linker:
+    """Zamienia znaczniki źródeł, odwołania do plików i nazwy skilli na linki wewnętrzne."""
+
+    def __init__(self, sources: dict, skills: dict[str, list[str]]):
+        self.sources = sources
+        self.skills = skills
+
+    def tag_link(self, tag: str) -> str | None:
+        head, _ = ev_kb.split_tag(tag)
+        if head in self.sources:
+            return f'<a class="tag" href="#zrodlo--{html.escape(head)}" title="{html.escape(self.sources[head].title)}">[{html.escape(tag)}]</a>'
+        return None
+
+    def code(self, content: str, skill: str) -> str:
+        raw = html.unescape(content)
+        if raw.startswith("[") and raw.endswith("]"):
+            link = self.tag_link(raw[1:-1])
+            if link:
+                return link
+        m = re.fullmatch(r"(?:skills/(ev-[\w-]+)/)?references/([\w.-]+\.md)", raw)
+        if m:
+            sk = m.group(1) or skill
+            if m.group(2) in self.skills.get(sk, []):
+                return f'<a class="file" href="#plik--{sk}--{m.group(2)}"><code>{content}</code></a>'
+        m = re.fullmatch(r"([\w.-]+\.md)", raw)
+        if m and m.group(1) != "SKILL.md":
+            own = [s for s, fs in self.skills.items() if m.group(1) in fs]
+            sk = skill if skill in own else (own[0] if len(own) == 1 else None)
+            if sk:
+                return f'<a class="file" href="#plik--{sk}--{m.group(1)}"><code>{content}</code></a>'
+        m = re.fullmatch(r"(ev-[\w-]+)(?:\s*\(`?([\w.-]+\.md)`?\))?", raw)
+        if m and m.group(1) in self.skills:
+            return f'<a class="skill" href="#skill--{m.group(1)}"><code>{content}</code></a>'
+        m = re.fullmatch(r"sources/([\w.-]+\.yaml)", raw)
+        if m:
+            return f'<a href="#zrodla"><code>{content}</code></a>'
+        return f"<code>{content}</code>"
+
+    def inline(self, text: str, skill: str) -> str:
+        out, pos = [], 0
+        for m in re.finditer(r"`([^`]+)`", text):
+            out.append(self._plain(text[pos:m.start()], skill))
+            out.append(self.code(html.escape(m.group(1)), skill))
+            pos = m.end()
+        out.append(self._plain(text[pos:], skill))
+        return "".join(out)
+
+    def _plain(self, text: str, skill: str) -> str:
+        t = html.escape(text)
+        t = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: self._md_link(m, skill), t)
+        t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
+        t = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", t)
+
+        def bare(m: re.Match) -> str:
+            return self.tag_link(html.unescape(m.group(1))) or m.group(0)
+        return re.sub(r"\[([A-Z0-9][\w.-]*(?: [^\]]+)?)\](?!\()", bare, t)
+
+    def _md_link(self, m: re.Match, skill: str) -> str:
+        label, url = m.group(1), html.unescape(m.group(2))
+        if re.match(r"https?://", url):
+            return f'<a href="{html.escape(url)}" rel="noopener noreferrer" target="_blank">{label}</a>'
+        name = url.split("#")[0].rsplit("/", 1)[-1]
+        if name in self.skills.get(skill, []):
+            return f'<a class="file" href="#plik--{skill}--{name}">{label}</a>'
+        return label
+
+
+# ───────────────────────────── diagram sekwencji (blok ```diagram-sekwencji w Markdown) ─────────────────────────────
+# Diagram jest tekstem w pliku z treścią, więc `ev_kb check` sprawdza jego znaczniki jak resztę. Tu rysujemy go jako SVG.
+
+SQ_COL, SQ_PAD, SQ_HEAD = 290, 24, 46
+_TAG_RE = re.compile(r"\[([A-Z0-9][\w.-]*)((?: [^\]]+)?)\]")
+
+
+def _wrap(text: str, width_px: float, char_px: float = 7.1) -> list[str]:
+    n = max(12, int(width_px / char_px))
+    out, cur = [], ""
+    for w in text.split():
+        if cur and len(cur) + 1 + len(w) > n:
+            out.append(cur)
+            cur = w
+        else:
+            cur = f"{cur} {w}".strip()
+    return out + ([cur] if cur else [])
+
+
+def _chips(src: str, x: float, y: float, linker: Linker, max_w: float) -> tuple[str, float]:
+    """Chipy znaczników źródeł; zwraca SVG i wysokość."""
+    parts, cx, cy = [], x, y
+    for m in _TAG_RE.finditer(src or ""):
+        tag = (m.group(1) + m.group(2)).strip()
+        w = len(tag) * 6.7 + 14
+        if cx + w > x + max_w and cx > x:
+            cx, cy = x, cy + 22
+        label = html.escape(tag)
+        if m.group(1) in linker.sources:
+            parts.append(f'<a href="#zrodlo--{html.escape(m.group(1))}"><title>{html.escape(linker.sources[m.group(1)].title)}</title>'
+                         f'<rect class="sq-chip" x="{cx:.1f}" y="{cy:.1f}" width="{w:.1f}" height="18" rx="5"/>'
+                         f'<text class="sq-chipt" x="{cx + 7:.1f}" y="{cy + 13:.1f}">{label}</text></a>')
+        else:
+            parts.append(f'<text class="sq-bad" x="{cx:.1f}" y="{cy + 13:.1f}">{label} (brak w rejestrze)</text>')
+        cx += w + 6
+    return "".join(parts), (cy - y + 18) if parts else 0
+
+
+def _FULL_BTN() -> str:
+    """Przycisk „pełne okno” przy diagramie (JavaScript otwiera diagram w oknie dialogowym na cały ekran)."""
+    return (f'<button type="button" class="seq-full js-on" title="{html.escape(_txt(L("Open the diagram in a full window", "Otwórz diagram w pełnym oknie"), "en"))}">'
+            f'{L("Full window", "Pełne okno")}</button>')
+
+
+def render_sequence(src: str, linker: Linker, col: float = SQ_COL) -> str:
+    try:
+        spec = yaml.safe_load(src) or {}
+        people = [(str(u["id"]), str(u["nazwa"])) for u in spec["uczestnicy"]]
+        steps = spec["kroki"]
+    except Exception as exc:                       # zły blok: pokaż tekst i błąd, nie przerywaj strony
+        return f'<p class="gap">Diagram nieczytelny: {html.escape(str(exc))}</p><pre><code>{html.escape(src)}</code></pre>'
+    xs = {pid: SQ_PAD + col * i + col / 2 for i, (pid, _) in enumerate(people)}
+    width = SQ_PAD * 2 + col * len(people)
+    body, y, n = [], SQ_HEAD + 34, 0
+    for st in steps:
+        if "notka" in st:
+            lines = _wrap(str(st["notka"]), width - 2 * SQ_PAD - 28)
+            chips, ch = _chips(str(st.get("zrodla", "")), SQ_PAD + 14, y + 12 + 18 * len(lines), linker, width - 2 * SQ_PAD - 28)
+            h = 16 + 18 * len(lines) + (ch + 8 if ch else 0)
+            body.append(f'<rect class="sq-note" x="{SQ_PAD}" y="{y}" width="{width - 2 * SQ_PAD}" height="{h}" rx="8"/>')
+            body += [f'<text class="sq-notet" x="{SQ_PAD + 14}" y="{y + 20 + 18 * k}">{html.escape(l)}</text>' for k, l in enumerate(lines)]
+            body.append(chips)
+            y += h + 18
+            continue
+        n += 1
+        x1, x2 = xs[str(st["od"])], xs[str(st["do"])]
+        left, span = min(x1, x2), abs(x2 - x1)
+        lines = _wrap(str(st["tekst"]), span - 40)
+        ty = y
+        body.append(f'<circle class="sq-num" cx="{left + 14}" cy="{ty + 2}" r="10"/><text class="sq-numt" x="{left + 14}" y="{ty + 6}">{n}</text>')
+        body += [f'<text class="sq-txt" x="{left + 30}" y="{ty + 7 + 18 * k}">{html.escape(l)}</text>' for k, l in enumerate(lines)]
+        ay = ty + 18 * len(lines) + 4
+        d = 1 if x2 > x1 else -1
+        kl = " " + str(st["klasa"]) if st.get("klasa") else ""
+        body.append(f'<line class="sq-arrow{kl}" x1="{x1 + 6 * d}" y1="{ay}" x2="{x2 - 9 * d}" y2="{ay}"/>'
+                    f'<path class="sq-head{kl}" d="M{x2 - 2 * d} {ay} L{x2 - 12 * d} {ay - 5} L{x2 - 12 * d} {ay + 5} Z"/>')
+        chips, ch = _chips(str(st.get("zrodla", "")), left + 30, ay + 8, linker, span - 40)
+        body.append(chips)
+        y = ay + 8 + ch + 22
+    bottom = y + 6                                  # nazwy uczestników także na dole (długie diagramy)
+    height = bottom + SQ_HEAD + 6
+    heads = []
+    for pid, name in people:
+        x = xs[pid]
+        heads.append(f'<line class="sq-life" x1="{x}" y1="{SQ_HEAD + 8}" x2="{x}" y2="{bottom}"/>')
+        for by in (4, bottom):
+            heads.append(f'<rect class="sq-box" x="{x - col / 2 + 18}" y="{by}" width="{col - 36}" height="{SQ_HEAD}" rx="10"/>'
+                         f'<text class="sq-boxt" x="{x}" y="{by + SQ_HEAD / 2 + 5}">{html.escape(name)}</text>')
+    title = html.escape(str(spec.get("tytul", "Diagram sekwencji")))
+    return (f'<figure class="seq"><figcaption>{title} {_FULL_BTN()}</figcaption><div class="seqwrap"><svg viewBox="0 0 {width:.0f} {height:.0f}" '
+            f'width="{width:.0f}" role="img" aria-label="{title}" xmlns="http://www.w3.org/2000/svg">' + "".join(heads) + "".join(body)
+            + "</svg></div></figure>")
+
+
+CX_COL, CX_ROW, CX_W, CX_H = 340, 230, 200, 56
+
+
+def render_context(src: str, linker: Linker) -> str:
+    """Diagram kontekstu: węzły na siatce (kol, wiersz) i podpisane połączenia ze znacznikami źródeł."""
+    try:
+        spec = yaml.safe_load(src) or {}
+        nodes = {str(n["id"]): n for n in spec["wezly"]}
+        edges = spec.get("polaczenia", [])
+    except Exception as exc:
+        return f'<p class="gap">Diagram nieczytelny: {html.escape(str(exc))}</p><pre><code>{html.escape(src)}</code></pre>'
+    pos = {k: (40 + CX_COL * float(n["kol"]) + CX_W / 2, 30 + CX_ROW * float(n["wiersz"]) + CX_H / 2) for k, n in nodes.items()}
+    width = 80 + CX_COL * (max(float(n["kol"]) for n in nodes.values())) + CX_W
+    height = 60 + CX_ROW * (max(float(n["wiersz"]) for n in nodes.values())) + CX_H
+
+    def border(x1, y1, x2, y2):                  # punkt na krawędzi prostokąta węzła (x1, y1) w stronę (x2, y2)
+        dx, dy = x2 - x1, y2 - y1
+        if dx == 0 and dy == 0:
+            return x1, y1
+        s = min((CX_W / 2 + 6) / abs(dx) if dx else 1e9, (CX_H / 2 + 6) / abs(dy) if dy else 1e9)
+        return x1 + dx * s, y1 + dy * s
+
+    lines, labels = [], []
+    for e in edges:
+        (x1, y1), (x2, y2) = pos[str(e["od"])], pos[str(e["do"])]
+        ax, ay = border(x1, y1, x2, y2)
+        bx, by = border(x2, y2, x1, y1)
+        cls = "cx-edge dashed" if e.get("przerywana") else "cx-edge"
+        lines.append(f'<line class="{cls}" x1="{ax:.1f}" y1="{ay:.1f}" x2="{bx:.1f}" y2="{by:.1f}"/>')
+        if e.get("strzalka"):
+            import math
+            ang = math.atan2(by - ay, bx - ax)
+            pts = [(bx, by), (bx - 11 * math.cos(ang - .45), by - 11 * math.sin(ang - .45)), (bx - 11 * math.cos(ang + .45), by - 11 * math.sin(ang + .45))]
+            lines.append('<path class="cx-head" d="M' + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + ' Z"/>')
+        mx, my = (ax + bx) / 2 + float(e.get("dx", 0)), (ay + by) / 2 + float(e.get("dy", 0))
+        tl = _wrap(str(e["tekst"]), 190, 6.6)
+        chips, ch = _chips(str(e.get("zrodla", "")), mx - 95, my + 6 + 15 * len(tl) - 8, linker, 190)
+        bh = 10 + 15 * len(tl) + (ch + 6 if ch else 0)
+        labels.append(f'<rect class="cx-lbl" x="{mx - 101:.1f}" y="{my - 14:.1f}" width="202" height="{bh:.1f}" rx="7"/>'
+                      + "".join(f'<text class="cx-lblt" x="{mx:.1f}" y="{my + 15 * k:.1f}">{html.escape(l)}</text>' for k, l in enumerate(tl))
+                      + chips)
+    boxes = []
+    for k, n in nodes.items():
+        x, y = pos[k]
+        cls = "cx-node muted-node" if n.get("wyszarz") else "cx-node"
+        boxes.append(f'<rect class="{cls}" x="{x - CX_W / 2:.1f}" y="{y - CX_H / 2:.1f}" width="{CX_W}" height="{CX_H}" rx="12"/>')
+        nl = _wrap(str(n["nazwa"]), CX_W - 20, 7.4)
+        y0 = y + 5 - 8 * (len(nl) - 1)
+        boxes += [f'<text class="cx-nodet" x="{x:.1f}" y="{y0 + 16 * i:.1f}">{html.escape(l)}</text>' for i, l in enumerate(nl)]
+    title = html.escape(str(spec.get("tytul", "Diagram kontekstu")))
+    return (f'<figure class="seq"><figcaption>{title} {_FULL_BTN()}</figcaption><div class="seqwrap"><svg viewBox="0 0 {width:.0f} {height:.0f}" '
+            f'width="{width:.0f}" role="img" aria-label="{title}" xmlns="http://www.w3.org/2000/svg">' + "".join(lines) + "".join(boxes)
+            + "".join(labels) + "</svg></div></figure>")
+
+
+def md_to_html(text: str, linker: Linker, skill: str) -> str:
+    lines = text.splitlines()
+    out: list[str] = []
+    i = 0
+    para: list[str] = []
+
+    def flush() -> None:
+        if para:
+            out.append("<p>" + linker.inline(" ".join(para), skill) + "</p>")
+            para.clear()
+
+    while i < len(lines):
+        ln = lines[i]
+        if ln.startswith("```"):
+            flush()
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith("```"):
+                j += 1
+            if ln.strip() == "```diagram-sekwencji":
+                out.append(render_sequence("\n".join(lines[i + 1:j]), linker))
+            elif ln.strip() == "```diagram-kontekstu":
+                out.append(render_context("\n".join(lines[i + 1:j]), linker))
+            else:
+                out.append("<pre><code>" + html.escape("\n".join(lines[i + 1:j])) + "</code></pre>")
+            i = j + 1
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*)$", ln)
+        if m:
+            flush()
+            lvl = min(len(m.group(1)) + 1, 6)
+            out.append(f"<h{lvl}>{linker.inline(m.group(2), skill)}</h{lvl}>")
+            i += 1
+            continue
+        if ln.startswith("|") and i + 1 < len(lines) and re.match(r"^\|[\s:|-]+\|\s*$", lines[i + 1]):
+            flush()
+            cells = lambda r: [c.strip() for c in r.strip().strip("|").split("|")]  # noqa: E731
+            head = cells(ln)
+            rows = []
+            i += 2
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append(cells(lines[i]))
+                i += 1
+            t = ["<div class='tbl'><table><thead><tr>" + "".join(f"<th>{linker.inline(c, skill)}</th>" for c in head) + "</tr></thead><tbody>"]
+            t += ["<tr>" + "".join(f"<td>{linker.inline(c, skill)}</td>" for c in r) + "</tr>" for r in rows]
+            out.append("".join(t) + "</tbody></table></div>")
+            continue
+        m = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", ln)
+        if m:
+            flush()
+            ordered = m.group(2)[0].isdigit()
+            items: list[str] = []
+            while i < len(lines):
+                mm = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", lines[i])
+                if mm:
+                    depth = len(mm.group(1)) // 2
+                    items.append(("  " * depth) + mm.group(3))
+                    i += 1
+                elif lines[i].startswith("  ") and lines[i].strip() and items:
+                    items[-1] += " " + lines[i].strip()
+                    i += 1
+                else:
+                    break
+            tag = "ol" if ordered else "ul"
+            body = "".join(f"<li class='d{(len(x) - len(x.lstrip(' '))) // 2}'>{linker.inline(x.strip(), skill)}</li>" for x in items)
+            out.append(f"<{tag}>{body}</{tag}>")
+            continue
+        if ln.startswith(">"):
+            flush()
+            out.append("<blockquote>" + linker.inline(ln.lstrip("> "), skill) + "</blockquote>")
+            i += 1
+            continue
+        if not ln.strip() or ln.strip().startswith("<!--"):
+            flush()
+            i += 1
+            continue
+        para.append(ln.strip())
+        i += 1
+    flush()
+    return "\n".join(out)
+
+
+# ───────────────────────────── dane ─────────────────────────────
+
+def _plain_text(s: str) -> str:
+    """Fragment do podglądu bez znaczników Markdown (**, `, tabele, nagłówki)."""
+    s = re.sub(r"\*\*|__|`", "", s)
+    s = re.sub(r"\s*\|\s*", " · ", s)
+    s = re.sub(r"(^|\s)#{1,6}\s", r"\1", s)
+    s = re.sub(r"(\s*·)+", " ·", re.sub(r"\s+", " ", s))
+    return s.strip(" ·")
+
+
+class Bi(str):
+    """Fragment HTML, którego `_e` nie escapuje. Strona jest tylko po angielsku: wartość to angielski tekst, a atrybuty `en` i `pl`
+    trzymają czysty tekst (`pl` to dawna polska wersja, używana już tylko do wskazania oryginału w danych)."""
+    en: str = ""
+    pl: str = ""
+
+
+def L(en: str, pl: str = "", raw: bool = False) -> Bi:
+    """Tekst interfejsu po angielsku. Drugi argument (polska wersja) jest ignorowany; zostaje do sprzątnięcia w osobnym kroku."""
+    esc = (lambda s: s) if raw else html.escape
+    b = Bi(esc(en))
+    b.en, b.pl = en, pl or en
+    return b
+
+
+def LH(en: str, pl: str = "") -> Bi:
+    return L(en, pl, raw=True)
+
+
+def _txt(x, lang: str) -> str:
+    """Czysty tekst w danym języku z wartości `Bi` albo zwykłego napisu."""
+    return getattr(x, lang, None) or str(x or "") if isinstance(x, Bi) else str(x or "")
+
+
+def _tr(en: str | None, pl):
+    """Dwujęzyczna wartość, gdy jest tłumaczenie; inaczej oryginał (po polsku)."""
+    return L(str(en), str(pl)) if en else pl
+
+
+def load_i18n(root: Path) -> dict:
+    """Warstwa angielska z i18n/en/*.yaml; polskie pliki są źródłem prawdy, tu tylko tłumaczenia metadanych."""
+    base = root / "i18n" / "en"
+
+    def y(name: str) -> dict:
+        f = base / name
+        return (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.exists() else {}
+    return {"taxonomy": y("taxonomy.yaml"), "skills": y("skills.yaml"), "registers": y("registers.yaml"),
+            "files": y("files.yaml")}
+
+
+def build_data(root: Path = ROOT) -> dict:
+    sources = ev_kb.load_sources(root)
+    tax = yaml.safe_load((root / "taxonomy" / "taxonomy.yaml").read_text(encoding="utf-8"))
+    i18n = load_i18n(root)
+    en_tax, en_skills, en_reg = i18n["taxonomy"], i18n["skills"], i18n["registers"]
+    en_titles = i18n["files"].get("titles") or {}
+    skill_files: dict[str, list[str]] = {}
+    for p in sorted((root / "skills").glob("*/SKILL.md")):
+        refs = sorted(f.name for f in (p.parent / "references").glob("*.md")) if (p.parent / "references").is_dir() else []
+        skill_files[p.parent.name] = ["SKILL.md"] + refs
+    linker = Linker(sources, skill_files)
+
+    files, cites = [], defaultdict(list)
+    skills = {}
+    for name, names in skill_files.items():
+        sk_tags = 0
+        for fname in names:
+            path = root / "skills" / name / (fname if fname == "SKILL.md" else f"references/{fname}")
+            text = path.read_text(encoding="utf-8")
+            fm, body = _frontmatter(text) if fname == "SKILL.md" else ({}, text)
+            if fname == "SKILL.md":
+                meta = fm.get("metadata") or {}
+                en_s = en_skills.get(name) or {}
+                skills[name] = {"description": _tr(en_s.get("description"), fm.get("description", "")),
+                                "katalog": _tr(en_s.get("katalog"), meta.get("katalog", "")),
+                                "przeglad": str(meta.get("przeglad", "")), "files": names}
+            tags = ev_kb.extract_tags(text, sources)
+            sk_tags += len(tags)
+            docs = sorted({ev_kb.split_tag(t)[0] for _, t in tags if ev_kb.split_tag(t)[0] in sources})
+            for line, t in tags:
+                head = ev_kb.split_tag(t)[0]
+                if head in sources:
+                    cites[head].append({"skill": name, "file": fname, "line": line, "tag": t})
+            title = next((ln.lstrip("# ").strip() for ln in body.splitlines() if ln.startswith("# ")), fname)
+            files.append({"skill": name, "file": fname, "title": _tr(en_titles.get(f"{name}/{fname}"), title),
+                          "tags": len(tags), "docs": docs,
+                          "html": md_to_html(body, linker, name), "text": re.sub(r"\s+", " ", body)})
+        skills[name]["tags"] = sk_tags
+        skills[name]["docs"] = sorted({d for f in files if f["skill"] == name for d in f["docs"]})
+
+    domains = []
+    for d in tax.get("domains", []):
+        subs = []
+        for s in d.get("subdomains", []) or []:
+            owners = s["skills"] if "skills" in s else d.get("skills", [])
+            topics = [t if isinstance(t, str) else "; ".join(f"{k}: {v}" for k, v in t.items()) for t in s.get("topics", [])]
+            en_s = (en_tax.get("subdomains") or {}).get(s["id"]) or {}
+            en_topics = en_s.get("topics") or []
+            if len(en_topics) == len(topics):
+                topics = [L(e, p) for e, p in zip(en_topics, topics)]
+            subs.append({"id": s["id"], "name": _tr(en_s.get("name"), s["name"]), "priority": s.get("priority", ""),
+                         "topics": topics, "skills": owners, "explicit": "skills" in s})
+        domains.append({"id": d["id"], "name": _tr(d.get("name_en"), d["name"]), "priority": d.get("priority", ""),
+                        "description": _tr((en_tax.get("domains") or {}).get(d["id"]), d.get("description", "")),
+                        "skills": d.get("skills", []), "subdomains": subs})
+
+    src = {}
+    en_lic = {x["pl"]: x["en"] for x in en_reg.get("licences", [])}
+    for sid, s in sources.items():
+        src[sid] = {"title": _tr((en_reg.get("titles") or {}).get(sid), s.title), "url": s.url, "date": s.date,
+                    "licence": _tr(en_lic.get(s.licence), s.licence), "registry": s.registry,
+                    "package": s.package, "sha256": s.sha256,
+                    "note": _tr((en_reg.get("source_notes") or {}).get(sid), s.note), "cites": cites.get(sid, [])}
+    unavailable = []
+    data = yaml.safe_load((root / "sources" / "niedostepne.yaml").read_text(encoding="utf-8")) or {}
+    en_un = {x["name"]: x for x in en_reg.get("unavailable", [])}
+    en_access = en_reg.get("access") or {}
+    publishers = data.get("wydawcy") or {}
+    no_purchase = (data.get("decyzja_platne") or {}).get("zakup") == "nie-planowany"
+    for section in ("normy_platne", "niezarejestrowane"):
+        for e in data.get(section, []) or []:
+            name = str(e.get("norma") or e.get("dokument") or "")
+            en_e = en_un.get(name) or {}
+            access = e.get("dostep", "")
+            unavailable.append({"name": _tr(en_e.get("name_en"), name), "access": _tr(en_access.get(access), access),
+                                "topic": _tr(en_e.get("topic"), e.get("temat", "")),
+                                "cited_by": [_tr((en_reg.get("cited_by") or {}).get(x), x) for x in e.get("przywolana_przez", []) or []],
+                                "skills": e.get("przywolana_w", []) or [],
+                                "paid": access == "platna", "no_purchase": access == "platna" and no_purchase,
+                                "links": [{"title": x["tytul"], "url": x["url"], "verified": bool(x.get("sprawdzony"))}
+                                          for x in e.get("linki") or []],
+                                "publishers": [{"name": publishers[k]["nazwa"], "url": publishers[k]["url"],
+                                                "verified": bool(publishers[k].get("sprawdzony"))}
+                                               for k in e.get("wydawcy") or [] if k in publishers],
+                                "note": _tr(en_e.get("note"), e.get("uwaga", ""))})
+    skill_doc: dict[tuple[str, str], int] = defaultdict(int)
+    for sid, cs in cites.items():
+        for c in cs:
+            skill_doc[(c["skill"], sid)] += 1
+    skill_skill: dict[tuple[str, str], int] = defaultdict(int)
+    for f in files:
+        for other in skill_files:
+            if other != f["skill"]:
+                n = len(re.findall(r"(?<![\w-])" + re.escape(other) + r"(?![\w-])", f["text"]))
+                if n:
+                    skill_skill[(f["skill"], other)] += n
+    graph = {"skill_doc": [[s, d, n] for (s, d), n in sorted(skill_doc.items())],
+             "skill_skill": [[a, b, n] for (a, b), n in sorted(skill_skill.items())]}
+    for f in files:                                   # linki zwrotne: które pliki wspominają ten plik (albo skill)
+        needle = f["skill"] if f["file"] == "SKILL.md" else f["file"]
+        back = []
+        for g in files:
+            if g is f or (f["file"] == "SKILL.md" and g["skill"] == f["skill"]):
+                continue
+            i = g["text"].find(needle)
+            if i >= 0:
+                back.append({"skill": g["skill"], "file": g["file"], "snippet": _plain_text(g["text"][max(0, i - 80):i + 80])})
+        f["backlinks"] = back
+    model = ev_kb_model.load_model(root)
+    unav: dict[str, dict] = {}
+
+    def collect(node):
+        if isinstance(node, dict):
+            for n in node.get("unavailable") or []:
+                if isinstance(n, str) and n not in unav:
+                    hits = ev_kb.unavailable_matches(n, root)
+                    unav[n] = hits[0] if hits else {}
+            for v in node.values():
+                collect(v)
+        elif isinstance(node, list):
+            for v in node:
+                collect(v)
+    collect(model)
+    kb = {k: model[k] for k in ("processes", "actions", "messages", "requirements", "variables")}
+    kb["unav"] = unav
+    version = (root / "VERSION").read_text(encoding="utf-8").strip() if (root / "VERSION").exists() else ""
+    return {"version": version, "taxonomy_version": str((tax.get("taxonomy") or {}).get("version", "")),
+            "domains": domains, "skills": skills, "files": files, "sources": src, "unavailable": unavailable,
+            "graph": graph, "kb": kb,
+            "facets": {k: list((v or {}).get("values") or []) for k, v in (tax.get("facets") or {}).items()}}
+
+
+# ───────────────────────────── strona: trzy panele (drzewo kategorii · notatka · kontekst) ─────────────────────────────
+# Statyczny HTML: każdy widok to <section>, przełączany przez CSS :target, więc treść działa bez JavaScript (podgląd
+# pliku). JavaScript tylko dla wyszukiwania, grafu i podświetlenia bieżącej pozycji w drzewie.
+
+def _e(s) -> str:
+    if isinstance(s, Bi):
+        return str(s)
+    return html.escape(str(s if s is not None else ""))
+
+
+def _trunc(s, n: int):
+    """Skraca tytuł do n znaków; dla tekstu dwujęzycznego skraca każdą wersję osobno (nie znaczniki HTML)."""
+    return L(s.en[:n], s.pl[:n]) if isinstance(s, Bi) else _e(str(s)[:n])
+
+
+# Ikony kreskowe (siatka 24 px) w stylu repozytorium evnm-service-migration-intelligence.
+ICONS = {
+    "home": ["M4 11l8-7 8 7", "M6 10v10h12V10", "M10 20v-5h4v5"],
+    "overview": ["M4 13h4l1.5 3h5L16 13h4", "M5 5h14l1 8v6H4v-6z"],
+    "graph": ["M4 7h11l-3-3", "M20 17H9l3 3", "M15 7l-3 3", "M9 17l3-3"],
+    "file": ["M7 3h7l5 5v13H7z", "M14 3v5h5"],
+    "lock": ["M6 11h12v9H6z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"],
+    "search": ["M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "m20 20-3.5-3.5"],
+    "flow": ["M4 4h6v6H4z", "M14 14h6v6h-6z", "M10 7h4a2 2 0 0 1 2 2v5"],
+    "bolt": ["M13 3 5 14h6l-1 7 8-11h-6z"],
+    "users": ["M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z", "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6", "M16 5.5a3 3 0 0 1 0 5.5", "M18 14.3c1.8.7 3 2.4 3 4.7"],
+    "code": ["m8 8-4 4 4 4", "m16 8 4 4-4 4"],
+}
+
+
+def _ico(name: str, size: int = 20) -> str:
+    paths = "".join(f'<path d="{p}"/>' for p in ICONS[name])
+    return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{paths}</svg>')
+
+
+def _a(href: str, label: str, cls: str = "", title: str = "", icon: str = "") -> str:
+    c = f' class="{cls}"' if cls else ""
+    tt = f' title="{_e(title)}"' if title else ""
+    if icon:
+        return f'<a{c} href="#{_e(href)}"{tt}>{_ico(icon)}<span>{_e(label)}</span></a>'
+    return f'<a{c} href="#{_e(href)}"{tt}>{_e(label)}</a>'
+
+
+def _stem(f: str) -> str:
+    return f[:-3] if f.endswith(".md") else f
+
+
+def _a_skill(s: str) -> str:
+    return _a(f"skill--{s}", s, "wl")
+
+
+def _a_file(s: str, f: str, label: str | None = None) -> str:
+    return _a(f"plik--{s}--{f}", label or (s if f == "SKILL.md" else _stem(f)), "wl")
+
+
+def _a_src(i: str) -> str:
+    return _a(f"zrodlo--{i}", i, "wl")
+
+
+def _a_dom(dom: dict) -> str:
+    return _a(f"dom--{dom['id']}", dom["name"], "wl", dom["id"])
+
+
+def _a_sub(s: dict) -> str:
+    return _a(f"sub--{s['id']}", s["name"], "wl", s["id"])
+
+
+def _tags(*tags: str) -> str:
+    return '<div class="tags">' + "".join(f"<span>#{_e(t)}</span>" for t in tags if t) + "</div>"
+
+
+def _props(*parts: str) -> str:
+    return '<div class="props">' + " · ".join(p for p in parts if p) + "</div>"
+
+
+def _panel(title: str, body: str) -> str:
+    return f'<div class="pane"><h4>{_e(title)}</h4>{body or "<p class=muted>—</p>"}</div>'
+
+
+def _note(crumb: str | list[str], article: str, aside: str = "") -> str:
+    """Okruszki: lista elementów HTML (ostatni = bieżący) albo jeden element. JS kopiuje je do górnego paska."""
+    parts = [crumb] if isinstance(crumb, str) else crumb
+    sep = '<span class="crumb-sep" aria-hidden="true">/</span>'
+    trail = sep.join(f'<span class="{"crumb-current" if i == len(parts) - 1 else "crumb-up"}">{p}</span>'
+                     for i, p in enumerate(parts))
+    return (f'<div class="crumb">{trail}</div><div class="cols"><article>{article}</article>'
+            + (f'<aside>{aside}</aside>' if aside else "") + "</div>")
+
+
+def _gaps(dom: dict) -> int:
+    return sum(1 for s in dom["subdomains"] if not s["skills"])
+
+
+def _skill_domains(d: dict, n: str) -> list[dict]:
+    return [dom for dom in d["domains"] if n in dom["skills"]]
+
+
+def _doc_list(d: dict, ids, counts: dict | None = None) -> str:
+    rows = []
+    for i in ids:
+        s = d["sources"].get(i)
+        if not s:
+            continue
+        n = (counts or {}).get(i, len(s["cites"]))
+        title = f' · {_trunc(s["title"], 70)}' if s["title"] else ""
+        rows.append(f'<div class="li">{_a_src(i)} <span class="muted">· {n} {L("cit.", "cyt.")}{title}</span></div>')
+    return "".join(rows)
+
+
+def tree(d: dict) -> str:
+    h = ['<nav class="tree" aria-label="Categories">', _a("start", L("Explore", "Przeglądaj"), "top", icon="search"),
+         _a("procesy", L("Processes", "Procesy"), "top", icon="flow"), _a("akcje", L("Actions", "Akcje"), "top", icon="bolt"),
+         _a("aktorzy", L("Actors", "Uczestnicy"), "top", icon="users"), _a("techniczny", L("Technical", "Technical"), "top", icon="code"),
+         '<div class="sb-sep" role="separator"></div>',
+         _a("wymagania", L("Requirements", "Wymagania"), "top", icon="file"),
+         _a("mapa", L("Coverage map", "Mapa pokrycia"), "top", icon="overview"),
+         _a("graf", L("Dependency graph", "Graf zależności"), "top js-on", icon="graph"),
+         '<div class="sb-sep" role="separator"></div>',
+         f'<details open><summary>{L("Categories (taxonomy)", "Kategorie (taksonomia)")}</summary>']
+    for dom in d["domains"]:
+        g = _gaps(dom)
+        badge = f' <span class="gap">{g}</span>' if g else ""
+        h.append(f'<details><summary>{_a(f"dom--{dom["id"]}", dom["name"], title=dom["id"])}{badge}</summary>')
+        for s in dom["subdomains"]:
+            gap = f' <span class="gap">{L("gap", "luka")}</span>' if not s["skills"] else ""
+            h.append(f'<div class="leaf">{_a(f"sub--{s["id"]}", s["name"], title=s["id"])}{gap}</div>')
+        h.append("</details>")
+    h.append(f'</details><details><summary>{L("Skills", "Skille")}</summary>')
+    for n, s in d["skills"].items():
+        h.append(f'<details><summary>{_a(f"skill--{n}", n)}</summary>')
+        for f in s["files"]:
+            h.append(f'<div class="leaf">{_a(f"plik--{n}--{f}", _stem(f))}</div>')
+        h.append("</details>")
+    ns, nu = len(d["sources"]), len(d["unavailable"])
+    h.append(f'</details><div class="sb-sep" role="separator"></div>'
+             f'{_a("zrodla", L(f"Sources ({ns})", f"Źródła ({ns})"), "top", icon="file")}'
+             f'{_a("niedostepne", L(f"Unavailable ({nu})", f"Niedostępne ({nu})"), "top", icon="lock")}</nav>')
+    return "".join(h)
+
+
+def view_start(d: dict) -> str:
+    n_sub = sum(len(x["subdomains"]) for x in d["domains"])
+    gaps = sum(_gaps(x) for x in d["domains"])
+    n_tags = sum(s["tags"] for s in d["skills"].values())
+    gap_label = L("gap", "luka")
+    rows = "".join(f'<tr><td>{_a_dom(dom)}</td><td>{", ".join(_a_skill(x) for x in dom["skills"])}</td>'
+                   f'<td>{len(dom["subdomains"])}</td><td>{f"<span class=gap>{_gaps(dom)}</span>" if _gaps(dom) else "0"}</td></tr>'
+                   for dom in d["domains"])
+    cards = "".join(f'<div class="card">{_a_skill(n)}<p>{_e(s["description"])}</p><p class="muted">'
+                    f'{L(f"{len(s["files"])} files · {s["tags"]} tags", f"{len(s["files"])} plików · {s["tags"]} znaczników")}</p></div>'
+                    for n, s in d["skills"].items())
+    art = (f'<h1>{L("Knowledge about electric vehicle charging", "Wiedza o ładowaniu pojazdów elektrycznych")}</h1>'
+           + _props(L(f"{len(d['skills'])} skills", f"{len(d['skills'])} skilli"),
+                    L(f"{len(d['files'])} files", f"{len(d['files'])} plików"),
+                    L(f"{n_tags} source tags", f"{n_tags} znaczników źródeł"),
+                    L(f"{len(d['sources'])} documents", f"{len(d['sources'])} dokumentów"),
+                    L(f"{len(d['unavailable'])} unavailable standards", f"{len(d['unavailable'])} norm niedostępnych"))
+           + '<p>' + LH('The left panel shows the taxonomy categories: domain → subdomain → content files. Every fact has a '
+                        'source tag, e.g. <span class="wl">OCPI230 §10.3.1</span>; clicking it opens the document from the '
+                        'registry. <b>Wniosek</b> (Polish for &ldquo;conclusion&rdquo;) marks a recommendation derived from facts, '
+                        'not a quotation. The page only displays content; changes go through the repository. The knowledge '
+                        'content itself (skills and references) is written in Polish.',
+                        'Lewy panel to kategorie z taksonomii: domena → poddomena → pliki z treścią. Każdy fakt ma znacznik '
+                        'źródła, np. <span class="wl">OCPI230 §10.3.1</span>; kliknięcie otwiera dokument z rejestru. '
+                        '<b>Wniosek</b> oznacza rekomendację wyprowadzoną z faktów, nie cytat. Strona tylko pokazuje treść: '
+                        'zmiany idą przez repozytorium.') + '</p>'
+           + f'<h2>{L("Categories", "Kategorie")}</h2><div class="tbl"><table><tr><th>{L("Domain", "Domena")}</th>'
+             f'<th>{L("Skills", "Skille")}</th><th>{L("Subdomains", "Poddomeny")}</th><th>{L("Gaps", "Luki")}</th></tr>'
+           + rows + f'</table></div><p class="muted">{L(f"{n_sub} subdomains, {gaps} without a skill.", f"{n_sub} poddomen, {gaps} bez skilla.")}</p>'
+           + f'<h2>{L("Skills", "Skille")}</h2><div class="grid">' + cards + "</div>")
+    top = sorted(d["sources"].items(), key=lambda kv: -len(kv[1]["cites"]))[:10]
+    aside = (_panel(L("Most cited documents", "Najczęściej cytowane dokumenty"), _doc_list(d, [i for i, _ in top]))
+             + _panel(L("Gaps (subdomains without a skill)", "Luki (poddomeny bez skilla)"),
+                      "".join(f'<div class="li">{_a_sub(s)}</div>' for dom in d["domains"]
+                              for s in dom["subdomains"] if not s["skills"])))
+    return _note(L("Start", "Start"), art, aside)
+
+
+ID_TITLE = "taxonomy identifier / identyfikator w taksonomii"
+
+
+def view_dom(d: dict, dom: dict) -> str:
+    files = [f for f in d["files"] if f["skill"] in dom["skills"]]
+    gap_html = f'<span class=gap>{L("gap", "luka")}</span>'
+    rows = "".join(f'<tr><td>{_a_sub(s)}</td><td>{", ".join(_a_skill(k) for k in s["skills"]) or gap_html}'
+                   f'</td><td>{"; ".join(_e(t) for t in s["topics"])}</td></tr>' for s in dom["subdomains"])
+    art = (f'<h1>{_e(dom["name"])} <span class="id" title="{ID_TITLE}">{_e(dom["id"])}</span></h1>'
+           + _props(L("priority", "priorytet") + f": {_e(dom['priority'])}",
+                    L("skills", "skille") + ": " + (", ".join(_a_skill(k) for k in dom["skills"]) or "—"))
+           + _tags(L("domain", "domena"), dom["id"], dom["priority"]) + f'<p>{_e(dom["description"])}</p>'
+           + f'<h2>{L("Subdomains", "Poddomeny")}</h2><div class="tbl"><table><tr><th>{L("Subdomain", "Poddomena")}</th>'
+             f'<th>{L("Skill", "Skill")}</th><th>{L("Topics", "Tematy")}</th></tr>{rows}</table></div>'
+           + f'<h2>{L("Content files", "Pliki z treścią")}</h2><ul>'
+           + "".join(f'<li>{_a_file(f["skill"], f["file"], f["skill"] + " / " + _stem(f["file"]))}'
+                     f' <span class="muted">— {_e(f["title"])} ({L(f"{f["tags"]} tags", f"{f["tags"]} znaczników")})</span></li>'
+                     for f in files) + "</ul>")
+    counts: dict[str, int] = defaultdict(int)
+    for i, s in d["sources"].items():
+        n = sum(1 for c in s["cites"] if c["skill"] in dom["skills"])
+        if n:
+            counts[i] = n
+    ids = sorted(counts, key=lambda i: -counts[i])
+    gaps = [s for s in dom["subdomains"] if not s["skills"]]
+    aside = (_panel(L("Documents the domain is based on", "Dokumenty, na których opiera się domena"), _doc_list(d, ids, counts))
+             + (_panel(L("Gaps", "Luki"), "".join(f'<div class="li">{_a_sub(s)}</div>' for s in gaps)) if gaps else ""))
+    return _note([L("Categories", "Kategorie"), _e(dom["name"])], art, aside)
+
+
+def view_sub(d: dict, dom: dict, s: dict) -> str:
+    owner = (", ".join(_a_skill(k) for k in s["skills"]) if s["skills"]
+             else f'<span class="gap">{L("gap: no skill covers this subdomain", "luka: żaden skill nie obejmuje tej poddomeny")}</span>')
+    files = [f for f in d["files"] if f["skill"] in s["skills"]]
+    art = (f'<h1>{_e(s["name"])} <span class="id" title="{ID_TITLE}">{_e(s["id"])}</span></h1>'
+           + _props(L("domain", "domena") + ": " + _a_dom(dom), L("priority", "priorytet") + f": {_e(s['priority'])}",
+                    "skill: " + owner)
+           + _tags(L("subdomain", "poddomena"), dom["id"], s["id"], L("gap", "luka") if not s["skills"] else "")
+           + f'<h2>{L("Topics", "Tematy")}</h2><ul>' + "".join(f"<li>{_e(t)}</li>" for t in s["topics"]) + "</ul>"
+           + (f'<h2>{L("Skill files of this subdomain", "Pliki skilli tej poddomeny")}</h2><ul>' + "".join(
+               f'<li>{_a_file(f["skill"], f["file"], f["skill"] + " / " + _stem(f["file"]))} <span class="muted">— '
+               f'{_e(f["title"])}</span></li>' for f in files) + "</ul>" if files else "")
+           + '<p class="muted">' + LH("A skill is responsible for the subdomain according to the taxonomy; not every topic has "
+                                      "to be described yet.",
+                                      "Skill odpowiada za poddomenę według taksonomii; nie każdy temat musi być już opisany.") + '</p>')
+    sib = "".join(f'<div class="li{" cur" if x is s else ""}">{_a_sub(x)}</div>' for x in dom["subdomains"])
+    return _note([L("Categories", "Kategorie"), _a(f"dom--{dom["id"]}", dom["name"]), _e(s["name"])], art,
+                 _panel(L("Other subdomains", "Inne poddomeny"), sib))
+
+
+def view_skill(d: dict, n: str) -> str:
+    s = d["skills"][n]
+    files = {(f["skill"], f["file"]): f for f in d["files"]}
+    art = (f'<h1>{_e(n)}</h1>' + _props(L(f"{s['tags']} tags", f"{s['tags']} znaczników"),
+                                        L("reviewed", "przegląd") + f" {_e(s['przeglad'])}")
+           + f'<p>{_e(s["description"])}</p><p class="muted">{_e(s["katalog"])}</p><h2>{L("Files", "Pliki")}</h2><ul>'
+           + "".join(f'<li>{_a_file(n, f)} <span class="muted">— {_e(files[(n, f)]["title"])} · '
+                     f'{L(f"{files[(n, f)]["tags"]} tags", f"{files[(n, f)]["tags"]} znaczników")}</span></li>'
+                     for f in s["files"]) + "</ul>")
+    subs = [x for dom in d["domains"] for x in dom["subdomains"] if n in x["skills"]]
+    aside = (_panel(L("Categories", "Kategorie"), "".join(f'<div class="li">{_a_dom(x)}</div>' for x in _skill_domains(d, n))
+                    + "".join(f'<div class="li sub">{_a_sub(x)}</div>' for x in subs))
+             + _panel(L("Source documents", "Dokumenty źródłowe"),
+                      _doc_list(d, s["docs"], {i: sum(1 for c in d["sources"][i]["cites"] if c["skill"] == n)
+                                               for i in s["docs"]})))
+    return _note([L("Skills", "Skille"), _e(n)], art, aside)
+
+
+def view_file(d: dict, f: dict) -> str:
+    doms = _skill_domains(d, f["skill"])
+    art = (_props("skill: " + _a_skill(f["skill"]), L("categories", "kategorie") + ": " + ", ".join(_a_dom(x) for x in doms),
+                  L(f"{f['tags']} tags", f"{f['tags']} znaczników")) + _tags(*[x["id"] for x in doms]) + f["html"])
+    counts = defaultdict(int)
+    for i, s in d["sources"].items():
+        counts[i] = sum(1 for c in s["cites"] if c["skill"] == f["skill"] and c["file"] == f["file"])
+    back = "".join(f'<div class="li">{_a_file(b["skill"], b["file"], b["skill"] + " / " + _stem(b["file"]))}'
+                   f'<div class="snip">…{_e(b["snippet"])}…</div></div>' for b in f["backlinks"])
+    nb = len(f["backlinks"])
+    aside = (_panel(L(f"Backlinks ({nb})", f"Linki zwrotne ({nb})"), back)
+             + _panel(L("Outgoing links: sources", "Linki wychodzące — źródła"), _doc_list(d, f["docs"], counts)))
+    return _note([L("Skills", "Skille"), _a(f"skill--{f["skill"]}", f["skill"]), _e(_stem(f["file"]))], art, aside)
+
+
+def view_zrodla(d: dict) -> str:
+    by = defaultdict(list)
+    for i, s in d["sources"].items():
+        by[s["registry"]].append((i, s))
+    h = [f'<h1>{L("Source documents", "Dokumenty źródłowe")}</h1><p class="muted">'
+         + LH("The <code>sources/*.yaml</code> registry: address, retrieval date, SHA-256, licence. The texts of the "
+              "documents are not part of the browser.",
+              "Rejestr <code>sources/*.yaml</code>: adres, data pobrania, SHA-256, licencja. Teksty dokumentów nie są częścią "
+              "przeglądarki.") + '</p>']
+    for r, items in by.items():
+        h.append(f'<h2>{_e(r)}</h2><div class="tbl"><table><tr><th>ID</th><th>{L("Document", "Dokument")}</th>'
+                 f'<th>{L("Citations", "Cytowań")}</th></tr>')
+        h += [f'<tr><td>{_a_src(i)}</td><td>{_e(s["title"])}</td><td>{len(s["cites"]) or "<span class=warn>0</span>"}</td></tr>'
+              for i, s in items]
+        h.append("</table></div>")
+    return _note(L("Sources", "Źródła"), "".join(h))
+
+
+def view_zrodlo(d: dict, i: str, s: dict) -> str:
+    url = f'<a href="{_e(s["url"])}" target="_blank" rel="noopener noreferrer">{_e(s["url"])}</a>' if s["url"] else "—"
+    by = defaultdict(list)
+    for c in s["cites"]:
+        by[(c["skill"], c["file"])].append(c)
+    art = (f'<h1>{_e(i)}</h1><p><b>{_e(s["title"])}</b></p>'
+           + _props(L("retrieved", "pobrano") + f" {_e(s['date'])}",
+                    L("registry", "rejestr") + f" <code>sources/{_e(s['registry'])}</code>",
+                    L("package", "pakiet") + f" {_e(s['package'])}" if s["package"] else "")
+           + f'<p>URL: {url}</p><p>{L("Licence", "Licencja")}: {_e(s["licence"]) or "—"}</p>'
+             f'<p class="muted">SHA-256: <code>{_e(s["sha256"]) or "—"}</code></p>'
+           + (f'<p class="muted">{_e(s["note"])}</p>' if s["note"] else "")
+           + f'<h2>{L(f"Cited in ({len(s["cites"])})", f"Cytowany w ({len(s["cites"])})")}</h2>'
+           + "".join(f'<details class="card"><summary>{_a_file(sk, f, sk + " / " + _stem(f))} <span class="muted">· {len(cs)}</span>'
+                     "</summary><ul>" + "".join(f'<li><code>[{_e(c["tag"])}]</code> <span class="muted">{L("line", "linia")} {c["line"]}</span></li>'
+                                                for c in cs) + "</ul></details>" for (sk, f), cs in by.items()))
+    per_skill = defaultdict(int)
+    for c in s["cites"]:
+        per_skill[c["skill"]] += 1
+    aside = _panel(L("Skills that cite it", "Skille, które go cytują"),
+                   "".join(f'<div class="li">{_a_skill(k)} <span class="muted">· {n}</span></div>'
+                           for k, n in sorted(per_skill.items(), key=lambda kv: -kv[1])))
+    return _note([L("Sources", "Źródła"), _e(i)], art, aside)
+
+
+def _ext_link(x: dict) -> str:
+    """Link do wydawcy albo strony normy; adres, którego nie sprawdzono, ma znacznik."""
+    mark = "" if x["verified"] else f' <span class=muted>({L("link unverified", "link niesprawdzony")})</span>'
+    return f'<a href="{_e(x["url"])}" rel="noopener noreferrer" target="_blank">{_e(x.get("title") or x["name"])}</a>{mark}'
+
+
+def _where(u: dict) -> str:
+    items = [_ext_link(x) for x in u["links"]] + [_ext_link(x) for x in u["publishers"]]
+    return "<br>".join(items)
+
+
+def view_niedostepne(d: dict) -> str:
+    badge = lambda u: (f'<span class=gap>{L("paid standard", "norma płatna")}</span> ' if u["paid"] else "")   # noqa: E731
+    nobuy = lambda u: (f'<br><span class=muted>{L("No purchase planned (owner decision)", "Zakup nie jest planowany (decyzja właściciela)")}</span>' if u["no_purchase"] else "")   # noqa: E731
+    rows = "".join(f'<tr><td>{badge(u)}{_e(u["name"])}{f"<br><span class=muted>{_e(u["note"])}</span>" if u["note"] else ""}</td>'
+                   f'<td>{_e(u["access"])}{nobuy(u)}</td><td>{_e(u["topic"])}</td><td>{"<br>".join(_e(x) for x in u["cited_by"])}</td>'
+                   f'<td>{"<br>".join(_a_skill(x) if x in d["skills"] else _e(x) for x in u["skills"])}</td>'
+                   f'<td>{_where(u)}</td></tr>'
+                   for u in d["unavailable"])
+    return _note(L("Unavailable", "Niedostępne"),
+                 f'<h1>{L("Unavailable standards and documents", "Normy i dokumenty niedostępne")}</h1><p class="muted">'
+                 + LH("Entries from <code>sources/niedostepne.yaml</code>. These are not sources: the knowledge base does not "
+                      "describe their content and says so in the first sentence of an answer.",
+                      "Wpisy z <code>sources/niedostepne.yaml</code>. To nie są źródła: baza nie opisuje ich treści i mówi o tym "
+                      "w pierwszym zdaniu odpowiedzi.")
+                 + '</p><div class="tbl"><table>'
+                 f'<tr><th>{L("Document", "Dokument")}</th><th>{L("Access", "Dostęp")}</th><th>{L("Topic", "Temat")}</th>'
+                 f'<th>{L("Referenced by", "Przywołany przez")}</th><th>{L("In skills", "W skillach")}</th>'
+                 f'<th>{L("Where to look", "Gdzie szukać")}</th></tr>'
+                 + rows + "</table></div>")
+
+
+def view_mapa(d: dict) -> str:
+    gap_html = f'<span class=gap>{L("gap", "luka")}</span>'
+    h = [f'<h1>{L("Coverage map", "Mapa pokrycia")}</h1><p class="muted">'
+         + LH("All subdomains with their owner from the taxonomy; gap = a subdomain without a skill.",
+              "Wszystkie poddomeny z właścicielem z taksonomii; luka = poddomena bez skilla.") + '</p>']
+    for dom in d["domains"]:
+        g = _gaps(dom)
+        h.append(f'<h2>{_a_dom(dom)}{f" <span class=gap>· {L(f"{g} gaps", f"{g} luk")}</span>" if g else ""}</h2>'
+                 f'<div class="tbl"><table><tr><th>{L("Subdomain", "Poddomena")}</th><th>Skill</th><th>{L("Topics", "Tematy")}</th></tr>')
+        h += [f'<tr><td>{_a_sub(s)}</td><td>{", ".join(_a_skill(k) for k in s["skills"]) or gap_html}</td>'
+              f'<td class="muted">{"; ".join(_e(t) for t in s["topics"])}</td></tr>' for s in dom["subdomains"]]
+        h.append("</table></div>")
+    return _note(L("Coverage map", "Mapa pokrycia"), "".join(h))
+
+
+# ───────────────────────────── widoki z modelu wiedzy: procesy, akcje, komunikaty, uczestnicy ─────────────────────────────
+# Dane z knowledge/ (docs/KNOWLEDGE-MODEL.md). Treść modelu jest po polsku (jak skille); etykiety interfejsu mają obie wersje.
+# Nie wstawiamy tekstów dokumentów źródłowych: tylko parafrazy z knowledge/ i linki do widoku źródła.
+
+BOUNDARIES = {
+    "user-backend": ("Driver ↔ app / backend", "Kierowca ↔ aplikacja / backend"),
+    "ev-evse": ("Vehicle ↔ station", "Pojazd ↔ stacja"), "evse-local": ("Inside the station", "Wewnątrz stacji"),
+    "evse-csms": ("Station ↔ CSMS", "Stacja ↔ CSMS"), "csms-hub": ("CSMS ↔ hub", "CSMS ↔ hub"),
+    "cpo-emsp": ("CPO ↔ eMSP", "CPO ↔ eMSP"), "payment": ("Payment", "Płatność"), "regulatory": ("Regulatory", "Regulacje")}
+CATEGORIES = {
+    "charging": ("Charging", "Ładowanie"), "authorization": ("Authorization", "Autoryzacja"),
+    "remote-control": ("Remote control", "Zdalne sterowanie"), "device-management": ("Device management", "Zarządzanie urządzeniem"),
+    "availability": ("Availability", "Dostępność"), "reservation": ("Reservation", "Rezerwacja"),
+    "payments-tariffs": ("Payments and tariffs", "Płatności i taryfy"), "metering": ("Metering", "Pomiary"),
+    "smart-charging": ("Smart charging", "Ładowanie inteligentne"), "firmware": ("Firmware", "Oprogramowanie sprzętowe"),
+    "certificates-security": ("Certificates and security", "Certyfikaty i bezpieczeństwo"),
+    "connectivity": ("Connectivity", "Łączność"), "roaming": ("Roaming", "Roaming"), "error-handling": ("Error handling", "Obsługa błędów")}
+ACTORS = {
+    "driver": ("Driver", "Kierowca"), "ev": ("Vehicle", "Pojazd"), "evse": ("Charging station", "Stacja ładowania"),
+    "csms": ("CSMS", "CSMS"), "cpo": ("CPO", "CPO"), "emsp": ("eMSP", "eMSP"), "hub": ("Hub", "Hub"),
+    "payment-provider": ("Payment provider", "Dostawca płatności")}
+
+
+def _actor_name(a: str) -> Bi | str:
+    en, pl = ACTORS.get(a, (a, a))
+    return L(en, pl)
+
+
+def _tag_refs(d: dict, tags) -> str:
+    """Znaczniki źródeł jako linki do widoku źródła; znacznik spoza rejestru jest oznaczony (nie ma treści dokumentu)."""
+    out = []
+    for t in tags or []:
+        inner = str(t).strip()
+        inner = inner[1:-1] if inner.startswith("[") and inner.endswith("]") else inner
+        head = ev_kb.split_tag(inner)[0]
+        s = d["sources"].get(head)
+        if s:
+            out.append(f'<a class="tag" href="#zrodlo--{_e(head)}" title="{_e(_txt(s["title"], "pl"))}">[{_e(inner)}]</a>')
+        else:
+            out.append(f'<span class="tag tag-bad">[{_e(inner)}]</span>')
+    return " ".join(out) or '<span class="muted">—</span>'
+
+
+def _unavail(d: dict, names) -> str:
+    """Normy niedostępne kroku: status, znacznik normy płatnej, brak zakupu i linki do wydawcy oraz strony normy."""
+    if not names:
+        return ""
+    cards = []
+    for n in names:
+        u = d["kb"]["unav"].get(n) or {}
+        paid = u.get("dostep") == "platna"
+        head = (f'<span class="nd">{L("UNAVAILABLE", "NIEDOSTĘPNE")}</span> '
+                + (f'<span class="gap">{L("paid standard", "norma płatna")}</span> ' if paid else "") + f'<b>{_e(n)}</b>')
+        extra = (f'<div class="muted">{L("No purchase planned (owner decision)", "Zakup nie jest planowany (decyzja właściciela)")}</div>'
+                 if u.get("zakup") == "nie-planowany" else "")
+        links = [{"title": x["tytul"], "url": x["url"], "verified": bool(x.get("sprawdzony"))} for x in u.get("linki") or []]
+        links += [{"name": x["nazwa"], "url": x["url"], "verified": bool(x.get("sprawdzony"))} for x in u.get("wydawcy") or []]
+        where = "<br>".join(_ext_link(x) for x in links)
+        cards.append(f'<div class="card nd-card">{head}{extra}' + (f'<div>{where}</div>' if where else "") + "</div>")
+    return "".join(cards)
+
+
+def _bd(b: str | None) -> str:
+    if not b:
+        return ""
+    en, pl = BOUNDARIES.get(b, (b, b))
+    return f'<span class="bd bd-{_e(b)}">{L(en, pl)}</span>'
+
+
+def _a_msg(mid: str) -> str:
+    proto, _, name = mid.partition("/")
+    return _a(f"komunikat--{proto}--{name}", name, "wl", mid)
+
+
+def _list(items) -> str:
+    return "<ul>" + "".join(f"<li>{_e(x)}</li>" for x in items) + "</ul>" if items else ""
+
+
+def _not_specified(items) -> str:
+    return (f'<div class="warn-box"><b>{L("Not specified by the source", "Czego źródło nie określa")}</b>{_list(items)}</div>'
+            if items else "")
+
+
+def _tabs(key: str, panels: list[tuple[Bi, str]]) -> str:
+    """Zakładki bez JavaScript: przyciski radio, etykiety i panele; aktywny panel wybiera `:checked`."""
+    inputs = "".join(f'<input type="radio" name="t-{key}" id="t-{key}-{i}" class="k{i}"{" checked" if i == 0 else ""}>'
+                     f'<label for="t-{key}-{i}">{title}</label>' for i, (title, _) in enumerate(panels))
+    body = "".join(f'<div class="tp k{i}">{html_}</div>' for i, (_, html_) in enumerate(panels))
+    return f'<div class="tabs">{inputs}{body}</div>'
+
+
+def _step_panel(d: dict, pid: str, p: dict, s: dict) -> str:
+    sid = s["id"]
+    used = [v["title"] for v in p.get("variants") or [] if sid in (v.get("sequence") or [])]
+    ends = (f'{_e(_actor_name(s["from"]))} → {_e(_actor_name(s["to"]))}' if s.get("from") and s.get("to")
+            else _e(_actor_name(s.get("from") or s.get("to") or "")))
+    biz = f'<p>{_e(s.get("description", ""))}</p>' + _not_specified(s.get("not_specified"))
+    flow = (f'<p>{_bd(s.get("boundary"))} {ends}</p>'
+            + (f'<p class="muted">{L("Protocols", "Protokoły")}: ' + ", ".join(f"<code>{_e(x)}</code>" for x in s["protocols"]) + "</p>"
+               if s.get("protocols") else "")
+            + (f'<p class="muted">{L("Used in variants", "Występuje w wariantach")}:</p>' + _list(used) if used else ""))
+    msgs = ("<ul>" + "".join(f"<li>{_a_msg(m)}</li>" for m in s["messages"]) + "</ul>") if s.get("messages") else \
+        f'<p class="muted">{L("No protocol message in this step.", "Ten krok nie ma komunikatu protokołu.")}</p>'
+    tech = (("<ul>" + "".join(f"<li><code>{_e(v)}</code></li>" for v in s["variables"]) + "</ul>") if s.get("variables")
+            else f'<p class="muted">{L("No configuration variables.", "Brak zmiennych konfiguracji.")}</p>')
+    srcs = f'<p>{_tag_refs(d, s.get("sources"))}</p>' + _unavail(d, s.get("unavailable"))
+    badge = (f' <span class="nd">{L("UNAVAILABLE", "NIEDOSTĘPNE")}</span>' if s.get("unavailable") else "")
+    panels = [(L("Business", "Biznes"), biz), (L("Flow", "Przepływ"), flow), (L("Messages", "Komunikaty"), msgs),
+              (L("Technical details", "Szczegóły techniczne"), tech), (L("Sources", "Źródła"), srcs)]
+    return (f'<details class="step"><summary>{_bd(s.get("boundary"))} <b>{_e(s["name"])}</b>{badge}</summary>'
+            + _tabs(f"{pid}-{sid}", panels) + "</details>")
+
+
+def _variant_diagram(d: dict, p: dict, v: dict, linker: Linker) -> str:
+    steps = {s["id"]: s for s in p.get("steps") or []}
+    seq = [steps[i] for i in v.get("sequence") or [] if i in steps]
+    people, rows = [], []
+    for s in seq:
+        for a in (s.get("from"), s.get("to")):
+            if a and a not in people:
+                people.append(a)
+    for s in seq:
+        text = s["name"] + (" (" + ", ".join(m.partition("/")[2] for m in s["messages"][:2]) + ")" if s.get("messages") else "")
+        zr = " ".join(f"[{str(t).strip('[]')}]" for t in s.get("sources") or [])
+        if s.get("from") and s.get("to") and s["from"] != s["to"]:
+            kl = (f"sqb-{s['boundary']}" if s.get("boundary") else "") + (" sq-nd" if s.get("unavailable") else "")
+            rows.append({"od": s["from"], "do": s["to"], "tekst": text, "zrodla": zr, "klasa": kl.strip()})
+        else:
+            rows.append({"notka": text, "zrodla": zr})
+    if len(people) < 2:
+        return ""
+    spec = {"tytul": v.get("title", v["id"]), "uczestnicy": [{"id": a, "nazwa": _txt(_actor_name(a), "en")} for a in people],
+            "kroki": rows}
+    return render_sequence(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), linker, col=290)
+
+
+def view_procesy(d: dict) -> str:
+    cards = "".join(
+        f'<div class="card"><a href="#proces--{_e(i)}"><b>{_e(p.get("title", i))}</b></a><p>{_e(p.get("summary", ""))}</p>'
+        f'<p class="muted">{L(f"{len(p.get("steps") or [])} steps · {len(p.get("variants") or [])} variants", f"{len(p.get("steps") or [])} kroków · {len(p.get("variants") or [])} wariantów")}'
+        f' · {", ".join(_e(_actor_name(a)) for a in p.get("actors") or [])}</p></div>'
+        for i, p in d["kb"]["processes"].items())
+    art = (f'<h1>{L("Processes", "Procesy")}</h1><p class="muted">'
+           + LH("End-to-end flows with the communication boundaries between participants. Every step has a source tag or the "
+                "mark that the source does not specify it.",
+                "Przepływy od początku do końca z granicami komunikacji między uczestnikami. Każdy krok ma znacznik źródła "
+                "albo informację, że źródło go nie określa.") + '</p><div class="grid">' + (cards or "—") + "</div>")
+    return _note(L("Processes", "Procesy"), art)
+
+
+def _structurizr_link(pid: str, p: dict) -> str:
+    """Pobranie procesu jako Structurizr DSL (widok dynamiczny na wariant); plik jest w stronie, nic nie jest wysyłane."""
+    dsl = export_structurizr.process_to_dsl(pid, p, {k: v[0] for k, v in ACTORS.items()})
+    href = "data:text/plain;charset=utf-8," + urllib.parse.quote(dsl)
+    return (f'<p><a class="btn" download="{_e(pid)}.dsl" href="{href}">{L("Download Structurizr DSL", "Pobierz Structurizr DSL")}</a> '
+            f'<span class="muted">{L("dynamic views, one per variant; open in Structurizr (Lite or on-premises)", "widoki dynamiczne, po jednym na wariant; otwórz w Structurizr (Lite albo on-premises)")}</span></p>')
+
+
+def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
+    steps = p.get("steps") or []
+    n_unav = sum(1 for s in steps if s.get("unavailable"))
+    legend = " ".join(_bd(b) for b in dict.fromkeys(s.get("boundary") for s in steps if s.get("boundary")))
+    def variant_panel(v: dict) -> str:
+        bds = list(dict.fromkeys(s.get("boundary") for i in v.get("sequence") or [] for s in steps if s["id"] == i and s.get("boundary")))
+        legend = " ".join(_bd(b) for b in bds) + (f' <span class="nd">{L("dashed red = standard not available", "czerwona przerywana = norma niedostępna")}</span>'
+                                                  if any(s.get("unavailable") for i in v.get("sequence") or [] for s in steps if s["id"] == i) else "")
+        return (f'<p class="muted">{_e(v.get("condition", ""))}</p><p>{legend}</p>' + _variant_diagram(d, p, v, linker)
+                + "<ol>" + "".join(f'<li>{_e(next((s["name"] for s in steps if s["id"] == i), i))}</li>' for i in v.get("sequence") or [])
+                + "</ol>" + _not_specified(v.get("not_specified")) + f'<p>{_tag_refs(d, v.get("sources"))}</p>' + _unavail(d, v.get("unavailable")))
+    variants = "".join(f'<details class="card"><summary><b>{_e(v.get("title", v["id"]))}</b></summary>{variant_panel(v)}</details>'
+                       for v in p.get("variants") or [])
+    art = (f'<h1>{_e(p.get("title", pid))} <span class="id">{_e(pid)}</span></h1>'
+           + _props(L("participants", "uczestnicy") + ": " + ", ".join(_a(f"aktor--{a}", str(_txt(_actor_name(a), "pl")), "wl") for a in p.get("actors") or []),
+                    L("confidence", "pewność") + f": {_e(p.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(p.get('last_verified', ''))}")
+           + f'<p>{_e(p.get("summary", ""))}</p>'
+           + _structurizr_link(pid, p)
+           + (f'<p class="warn-box">{L(f"{n_unav} steps depend on a standard that is not available here (marked UNAVAILABLE).", f"{n_unav} kroków zależy od normy niedostępnej w tej bazie (oznaczone NIEDOSTĘPNE).")}</p>' if n_unav else "")
+           + f'<h2>{L("Communication boundaries", "Granice komunikacji")}</h2><p>{legend}</p>'
+           + f'<h2>{L("Variants", "Warianty")}</h2>' + (variants or "—")
+           + f'<h2>{L("Steps", "Kroki")}</h2>' + "".join(_step_panel(d, pid, p, s) for s in steps))
+    msgs = list(dict.fromkeys(m for s in steps for m in s.get("messages") or []))
+    aside = (_panel(L("Messages in this process", "Komunikaty w tym procesie"), "".join(f'<div class="li">{_a_msg(m)}</div>' for m in msgs))
+             + _panel(L("Source documents", "Dokumenty źródłowe"),
+                      "".join(f'<div class="li">{_a_src(i)}</div>' for i in dict.fromkeys(
+                          ev_kb.split_tag(str(t).strip("[]"))[0] for s in steps for t in s.get("sources") or []) if i in d["sources"])))
+    return _note([_a("procesy", L("Processes", "Procesy")), _e(p.get("title", pid))], art, aside)
+
+
+def view_akcje(d: dict) -> str:
+    by: dict[str, list] = defaultdict(list)
+    for i, a in d["kb"]["actions"].items():
+        by[a.get("category", "")].append((i, a))
+    h = [f'<h1>{L("Actions", "Akcje")}</h1><p class="muted">'
+         + LH("Operations the CSMS or the station performs, by category. A card shows the behaviour per protocol and version.",
+              "Operacje, które wykonuje CSMS albo stacja, według kategorii. Karta pokazuje zachowanie dla protokołu i wersji.") + "</p>"]
+    for cat, (en, pl) in CATEGORIES.items():
+        items = by.get(cat, [])
+        h.append(f'<h2>{L(en, pl)} <span class="muted">· {len(items)}</span></h2>')
+        h.append("<ul>" + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a> <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
+                                  for i, a in items) + "</ul>" if items
+                 else f'<p class="muted">{L("Not described yet.", "Jeszcze nieopisane.")}</p>')
+    return _note(L("Actions", "Akcje"), "".join(h))
+
+
+def view_akcja(d: dict, aid: str, a: dict) -> str:
+    cards = []
+    for v in a.get("variants") or []:
+        cards.append(
+            f'<div class="card"><h3>{_e(v.get("protocol", ""))} <span class="muted">{_e(v.get("version", ""))}</span></h3>'
+            f'<p><b>{L("Trigger", "Wyzwalacz")}:</b> {_e(v.get("trigger", ""))}</p>'
+            + (f'<p><b>{L("Preconditions", "Warunki wstępne")}:</b></p>{_list(v.get("preconditions"))}' if v.get("preconditions") else "")
+            + f'<p><b>{L("Expected behaviour", "Oczekiwane zachowanie")}:</b> {_e(v.get("expected_behaviour", ""))}</p>'
+            + (f'<p><b>{L("Impact on the session", "Wpływ na sesję")}:</b> {_e(v["impact_on_session"])}</p>' if v.get("impact_on_session") else "")
+            + (f'<p><b>{L("Failure scenarios", "Scenariusze błędów")}:</b></p>{_list(v.get("failure_scenarios"))}' if v.get("failure_scenarios") else "")
+            + (f'<p><b>{L("Dependencies", "Zależności")}:</b></p>{_list(v.get("dependencies"))}' if v.get("dependencies") else "")
+            + (f'<p>{L("Messages", "Komunikaty")}: ' + ", ".join(_a_msg(m) for m in v["messages"]) + "</p>" if v.get("messages") else "")
+            + (f'<p class="muted">{L("Variables", "Zmienne")}: ' + ", ".join(f"<code>{_e(x)}</code>" for x in v["variables"]) + "</p>" if v.get("variables") else "")
+            + _not_specified(v.get("not_specified")) + f'<p>{_tag_refs(d, v.get("sources"))}</p>' + _unavail(d, v.get("unavailable")) + "</div>")
+    en, pl = CATEGORIES.get(a.get("category", ""), (a.get("category", ""), a.get("category", "")))
+    art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span></h1>'
+           + _props(L("category", "kategoria") + ": " + str(L(en, pl)), L("confidence", "pewność") + f": {_e(a.get('confidence', ''))}",
+                    L("verified", "sprawdzono") + f" {_e(a.get('last_verified', ''))}")
+           + f'<p>{_e(a.get("summary", ""))}</p>' + "".join(cards))
+    return _note([_a("akcje", L("Actions", "Akcje")), _e(a.get("title", aid))], art)
+
+
+def view_komunikat(d: dict, mid: str, m: dict) -> str:
+    rows = "".join(f'<tr><td><code>{_e(f.get("name", ""))}</code></td><td>{L("yes", "tak") if f.get("required") else L("no", "nie")}</td>'
+                   f'<td><code>{_e(f.get("type", ""))}</code></td><td>{_e(f.get("note", ""))}</td></tr>' for f in m.get("fields") or [])
+    snd = " → ".join(_a(f"aktor--{x}", str(_txt(_actor_name(x), "pl")), "wl") for x in (m.get("sender"), m.get("receiver")) if x)
+    art = (f'<h1>{_e(m.get("name", mid))} <span class="id">{_e(m.get("protocol", ""))}</span></h1>'
+           + _props(L("role", "rola") + f": {_e(m.get('role', ''))}", snd, L("verified", "sprawdzono") + f" {_e(m.get('last_verified', ''))}")
+           + f'<p>{_e(m.get("title", ""))}</p>'
+           + (f'<p>{L("Response", "Odpowiedź")}: {_a_msg(m["expected_response"])}</p>' if m.get("expected_response") else "")
+           + (f'<h2>{L("Fields", "Pola")}</h2><div class="tbl"><table><tr><th>{L("Field", "Pole")}</th><th>{L("Required", "Wymagane")}</th>'
+              f'<th>{L("Type", "Typ")}</th><th>{L("Note", "Uwaga")}</th></tr>{rows}</table></div>' if rows else "")
+           + (f'<h2>{L("Statuses", "Statusy")}</h2><p>' + ", ".join(f"<code>{_e(s)}</code>" for s in m["statuses"]) + "</p>" if m.get("statuses") else "")
+           + _not_specified(m.get("not_specified")) + f'<h2>{L("Sources", "Źródła")}</h2><p>{_tag_refs(d, m.get("sources"))}</p>'
+           + _unavail(d, m.get("unavailable")))
+    used = [(i, p) for i, p in d["kb"]["processes"].items() if any(mid in (s.get("messages") or []) for s in p.get("steps") or [])]
+    aside = _panel(L("Used in processes", "Używany w procesach"), "".join(f'<div class="li"><a href="#proces--{_e(i)}">{_e(p.get("title", i))}</a></div>' for i, p in used))
+    return _note([L("Messages", "Komunikaty"), _e(m.get("name", mid))], art, aside)
+
+
+def _actor_steps(d: dict, a: str) -> list[tuple[str, dict, dict]]:
+    return [(i, p, s) for i, p in d["kb"]["processes"].items() for s in p.get("steps") or [] if a in (s.get("from"), s.get("to"))]
+
+
+def actor_ids(d: dict) -> list[str]:
+    return sorted({x for p in d["kb"]["processes"].values() for x in p.get("actors") or []})
+
+
+def view_aktorzy(d: dict) -> str:
+    items = "".join(f'<div class="card"><a href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b></a> <span class="id">{_e(a)}</span>'
+                    f'<p class="muted">{L(f"{len(_actor_steps(d, a))} steps", f"{len(_actor_steps(d, a))} kroków")}</p></div>' for a in actor_ids(d))
+    known = [x for x in d["facets"].get("actor", []) if x not in actor_ids(d)]
+    art = (f'<h1>{L("Actors", "Uczestnicy")}</h1><p class="muted">'
+           + LH("Choose a participant to see only the steps and messages that concern it (the perspective of a role).",
+                "Wybierz uczestnika, żeby zobaczyć tylko kroki i komunikaty, które go dotyczą (perspektywa roli).")
+           + f'</p><div class="grid">{items}</div>'
+           + (f'<h2>{L("Roles without a described process", "Role bez opisanego procesu")}</h2><p class="muted">' + ", ".join(_e(x) for x in known) + "</p>" if known else ""))
+    return _note(L("Actors", "Uczestnicy"), art)
+
+
+def view_aktor(d: dict, a: str) -> str:
+    rows = "".join(
+        f'<tr><td><a href="#proces--{_e(i)}">{_e(p.get("title", i))}</a></td><td>{_e(s["name"])}</td>'
+        f'<td>{L("sends", "wysyła") if s.get("from") == a else L("receives", "odbiera")}</td>'
+        f'<td>{_e(_actor_name((s.get("to") if s.get("from") == a else s.get("from")) or ""))}</td><td>{_bd(s.get("boundary"))}</td>'
+        f'<td>{", ".join(_a_msg(m) for m in s.get("messages") or [])}</td></tr>' for i, p, s in _actor_steps(d, a))
+    msgs = [(i, m) for i, m in d["kb"]["messages"].items() if a in (m.get("sender"), m.get("receiver"))]
+    art = (f'<h1>{_e(_actor_name(a))} <span class="id">{_e(a)}</span></h1>'
+           + f'<h2>{L("Steps", "Kroki")}</h2><div class="tbl"><table><tr><th>{L("Process", "Proces")}</th><th>{L("Step", "Krok")}</th><th></th>'
+             f'<th>{L("Counterpart", "Druga strona")}</th><th>{L("Boundary", "Granica")}</th><th>{L("Messages", "Komunikaty")}</th></tr>{rows}</table></div>'
+           + f'<h2>{L("Messages sent or received", "Komunikaty wysyłane lub odbierane")} <span class="muted">· {len(msgs)}</span></h2><ul>'
+           + "".join(f'<li>{_a_msg(i)} <span class="muted">{_e(m.get("sender", ""))} → {_e(m.get("receiver", ""))}</span></li>' for i, m in msgs) + "</ul>")
+    return _note([_a("aktorzy", L("Actors", "Uczestnicy")), _e(_actor_name(a))], art)
+
+
+def view_wymagania(d: dict) -> str:
+    rows = "".join(f'<tr><td><a href="#wymagania--{_e(i)}">{_e(r.get("title", i))}</a> <span class="id">{_e(i)}</span></td>'
+                   f'<td>{len(r.get("requirements") or [])}</td></tr>' for i, r in d["kb"]["requirements"].items())
+    art = (f'<h1>{L("Requirements", "Wymagania")}</h1><p class="muted">'
+           + LH("Checkable requirements as paraphrases of official documents, by topic. The strength (must, should, may, undefined) comes from the source.",
+                "Sprawdzalne wymagania jako parafrazy dokumentów oficjalnych, według tematów. Siła (must, should, may, undefined) pochodzi ze źródła.")
+           + f'</p><div class="tbl"><table><tr><th>{L("Topic", "Temat")}</th><th>{L("Requirements", "Wymagania")}</th></tr>{rows}</table></div>')
+    return _note(L("Requirements", "Wymagania"), art)
+
+
+def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
+    rows = "".join(
+        f'<tr><td><code>{_e(x.get("id", ""))}</code></td><td><span class="bd">{_e(x.get("kind", ""))}</span></td>'
+        f'<td>{_e(x.get("text", ""))}'
+        + (f'<div class="muted">{_e(x["check_hint"])}</div>' if x.get("check_hint") else "") + "</td>"
+        f'<td>{", ".join(_e(a) for a in x.get("artifacts") or [])}</td><td>{_tag_refs(d, x.get("sources"))}{_unavail(d, x.get("unavailable"))}</td></tr>'
+        for x in r.get("requirements") or [])
+    art = (f'<h1>{_e(r.get("title", tid))} <span class="id">{_e(tid)}</span></h1>'
+           + _props(L("confidence", "pewność") + f": {_e(r.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(r.get('last_verified', ''))}")
+           + f'<div class="tbl"><table><tr><th>ID</th><th>{L("Strength", "Siła")}</th><th>{L("Requirement", "Wymaganie")}</th>'
+             f'<th>{L("For", "Dla")}</th><th>{L("Sources", "Źródła")}</th></tr>{rows}</table></div>')
+    return _note([_a("wymagania", L("Requirements", "Wymagania")), _e(r.get("title", tid))], art)
+
+
+def view_explore(d: dict) -> str:
+    kb = d["kb"]
+    by_cat: dict[str, int] = defaultdict(int)
+    for a in kb["actions"].values():
+        by_cat[a.get("category", "")] += 1
+    tiles = "".join(f'<a class="tile" href="#akcje"><b>{L(en, pl)}</b><span class="muted">{L(f"{by_cat[c]} actions", f"{by_cat[c]} akcji")}</span></a>'
+                    for c, (en, pl) in CATEGORIES.items())
+    procs = "".join(f'<div class="card"><a href="#proces--{_e(i)}"><b>{_e(p.get("title", i))}</b></a><p>{_e(p.get("summary", ""))}</p></div>'
+                    for i, p in kb["processes"].items())
+    doms = "".join(f'<a class="tile" href="#dom--{_e(x["id"])}"><b>{_e(x["name"])}</b><span class="muted">{_e(x["id"])}</span></a>' for x in d["domains"])
+    n_un = sum(1 for p in kb["processes"].values() for s in p.get("steps") or [] if s.get("unavailable"))
+    art = (f'<h1>{L("Explore", "Przeglądaj")}</h1>'
+           + _props(L(f"{len(kb['processes'])} processes", f"{len(kb['processes'])} procesów"), L(f"{len(kb['actions'])} actions", f"{len(kb['actions'])} akcji"),
+                    L(f"{len(kb['messages'])} messages", f"{len(kb['messages'])} komunikatów"),
+                    L(f"{n_un} steps need unavailable standards", f"{n_un} kroków wymaga norm niedostępnych"))
+           + f'<form class="js-on xsearch" onsubmit="return false"><input type="search" id="xq" placeholder="Search processes, actions, messages and requirements…" '
+             f'autocomplete="off" aria-label="Search"></form><div id="xres"></div>'
+           + f'<h2>{L("Popular processes", "Popularne procesy")}</h2><div class="grid">{procs or "—"}</div>'
+           + f'<h2>{L("Action categories", "Kategorie akcji")}</h2><div class="tiles">{tiles}</div>'
+           + f'<h2>{L("Knowledge domains", "Domeny wiedzy")}</h2><div class="tiles">{doms}</div>'
+           + f'<p class="muted">{L("The technical browser (skills, files, sources, coverage map) is under Technical.", "Przeglądarka techniczna (skille, pliki, źródła, mapa pokrycia) jest w widoku Technical.")}</p>')
+    return _note(L("Explore", "Przeglądaj"), art)
+
+
+VIEW_GRAF = (f'<h1>{L("Dependency graph", "Graf zależności")}</h1><p class="muted">'
+             + LH("Skills (large circles on a ring) and source documents (colour = registry, size = number of citations). "
+                  "Hover a node to see its connections; click to open it; drag nodes and the background; zoom with the mouse wheel.",
+                  "Skille (duże koła na okręgu) i dokumenty źródłowe (kolor = rejestr, wielkość = liczba cytowań). Najedź na węzeł, "
+                  "żeby zobaczyć jego połączenia; kliknij, aby otworzyć; przeciągaj węzły i tło, kółkiem myszy przybliżaj.")
+             + f'</p><p class="js-off gap">{L("The graph needs JavaScript: open the file in a regular browser.", "Graf wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}</p>'
+             f'<p><label><input type="checkbox" id="gss"> {L("skill–skill edges", "krawędzie skill–skill")}</label> · '
+             f'<label>{L("min. citations", "min. cytowań")} <input type="number" id="gmin" value="1" min="1" style="width:5em"></label>'
+             f' · <span id="ginfo" class="muted"></span></p><canvas id="gc"></canvas><div id="glegend" class="muted"></div>')
+
+VIEW_SZUKAJ = (f'<h1>{L("Search", "Wyszukiwanie")}</h1><p class="js-off gap">'
+               f'{L("Search needs JavaScript: open the file in a regular browser.", "Wyszukiwanie wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}'
+               '</p><div id="wyniki"></div>')
+
+
+CSS = """
+/* Motyw „Soft” z evnm-service-migration-intelligence: ciepłe szare tło, biały panel boczny, karty z cienką ramką,
+   neutralne kolory w układzie, pomarańczowy akcent tylko dla zaznaczenia. Nazwy zmiennych (--bg, --card, --fg,
+   --muted, --accent) są używane także przez skrypt grafu. */
+:root{
+  --bg:#f8f7f5; --side:#ffffff; --card:#ffffff; --raise:#faf9f7; --frame:#faf9f7;
+  --fg:#1a1816; --fg2:#3d3a36; --muted:#6b665f; --faint:#b9b4aa;
+  --line:#e6e3dc; --line2:#d6d2c9;
+  --accent:#e8710a; --accent-ink:#b45309; --accent-dim:#fff1d9; --act:#ecebe6; --soft:#f3f1ed; --chip:#f1efeb;
+  --gap:#b42318; --gap-bg:#fdeeee; --gap-bd:#f5cccc; --warn:#8a5a00; --warn-bg:#fef7e0; --warn-bd:#f3dea0;
+  --ok:#15803d; --ok-bg:#ecfdf3;
+  --hover:#efede8; --brand-bg:#fff3dc; --num-bd:#f3c98b; --thumb:#d9d5cc; --topbar-bg:#f8f7f5;
+  --r-s:8px; --r-m:10px; --r-l:16px; --r-xl:20px;
+  --font:Figtree,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+/* Tryb ciemny: dawna paleta (ciemne tło, turkusowy akcent); włącza go przycisk w górnym pasku, domyślny jest jasny */
+html[data-theme="dark"]{
+  --bg:#0c0e11; --side:#0f1215; --card:#151920; --raise:#1b2028; --frame:#1b2028;
+  --fg:#e6e9ee; --fg2:#a6aeb9; --muted:#77808c; --faint:#4a525c;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+  --accent:#5ee0c6; --accent-ink:#5ee0c6; --accent-dim:rgba(94,224,198,.12); --act:rgba(94,224,198,.10);
+  --soft:rgba(255,255,255,.05); --chip:rgba(255,255,255,.07);
+  --gap:#ff8f87; --gap-bg:rgba(255,120,110,.12); --gap-bd:rgba(255,120,110,.3);
+  --warn:#f2c46b; --warn-bg:rgba(242,196,107,.07); --warn-bd:rgba(242,196,107,.28);
+  --ok:#62c08a; --ok-bg:rgba(98,192,138,.12);
+  --hover:rgba(255,255,255,.05); --brand-bg:rgba(94,224,198,.12); --num-bd:rgba(94,224,198,.5); --thumb:rgba(255,255,255,.12);
+  --topbar-bg:#0c0e11;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+a{color:var(--fg);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+::selection{background:var(--accent-dim)}
+.muted{color:var(--muted)}
+.warn{color:var(--warn)}
+html.js .js-off{display:none}html:not(.js) .js-on{display:none}
+
+/* układ: biały panel boczny + szary obszar roboczy */
+.shell{display:flex;min-height:100vh;align-items:flex-start}
+.sidebar{flex:0 0 264px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);padding:14px 10px 40px}
+.sidebar>summary{display:none}
+.brand{display:flex;align-items:center;gap:12px;padding:8px 8px 14px}
+.brand-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;color:var(--accent);background:var(--brand-bg);border:1px solid var(--line);border-radius:var(--r-m)}
+.brand-text{display:flex;flex-direction:column;min-width:0}
+.brand-text strong{font-size:16px;font-weight:600;line-height:1.2}
+.brand-text span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;min-width:0;min-height:100vh;background:var(--bg)}
+main>section{display:none}main>section:target{display:block}main>#start{display:block}main>section:target~#start{display:none}
+
+/* górny pasek: okruszki i wyszukiwarka */
+.topbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:12px 24px;background:var(--topbar-bg);border-bottom:1px solid var(--line)}
+.crumbs,.crumb{display:flex;align-items:center;flex-wrap:wrap;gap:0;min-width:0;font-size:14px}
+.crumb-up,.crumb-up a{color:var(--muted)}
+.crumb-sep{color:var(--faint);margin:0 6px}
+.crumb-current{background:var(--chip);border-radius:var(--r-s);padding:3px 10px;font-weight:600}
+html.js .crumb{display:none}
+html:not(.js) .crumb{padding:12px 24px;border-bottom:1px solid var(--line)}
+.top-search{margin-left:auto;width:min(300px,40vw);height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:var(--r-m);background:var(--card);border:1px solid var(--line);color:var(--muted);flex:none}
+.top-search input{flex:1;min-width:0;border:0;background:transparent;height:auto;padding:0;font:inherit;font-size:14px;color:var(--fg)}
+.top-search input[type=search],.top-search input[type=search]:hover,.top-search input[type=search]:focus,.top-search input[type=search]:focus-visible{border:0;border-radius:0;outline:none;box-shadow:none;background:transparent;padding:0;-webkit-appearance:none;appearance:none}
+.theme-btn{display:inline-flex;align-items:center;gap:8px;height:38px;flex:none;color:var(--fg2)}
+.theme-btn .ico-sun{display:none}html[data-theme="dark"] .theme-btn .ico-sun{display:inline}html[data-theme="dark"] .theme-btn .ico-moon{display:none}
+.top-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+button{background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:var(--r-m);padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
+button:hover{background:var(--raise);border-color:var(--faint)}
+input[type=number],input[type=search]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line2);border-radius:var(--r-m);padding:5px 10px}
+
+/* drzewo kategorii (lewy panel) */
+.tree{font-size:13.5px}
+.tree a{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:var(--r-m);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree a:hover{background:var(--hover);text-decoration:none}
+.tree a.top{gap:12px;padding:9px 12px;border-radius:12px;font-size:15px;margin:1px 0}
+.tree a.top svg{flex:none;color:var(--fg2)}
+.tree a.cur{background:var(--act);font-weight:600}
+.tree a.top.cur svg{color:var(--accent)}
+.tree a.top span{overflow:hidden;text-overflow:ellipsis}
+.sb-sep{height:1px;background:var(--line);margin:10px 12px}
+.tree details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;padding:2px 0 2px 6px;color:var(--fg2)}
+.tree details>summary::before{content:"▸";font-size:10px;width:10px;color:var(--muted)}
+.tree details[open]>summary::before{content:"▾"}
+.tree details>summary a{display:inline-flex;padding:3px 6px}
+.tree details details{margin-left:12px}
+.tree>details>summary{font-size:14px;font-weight:600;padding:8px 12px 6px}
+.tree>details>summary::before{display:none}
+.tree .leaf{margin-left:22px;border-left:1px solid var(--line);padding-left:4px}
+.tree .gap{font-size:11px;font-weight:600;background:var(--gap-bg);color:var(--gap);border-radius:999px;padding:0 7px;margin-left:4px}
+
+/* treść i prawy panel */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+.cols:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
+.cols>article{padding:28px 32px 64px;min-width:0;max-width:1000px}
+.cols>aside{padding:28px 32px 28px 0;font-size:13px;min-width:0}
+article h1{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.025em;margin:0 0 .5em}
+article h2{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:1.8em 0 .5em}
+article h3{font-size:16px;font-weight:600;margin:1.5em 0 .4em}
+article p{max-width:75ch;margin:4px 0 10px}
+article li{margin:2px 0}
+article strong{font-weight:600}
+article a:not(.tag){text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:2px}
+article a:not(.tag):hover{text-decoration-color:var(--accent)}
+h1 .btn{display:inline-block;border:1px solid var(--line2);border-radius:var(--r-m);padding:5px 12px;font-weight:600;background:var(--card)}
+.id{font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px;vertical-align:5px;margin-left:6px;user-select:all}
+.props{color:var(--muted);font-size:13px;margin:0 0 8px}
+.tags{margin:8px 0 20px}
+.tags span{display:inline-block;background:var(--accent-dim);color:var(--accent-ink);border-radius:var(--r-s);padding:2px 9px;margin:0 6px 4px 0;font-size:12.5px;font-weight:600}
+code{font:12.5px/1.4 var(--mono);background:var(--chip);border-radius:6px;padding:1px 5px;color:var(--fg2)}
+a code{color:inherit}
+pre{background:var(--raise);border:1px solid var(--line);border-radius:var(--r-m);padding:14px 16px;overflow:auto}
+pre code{background:none;padding:0}
+a.tag{display:inline-flex;align-items:center;font:500 11.5px/1.5 var(--mono);color:var(--fg2);background:var(--chip);border-radius:var(--r-s);padding:0 7px;margin:0 1px;white-space:nowrap;vertical-align:1px;text-decoration:none}
+a.tag:hover{background:var(--accent-dim);color:var(--accent-ink);text-decoration:none}
+.gap{color:var(--gap);font-weight:600;font-size:.92em}
+mark{background:var(--accent-dim);color:var(--fg);border-radius:3px;padding:0 1px}
+
+/* tabele: biała karta, cichy nagłówek, poziome linie */
+.tbl{border:1px solid var(--line);border-radius:var(--r-l);overflow:auto;margin:14px 0;background:var(--card)}
+table{border-collapse:collapse;width:100%;margin:0;font-size:14px;line-height:1.5}
+th,td{padding:12px 16px;text-align:left;vertical-align:top;border:0;border-bottom:1px solid var(--line)}
+th{font-size:13px;font-weight:600;color:var(--fg);background:var(--card);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td,tr:hover td{background:var(--raise)}
+
+/* karty i panele */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:16px 18px;margin:8px 0;transition:border-color .15s}
+.card:hover{border-color:var(--line2)}
+.card p{margin:4px 0}
+.card>summary{cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.grid .card{margin:0}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:6px 16px 10px;margin-bottom:14px}
+.pane h4{margin:12px 0 4px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--muted)}
+.pane .li{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pane .li:last-child{border-bottom:0}
+.pane .li.sub{padding-left:12px}.pane .li.cur a{font-weight:700}
+.snip{color:var(--muted);font-size:12px;line-height:1.5;margin-top:4px}
+li.d1{margin-left:1.2em}li.d2{margin-left:2.4em}
+.hit{margin:6px 0;padding:10px 0;border-bottom:1px solid var(--line)}
+
+/* diagram sekwencji i kontekstu */
+.seq{margin:18px 0 26px}
+.seq figcaption{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--muted);margin-bottom:8px}
+.seqwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);padding:14px 10px}
+.seqwrap svg{display:block;min-width:720px;max-width:100%;height:auto}
+.seq-full{margin-left:10px;padding:1px 10px;font-size:12px}
+dialog.seqdlg{width:96vw;max-width:none;height:92vh;padding:0;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--card);color:var(--fg)}
+dialog.seqdlg::backdrop{background:rgba(0,0,0,.55)}
+.seqdlg-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+.seqdlg-body{padding:14px;overflow:auto;height:calc(92vh - 56px)}
+.seqdlg .seqwrap{border:0;padding:0}.seqdlg .seqwrap svg{min-width:0;max-width:none;width:auto;height:auto}
+.sq-box{fill:var(--raise);stroke:var(--line2);stroke-width:1}
+.sq-boxt{fill:var(--fg);font:600 13.5px var(--font);text-anchor:middle}
+.sq-life{stroke:var(--line2);stroke-width:1;stroke-dasharray:4 5}
+.sq-arrow{stroke:var(--fg2);stroke-width:1.6}.sq-head{fill:var(--fg2)}
+.sq-txt{fill:var(--fg2);font:500 13px var(--font)}
+/* strzałki diagramu według granicy komunikacji; norma niedostępna: czerwona, przerywana */
+.sq-arrow.sqb-ev-evse{stroke:#1b4f8a}.sq-head.sqb-ev-evse{fill:#1b4f8a}
+.sq-arrow.sqb-evse-local{stroke:#47623a}.sq-head.sqb-evse-local{fill:#47623a}
+.sq-arrow.sqb-evse-csms{stroke:#9a4a00}.sq-head.sqb-evse-csms{fill:#9a4a00}
+.sq-arrow.sqb-csms-hub{stroke:#5b2a86}.sq-head.sqb-csms-hub{fill:#5b2a86}
+.sq-arrow.sqb-cpo-emsp{stroke:#8a1f4d}.sq-head.sqb-cpo-emsp{fill:#8a1f4d}
+.sq-arrow.sqb-payment{stroke:#0f6b5e}.sq-head.sqb-payment{fill:#0f6b5e}
+.sq-arrow.sqb-regulatory{stroke:#4a463f}.sq-head.sqb-regulatory{fill:#4a463f}
+html[data-theme="dark"] .sq-arrow.sqb-ev-evse{stroke:#7db4ec}html[data-theme="dark"] .sq-head.sqb-ev-evse{fill:#7db4ec}
+html[data-theme="dark"] .sq-arrow.sqb-evse-local{stroke:#a3c48f}html[data-theme="dark"] .sq-head.sqb-evse-local{fill:#a3c48f}
+html[data-theme="dark"] .sq-arrow.sqb-evse-csms{stroke:#f0a94c}html[data-theme="dark"] .sq-head.sqb-evse-csms{fill:#f0a94c}
+html[data-theme="dark"] .sq-arrow.sqb-csms-hub{stroke:#c39cea}html[data-theme="dark"] .sq-head.sqb-csms-hub{fill:#c39cea}
+html[data-theme="dark"] .sq-arrow.sqb-cpo-emsp{stroke:#ee9bbb}html[data-theme="dark"] .sq-head.sqb-cpo-emsp{fill:#ee9bbb}
+html[data-theme="dark"] .sq-arrow.sqb-payment{stroke:#5fcdbb}html[data-theme="dark"] .sq-head.sqb-payment{fill:#5fcdbb}
+html[data-theme="dark"] .sq-arrow.sqb-regulatory{stroke:#b3aea5}html[data-theme="dark"] .sq-head.sqb-regulatory{fill:#b3aea5}
+.sq-arrow.sqb-user-backend{stroke:#6b5513}.sq-head.sqb-user-backend{fill:#6b5513}
+html[data-theme="dark"] .sq-arrow.sqb-user-backend{stroke:#d6bd6a}html[data-theme="dark"] .sq-head.sqb-user-backend{fill:#d6bd6a}
+.sq-arrow.sq-nd{stroke:var(--gap);stroke-dasharray:6 4}.sq-head.sq-nd{fill:var(--gap)}
+.tabs>label{max-width:100%}
+.sq-num{fill:var(--accent-dim);stroke:var(--num-bd)}.sq-numt{fill:var(--accent-ink);font:700 11px var(--font);text-anchor:middle}
+.sq-chip{fill:var(--chip);stroke:var(--line)}.sq-chipt{fill:var(--fg2);font:500 11px var(--mono)}
+a:hover .sq-chip{fill:var(--accent-dim)}
+.sq-note{fill:var(--warn-bg);stroke:var(--warn-bd)}.sq-notet{fill:var(--warn);font:500 12.5px var(--font)}
+.sq-bad{fill:var(--gap);font:500 11px var(--mono)}
+.cx-node{fill:var(--raise);stroke:var(--line2)}.cx-node.muted-node{stroke:var(--faint);stroke-dasharray:4 4}
+.cx-nodet{fill:var(--fg);font:600 13.5px var(--font);text-anchor:middle}
+.cx-edge{stroke:var(--fg2);stroke-width:1.6}.cx-edge.dashed{stroke:var(--faint);stroke-dasharray:5 5}.cx-head{fill:var(--fg2)}
+.cx-lbl{fill:var(--card);stroke:var(--line)}.cx-lblt{fill:var(--fg2);font:500 12px var(--font);text-anchor:middle}
+article code,article a,.pane a,.props a{overflow-wrap:anywhere}.cols>article,.cols>aside{overflow-wrap:break-word}
+
+/* widoki modelu: granice, kroki z zakładkami, kafle, normy niedostępne */
+.bd{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 9px;border:1px solid var(--line2);background:var(--chip);color:var(--fg2);white-space:nowrap}
+.bd-ev-evse{background:#e6f1fb;color:#1b4f8a;border-color:#b9d4f0}.bd-evse-local{background:#eef1ea;color:#47623a;border-color:#cbd9c1}
+.bd-evse-csms{background:#fff1d9;color:#9a4a00;border-color:#f3c98b}.bd-csms-hub{background:#f1e8fb;color:#5b2a86;border-color:#d9c3ef}
+.bd-cpo-emsp{background:#fde8f0;color:#8a1f4d;border-color:#f3bfd5}.bd-payment{background:#e3f5f2;color:#0f6b5e;border-color:#b6e0d9}
+.bd-user-backend{background:#f4efe3;color:#6b5513;border-color:#e2d6b0}.bd-regulatory{background:#eceae6;color:#4a463f;border-color:#d6d2c9}
+html[data-theme="dark"] .bd{background:rgba(255,255,255,.07);color:var(--fg2);border-color:var(--line2)}
+.nd{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--gap);background:var(--gap-bg);border:1px solid var(--gap-bd);border-radius:6px;padding:0 7px}
+.nd-card{border-color:var(--gap-bd);background:var(--gap-bg)}
+.warn-box{background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn);border-radius:var(--r-m);padding:8px 12px;margin:10px 0;max-width:75ch}
+.warn-box ul{margin:4px 0 0}
+.tag-bad{background:var(--gap-bg);color:var(--gap)}
+.step{border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);margin:8px 0;padding:0}
+.step>summary{cursor:pointer;padding:10px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tabs{padding:0 14px 12px}
+.step p,.step .warn-box,.card p{max-width:none}
+.tabs>input{position:absolute;opacity:0;pointer-events:none}
+.tabs>label{display:inline-block;padding:5px 12px;margin:0 4px 8px 0;border-radius:var(--r-s);cursor:pointer;color:var(--muted);font-weight:600;font-size:13px}
+.tabs>input:checked+label{background:var(--act);color:var(--fg)}
+.tabs>input:focus-visible+label{outline:2px solid var(--accent)}
+.tabs>.tp{display:none;border-top:1px solid var(--line);padding-top:8px}
+.tabs>input.k0:checked~.tp.k0,.tabs>input.k1:checked~.tp.k1,.tabs>input.k2:checked~.tp.k2,.tabs>input.k3:checked~.tp.k3,.tabs>input.k4:checked~.tp.k4,.tabs>input.k5:checked~.tp.k5,.tabs>input.k6:checked~.tp.k6,.tabs>input.k7:checked~.tp.k7,.tabs>input.k8:checked~.tp.k8,.tabs>input.k9:checked~.tp.k9,.tabs>input.k10:checked~.tp.k10,.tabs>input.k11:checked~.tp.k11,.tabs>input.k12:checked~.tp.k12,.tabs>input.k13:checked~.tp.k13,.tabs>input.k14:checked~.tp.k14,.tabs>input.k15:checked~.tp.k15,.tabs>input.k16:checked~.tp.k16,.tabs>input.k17:checked~.tp.k17,.tabs>input.k18:checked~.tp.k18,.tabs>input.k19:checked~.tp.k19{display:block}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:12px 14px;text-decoration:none!important}
+.tile:hover{border-color:var(--accent)}
+.xsearch input{width:100%;max-width:520px;padding:9px 14px;font-size:15px}
+.id{font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px}
+
+/* graf zależności */
+#gc{width:100%;height:72vh;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);touch-action:none}
+#glegend{margin-top:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;margin:0 4px 4px 0;border-radius:var(--r-s);background:var(--chip);font-size:12.5px;font-weight:600}
+
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--thumb);border-radius:10px;border:2px solid var(--bg)}
+.sidebar::-webkit-scrollbar-thumb{border-color:var(--side)}
+
+@media (max-width:1150px){.cols{grid-template-columns:minmax(0,1fr)}.cols>aside{padding:0 32px 40px}}
+@media (max-width:860px){
+  .shell{flex-direction:column;align-items:stretch}
+  .sidebar{position:static;height:auto;flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 10px}
+  .sidebar>summary{display:block;font-weight:600;padding:6px 8px;cursor:pointer}
+  .sidebar:not([open]){padding-bottom:6px}
+  main{min-height:0}
+  .topbar{flex-wrap:wrap;padding:10px 14px}
+  .top-search{width:100%;margin-left:0;order:3}
+  .theme-btn{margin-left:auto}
+  .cols>article{padding:20px 16px 40px}.cols>aside{padding:0 16px 40px}
+  article h1{font-size:24px}
+  a.tag{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+"""
+
+
+_KB_SKIP = {"unavailable", "unavailable_details", "confidence", "last_verified", "boundary", "from", "to", "protocols",
+            "messages", "variables", "sequence", "schema_file", "protocol", "version", "kind", "artifacts"}
+
+
+def _kb_text(node, limit: int = 7000) -> str:
+    """Tekst do wyszukiwarki: wartości tekstowe pliku modelu bez znaczników źródeł, odwołań i metadanych."""
+    out: list[str] = []
+
+    def walk(n):
+        if isinstance(n, dict):
+            for k, v in n.items():
+                if k not in _KB_SKIP:
+                    walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+        elif isinstance(n, str):
+            out.append(n)
+    walk(node)
+    return re.sub(r"\s+", " ", " ".join(out))[:limit]
+
+
+def render(data: dict) -> str:
+    d = data
+    linker = Linker({i: type("S", (), {"title": _txt(s["title"], "pl")})() for i, s in d["sources"].items()}, {})
+    kb = d["kb"]
+    sections = [("techniczny", view_start(d)), ("procesy", view_procesy(d)), ("akcje", view_akcje(d)), ("aktorzy", view_aktorzy(d)), ("wymagania", view_wymagania(d))]
+    sections += [(f"proces--{i}", view_proces(d, i, p, linker)) for i, p in kb["processes"].items()]
+    sections += [(f"akcja--{i}", view_akcja(d, i, a)) for i, a in kb["actions"].items()]
+    sections += [("komunikat--" + i.replace("/", "--"), view_komunikat(d, i, m)) for i, m in kb["messages"].items()]
+    sections += [(f"aktor--{a}", view_aktor(d, a)) for a in actor_ids(d)]
+    sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
+    sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
+                ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d))]
+    for dom in d["domains"]:
+        sections.append((f"dom--{dom['id']}", view_dom(d, dom)))
+        sections += [(f"sub--{s['id']}", view_sub(d, dom, s)) for s in dom["subdomains"]]
+    sections += [(f"skill--{n}", view_skill(d, n)) for n in d["skills"]]
+    sections += [(f'plik--{f["skill"]}--{f["file"]}', view_file(d, f)) for f in d["files"]]
+    sections += [(f"zrodlo--{i}", view_zrodlo(d, i, s)) for i, s in d["sources"].items()]
+    sections.append(("start", view_explore(d)))   # ostatnia: widoczna domyślnie, ukrywana przez „:target ~ #start”
+    body = "\n".join(f'<section id="{_e(i)}">{h}</section>' for i, h in sections)
+    js_data = {"version": d["version"], "skills": {n: {"tags": s["tags"]} for n, s in d["skills"].items()},
+               "sources": {i: {"title": _txt(s["title"], "pl"), "title_en": _txt(s["title"], "en"), "registry": s["registry"],
+                                "cites": len(s["cites"])}
+                           for i, s in d["sources"].items()},
+               "files": [{"skill": f["skill"], "file": f["file"], "title": _txt(f["title"], "pl"), "title_en": _txt(f["title"], "en"),
+                         "text": f["text"]} for f in d["files"]],
+               "graph": d["graph"],
+               "kb": [{"k": k, "id": i, "title": str(x.get("title") or x.get("name") or i), "text": _kb_text(x)}
+                      for k, items in (("proces", kb["processes"]), ("akcja", kb["actions"]), ("komunikat", kb["messages"]),
+                                       ("wymagania", kb["requirements"]))
+                      for i, x in items.items()]}
+    blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
+    return (PAGE.replace("__CSS__", CSS).replace("__TREE__", tree(d)).replace("__BODY__", body).replace("__DATA__", blob)
+            .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
+                                  f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
+            .replace("__GRAPH__", GRAPH_JS))
+
+
+GRAPH_JS = r"""function initGraf(){
+  const cv=document.getElementById('gc'),ctx=cv.getContext('2d'),css=getComputedStyle(document.documentElement),col=v=>css.getPropertyValue(v).trim();
+  const PAL=['#1f77b4','#d62728','#2ca02c','#9467bd','#ff7f0e','#17becf','#8c564b','#e377c2','#bcbd22','#7f7f7f','#393b79','#637939'];
+  const regs=[...new Set(Object.values(D.sources).map(s=>s.registry))].sort(),rc=r=>PAL[regs.indexOf(r)%PAL.length];
+  $('#glegend').innerHTML=regs.map(r=>`<span class="pill"><span style="color:${rc(r)}">●</span> ${esc(r)}</span>`).join(' ')+' <span class="pill"><span style="color:'+col('--accent')+'">●</span> skill</span>';
+  let nodes,links,byId;
+  function build(){
+    const min=Math.max(1,+$('#gmin').value||1),ss=$('#gss').checked,keep=new Set();
+    links=D.graph.skill_doc.filter(l=>l[2]>=min).map(([a,b,n])=>({a:'s:'+a,b:'d:'+b,n,t:'sd'}));
+    if(ss)links=links.concat(D.graph.skill_skill.map(([a,b,n])=>({a:'s:'+a,b:'s:'+b,n,t:'ss'})));
+    links.forEach(l=>{keep.add(l.a);keep.add(l.b)});Object.keys(D.skills).forEach(s=>keep.add('s:'+s));
+    const old=byId||{};byId={};nodes=[];
+    for(const id of keep){const sk=id.startsWith('s:'),key=id.slice(2),o=old[id];
+      const w=sk?D.skills[key].tags:D.sources[key].cites.length;
+      const n={id,key,sk,label:key,r:sk?9+Math.sqrt(w)/2.2:3+Math.sqrt(w)/1.6,color:sk?col('--accent'):rc(D.sources[key].registry),
+        x:o?o.x:(Math.random()-.5)*600,y:o?o.y:(Math.random()-.5)*600,vx:0,vy:0};nodes.push(n);byId[id]=n}
+    links.forEach(l=>{l.s=byId[l.a];l.d=byId[l.b]});
+    const sks=nodes.filter(n=>n.sk).sort((a,b)=>a.key.localeCompare(b.key)),R=320;
+    sks.forEach((n,i)=>{const a=2*Math.PI*i/sks.length-Math.PI/2;n.fx=R*Math.cos(a);n.fy=R*Math.sin(a);if(!old[n.id]){n.x=n.fx;n.y=n.fy}});
+    {const a=nodes.filter(n=>n.sk).length,b=nodes.filter(n=>!n.sk).length;$('#ginfo').textContent=T(`${a} skills · ${b} documents · ${links.length} edges`,`${a} skilli · ${b} dokumentów · ${links.length} krawędzi`)}
+    alpha=1}
+  let alpha=1,view={x:0,y:0,k:1},hover=null,drag=null,moved=false,raf;
+  function tick(){
+    const N=nodes.length;
+    for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=nodes[i],b=nodes[j];let dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy+.01;
+      const f=(a.sk&&b.sk?9000:a.sk||b.sk?1800:500)/d2,d=Math.sqrt(d2);dx/=d;dy/=d;a.vx-=f*dx;a.vy-=f*dy;b.vx+=f*dx;b.vy+=f*dy}
+    for(const l of links){const a=l.s,b=l.d;let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.01;
+      const want=l.t==='ss'?260:120,k=(l.t==='ss'?.004:.012)*Math.min(3,1+Math.log(l.n));const f=(d-want)*k;a.vx+=f*dx/d;a.vy+=f*dy/d;b.vx-=f*dx/d;b.vy-=f*dy/d}
+    for(const n of nodes){if(n===drag)continue;if(n.sk){n.x+=(n.fx-n.x)*.2;n.y+=(n.fy-n.y)*.2;n.vx=n.vy=0;continue}
+      n.vx-=n.x*.002;n.vy-=n.y*.002;n.x+=n.vx*alpha;n.y+=n.vy*alpha;n.vx*=.6;n.vy*=.6}
+    alpha=Math.max(.02,alpha*.985)}
+  function draw(){
+    const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.translate(w/2+view.x,h/2+view.y);ctx.scale(view.k,view.k);
+    const nb=new Set();if(hover){nb.add(hover);links.forEach(l=>{if(l.s===hover)nb.add(l.d);if(l.d===hover)nb.add(l.s)})}
+    for(const l of links){const on=!hover||l.s===hover||l.d===hover;ctx.globalAlpha=on?(hover?.8:.35):.06;ctx.strokeStyle=l.t==='ss'?col('--muted'):l.d.color;
+      ctx.lineWidth=(l.t==='ss'?1:Math.min(5,.6+Math.log(1+l.n)))/view.k;ctx.setLineDash(l.t==='ss'?[6/view.k,4/view.k]:[]);ctx.beginPath();ctx.moveTo(l.s.x,l.s.y);ctx.lineTo(l.d.x,l.d.y);ctx.stroke()}
+    ctx.setLineDash([]);
+    for(const n of nodes){ctx.globalAlpha=!hover||nb.has(n)?1:.15;ctx.fillStyle=n.color;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();
+      if(n.sk||nb.has(n)&&hover||view.k>1.6){ctx.font=`${n.sk?'600 ':''}${(n.sk?13:11)/view.k}px system-ui`;const tw=ctx.measureText(n.label).width,left=n.sk&&n.x<0;
+        const tx=left?n.x-n.r-4/view.k-tw:n.x+n.r+4/view.k,ty=n.y+4/view.k;ctx.lineWidth=3/view.k;ctx.strokeStyle=col('--card');ctx.strokeText(n.label,tx,ty);ctx.fillStyle=col('--fg');ctx.fillText(n.label,tx,ty)}}
+    ctx.globalAlpha=1;
+    if(hover){const t=hover.sk?T(`${hover.key}: ${D.skills[hover.key].tags} tags`,`${hover.key}: ${D.skills[hover.key].tags} znaczników`):T(`${hover.key}: ${D.sources[hover.key].title_en} · ${D.sources[hover.key].cites.length} citations`,`${hover.key}: ${D.sources[hover.key].title} · ${D.sources[hover.key].cites.length} cytowań`);
+      ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='12px system-ui';const tw=ctx.measureText(t).width;ctx.fillStyle=col('--bg');ctx.fillRect(8,8,Math.min(tw+12,w-16),22);ctx.fillStyle=col('--fg');ctx.fillText(t,14,23)}}
+  function loop(){tick();draw();raf=requestAnimationFrame(loop)}
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-cv.clientWidth/2-view.x)/view.k,y:(e.clientY-r.top-cv.clientHeight/2-view.y)/view.k}};
+  const at=p=>{let best=null,bd=1e9;for(const n of nodes){const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<n.r+4/view.k&&d<bd){best=n;bd=d}}return best};
+  let pan=null;
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);moved=false;const n=at(pt(e));if(n){drag=n}else pan={x:e.clientX-view.x,y:e.clientY-view.y}};
+  cv.onpointermove=e=>{const p=pt(e);if(drag){drag.x=p.x;drag.y=p.y;moved=true;alpha=Math.max(alpha,.3)}else if(pan){view.x=e.clientX-pan.x;view.y=e.clientY-pan.y;moved=true}else{hover=at(p);cv.style.cursor=hover?'pointer':'grab'}};
+  cv.onpointerup=e=>{if(drag&&drag.sk&&moved){drag.fx=drag.x;drag.fy=drag.y}if(drag&&!moved)location.hash=drag.sk?'#skill--'+drag.key:'#zrodlo--'+drag.key;drag=null;pan=null};
+  cv.onwheel=e=>{e.preventDefault();const k=Math.min(6,Math.max(.2,view.k*(e.deltaY<0?1.12:1/1.12)));view.k=k};
+  view.k=Math.min(1,cv.clientHeight/(2*320+200),cv.clientWidth/(2*320+520));
+  $('#gss').onchange=build;$('#gmin').onchange=build;build();loop();G.stop=()=>{cancelAnimationFrame(raf);G.stop=null}}
+"""
+
+PAGE = r"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Intelligence</title><style>__CSS__</style>
+<script>document.documentElement.classList.add('js');try{if(localStorage.getItem('ev-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script></head><body>
+<div class="shell">
+<details class="treewrap sidebar" open><summary>Categories and skills</summary>
+<a class="brand" href="#start" title="Start"><span class="brand-mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></span>
+<span class="brand-text"><strong>EV Intelligence</strong><span>__VER__</span></span></a>
+__TREE__</details>
+<main>
+<header class="topbar"><span class="crumbs" id="crumbs"></span>
+<button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button>
+<form class="top-search js-on" role="search" onsubmit="return false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="m20 20-3.5-3.5"/></svg>
+<input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"></form></header>
+__BODY__
+</main></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent);
+const T=(en,pl)=>en;
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+D.sources=Object.fromEntries(Object.entries(D.sources).map(([k,v])=>[k,Object.assign({},v,{cites:{length:v.cites}})]));
+function szukaj(q){
+  q=q.trim();const out=$('#wyniki');if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
+  const words=q.toLowerCase().split(/\s+/).filter(Boolean),all=t=>words.every(w=>t.includes(w));
+  const re=new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
+  const snip=(text,lo)=>{const i=lo.indexOf(words[0]);return '<br><span class="muted">…'+esc(text.slice(Math.max(0,i-90),i+200)).replace(re,'<mark>$1</mark>')+'…</span>'};
+  const KIND={proces:['Process','Proces'],akcja:['Action','Akcja'],komunikat:['Message','Komunikat'],wymagania:['Requirements','Wymagania']};
+  const href=x=>x.k==='komunikat'?'#komunikat--'+x.id.replace('/','--'):'#'+x.k+'--'+x.id;
+  const kb=D.kb.map(x=>[x,(x.id+' '+x.title+' '+x.text).toLowerCase()]).filter(([x,lo])=>all(lo)),
+    src=Object.entries(D.sources).filter(([i,s])=>all((i+' '+s.title+' '+s.title_en).toLowerCase())),hits=[];
+  for(const f of D.files){const low=f.text.toLowerCase();if(all(low))hits.push([f,low])}
+  const h=(n,en,pl)=>n?`<h3>${T(en,pl)} <span class="muted">· ${n}</span></h3>`:'';
+  let html=`<p class="muted">${esc(q)}: ${kb.length+src.length+hits.length} ${T('results','wyników')}</p>`;
+  html+=h(kb.length,'Processes, actions, messages, requirements','Procesy, akcje, komunikaty, wymagania')+kb.slice(0,40).map(([x,lo])=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">— ${esc(T(...KIND[x.k]))} · ${esc(x.id)}</span>${snip(x.text,lo)}</div>`).join('');
+  html+=h(src.length,'Source documents','Dokumenty źródłowe')+src.slice(0,15).map(([i,s])=>`<div class="hit"><a href="#zrodlo--${esc(i)}">${esc(i)}</a> <span class="muted">— ${esc(T(s.title_en,s.title))}</span></div>`).join('');
+  html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
+  out.innerHTML=html}
+let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{szukaj(e.target.value);if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
+const G={};
+function xsearch(q){const out=$('#xres');if(!out)return;q=q.trim().toLowerCase();if(q.length<2){out.innerHTML='';return}
+  const w=q.split(/\s+/),hit=D.kb.filter(x=>w.every(t=>(x.id+' '+x.title+' '+x.text).toLowerCase().includes(t))).slice(0,30);
+  const href=x=>x.k==='komunikat'?'#komunikat--'+x.id.replace('/','--'):'#'+x.k+'--'+x.id;
+  out.innerHTML=hit.length?hit.map(x=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">· ${esc(x.k)} · ${esc(x.id)}</span></div>`).join(''):'<p class="muted">'+T('Nothing found.','Nic nie znaleziono.')+'</p>'}
+document.addEventListener('input',e=>{if(e.target.id==='xq')xsearch(e.target.value)});
+document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!b)return;
+  const fig=b.closest('figure'),svg=fig.querySelector('svg'),dlg=document.createElement('dialog');dlg.className='seqdlg';
+  dlg.innerHTML='<div class="seqdlg-bar"><b></b><button type="button" class="seqdlg-x"></button></div><div class="seqdlg-body"></div>';
+  dlg.querySelector('b').textContent=svg.getAttribute('aria-label')||'';dlg.querySelector('.seqdlg-x').textContent=T('Close','Zamknij');
+  dlg.querySelector('.seqdlg-body').appendChild(fig.querySelector('.seqwrap').cloneNode(true));
+  dlg.addEventListener('click',ev=>{if(ev.target===dlg||ev.target.closest('.seqdlg-x')||ev.target.closest('a'))dlg.close()});
+  dlg.addEventListener('close',()=>dlg.remove());document.body.appendChild(dlg);dlg.showModal()});
+__GRAPH__
+function markTree(){
+  document.querySelectorAll('.tree a.cur').forEach(a=>a.classList.remove('cur'));
+  const h=location.hash||'#start',a=[...document.querySelectorAll('.tree a')].find(x=>x.getAttribute('href')===decodeURIComponent(h));
+  if(a){a.classList.add('cur');let p=a.parentElement;while(p&&!p.classList.contains('tree')){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}
+    const r=a.getBoundingClientRect(),w=document.querySelector('.treewrap');if(w&&(r.top<60||r.bottom>innerHeight))a.scrollIntoView({block:'center'})}}
+function labels(){const dark=document.documentElement.dataset.theme==='dark';
+  document.getElementById('theme').setAttribute('aria-pressed',dark);
+  document.getElementById('theme-label').textContent=dark?T('Light','Jasny'):T('Dark','Ciemny');
+  document.getElementById('theme').title=T('Light / dark theme','Motyw jasny / ciemny');
+  $('#q').placeholder=T('Search the content…','Szukaj w treści…');$('#q').setAttribute('aria-label',T('Search','Szukaj'));
+  document.title=T('EV Intelligence: knowledge browser','EV Intelligence: przeglądarka wiedzy')}
+function setTheme(dark,save){const r=document.documentElement;if(dark)r.dataset.theme='dark';else delete r.dataset.theme;
+  labels();
+  if(save){try{localStorage.setItem('ev-theme',dark?'dark':'light')}catch(e){}}
+  if(G.stop){G.stop();initGraf()}}   // graf czyta kolory z CSS tylko przy starcie
+document.getElementById('theme').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme!=='dark',true));
+function syncCrumbs(){const s=document.querySelector('main>section:target')||document.getElementById('start'),c=s&&s.querySelector('.crumb');
+  document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:''}
+labels();
+function onHash(){syncCrumbs();if(location.hash==='#graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0)}
+if(matchMedia('(max-width:860px)').matches)document.querySelector('.treewrap').open=false;
+addEventListener('hashchange',onHash);onHash();
+</script></body></html>
+"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", default=str(DEFAULT_OUT), help="plik wynikowy HTML")
+    a = ap.parse_args(argv)
+    data = build_data(ROOT)
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render(data), encoding="utf-8")
+    n_tags = sum(s["tags"] for s in data["skills"].values())
+    print(f"✓ {out} — {len(data['skills'])} skilli, {len(data['files'])} plików, {n_tags} znaczników, "
+          f"{len(data['sources'])} dokumentów, {len(data['unavailable'])} wpisów niedostępnych")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys as _sys
+    for _stream in (_sys.stdin, _sys.stdout, _sys.stderr):   # Windows: konsola/rura bywa w cp125x, a narzędzia mówią UTF-8
+        if _stream is not None and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main())

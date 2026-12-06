@@ -1,0 +1,13 @@
+component: OCPP16
+name: AuthorizationCacheEnabled
+protocol: ocpp-1.6
+profile: Core
+title: Authorization Cache enabled
+required: false
+mutability: readwrite
+datatype: boolean
+description: If the key exists, the station supports an Authorization Cache. The value true switches the cache on.
+sources:
+- '[16 §9.1.2]'
+confidence: verified
+last_verified: '2026-12-04'

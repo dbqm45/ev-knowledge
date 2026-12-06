@@ -1,0 +1,16 @@
+name: NotifyEvent
+protocol: ocpp-2.0.1
+title: NotifyEventRequest, event notifications for component variables sent by the Charging Station
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/NotifyEventResponse
+fields:
+  - {name: generatedAt, required: true, type: dateTime, note: "when the Charging Station generated this message"}
+  - {name: tbc, required: false, type: boolean, note: "'to be continued': true means another part of the report follows in a later NotifyEventRequest; false when omitted"}
+  - {name: seqNo, required: true, type: integer, note: "sequence number of this message; the first message starts at 0"}
+  - {name: eventData, required: true, type: "EventDataType (1..*)", note: "each element holds only the component, variable and variable monitoring data that caused the event; usually one element, but the station may group events that fired at the same time"}
+schema_file: NotifyEventRequest.json
+sources: ["[201-P2 §1.38]", "[201-P2 N07]", "[201-P2 N08]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-04

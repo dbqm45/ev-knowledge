@@ -1,0 +1,17 @@
+name: RequestStartTransaction
+protocol: ocpp-2.1
+title: RequestStartTransactionRequest, remote start of a transaction
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/RequestStartTransactionResponse
+fields:
+  - {name: remoteStartId, required: true, type: integer, note: "identifier chosen by the CSMS; returned by the station in the first TransactionEvent of the new transaction"}
+  - {name: idToken, required: true, type: IdTokenType}
+  - {name: evseId, required: false, type: integer}
+  - {name: chargingProfile, required: false, type: ChargingProfileType, note: "2.1 extends the profile enumerations (for example kind Dynamic, purposes PriorityCharging and LocalGeneration)"}
+  - {name: groupIdToken, required: false, type: IdTokenType}
+schema_file: RequestStartTransactionRequest.json
+sources: ["[21-P2 §1.66]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

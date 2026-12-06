@@ -1,0 +1,14 @@
+name: SendLocalListResponse
+protocol: ocpp-2.0.1
+title: SendLocalListResponse, czy stacja zastosowała aktualizację listy
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Failed, VersionMismatch]
+fields:
+  - {name: status, required: true, type: SendLocalListStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: SendLocalListResponse.json
+sources: ["[201-P2 §1.50]", "[201-P2 §3.76]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

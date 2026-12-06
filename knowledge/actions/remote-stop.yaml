@@ -1,0 +1,57 @@
+id: remote-stop
+title: Zdalne zatrzymanie transakcji
+category: remote-control
+summary: CSMS prosi stację o zatrzymanie trwającej transakcji o podanym identyfikatorze.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/RequestStopTransaction, ocpp-2.0.1/RequestStopTransactionResponse]
+    trigger: "Wyzwalacz zewnętrzny (np. zakończenie z aplikacji na telefonie, przekroczenie niecentralnego przedpłaconego kredytu albo prośba operatora o pomoc kierowcy) prosi CSMS o zatrzymanie. CSMS wysyła RequestStopTransactionRequest z transactionId."
+    preconditions:
+      - "Transakcja trwa."
+    expected_behaviour: "Stacja odpowiada Accepted, gdy transactionId pasuje do aktywnej transakcji, a Rejected, gdy nie pasuje. Po zaakceptowaniu przerywa oferowanie energii. Gdy TxStopPoint nie kończy transakcji, wysyła TransactionEvent Updated z triggerReason RemoteStop, a gdy ją kończy, wysyła TransactionEvent Ended z triggerReason RemoteStop i stoppedReason Remote. Dla transakcji zatrzymanej przez RequestStopTransaction stoppedReason musi mieć wartość Remote (errata 2026-06). Zdalne zatrzymanie jest równoważne lokalnemu. Jeśli kabel nie jest na stałe przymocowany, stacja może odblokować złącze."
+    impact_on_session: "Energia przestaje być oferowana. Przy konfiguracji TxStopPoint obejmującej EVConnected transakcja nie kończy się, dopóki pojazd nie zostanie odłączony. W przykładowym scenariuszu źródła po odłączeniu kabla stacja wysyła StatusNotification ze statusem Available, a następnie TransactionEvent Ended ze stoppedReason Remote."
+    failure_scenarios:
+      - "transactionId nie pasuje do aktywnej transakcji: stacja odpowiada Rejected."
+      - "Stacja ma mało pamięci przy danych liczników: może pominąć dane liczników, najpierw wartości pośrednie, i nie powinna pomijać wartości początkowej ani końcowej."
+    dependencies:
+      - "Zmienna konfiguracji TxStopPoint decyduje, czy zatrzymanie od razu kończy transakcję."
+      - "Skonfigurowane dane liczników stacja dodaje do pola meterValue w TransactionEvent z eventType Ended."
+    sources: ["[201-P2 F03]", "[201-P2 §1.45]", "[201-P2 §3.71]", "[201-E §2.12]"]
+  - protocol: ocpp-2.1
+    version: Edition 2
+    messages: [ocpp-2.1/RequestStopTransaction, ocpp-2.1/RequestStopTransactionResponse]
+    trigger: "Jak w 2.0.1: wyzwalacz zewnętrzny prosi CSMS o zatrzymanie, a CSMS wysyła RequestStopTransactionRequest z transactionId."
+    preconditions:
+      - "Transakcja trwa."
+    expected_behaviour: "Zachowanie opisane w wariancie 2.0.1 obowiązuje także w 2.1: to samo pole żądania (transactionId) i te same statusy odpowiedzi (Accepted, Rejected). Porównanie tekstów obu wydań: F03 ma 9 wymagań z identycznymi identyfikatorami i treścią w obu wydaniach."
+    impact_on_session: "Jak w 2.0.1: energia przestaje być oferowana, a zakończenie transakcji zależy od TxStopPoint."
+    failure_scenarios:
+      - "Jak w 2.0.1: transactionId nie pasuje do aktywnej transakcji, stacja odpowiada Rejected."
+    dependencies:
+      - "Zmienna TxStopPoint decyduje, czy zatrzymanie od razu kończy transakcję, jak w 2.0.1."
+    not_specified:
+      - "Errata 2.0.1 o wartości stoppedReason Remote ([201-E §2.12]) nie ma w sprawdzonym spisie errata 2.1 odpowiednika o tym samym tytule; czy wartość Remote jest w 2.1 wymagana tak samo, nie sprawdzono osobno. Nie sprawdzono też zmian w wymaganiach E06 dla 2.1."
+    sources: ["[21-P2 F03]", "[21-P2 §1.67]", "[21-P3]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/RemoteStopTransaction, ocpp-1.6/RemoteStopTransactionConf]
+    trigger: "Central System wysyła RemoteStopTransaction.req z identyfikatorem transakcji."
+    expected_behaviour: "Stacja odpowiada RemoteStopTransaction.conf ze statusem, czy przyjęła żądanie oraz czy transakcja o podanym transactionId trwa i zostanie zatrzymana."
+    impact_on_session: "Zdalne zatrzymanie jest równoważne lokalnemu zatrzymaniu: transakcja zostaje zatrzymana, stacja wysyła StopTransaction.req i, jeśli ma to zastosowanie, odblokowuje złącze."
+    sources: ["[16 §5.12]", "[16 §6.35]", "[16 §6.36]", "[16 §7.39]"]
+  - protocol: ocpi-2.3.0
+    version: "2.3.0"
+    messages: [ocpi-2.3.0/StopSession, ocpi-2.3.0/CommandResponse, ocpi-2.3.0/CommandResult]
+    trigger: "eMSP wysyła komendę STOP_SESSION z identyfikatorem sesji (Session.id) metodą POST na punkt końcowy Commands CPO."
+    expected_behaviour: "Działa tak samo asynchronicznie jak START_SESSION: CPO odpowiada CommandResponse, a gdy zna sesję i przekazuje komendę stacji, wynik ze stacji wysyła potem jako CommandResult na adres response_url. Gdy CPO nie zna sesji z komendy, CommandResponse ma wynik UNKNOWN_SESSION."
+    failure_scenarios:
+      - "CommandResponse: NOT_SUPPORTED, REJECTED (sesja może nie należeć do klienta tego eMSP) albo UNKNOWN_SESSION."
+      - "CommandResult: m.in. FAILED, REJECTED, NOT_SUPPORTED albo TIMEOUT."
+    dependencies:
+      - "Moduły Locations i Sessions."
+    not_specified:
+      - "Źródło nie pokazuje przykładu przepływu STOP_SESSION do stacji ani mapowania na komunikat OCPP. Odpowiednikiem w OCPP jest RequestStopTransaction (akcja remote-stop), ale to wniosek."
+    sources: ["[OCPI230 §13.3.6]", "[OCPI230 §13.4.1]", "[OCPI230 §13.4.2]", "[OCPI230 §13.1]"]

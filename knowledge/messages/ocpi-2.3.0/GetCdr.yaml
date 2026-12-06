@@ -1,0 +1,13 @@
+name: GetCdr
+title: GET CDR, CPO pobiera od eMSP wcześniej wysłany rekord pod adresem zwróconym w odpowiedzi na POST
+role: request
+sender: cpo
+receiver: emsp
+not_specified:
+- 'Żądanie nie ma parametrów: adres jest tym, który eMSP zwrócił w nagłówku Location odpowiedzi na POST. Struktura tego adresu nie jest zdefiniowana w OCPI. Odpowiedź zawiera żądany obiekt CDR.'
+sources:
+- '[OCPI230 §10.2.2.1]'
+- '[OCPI230 §10.1.2]'
+protocol: ocpi-2.3.0
+confidence: verified
+last_verified: '2026-12-03'

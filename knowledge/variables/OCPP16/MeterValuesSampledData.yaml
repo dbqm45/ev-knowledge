@@ -1,0 +1,15 @@
+component: OCPP16
+name: MeterValuesSampledData
+protocol: ocpp-1.6
+profile: Core
+title: Sampled measurands in MeterValues
+required: true
+mutability: readwrite
+datatype: CSL
+description: Sampled measurands included in a MeterValues.req every MeterValueSampleInterval seconds. Where it applies,
+  a measurand is combined with the phase, for example Voltage.L1. The default is Energy.Active.Import.Register.
+sources:
+- '[16 §9.1.17]'
+- '[16E §3.13]'
+confidence: verified
+last_verified: '2026-12-04'

@@ -1,0 +1,99 @@
+id: locations-sync
+title: "Synchronizacja lokalizacji, EVSE i złączy między CPO a eMSP (OCPI 2.3.0)"
+summary: "Jak CPO udostępnia eMSP dane o stacjach: pierwsze pobranie listy (pull), przekazywanie nowych i zmienionych obiektów (PUT), częściowe zmiany, zwłaszcza statusu (PATCH), usunięcie EVSE przez status REMOVED oraz kontrola i naprawa rozbieżności. Lokalizacja ma wiele EVSE, a EVSE wiele złączy; obiekty nigdy nie są usuwane fizycznie. Poza zakresem: model danych (pola Location, EVSE, Connector), ceny i taryfy przypisane do EVSE, moduł Tariffs oraz dane NAP wymagane przez AFIR."
+confidence: verified
+last_verified: 2026-12-03
+actors: [cpo, emsp]
+steps:
+  - id: get-locations
+    name: The eMSP pulls the list of Locations
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetLocations]
+    description: "eMSP wywołuje GET na punkcie końcowym Locations CPO (opcjonalnie date_from włącznie, date_to wyłącznie, offset, limit). Odpowiedź jest stronicowana i zawiera lokalizacje z ważnymi EVSE; to, czego nie ma we wszystkich stronach razem, uznaje się za nieważne. Interfejs nadawcy służy do pierwszego pobrania po nawiązaniu połączenia i do pełnej synchronizacji, gdy eMSP nie ma pewności, że jego cache jest aktualny. Filtr dat działa tylko wtedy, gdy aktualizacja EVSE zmienia last_updated lokalizacji, a aktualizacja złącza last_updated EVSE i lokalizacji."
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2]", "[OCPI230 §8.2.1.1]"]
+  - id: get-location-object
+    name: The eMSP pulls a single object
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetLocationObject]
+    description: "eMSP pobiera jedną lokalizację, jeden EVSE albo jedno złącze (location_id, evse_uid i connector_id jako segmenty adresu). Korzysta z tego eMSP, który chce znać konkretny obiekt, ale nie wdrożył interfejsu odbiorcy i nie przyjmuje push."
+    sources: ["[OCPI230 §8.2]", "[OCPI230 §8.2.1.1]"]
+  - id: put-location
+    name: The CPO pushes a new or replaced object (PUT)
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PutLocation]
+    description: "CPO przekazuje nową lokalizację (albo EVSE, albo złącze) przez PUT na punkt końcowy Locations eMSP; PUT także zastępuje istniejący obiekt. Adres zawiera country_code i party_id CPO (takie same jak w obiekcie), location_id oraz, dla EVSE i złącza, evse_uid i connector_id. Przy PUT samego złącza eMSP ustawia nowe last_updated także w EVSE i lokalizacji, a przy PUT samego EVSE w lokalizacji."
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2]", "[OCPI230 §8.2.2.2]"]
+  - id: patch-status
+    name: The CPO pushes a partial change (PATCH)
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PatchLocation]
+    description: "Najczęstsza aktualizacja to zmiana statusu EVSE, np. na CHARGING. PATCH zawiera tylko zmieniane pola oraz obowiązkowe last_updated; pominięte pola uznaje się za niezmienione, więc PATCH nie usuwa wcześniej przekazanych informacji. eMSP ustawia nowe last_updated także w obiektach nadrzędnych."
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2.3]", "[OCPI230 §8.4.26]"]
+  - id: remove-evse
+    name: The CPO removes an EVSE (status REMOVED)
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PatchLocation, ocpi-2.3.0/PutLocation]
+    description: "CPO usuwa EVSE z listy aktywnych, ustawiając jego status na REMOVED i wywołując PUT albo PATCH u eMSP. Lokalizację bez żadnego ważnego EVSE uznaje się za wygasłą i nie powinna być wyświetlana. Całkowite usunięcie lokalizacji, EVSE lub złącza nie jest możliwe, bo zależą od nich inne moduły (np. sesje)."
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2]"]
+  - id: verify-at-emsp
+    name: The CPO checks the object at the eMSP
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetPushedLocation]
+    description: "Gdy CPO nie jest pewien stanu albo istnienia lokalizacji, EVSE lub złącza w systemie eMSP, wykonuje GET u eMSP. Skoro CPO jest właścicielem obiektów, rozbieżność albo brak obiektu u eMSP naprawia przez PUT albo PATCH."
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2.1]"]
+variants:
+  - id: initial-sync
+    title: Pierwsze pobranie po nawiązaniu połączenia
+    condition: "Dwie platformy właśnie się połączyły (np. po rejestracji w module Credentials), a eMSP nie ma jeszcze danych CPO"
+    sequence: [get-locations]
+    sources: ["[OCPI230 §8.2]"]
+  - id: push-new-location
+    title: Nowa lub zmieniona lokalizacja przekazana przez CPO
+    condition: "CPO tworzy nową lokalizację albo zastępuje istniejący obiekt"
+    sequence: [put-location]
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2.2]"]
+  - id: status-update
+    title: Zmiana statusu EVSE
+    condition: "Status EVSE albo złącza się zmienił (np. na CHARGING)"
+    sequence: [patch-status]
+    sources: ["[OCPI230 §8.2.2.3]"]
+  - id: evse-removal
+    title: Usunięcie EVSE
+    condition: "CPO wycofuje EVSE z użytku"
+    sequence: [remove-evse]
+    sources: ["[OCPI230 §8.1]"]
+  - id: full-resync
+    title: Pełna synchronizacja
+    condition: "eMSP nie ma pewności, że cache lokalizacji jest aktualny, albo nie obsługuje push"
+    sequence: [get-locations]
+    sources: ["[OCPI230 §8.2]", "[OCPI230 §8.1]"]
+  - id: single-object-pull
+    title: Pobranie jednego obiektu przez eMSP
+    condition: "eMSP potrzebuje danych konkretnego EVSE albo złącza i nie przyjmuje push"
+    sequence: [get-location-object]
+    sources: ["[OCPI230 §8.2]"]
+  - id: verify-and-repair
+    title: Kontrola i naprawa rozbieżności
+    condition: "CPO sprawdza, czy obiekt u eMSP zgadza się z jego danymi"
+    sequence: [verify-at-emsp, put-location, patch-status]
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2.1]"]
+    not_specified:
+      - "Które z kroków put-location i patch-status CPO wybiera po wykryciu rozbieżności, zależy od jej rozmiaru: źródło mówi tylko, że CPO może przekazać aktualizację przez PUT albo PATCH."

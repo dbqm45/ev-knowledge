@@ -1,0 +1,17 @@
+component: OCPP16
+name: MeterValueSampleInterval
+protocol: ocpp-1.6
+profile: Core
+title: Sampling interval of meter values
+required: true
+mutability: readwrite
+datatype: integer
+unit: seconds
+description: Time between samplings of metering or other data that is sent in MeterValues messages. For a charging
+  session (connector id above 0) samples are taken and sent periodically from the start of the transaction. The
+  value 0 means that no sampled data is sent.
+sources:
+- '[16 §9.1.19]'
+- '[16E §3.13]'
+confidence: verified
+last_verified: '2026-12-04'

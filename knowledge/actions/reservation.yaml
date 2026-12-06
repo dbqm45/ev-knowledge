@@ -1,0 +1,52 @@
+id: reservation
+title: Rezerwacja EVSE
+category: reservation
+summary: eMSP prosi CPO o rezerwację EVSE dla tokenu albo o anulowanie rezerwacji.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpi-2.3.0
+    version: "2.3.0"
+    messages: [ocpi-2.3.0/ReserveNow, ocpi-2.3.0/CancelReservation, ocpi-2.3.0/CommandResponse, ocpi-2.3.0/CommandResult]
+    trigger: "eMSP wysyła komendę RESERVE_NOW albo CANCEL_RESERVATION metodą POST na punkt końcowy Commands CPO."
+    preconditions:
+      - "Token w RESERVE_NOW jest autoryzowany wcześniej przez eMSP i należy do tego eMSP."
+    expected_behaviour: "CPO odpowiada CommandResponse, przekazuje komendę stacji, a wynik stacji wysyła jako CommandResult na adres response_url. Rezerwację można zastąpić lub zaktualizować komendą RESERVE_NOW z tą samą lokalizacją i tym samym reservation_id. Bez evse_uid stacja trzyma jedno EVSE dla kierowcy (nie każda stacja to obsługuje). CPO nie sprawdza ważności tokenu przed przekazaniem go stacji. Dla tokenu RFID nie robi autoryzacji w czasie rzeczywistym u eMSP przez 15 minut od otrzymania komendy na tym EVSE lub stacji, a dla tokenów AD_HOC_USER i APP_USER nigdy. Identyfikator rezerwacji od eMSP nie jest wysyłany bezpośrednio do stacji: CPO nadaje stacji unikalny identyfikator, żeby jeden eMSP nie mógł zastąpić ani anulować rezerwacji innego."
+    impact_on_session: "Udana rezerwacja skutkuje nową sesją utworzoną przez CPO (status RESERVATION w enumeracji), a gdy rezerwacja kończy się ładowaniem na ten sam token, sesja przechodzi w ACTIVE. Niewykorzystana rezerwacja może generować koszt, więc także CDR. Anulowanie rezerwacji też może zakończyć się CDR."
+    failure_scenarios:
+      - "Stacja odrzuca rezerwację: CommandResult równy REJECTED."
+      - "CPO może sam anulować rezerwację (np. po awarii stacji lub robotach drogowych), wywołując POST na adres response_url z wynikiem CANCELED_RESERVATION. Źródło ostrzega, że nie należy tego robić lekko."
+      - "CommandResult UNKNOWN_RESERVATION, gdy stacja nie zna rezerwacji z komendy."
+    dependencies:
+      - "Moduły Locations i Sessions."
+    not_specified:
+      - "Rozbieżność w OCPI 2.3.0: opis rezerwacji mówi o statusie sesji RESERVED [OCPI230 §9.1.4], a enumeracja ma RESERVATION [OCPI230 §9.4.3]. Przyjęto enumerację."
+    sources: ["[OCPI230 §13.3.4]", "[OCPI230 §13.3.1]", "[OCPI230 §13.1]", "[OCPI230 §13.4.2]", "[OCPI230 §9.1.4]", "[OCPI230 §9.4.3]"]
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/ReserveNow, ocpp-2.0.1/ReserveNowResponse, ocpp-2.0.1/CancelReservation, ocpp-2.0.1/CancelReservationResponse, ocpp-2.0.1/ReservationStatusUpdate, ocpp-2.0.1/ReservationStatusUpdateResponse]
+    variables: [ReservationCtrlr.Enabled, ReservationCtrlr.Available, ReservationCtrlr.NonEvseSpecific]
+    trigger: "Kierowca prosi CSMS o rezerwację albo o jej anulowanie. CSMS wysyła ReserveNowRequest (z evseId, bez evseId albo z typem złącza) albo CancelReservationRequest z reservationId."
+    preconditions:
+      - "Funkcjonalny blok Reservation jest zainstalowany, a kierowca ma rezerwację przy anulowaniu."
+      - "Rezerwacja konkretnego EVSE wymaga, by miało ono status Available. Rezerwacja bez evseId wymaga co najmniej jednego dostępnego EVSE, a rezerwacja typu złącza wymaga dostępnego EVSE z takim złączem."
+    expected_behaviour: "ReserveNowResponse ma status Accepted (rezerwacja dokonana), Rejected (stacja nie przyjmuje rezerwacji), Occupied (wszystkie wskazane EVSE mają status Reserved lub Occupied), Faulted (wszystkie wskazane EVSE są Faulted) albo Unavailable (wszystkie niedostępne). Rezerwacja o id istniejącej rezerwacji zastępuje ją. Rezerwację bez evseId stacja przyjmuje tylko wtedy, gdy zmienna ReservationCtrlr.NonEvseSpecific ma wartość true (w przeciwnym razie ją odrzuca), i utrzymuje przez cały czas ważności jedno dostępne EVSE dla tokenu (albo jedno złącze danego typu). Zarezerwowane EVSE: wszystkie jego złącza są raportowane jako Reserved przez NotifyEvent (AvailabilityState, trigger Delta) albo przez StatusNotification. CancelReservationResponse ma status Accepted, gdy stacja ma rezerwację o podanym reservationId, a w przeciwnym razie Rejected. Po anulowaniu rezerwacji konkretnego EVSE stacja znów dopuszcza na nim ładowanie i raportuje złącza jako Available. Źródło zaleca sprawdzić token AuthorizeRequest po odebraniu ReserveNowRequest i przed startem transakcji."
+    impact_on_session: "Rezerwację wykorzystuje token albo groupIdToken pasujący do rezerwacji, przedstawiony lokalnie albo w RequestStartTransaction. Stacja uznaje wtedy rezerwację za wykorzystaną i ustawia status złącza na Available (gdy kabel nie jest wpięty) albo Occupied (gdy jest), po czym startuje transakcję jak w E03 albo E02. Transakcja kończąca rezerwację zawiera reservationId w TransactionEvent. Po upływie expiryDateTime stacja usuwa rezerwację, a przy rezerwacji konkretnego EVSE przywraca je do ładowania i raportuje Available, po czym wysyła ReservationStatusUpdate ze statusem Expired. Gdy zarezerwowane EVSE zmienia status na Faulted albo Unavailable, stacja anuluje rezerwację i wysyła ReservationStatusUpdate ze statusem Removed. Przy anulowaniu przez CSMS stacja nie wysyła ReservationStatusUpdate."
+    failure_scenarios:
+      - "ReserveNowResponse inny niż Accepted: Rejected, Occupied, Faulted albo Unavailable."
+      - "CancelReservation bez pasującej rezerwacji: status Rejected."
+    dependencies:
+      - "Zmienne ReservationCtrlr: Enabled, Available i NonEvseSpecific."
+      - "Rezerwacja jest powiązana z autoryzacją: token pasujący do rezerwacji albo jego grupa (groupIdToken) pozwala ładować na zarezerwowanym EVSE."
+    sources: ["[201-P2 H01]", "[201-P2 H02]", "[201-P2 H03]", "[201-P2 H04]", "[201-P2 §1.3]", "[201-P2 §1.46]", "[201-P2 §1.47]", "[201-P2 §3.6]", "[201-P2 §3.73]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/ReserveNow, ocpp-1.6/ReserveNowConf, ocpp-1.6/CancelReservation, ocpp-1.6/CancelReservationConf]
+    variables: [OCPP16.ReserveConnectorZeroSupported]
+    trigger: "Central System wysyła ReserveNow.req (opcjonalnie ze złączem) albo CancelReservation.req."
+    expected_behaviour: "Stacja odpowiada ReserveNow.conf. Rezerwacja o reservationId istniejącej rezerwacji ją zastępuje. Stacja zwraca Accepted, gdy zarezerwowała złącze, Occupied, gdy stacja lub wskazane złącze jest zajęte albo zarezerwowane (także dla tego samego lub innego tokenu), Faulted, Unavailable w odpowiednich stanach, a Rejected, gdy nie przyjmuje rezerwacji. Po przyjęciu stacja odmawia ładowania wszystkim tokenom na zarezerwowanym złączu poza tokenem rezerwacji albo jego tokenem nadrzędnym (parentIdTag). Rezerwacja na złączu 0 działa tylko przy kluczu ReserveConnectorZeroSupported równym true (wtedy stacja utrzymuje jedno wolne złącze dla tokenu), a przy false stacja zwraca Rejected. Rezerwacja kończy się, gdy ruszy transakcja dla zarezerwowanego tokenu, upłynie expiryDate albo stacja lub złącze przejdą w stan Faulted lub Unavailable. CancelReservation.conf ma status Accepted, gdy stacja ma pasującą rezerwację, a w przeciwnym razie Rejected."
+    impact_on_session: "Gdy ruszy transakcja dla zarezerwowanego tokenu, stacja wysyła reservationId w StartTransaction.req, żeby poinformować Central System o zakończeniu rezerwacji. Po wygaśnięciu rezerwacji stacja czyni złącze dostępnym i wysyła powiadomienie o statusie."
+    dependencies:
+      - "Klucz konfiguracji ReserveConnectorZeroSupported."
+      - "Token nadrzędny może zostać ustalony z lokalnej listy autoryzacji lub cache, a gdy go tam nie ma, stacja wysyła Authorize.req."
+    sources: ["[16 §5.13]", "[16 §5.1]", "[16 §6.37]", "[16 §6.38]", "[16 §6.5]", "[16 §6.6]", "[16 §7.5]", "[16 §7.40]", "[16E §4.12]"]

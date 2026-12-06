@@ -1,0 +1,14 @@
+component: OCPP16
+name: AllowOfflineTxForUnknownId
+protocol: ocpp-1.6
+profile: Core
+title: Offline authorization of unknown identifiers
+required: false
+mutability: readwrite
+datatype: boolean
+description: If the key exists, the station supports starting transactions for identifiers it does not know while
+  it is offline. The value true switches this on.
+sources:
+- '[16 §9.1.1]'
+confidence: verified
+last_verified: '2026-12-04'

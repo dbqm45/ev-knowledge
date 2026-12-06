@@ -1,0 +1,36 @@
+topic: unlock-connector
+title: Zdalne odblokowanie złącza (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: unlock-connector.01
+    text: "Na każde UnlockConnectorRequest stacja odpowiada UnlockConnectorResponse."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 F05.FR.01]"]
+  - id: unlock-connector.02
+    text: "Przy trwającej autoryzowanej transakcji na wskazanym złączu stacja nie próbuje odblokować złącza ani zatrzymać transakcji, tylko odpowiada statusem OngoingAuthorizedTransaction."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź, że odblokowanie nie przerywa trwającej transakcji."
+    sources: ["[201-P2 F05.FR.02]"]
+  - id: unlock-connector.03
+    text: "Gdy wskazane złącze jest nieznane, stacja odpowiada statusem UnknownConnector."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 F05.FR.03]"]
+  - id: unlock-connector.04
+    text: "Gdy stacja odblokowała złącze, odpowiada statusem Unlocked, a gdy się nie udało, statusem UnlockFailed."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F05.FR.04]", "[201-P2 F05.FR.05]"]
+  - id: unlock-connector.05
+    text: "Stacja próbuje odblokować złącze także wtedy, gdy nie wykrywa kabla, i zwraca wynik próby."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 F05.FR.06]"]
+  - id: unlock-connector.06
+    text: "Gdy złącze nie ma blokady albo ma blokadę ręczną, stacja powinna odpowiedzieć błędem RPC NotSupported."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[201-P2 F05.FR.07]"]

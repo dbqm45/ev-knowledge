@@ -1,0 +1,11 @@
+name: GetLocalListVersion
+protocol: ocpp-2.0.1
+title: GetLocalListVersionRequest, pytanie o wersję lokalnej listy autoryzacji (bez pól)
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/GetLocalListVersionResponse
+not_specified: [Pola żądania. Źródło podaje, że nie ma żadnych.]
+sources: ["[201-P2 §1.23]", "[201-P2 D02]"]
+confidence: verified
+last_verified: 2026-12-03

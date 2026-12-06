@@ -1,0 +1,13 @@
+component: OCPP16
+name: LocalAuthorizeOffline
+protocol: ocpp-1.6
+profile: Core
+title: Local authorization while offline
+required: true
+mutability: readwrite
+datatype: boolean
+description: Whether the station, while offline, starts a transaction for identifiers that are authorized locally.
+sources:
+- '[16 §9.1.12]'
+confidence: verified
+last_verified: '2026-12-04'

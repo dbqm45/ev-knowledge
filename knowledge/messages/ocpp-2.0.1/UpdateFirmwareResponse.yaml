@@ -1,0 +1,28 @@
+name: UpdateFirmwareResponse
+protocol: ocpp-2.0.1
+title: UpdateFirmwareResponse, czy stacja przyjęła zlecenie aktualizacji
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- AcceptedCanceled
+- InvalidCertificate
+- Rejected
+- RevokedCertificate
+fields:
+- name: status
+  required: true
+  type: UpdateFirmwareStatusEnumType
+  note: InvalidCertificate, gdy certyfikat podpisu jest nieprawidłowy [201-P2 L01.FR.22]; AcceptedCanceled, gdy stacja anuluje trwającą lub zaplanowaną aktualizację po nowym żądaniu [201-P2 L01.FR.24].
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: UpdateFirmwareResponse.json
+sources:
+- '[201-P2 §1.64]'
+- '[201-P2 §3.86]'
+- '[201-P2 L01]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

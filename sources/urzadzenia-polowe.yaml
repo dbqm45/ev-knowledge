@@ -1,0 +1,67 @@
+# Rejestr źródeł: komunikacja polowa i urządzeń (D01.10) — klasa A (właściciel modelu informacyjnego).
+# Zarejestrowane są tylko definicje modeli SunSpec z repozytorium github.com/sunspec/models (organizacja SunSpec
+# Alliance; README odsyła do support@sunspec.org w sprawie CLA). Wersja przypięta do commita
+# 90b4a331dcca1d6eac69c1bead952fddcc5852e0 (master, 2026-08-20, „Merge pull request #278”).
+# Pliki JSON nie mają numerów sekcji: znacznik wskazuje cały plik modelu, np. [SUNSPEC-M203], a nazwę punktu
+# (TotWhImp, W_SF) podajesz w tekście — sprawdzasz ją w pliku (pole "name").
+# Niedostępne (2026-12-01, proxy: „403 Forbidden (agent proxy: no rule or network setting allows this host)”):
+# www.dlms.com, www.m-bus.com, www.iso.org, www.can-cia.org, webstore.iec.ch, www.cencenelec.eu.
+# sunspec.org i www.modbus.org: hosty dopuszczone w sieci środowiska 2026-12-01, ale strony odrzucają pobieranie
+# automatyczne (HTTP 403: wyzwanie Cloudflare, zapora WAF). Dostarczone ręcznie 2026-12-01 i zarejestrowane osobno
+# (inna licencja i właściciel): SunSpec Information Model Specification 1.9 → sources/sunspec.yaml; Modbus AP, Serial
+# Line, TCP/IP Implementation Guide → sources/modbus.yaml. Specyfikacji SunSpec Modbus nadal brak. MQTT 3.1.1 i 5.0 (OASIS) są w osobnym rejestrze sources/oasis-mqtt.yaml (inny
+# właściciel i licencja). Szczegóły: sources/niedostepne.yaml.
+# Weryfikacja: pobierz url, porównaj sha256.
+
+source_class: A
+owner: SunSpec Alliance (repozytorium github.com/sunspec/models)
+licence: "Apache License 2.0 — plik LICENSE w katalogu głównym repozytorium (id SUNSPEC-LIC); cytujemy fakty z atrybucją"
+retrieved: 2026-12-01
+
+documents:
+  - id: SUNSPEC-LIC
+    title: "SunSpec models — LICENSE (Apache License, Version 2.0, January 2004)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/LICENSE
+    sha256: c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+    note: "Tekst licencji bez wypełnionej linii Copyright (szablon „Copyright [yyyy] [name of copyright owner]”)."
+  - id: SUNSPEC-SCHEMA
+    title: "SunSpec models — json/schema.json (JSON Schema for SunSpec information model definition)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/schema.json
+    sha256: cf7c3700c4be402c48cf16f91417873a1d707a4805e19d80fb5c951ec2fbc576
+  - id: SUNSPEC-M1
+    title: "SunSpec model 1 — Common (json/model_1.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_1.json
+    sha256: 04af1c080d2fe21cb620233c5d20308d3386170deec035694c8c1f13720ad31d
+  - id: SUNSPEC-M201
+    title: "SunSpec model 201 — Meter (Single Phase) single phase (AN or AB) meter (json/model_201.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_201.json
+    sha256: 2a6a16fbfb01a92a3f96b05ffa88d9617fb09978ad715a74baab4e692628a19c
+  - id: SUNSPEC-M203
+    title: "SunSpec model 203 — wye-connect three phase (abcn) meter (json/model_203.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_203.json
+    sha256: 0038b9bf820a91e3629ca6d0cf12c4eddedd25127f1fbbb93aa458209e83012b
+  - id: SUNSPEC-M701
+    title: "SunSpec model 701 — DER AC Measurement (json/model_701.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_701.json
+    sha256: 0ef1c1968241e9ac3d7e4a1ed0da2c63c420a37d7f71bfe300e8da8ce31b34dd
+  - id: SUNSPEC-M702
+    title: "SunSpec model 702 — DER Capacity (json/model_702.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_702.json
+    sha256: 30aee97da4ae71a92cdb13d7c04e99d649fd89459be95294511c7a57862954ee
+  - id: SUNSPEC-M704
+    title: "SunSpec model 704 — DER AC Controls (json/model_704.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_704.json
+    sha256: 3600babfeec08fa17349012281a80e992e404229127b3f27f62528d3f4522cb9
+  - id: SUNSPEC-M713
+    title: "SunSpec model 713 — DER Storage Capacity (json/model_713.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_713.json
+    sha256: 1d3e0d06ee10b02c81cbe01a3eab146a9ba75bc850783c8baaa1119539d294c0
+  - id: SUNSPEC-M802
+    title: "SunSpec model 802 — Battery Base Model (json/model_802.json)"
+    url: https://raw.githubusercontent.com/sunspec/models/90b4a331dcca1d6eac69c1bead952fddcc5852e0/json/model_802.json
+    sha256: e0e216bc2abf14214a1ade537ba5ae1a5addd2ff86d0b5d83275b35550152ead
+
+not_yet_reviewed:
+  - "Pozostałe modele z json/ (114 plików, m.in. 101–103 falowniki, 120–124 dawne nastawy i magazyn, 202/204 liczniki, 211–214 liczniki float, 703, 705–712, 714–715 DER, 801, 803–809 baterie i 63001–64415 modele producentów)."
+  - "models_workbook.xlsx (arkusz z repozytorium)."
+  - "Specyfikacja SunSpec Modbus na sunspec.org: strona odrzuca pobieranie automatyczne (HTTP 403, Cloudflare) 2026-12-01; do dostarczenia ręcznie. Information Model Specification 1.9 dostarczona ręcznie 2026-12-01: sources/sunspec.yaml."

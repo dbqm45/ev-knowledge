@@ -1,0 +1,14 @@
+name: RemoteStartTransaction
+protocol: ocpp-1.6
+title: RemoteStartTransaction.req, zdalny start transakcji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/RemoteStartTransactionConf
+fields:
+  - {name: idTag, required: true, type: IdToken, note: "identyfikator, którego stacja ma użyć do StartTransaction.req"}
+  - {name: connectorId, required: false, type: integer, note: "musi być większy od 0"}
+  - {name: chargingProfile, required: false, type: ChargingProfile, note: "cel profilu musi mieć wartość TxProfile"}
+sources: ["[16 §6.33]", "[16 §5.11]"]
+confidence: verified
+last_verified: 2026-12-03

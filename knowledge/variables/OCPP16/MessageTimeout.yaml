@@ -1,0 +1,16 @@
+component: OCPP16
+name: MessageTimeout
+protocol: ocpp-1.6
+profile: Core
+title: OCPP message timeout
+required: false
+mutability: readwrite
+datatype: integer
+unit: seconds
+description: 'Defines the OCPP message timeout: when the station gets no response to a request within this time,
+  it treats the request as timed out. The key was added by the errata sheet; the main text of the specification
+  does not define it.'
+sources:
+- '[16E §3.83]'
+confidence: verified
+last_verified: '2026-12-04'

@@ -1,0 +1,35 @@
+topic: transaction-status
+title: Sprawdzenie statusu transakcji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: transaction-status.01
+    text: "Gdy stacja dostaje GetTransactionStatus z identyfikatorem transakcji, której nie prowadziła, odpowiada ongoingIndicator równym false i messagesInQueue równym false."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E14.FR.01]"]
+  - id: transaction-status.02
+    text: "Gdy transakcja o podanym identyfikatorze jeszcze trwa, odpowiedź ma ongoingIndicator równy true."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E14.FR.02]"]
+  - id: transaction-status.03
+    text: "Gdy transakcja o podanym identyfikatorze się zakończyła, odpowiedź ma ongoingIndicator równy false."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E14.FR.03]"]
+  - id: transaction-status.04
+    text: "Gdy stacja ma komunikaty do dostarczenia o transakcji o podanym identyfikatorze, odpowiedź ma messagesInQueue równy true, a w przeciwnym razie false."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E14.FR.04]"]
+  - id: transaction-status.05
+    text: "Gdy żądanie nie zawiera identyfikatora transakcji, odpowiedź nie ustawia ongoingIndicator."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E14.FR.06]"]
+  - id: transaction-status.06
+    text: "Gdy żądanie nie zawiera identyfikatora transakcji, odpowiedź ma messagesInQueue równy true, jeśli stacja ma jakiekolwiek komunikaty transakcji do dostarczenia, a w przeciwnym razie false."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E14.FR.07]"]

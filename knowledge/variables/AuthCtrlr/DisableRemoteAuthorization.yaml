@@ -1,0 +1,10 @@
+component: AuthCtrlr
+name: DisableRemoteAuthorization
+title: Wyłączenie autoryzacji przez CSMS
+required: false
+mutability: readwrite
+datatype: boolean
+description: "Gdy ma wartość true, stacja nie wysyła żadnych żądań autoryzacji i ocenia ważność tokenów tylko na podstawie cache autoryzacji i lokalnej listy. Różni się od AuthCacheCtrlr.DisablePostAuthorization, które wyłącza tylko ponowną autoryzację tokenów niezaakceptowanych w cache lub na liście lokalnej."
+sources: ["[201-P2 §2.3.8]"]
+confidence: verified
+last_verified: 2026-12-03

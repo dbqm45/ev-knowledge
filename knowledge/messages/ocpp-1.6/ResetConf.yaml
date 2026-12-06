@@ -1,0 +1,12 @@
+name: ResetConf
+protocol: ocpp-1.6
+title: Reset.conf, czy stacja wykona reset
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: ResetStatus}
+sources: ["[16 §6.40]", "[16 §7.41]"]
+confidence: verified
+last_verified: 2026-12-03

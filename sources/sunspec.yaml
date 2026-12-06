@@ -1,0 +1,38 @@
+# Rejestr źródeł: specyfikacje SunSpec Alliance (dokumenty PDF) — klasa A (właściciel modelu informacyjnego).
+# Osobny plik, bo licencja jest inna niż w sources/urzadzenia-polowe.yaml (tam: definicje modeli JSON z repozytorium
+# github.com/sunspec/models na licencji Apache 2.0). Narzędzie bierze licencję z nagłówka pliku, więc ich nie mieszamy.
+#
+# Pozyskanie: DOSTARCZONE RĘCZNIE (konwencja jak w sources/modbus.yaml: pole `dostarczenie: reczne` i zdanie w
+# `note`). sunspec.org odrzuca pobieranie automatyczne (HTTP 403, wyzwanie Cloudflare „Just a moment...”, 2026-12-01).
+# Właściciel projektu pobrał plik w przeglądarce i przekazał go 2026-12-01. Dokument nie podaje adresu pliku; na
+# stronie 1 jest tylko „please visit www.sunspec.org” (stąd url).
+#
+# Licencja (strona 2, pod historią zmian): „Copyright © SunSpec Alliance 2011, 2012, 2013, 2014. 2015 All Rights
+# Reserved.” … „This document may be used, copied, and furnished to others, without restrictions of any kind, provided
+# that this document itself may not be modified in anyway, except as needed by the SunSpec Technical Committee and as
+# governed by the SunSpec IPR Policy. The complete policy of the SunSpec Alliance can be found at www.sunspec.org.”
+# Do tego klauzula „AS IS” (wyłączenie gwarancji).
+#
+# Wersja i data: strona tytułowa „Document #: 12041, Status: Approved, Version 1.9”; stopka każdej strony mówi jednak
+# „Information Model Overview - Version 1.8” (niezaktualizowana stopka; historia zmian kończy się na 1.9: „Further
+# descriptive clarification.”). Daty wydania dokument nie drukuje; ostatni rok w nocie copyright to 2015.
+#
+# Lokalizatory: dokument NIE MA numerowanych sekcji (tylko nagłówki, np. „Scale Factors”, „Modbus Register Mappings”).
+# Znacznik wskazuje cały dokument [SUNSPEC-IM], a nagłówek sekcji (i stronę) podajesz w tekście — jak przy plikach
+# JSON SunSpec. `check` sprawdza wtedy tylko, czy dokument jest w rejestrze; nagłówek sprawdzasz w tekście.
+# Tekst z pdftotext ma znaki tabulacji i spacje między słowami (np. „Scale\t  Factors”): szukaj z \s+.
+# Weryfikacja: ten sam plik od wydawcy (pobrany w przeglądarce) → porównaj sha256.
+
+source_class: A
+owner: SunSpec Alliance
+licence: "Nota na s. 2 dokumentu: „Copyright © SunSpec Alliance 2011, 2012, 2013, 2014. 2015 All Rights Reserved.” Dokument wolno używać, kopiować i przekazywać bez ograniczeń, ale nie wolno go modyfikować (poza Komitetem Technicznym SunSpec, wg SunSpec IPR Policy); dostarczony „AS IS”. Cytujemy fakty z atrybucją i opisujemy własnymi słowami."
+retrieved: 2026-12-01
+
+documents:
+  - id: SUNSPEC-IM
+    title: "SunSpec Information Model Specification — SunSpec Alliance Interoperability Specification, Document #12041, Version 1.9, Status: Approved"
+    url: www.sunspec.org
+    sha256: 1881da1d2a61e2ace266a9e94de4f3398f20583bc64f31688bdc6bc007ec7268
+    date: "2015"
+    dostarczenie: reczne
+    note: "Dostarczone ręcznie przez właściciela projektu 2026-12-01 (strona wydawcy blokuje pobieranie automatyczne). 21 stron. Data: rok z noty copyright (daty wydania brak). Stopka stron: „Version 1.8” mimo wersji 1.9 na stronie tytułowej. Obejmuje budowę modeli, typy danych i wartości „Not Implemented”, współczynniki skali, mapowanie na rejestry Modbus (‘SunS’, adresy bazowe) i wymagania proceduralne; dokumentu „SunSpec Modbus” ani PICS nie zawiera."

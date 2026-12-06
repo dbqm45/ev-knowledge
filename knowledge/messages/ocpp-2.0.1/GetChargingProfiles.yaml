@@ -1,0 +1,27 @@
+name: GetChargingProfiles
+protocol: ocpp-2.0.1
+title: GetChargingProfilesRequest, CSMS pyta o zainstalowane profile
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/GetChargingProfilesResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+  note: Stacja wpisuje go w każdy ReportChargingProfilesRequest [201-P2 K09.FR.01].
+- name: evseId
+  required: false
+  type: integer
+  note: '0: tylko profile zainstalowane na stacji (przyłącze); brak pola: profile ze wszystkich miejsc [201-P2 K09.FR.05] [201-P2 K09.FR.06].'
+- name: chargingProfile
+  required: true
+  type: ChargingProfileCriterionType
+  note: 'Kryteria: lista chargingProfileId albo co najmniej jedno z pól stackLevel, chargingLimitSource, chargingProfilePurpose [201-P2 K09.FR.03].'
+schema_file: GetChargingProfiles.json
+sources:
+- '[201-P2 §1.19]'
+- '[201-P2 K09]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

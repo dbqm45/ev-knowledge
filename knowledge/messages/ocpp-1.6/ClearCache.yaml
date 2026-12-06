@@ -1,0 +1,12 @@
+name: ClearCache
+protocol: ocpp-1.6
+title: ClearCache.req, the Central System asks the Charge Point to clear its Authorization Cache
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/ClearCacheConf
+not_specified: [Request fields. The source states that no fields are defined.]
+schema_file: ClearCache.json
+sources: ["[16 §6.11]", "[16 §5.4]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,12 @@
+name: HeartbeatConf
+protocol: ocpp-1.6
+title: Heartbeat.conf, the current time of the Central System
+role: response
+sender: csms
+receiver: evse
+fields:
+  - {name: currentTime, required: true, type: dateTime, note: "current time of the Central System"}
+schema_file: HeartbeatResponse.json
+sources: ["[16 §6.30]", "[16 §4.6]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

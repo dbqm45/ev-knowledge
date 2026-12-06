@@ -1,0 +1,14 @@
+component: OCPP16
+name: LocalPreAuthorize
+protocol: ocpp-1.6
+profile: Core
+title: Local pre-authorization while online
+required: true
+mutability: readwrite
+datatype: boolean
+description: Whether the station, while online, starts a transaction for a locally authorized identifier straight
+  away instead of waiting for the Central System's answer to an Authorize request.
+sources:
+- '[16 §9.1.13]'
+confidence: verified
+last_verified: '2026-12-04'

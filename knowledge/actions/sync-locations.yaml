@@ -1,0 +1,19 @@
+id: sync-locations
+title: Synchronizacja lokalizacji z partnerem roamingowym
+category: roaming
+summary: CPO przekazuje eMSP lokalizacje, EVSE i złącza oraz ich zmiany statusu; eMSP może je też pobrać.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpi-2.3.0
+    version: "2.3.0"
+    messages: [ocpi-2.3.0/PutLocation, ocpi-2.3.0/PatchLocation, ocpi-2.3.0/GetPushedLocation, ocpi-2.3.0/GetLocations, ocpi-2.3.0/GetLocationObject]
+    trigger: "CPO tworzy albo zmienia lokalizację, EVSE lub złącze i przekazuje je eMSP (PUT, PATCH). eMSP bez obsługi push odpytuje GET na CPO."
+    preconditions:
+      - "Strony zarejestrowały się w module Credentials, a eMSP udostępnia interfejs odbiorcy Locations (dla push) albo odpytuje interfejs nadawcy."
+    expected_behaviour: "PUT przekazuje nowy lub zastępczy obiekt, a PATCH tylko zmienione pola z obowiązkowym last_updated. Odbiorca przy zmianie złącza lub EVSE aktualizuje last_updated w obiektach nadrzędnych. Usunięcie EVSE to status REMOVED, a nie usunięcie obiektu."
+    impact_on_session: "Sesje, CDR i komendy odwołują się do lokalizacji, EVSE i złączy, dlatego tych obiektów nie usuwa się fizycznie."
+    failure_scenarios:
+      - "Rozbieżność danych u eMSP: CPO sprawdza GET u eMSP i naprawia PUT albo PATCH."
+      - "Prywatnych lokalizacji nie publikuje się przez OCPI."
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2]", "[OCPI230 §8.2.1.1]", "[OCPI230 §8.2.2]", "[OCPI230 §8.2.2.2]", "[OCPI230 §8.2.2.3]"]

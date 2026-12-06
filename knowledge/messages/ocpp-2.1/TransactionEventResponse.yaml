@@ -1,0 +1,17 @@
+name: TransactionEventResponse
+protocol: ocpp-2.1
+title: TransactionEventResponse, CSMS acknowledgement (may carry cost, token decision and limits)
+role: response
+sender: csms
+receiver: evse
+fields:
+  - {name: totalCost, required: false, type: decimal, note: "running cost with Updated, final cost with taxes with Ended; zero means a free transaction, a missing value does not"}
+  - {name: chargingPriority, required: false, type: integer, note: "range -9 to 9, higher is more important; temporary, and takes precedence over the value in IdTokenInfoType"}
+  - {name: idTokenInfo, required: false, type: IdTokenInfoType, note: "required when the request contained an idToken"}
+  - {name: updatedPersonalMessage, required: false, type: MessageContentType}
+  - {name: updatedPersonalMessageExtra, required: false, type: "MessageContentType (0..4)", note: "new in 2.1: further languages besides the default one in updatedPersonalMessage"}
+  - {name: transactionLimit, required: false, type: TransactionLimitType, note: "new in 2.1: maximum cost, energy or time allowed for this transaction"}
+schema_file: TransactionEventResponse.json
+sources: ["[21-P2 §1.84]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

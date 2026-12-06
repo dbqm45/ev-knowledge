@@ -1,0 +1,12 @@
+name: Heartbeat
+protocol: ocpp-1.6
+title: Heartbeat.req, periodic message from the Charge Point to the Central System
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/HeartbeatConf
+not_specified: [Request fields. The source states that no fields are defined.]
+schema_file: Heartbeat.json
+sources: ["[16 §6.29]", "[16 §4.6]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

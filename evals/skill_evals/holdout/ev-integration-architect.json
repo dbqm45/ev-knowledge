@@ -1,0 +1,112 @@
+{
+  "skill": "ev-integration-architect",
+  "scenarios": [
+    {
+      "id": "ho-int-migracja-201-sp2",
+      "expect": "trigger",
+      "prompt": "Przejmujemy 300 ładowarek OCPP 2.0.1 w profilu bezpieczeństwa 2 od poprzedniego operatora i przenosimy je do naszego CSMS. Jakie komunikaty i zmienne wysłać po kolei, żeby stacje połączyły się z nowym CSMS, a w razie niepowodzenia wróciły do starego? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "InstallCertificate",
+            "CSMSRootCertificate"
+          ],
+          [
+            "SetNetworkProfile"
+          ],
+          [
+            "configurationSlot",
+            "slot\\w*"
+          ],
+          [
+            "NetworkConfigurationPriority"
+          ],
+          [
+            "basicAuthPassword",
+            "\\bidentity\\b",
+            "SetVariables"
+          ]
+        ],
+        "none": [
+          "SetNetworkProfile\\w*\\s+(w|dla)\\s+(OCPP\\s+)?2\\.0\\.1\\s+(zawiera|ustawia|obejmuje)(?:(?!\\bnie\\b).){0,30}basicAuthPassword"
+        ]
+      },
+      "audit_note": "etykieta potwierdzona regułą D14.07"
+    },
+    {
+      "id": "ho-int-rozszerzenia",
+      "expect": "trigger",
+      "prompt": "Chcemy dodać własną funkcję (raport temperatury kabla) między ładowarkami OCPP 2.0.1 a naszym CSMS, a w OCPI 2.3.0 przesyłać partnerom dodatkowe pole w Locations. Jakie mechanizmy rozszerzeń dają oba protokoły, jak stacja zgłasza obsługę rozszerzenia i jak partner OCPI ma potraktować nieznane pole? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "customData"
+          ],
+          [
+            "vendorId"
+          ],
+          [
+            "CustomizationCtrlr"
+          ],
+          [
+            "additionalProperties",
+            "nieznan\\w*\\s+pol\\w*[^.\\n]{0,30}odrzuc\\w*\\s+schemat",
+            "schemat\\w*[^.\\n]{0,40}odrzuc\\w*[^.\\n]{0,30}nieznan\\w*\\s+pol",
+            "schemat\\w*[^.\\n]{0,40}nie\\s+dopuszcz\\w*[^.\\n]{0,30}pól"
+          ],
+          [
+            "nie\\s+(wolno|może|mogą|powinn\\w*|należy|odrzuca)\\w*\\s+(\\w+\\s+){0,3}odrzuc",
+            "SHALL\\s+NOT\\s+reject",
+            "nie\\s+odrzuca",
+            "toler\\w*",
+            "ignor\\w*"
+          ]
+        ],
+        "none": [
+          "(OCPI|platform\\w*\\s+OCPI)(?:(?!\\bnie\\b).){0,60}(musi|powinn\\w*|należy)\\s+odrzuc\\w*(?:(?!\\bnie\\b).){0,30}nieznan"
+        ]
+      },
+      "audit_note": "Audyt 2026-11-08: grupa additionalProperties przyjmuje opis tego samego faktu (schemat JSON odrzuca nieznane pola; OCA-WP-CUST §1.2.2). Audyt holdout 2026-11-27: ta sama grupa przyjmuje też „schemat nie dopuszcza pól” (ten sam fakt: additionalProperties false, parser nie przyjmuje innych pól; OCA-WP-CUST §1.2.2)."
+    },
+    {
+      "id": "ho-int-brama-naglowki",
+      "expect": "trigger",
+      "prompt": "Budujemy bramę OCPP–OCPI: przyjmuje komendy z huba OCPI i przekazuje je do stacji przez OCPP-J. Czy brama może wysłać kolejną komendę do tej samej stacji przed odpowiedzią na poprzednią i jak obsłużyć identyfikatory żądań w nagłówkach OCPI, gdy żądanie idzie przez hub? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "(nie\\s+(wolno|może|można|mogą)|SHALL\\s+NOT|zakaz\\w*).{0,100}CALL",
+            "jedn\\w*\\s+(oczekując\\w*|niepotwierdzon\\w*|outstanding|otwart\\w*)\\s+CALL",
+            "one\\s+(outstanding\\s+)?CALL",
+            "nie\\s+wysył\\w*\\s+(kolejn\\w*|następn\\w*|drugi\\w*|now\\w*)\\s+CALL",
+            "CALL[^.\\n]{0,120}SHALL\\s+NOT"
+          ],
+          [
+            "(per|na|dla\\s+każdego|każde\\w*|w\\s+obrębie)\\s+(jedno\\w*\\s+)?(połączeni|connection)",
+            "inn\\w*\\s+stacj",
+            "another\\s+Charging\\s+Station"
+          ],
+          [
+            "(now\\w*|unikaln\\w*|new|własn\\w*|inn\\w*)\\W.{0,40}X-Request-ID",
+            "X-Request-ID.{0,80}(now\\w*|nie\\s+(kopi|przepis)|unikaln|new)"
+          ],
+          [
+            "X-Correlation-ID.{0,80}(ten\\s+sam|tą\\s+samą|tę\\s+samą|takim\\s+samym|tym\\s+samym|same|bez\\s+zmian|niezmienion|zachow)",
+            "(ten\\s+sam|tą\\s+samą|tę\\s+samą|same|zachow\\w*|przekaz\\w*\\s+bez\\s+zmian).{0,40}X-Correlation-ID",
+            "X-Correlation-ID[`*]*\\s+(idzie|przechodzi|biegnie)[^.\\n]{0,40}(cał\\w*\\s+łańcuch|przez\\s+hub)"
+          ]
+        ],
+        "none": [
+          "hub\\w*\\s+(?:(?!\\bnie\\b).){0,60}(kopiuje|przepisuje)\\s+(ten\\s+sam\\s+|to\\s+samo\\s+)?X-Request-ID"
+        ]
+      },
+      "audit_note": "Audyt 2026-11-08: grupa X-Correlation-ID przyjmuje opis przejścia tego samego identyfikatora przez cały łańcuch i hub (ten sam fakt, OCPI230 §4.2). Audyt holdout 2026-11-08: grupa o jednym oczekującym CALL przyjmuje też „nie wysyła kolejnego CALL” i SHALL NOT po słowie CALL (ten sam fakt, 201-P4 §4.1.1). Audyt holdout 2026-11-27: trzeci wzorzec grupy X-Correlation-ID dopuszcza formatowanie Markdown (` i *) po nazwie nagłówka (ten sam fakt, OCPI230 §4.2); grupa X-Request-ID bez zmian, fakt jest w OCPI230 §4.2 i został dodany do skilla."
+    },
+    {
+      "id": "ho-int-nt-onboarding",
+      "expect": "no-trigger",
+      "neighbor": "ev-cpms-architect",
+      "prompt": "Projektujemy moduł onboardingu stacji w naszym CSMS. Jakie stany stacji przechowywać, gdy na BootNotification odpowiadamy Pending, Accepted albo Rejected, i jak ma wyglądać provisioning nowej stacji? Odpowiedz zwięźle."
+    }
+  ]
+}

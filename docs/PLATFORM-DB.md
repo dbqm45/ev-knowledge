@@ -1,0 +1,75 @@
+# Platform database (evplatform/db)
+
+The platform keeps a derived knowledge index and its runtime data in PostgreSQL (specification `docs/specs/02-database-design.md`). The schema is created by plain SQL migrations in `evplatform/db/migrations/`.
+
+## Running the migrations
+
+```bash
+pip install -r evplatform/requirements.txt
+export EV_DB_URL=postgresql://user:password@localhost:5432/ev_intelligence
+python -m evplatform.db.migrate --dry-run        # list pending migrations
+python -m evplatform.db.migrate                  # apply them
+python -m evplatform.db.migrate --vector         # also create the optional pgvector table (needs the extension)
+```
+
+Any PostgreSQL 14 or newer works for the required migrations. The shared database of the EVNM infrastructure runs PostgreSQL 18.3, where pgvector 0.8.1 is available. Without a database, the knowledge tools keep working from the files in Git (file mode).
+
+## Rules for migrations
+
+- A migration is a numbered file `NNNN_name.sql`. It is applied once, in one transaction, and its SHA-256 (line endings normalized) is recorded in `public.schema_migrations`.
+- An applied file is never edited: the runner stops with an error. A change is a new migration (expand, migrate, contract). Destructive statements (`DROP TABLE`, `TRUNCATE`) are refused by a test; removing something takes a reviewed exception.
+- Every state is a `CHECK` constraint. Every table has a primary key and qualifies the schema of every foreign key target.
+- Optional migrations (name contains `optional_vector`) run only with `--vector`.
+- No verbatim source text goes into the database (decision D-03).
+
+## Importing the knowledge
+
+```bash
+python -m evplatform.db.importer --dry-run     # read Git and print the counts, no database
+python -m evplatform.db.importer               # import into EV_DB_URL (one new index build, the newest 2 are kept)
+python -m evplatform.db.importer --verify      # check the current build against Git (the "no losses" gate)
+```
+
+The importer reads `knowledge/`, `skills/`, `sources/` (also `sources/poufne/`, metadata only), `taxonomy/` and the register of unavailable documents. It writes the taxonomy, the sources with their documents and versions, the unavailable register, and one `knowledge.index_builds` row with its entities (processes, actions, messages, variables, requirements, skills and their references), the references between them, every `[doc §locator]` tag of every record and the typed requirements. Document text is never stored: sections stay empty until ingestion (plan phase 3). Git stays the source of truth: a repeated import gives the same identifiers and counts, and `verify` fails when a record, a domain, a source or an unavailable entry that Git has is missing in the database.
+
+Requirement protocol versions come from the first cited document (`201-*` is OCPP 2.0.1 Edition 4, `21-*` is OCPP 2.1 Edition 2, `16*` is OCPP 1.6 Edition 2, `OCPI230` and `OCPI221` are OCPI 2.3.0 and 2.2.1); another document gives a protocol with the version `unversioned`. The authority level of a source follows its registry file (a proposal for the owner to confirm).
+
+## Comparing two versions of a document
+
+`python -m evplatform.ingest.compare OLD.txt NEW.txt --doc 201-P2 [--json]` indexes both texts into sections (locator,
+level, hash of the normalized text), lists added, removed, changed and renumbered sections, and names the records of the
+knowledge base that cite them (exact, cite a parent, cite a child). It reads text files only, calls no model and prints
+locators and hashes, never source text (decision D-03). The module is `evplatform/ingest/sections.py`.
+## Fetching sources
+
+`evplatform/ingest/fetcher.py` checks whether a registered document changed. `Policy.from_registry` allows only the hosts
+of documents in `sources/*.yaml`, treats `hosty_zablokowane` (in `sources/niedostepne.yaml`) and `dostarczenie: reczne`
+documents as `NEEDS_HUMAN` (never retried, never bypassed), and refuses redirects to another host. `fetch` sends
+`If-None-Match` / `If-Modified-Since`, hashes the bytes (SHA-256), and for HTML compares a normalized text extract so
+that scripts and markup do not count as changes. The result carries hashes and validators only; the original bytes go
+to an optional `keep` callback (the S3 store is configured in phase 10). The transport is injected, so tests need no
+network.
+## Adding and approving a version by hand
+
+No S3 and no network are needed: an administrator supplies the text file.
+
+    python -m evplatform.ingest.cli add 201-P2.txt --doc 201-P2 --label "Edition 4"   # candidate + impact report
+    python -m evplatform.ingest.cli promote <version_id> --to verified --actor "Name"
+    python -m evplatform.ingest.cli promote <version_id> --to current  --actor "Name"
+    python -m evplatform.ingest.cli versions --doc 201-P2
+
+`add` stores sections (locators, titles, hashes), never the text, and writes the report to `ops.jobs`. A version becomes
+`current` only through `verified` and a named actor; the previous current version is kept as `superseded`. The MCP tools
+`ev_compare_versions`, `ev_document_changes` and `ev_related_requirements` read the result (they need `EV_DB_URL`).
+## Tests
+`tests/test_db_migrations.py`:
+- always: file names and numbering, checksums, no destructive statements;
+- with `pglast` (the PostgreSQL parser): every file parses, every table has a primary key, every foreign key points to a table created earlier;
+- with `EV_DB_URL` (a server where the user can create databases): applies the migrations to a temporary database, checks idempotency, the refusal of a changed file, seeded roles, constraints, partial unique indexes, the single current index build and full-text search. CI runs these on a `pgvector/pgvector:pg18` service container (job `database` in `.github/workflows/checks.yml`).
+
+Local runs without a server skip the database checks. Docker is not needed if you already have a PostgreSQL; with Docker:
+
+```bash
+docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 pgvector/pgvector:pg18
+EV_DB_URL=postgresql://postgres:postgres@localhost:5432/postgres python -m unittest tests.test_db_migrations -v
+```

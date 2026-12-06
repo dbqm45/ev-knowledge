@@ -1,0 +1,10 @@
+component: AuthCtrlr
+name: OfflineTxForUnknownIdEnabled
+title: Autoryzacja offline nieznanych tokenów
+required: false
+mutability: readwrite
+datatype: boolean
+description: "Obecność zmiennej oznacza, że stacja obsługuje autoryzację offline nieznanych identyfikatorów (przypadek użycia C15). Wartość true włącza tę funkcję."
+sources: ["[201-P2 §2.3.3]", "[201-P2 C15]"]
+confidence: verified
+last_verified: 2026-12-03

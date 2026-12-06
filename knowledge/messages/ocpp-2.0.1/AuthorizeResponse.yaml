@@ -1,0 +1,13 @@
+name: AuthorizeResponse
+protocol: ocpp-2.0.1
+title: AuthorizeResponse, odpowiedź CSMS z decyzją o identyfikatorze
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Blocked, ConcurrentTx, Expired, Invalid, NoCredit, NotAllowedTypeEVSE, NotAtThisLocation, NotAtThisTime, Unknown]
+fields:
+  - {name: idTokenInfo, required: true, type: IdTokenInfoType, note: "status autoryzacji, ważność i grupa; wartości pola status to AuthorizationStatusEnumType (lista w statuses). ConcurrentTx dotyczy tylko odpowiedzi na TransactionEvent (Started)"}
+  - {name: certificateStatus, required: false, type: AuthorizeCertificateStatusEnumType}
+sources: ["[201-P2 §1.1]", "[201-P2 §3.3]", "[201-P2 C01]"]
+confidence: verified
+last_verified: 2026-12-03

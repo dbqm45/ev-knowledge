@@ -1,0 +1,30 @@
+topic: remote-stop
+title: Zdalne zatrzymanie transakcji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: remote-stop.01
+    text: "Gdy transactionId pasuje do aktywnej transakcji, stacja odpowiada RequestStopTransactionResponse ze statusem Accepted."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F03.FR.07]"]
+  - id: remote-stop.02
+    text: "Gdy transactionId nie pasuje do aktywnej transakcji, stacja odpowiada statusem Rejected."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F03.FR.08]"]
+  - id: remote-stop.03
+    text: "Gdy TxStopPoint nie kończy transakcji, stacja przerywa oferowanie energii i wysyła TransactionEvent Updated z triggerReason RemoteStop."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F03.FR.02]"]
+  - id: remote-stop.04
+    text: "Gdy TxStopPoint kończy transakcję, stacja wysyła TransactionEvent Ended z triggerReason RemoteStop i stoppedReason Remote."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F03.FR.03]"]
+  - id: remote-stop.05
+    text: "W zdarzeniu Ended dla transakcji zatrzymanej przez RequestStopTransaction pole stoppedReason ma wartość Remote."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-E §2.12]"]
