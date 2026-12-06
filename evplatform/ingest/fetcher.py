@@ -88,10 +88,8 @@ class Policy:
                     if isinstance(h, dict) and h.get("host"):
                         blocked[str(h["host"]).lower()] = str(h.get("obejscie") or "")
                 continue
-            for d in data.get("documents") or []:
-                url = d.get("url")
-                if not isinstance(url, str):
-                    continue
+            for d in _entries(data):             # documents can be nested (packages, news, whitepapers…)
+                url = d["url"]
                 if d.get("dostarczenie") == "reczne":
                     manual.add(url)
                 host = (urlparse(url).hostname or "").lower()
@@ -109,6 +107,18 @@ class Policy:
         if host not in self.allowed_hosts:
             return Result(DENIED, url, "host is not in the source registry")
         return None
+
+
+def _entries(node):
+    """Every mapping with a `url` string anywhere in a registry file."""
+    if isinstance(node, dict):
+        if isinstance(node.get("url"), str):
+            yield node
+        for v in node.values():
+            yield from _entries(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _entries(v)
 
 
 _TAGS_DROPPED = re.compile(r"(?is)<(script|style|noscript|nav|footer|header)\b.*?</\1>")
