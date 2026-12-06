@@ -128,13 +128,13 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   luki w kategorii.
 - **Diagramy sekwencji** w plikach z treścią (np. `sesja-ocpp-ocpi.md` w skillu integracji): kroki z numerami, a przy
   każdej strzałce chipy źródeł prowadzące do dokumentu.
-- **Motyw:** w górnym pasku jest przycisk **Ciemny/Jasny** (domyślnie jasny); wybór zapamiętuje przeglądarka. Interfejs jest tylko po angielsku
+- **Motyw:** w górnym pasku jest przycisk **Ciemny/Jasny** (domyślnie według ustawień systemu); wybór zapamiętuje przeglądarka. Interfejs jest tylko po angielsku
   (decyzja właściciela, `todo/plan-english.md`). Treść plików (SKILL.md, references) i modelu w `knowledge/` jest jeszcze po polsku do czasu etapów E3 do E5 tego planu.
 - **Warstwa angielska** (metadane wyświetlane na stronie) leży w `i18n/en/` (`taxonomy.yaml`, `skills.yaml`, `files.yaml`, `registers.yaml`). Pliki polskie
   są źródłem prawdy (bramka, serwer MCP, cytaty), a `i18n/en/` tłumaczy metadane do wyświetlania. Nowa domena, poddomena, skill, plik z treścią albo wpis w
   `sources/niedostepne.yaml` wymaga wpisu po angielsku, bo inaczej nie przejdzie test `tests/test_render_site.py`. Warstwa zniknie po etapie E4.
-- **Mapa pokrycia, graf zależności i wyszukiwanie** w treści wszystkich skilli. Graf i wyszukiwanie wymagają JavaScript;
-  reszta działa także w podglądzie pliku bez skryptów.
+- **Mapa pokrycia, graf zależności i wyszukiwanie** w treści wszystkich skilli. Strona wymaga JavaScript (decyzja właściciela
+  2026-12-06): widoki są w nieaktywnych elementach `<template>` i router wstawia je przy pierwszym wejściu.
 
 Przeglądarka tylko pokazuje treść: niczego nie zapisuje, a zmiany robisz jak dotąd, przez pliki i bramkę. Teksty
 dokumentów źródłowych (`.cache/`) do niej nie trafiają ze względu na licencje (m.in. CC BY-ND, eMIP poufny), więc plik
