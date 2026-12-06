@@ -210,8 +210,10 @@ class TestEnglishLayer(unittest.TestCase):
         self.assertEqual((b.en, b.pl), ("x & y", "x i y"))
         self.assertIn("x &amp; y", str(b))
         self.assertEqual(rs._e(b), str(b))                                   # _e nie escapuje drugi raz
-        self.assertEqual(str(rs._trunc(rs.L("abcdef", "ąęśćżź"), 3)),
-                         'abc')
+        self.assertEqual(str(rs._trunc(rs.L("abcdef", "ąęśćżź"), 3)), "abc…")
+        self.assertEqual(rs._cut("Standards and test cases", 14), "Standards and…")   # cut at a word boundary
+        self.assertEqual(rs._cut("short", 14), "short")
+        self.assertEqual((rs._n(1, "step"), rs._n(2, "step"), rs._n(2, "process", "processes")), ("1 step", "2 steps", "2 processes"))
 
 
 class TestModelViews(unittest.TestCase):
@@ -241,7 +243,10 @@ class TestModelViews(unittest.TestCase):
         for href in ("#start", "#procesy", "#akcje", "#aktorzy", "#techniczny"):
             self.assertIn(f'href="{href}"', tree)
         self.assertGreater(self.body.rindex('<section id="start">'), self.body.rindex('<section id="techniczny">'))
-        self.assertIn('id="xq"', self.body)
+        self.assertNotIn('id="xq"', self.body)                        # one search box: the one in the top bar
+        for x in rs.protocol_ids(self.data):
+            self.assertIn(f'<section id="protokol--{x}">', self.body)
+            self.assertIn(f'href="#protokol--{x}"', self.body)
         self.assertEqual(len(rs.CATEGORIES), 14)
 
     def test_process_steps_have_tabs_and_boundaries(self):
@@ -301,6 +306,24 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("RESERVE_NOW", text)
         self.assertIn("function szukaj(q)", self.page)
         self.assertIn("Processes, actions, messages, requirements", self.page)
+
+    def test_search_snippets_skip_actor_lists_and_tags(self):
+        p = self.data["kb"]["processes"]["ac-charging-rfid"]
+        snip = rs._kb_prose(p)
+        self.assertTrue(snip.startswith(p["summary"][:40]))
+        self.assertNotIn("payment-provider", snip)                   # actor ids are not prose
+        self.assertNotRegex(snip, r"\[[A-Z0-9][\w.-]* §")
+
+    def test_process_page_lists_unavailable_steps_and_pairs_messages(self):
+        sec = self.body[self.body.index('<section id="proces--ac-charging-16">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertIn('data-step="', sec)
+        self.assertIn("depend on a standard that is not available here", sec)
+        self.assertIn("StatusNotification</a> <span class=\"muted\">→</span>", sec)
+        self.assertIn(">Driver<", sec)                                # actor labels in English, as in the Actors view
+        self.assertNotIn(">Kierowca<", sec)
+        self.assertIn('class="card vcard" open', sec)                 # the first variant is open
+        self.assertIn("Technical", self.body[self.body.index('<section id="techniczny">'):][:400])
 
     def test_not_specified_is_shown(self):
         self.assertIn("Not specified by the source", self.page)
