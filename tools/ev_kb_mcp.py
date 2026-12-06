@@ -47,7 +47,13 @@ except ImportError:  # pragma: no cover
 
 ROOT = Path(os.environ.get("EV_KB_ROOT") or ev_kb.ROOT).resolve()
 LOCAL_TOOLS = False   # włącza tylko transport stdio (main); narzędzia czytające pliki projektu nie działają przez HTTP
-READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+# Tools that read project or confidential files on the user's machine: published only over stdio, never over HTTP (F5-06).
+LOCAL_ONLY_TOOLS = ("ev_compare", "ev_confidential_check")
+# Writes are split by target (SP-21, F5-06a). Platform state (audits, reviewer decisions) may be written by future tools
+# listed here, annotated read_only_hint=False, destructive_hint=False, idempotent_hint=True, with an idempotency key.
+# Writes to a CPMS are not allowed at all: no tool, setting or client for a CPMS exists in this server.
+PLATFORM_WRITE_TOOLS: frozenset[str] = frozenset()
 
 RULES = """Zasady: (1) nic z pamięci — fakty o protokołach, normach i regulacjach bierz z tych narzędzi i podawaj ze
 znacznikiem [ID §sekcja] oraz nazwą dokumentu słowami; (2) kolejność: ev_route → ev_skill (procedura, pułapki,
@@ -109,10 +115,14 @@ def build_instructions(root: Path = ROOT) -> str:
 
 INSTRUCTIONS = build_instructions()
 
+def server_description() -> str:
+    return "Wiedza EV (OCPP, OCPI, CPMS, AFIR, taryfy) z kontrolą źródeł oficjalnych"
+
+
 server = MCPServer(
     name="ev-intelligence",
     title="EV Intelligence",
-    description="Wiedza EV (OCPP, OCPI, CPMS, AFIR, taryfy) z kontrolą źródeł oficjalnych",
+    description=server_description(),
     instructions=INSTRUCTIONS,
     version="0.2.0",
 )
@@ -425,6 +435,9 @@ def ev_confidential_check(terms: list[str], source: str = "emip") -> dict[str, A
     """Czy nazwy komunikatów, pól lub wartości występują w dokumencie poufnym wewnętrznie (np. source="emip").
     Zwraca tylko werdykt PRESENT / ABSENT dla każdego terminu (do 10 terminów, limit na minutę), bez treści,
     fragmentów i numerów sekcji, oraz `notice` z linkiem do wydawcy, które trzeba przekazać w odpowiedzi."""
+    if not LOCAL_TOOLS:
+        return {"error": "ev_confidential_check works only locally (stdio): the confidential texts stay on the user's "
+                         "machine and are not read by the HTTP server."}
     return ev_kb_poufne.verify(terms, source, ROOT)
 
 
@@ -532,9 +545,20 @@ def transport_security(bind_host: str) -> "TransportSecuritySettings | None":
     return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
 
 
+def remote_server() -> "MCPServer":
+    """The server published over HTTP: the same tools and prompts without LOCAL_ONLY_TOOLS (F5-06), so a remote client
+    cannot even list them. A separate object, because the stdio server keeps every tool."""
+    tools = [t for t in server._tool_manager.list_tools() if t.name not in LOCAL_ONLY_TOOLS]
+    remote = MCPServer(name="ev-intelligence", title="EV Intelligence", description=server_description(),
+                       instructions=INSTRUCTIONS, version="0.2.0", tools=tools)
+    for prompt in server._prompt_manager.list_prompts():
+        remote.add_prompt(prompt)
+    return remote
+
+
 def http_app(token: str | None, bind_host: str = "127.0.0.1"):
     """Aplikacja Streamable HTTP (bezstanowa, odpowiedzi JSON) z opcjonalnym tokenem."""
-    app = server.streamable_http_app(stateless_http=True, json_response=True, host=bind_host,
+    app = remote_server().streamable_http_app(stateless_http=True, json_response=True, host=bind_host,
                                      transport_security=transport_security(bind_host))
     inner = BearerAuth(app, token) if token else Health(app)
     inner = RateLimit(inner, ev_limits.RateLimiter(int(os.environ.get("EV_KB_RATE_LIMIT", "120"))))
