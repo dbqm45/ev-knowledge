@@ -86,6 +86,26 @@ class TestPure(unittest.TestCase):
         self.assertEqual(sync.source_outcome({"a": {"outcome": "ok"}, "b": {"outcome": "failed"}}), "failed")
         self.assertEqual(sync.source_outcome({"a": {"outcome": "failed"}, "b": {"outcome": "changed"}}), "needs_human")
 
+    def test_a_package_is_checked_once_against_its_own_hash(self):
+        g = sync.registry_members(ROOT)
+        pkg = g["oca-ocpp201-ed4"]
+        self.assertEqual(len(pkg), 1)
+        self.assertEqual((pkg[0].id, pkg[0].sha_kind), ("oca-ocpp201-ed4", "file"))
+        self.assertTrue(pkg[0].url.startswith("https://openchargealliance.org/download/"))
+
+    def test_policy_allows_hosts_of_nested_registry_entries(self):
+        pol = f.Policy.from_registry(ROOT)
+        self.assertIn("openchargealliance.org", pol.allowed_hosts)          # packages, news, whitepapers
+
+    def test_html_page_with_the_registry_bytes_is_unchanged(self):
+        import hashlib
+        body = b"<html><p>spec</p></html>"
+        m = Member(url="https://docs.example.org/s.html", sha256=hashlib.sha256(body).hexdigest(), sha_kind="file")
+        d = sync.check_document(m, POLICY, answer(body=body, ctype="text/html"), None)
+        self.assertEqual(d["outcome"], "ok")
+        d2 = sync.check_document(m, POLICY, answer(body=body + b" ", ctype="text/html"), None)
+        self.assertEqual(d2["outcome"], "changed")                          # other bytes: a person checks
+
     def test_registry_sources_used_by_the_database_tests(self):
         g = sync.registry_members(ROOT)
         pol = f.Policy.from_registry(ROOT)

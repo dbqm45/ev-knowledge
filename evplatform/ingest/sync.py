@@ -24,8 +24,11 @@ import os
 import sys
 import time
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
+
+import yaml
 
 from evplatform.ingest import fetcher
 
@@ -38,14 +41,47 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+@dataclass
+class Download:
+    """What one request checks: a document, or a whole package (one archive with its own hash in the registry)."""
+    id: str
+    url: str
+    sha256: str = ""
+    sha_kind: str = ""
+
+
+def _packages(root: Path) -> dict[str, Download]:
+    out: dict[str, Download] = {}
+
+    def walk(n):
+        if isinstance(n, dict):
+            if "documents" in n and isinstance(n.get("id"), (str, int)):
+                sha, kind = (str(n["sha256"]), "file") if n.get("sha256") else (str(n.get("sha256_html") or ""), "html")
+                out[str(n["id"])] = Download(str(n["id"]), str(n.get("url") or ""), sha, kind if sha else "")
+            for v in n.values():
+                walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+    for f in sorted((root / "sources").glob("*.yaml")):
+        walk(yaml.safe_load(f.read_text(encoding="utf-8")) or {})
+    return out
+
+
 def registry_members(root: Path) -> dict[str, list]:
-    """Documents of every registered source, keyed like `source.sources.source_key` (package id or document id)."""
+    """What to fetch for every registered source, keyed like `source.sources.source_key`: the document itself, or
+    for a package the package archive once (its members' hashes are of the files inside the archive)."""
     if str(root / "tools") not in sys.path:
         sys.path.insert(0, str(root / "tools"))
     import ev_kb
+    packages = _packages(root)
     groups: dict[str, list] = {}
     for s in ev_kb.load_sources(root).values():
-        groups.setdefault(s.package or s.id, []).append(s)
+        if s.package:
+            pkg = packages.get(s.package) or Download(s.package, s.url)
+            groups.setdefault(s.package, [pkg])
+        else:
+            groups.setdefault(s.id, []).append(Download(s.id, s.url, s.sha256, s.sha_kind))
     return groups
 
 
@@ -89,6 +125,9 @@ def check_document(member, policy: fetcher.Policy, transport: fetcher.Transport,
         same = bool(member.sha256) and r.sha256 == member.sha256
         d.update(outcome="ok", accepted=True,
                  note="same bytes as the registry" if same else "first state recorded: compared from the next run")
+    elif r.status == fetcher.CHANGED and accepted is None and member.sha256 and r.sha256 == member.sha256:
+        # a page registered by the hash of its bytes: the fetcher compares the text, the bytes are what the registry has
+        d.update(outcome="ok", accepted=True, note="same bytes as the registry")
     elif r.status == fetcher.CHANGED:
         d.update(outcome="changed", reason="the document changed: a person ingests the new version and updates the registry")
     elif r.status == fetcher.NEEDS_HUMAN:
