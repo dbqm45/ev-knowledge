@@ -376,11 +376,12 @@ def load_unavailable(root: Path = ROOT) -> list[dict]:
     return out
 
 
-def unavailable_matches(text: str, root: Path = ROOT) -> list[dict]:
-    """Normy i dokumenty niedostępne, o których mowa w tekście (pytaniu, znaczniku, odpowiedzi)."""
+def unavailable_matches(text: str, root: Path = ROOT, entries: list[dict] | None = None) -> list[dict]:
+    """Normy i dokumenty niedostępne, o których mowa w tekście (pytaniu, znaczniku, odpowiedzi). `entries`: wpisy
+    w postaci z `load_unavailable` z innego miejsca (np. z bazy platformy); bez nich czyta plik."""
     low = text.lower()
     hits = []
-    for e in load_unavailable(root):
+    for e in (load_unavailable(root) if entries is None else entries):
         if any(re.search(r"(?<![\w.])" + re.escape(k) + r"(?![\w])", low) for k in e["keys"]):
             hits.append({k: e[k] for k in ("nazwa", "dostep", "temat", "uwaga", "zakup", "wydawcy", "linki") if e[k]})
     return hits
@@ -550,8 +551,15 @@ def _frontmatter(path: Path) -> dict:
 
 
 def cmd_route(task: str, limit: int, root: Path = ROOT) -> dict:
-    q = terms(task)
     tax = yaml.safe_load((root / "taxonomy" / "taxonomy.yaml").read_text(encoding="utf-8"))
+    skills = [(path.parent.name, _frontmatter(path)) for path in sorted((root / "skills").glob("*/SKILL.md"))]
+    return route(task, limit, tax, skills)
+
+
+def route(task: str, limit: int, tax: dict, skills: list[tuple[str, dict]]) -> dict:
+    """Dopasowanie zadania do skilli i poddomen. `tax`: treść taxonomy.yaml, `skills`: (katalog, frontmatter SKILL.md)
+    w kolejności katalogów. Te same dane mogą pochodzić z plików albo z bazy platformy."""
+    q = terms(task)
     domains = []
     for d in tax.get("domains", []):
         for sd in d.get("subdomains", []) or [{}]:
@@ -564,19 +572,18 @@ def cmd_route(task: str, limit: int, root: Path = ROOT) -> dict:
                                 "priority": sd.get("priority") or d.get("priority"),
                                 "skills": sd["skills"] if "skills" in sd else d.get("skills", [])})
     domains.sort(key=lambda x: (-x["score"], x["subdomain"] or x["domain"]))
-    skills = []
-    for path in sorted((root / "skills").glob("*/SKILL.md")):
-        fm = _frontmatter(path)
+    found = []
+    for _dir, fm in skills:
         meta = fm.get("metadata", {}) or {}
         blob = " ".join([str(fm.get("description", "")), str(meta.get("slowa", ""))])
         s = score(q, blob)
         if s:
-            skills.append({"score": s, "skill": fm.get("name"), "description": fm.get("description")})
-    skills.sort(key=lambda x: (-x["score"], x["skill"]))
-    built = {p.parent.name for p in (root / "skills").glob("*/SKILL.md")}
+            found.append({"score": s, "skill": fm.get("name"), "description": fm.get("description")})
+    found.sort(key=lambda x: (-x["score"], x["skill"]))
+    built = {d for d, _fm in skills}
     for d in domains:
         d["skills_missing"] = [s for s in d["skills"] if s not in built]
-    return {"skills": skills[:limit], "domains": domains[:limit]}
+    return {"skills": found[:limit], "domains": domains[:limit]}
 
 
 # ───────────────────────────── treść skilli ─────────────────────────────

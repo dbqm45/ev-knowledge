@@ -20,14 +20,14 @@ truth, the database is a derived index.
     $env:EV_KB_BACKEND = "db"
     python tools/ev_kb_mcp.py                      # stdio; or: --transport http --port 8765
 
-With `EV_KB_BACKEND=db` the model tools, `ev_search` and the document tools read from the database. Without
+With `EV_KB_BACKEND=db` the model tools, the registers (`ev_sources`, `ev_unavailable`, `ev_skill`, `ev_route`), `ev_search` and the document tools read from the database. Without
 `EV_KB_BACKEND` they read the files (the default and the fallback). If the database cannot be reached, a tool answers
 `NOT_CONFIGURED`; it never answers from memory. Client configuration: `docs/MCP-CLIENTS.md`.
 
 ## 3. Check it
 
     python -m evplatform.knowledge.benchmark       # recall and MRR of the search arms (uses EV_DB_URL)
-    python -m unittest tests.test_db_migrations tests.test_db_importer tests.test_ingest_pipeline tests.test_knowledge_search tests.test_knowledge_model tests.test_mvp_acceptance tests.test_retrieval_benchmark
+    python -m unittest tests.test_db_migrations tests.test_db_importer tests.test_ingest_pipeline tests.test_knowledge_search tests.test_knowledge_model tests.test_db_inventory tests.test_mvp_acceptance tests.test_retrieval_benchmark
 
 These tests create and drop their own databases on the server in `EV_DB_URL`; use the local container, never a shared one.
 
