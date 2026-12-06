@@ -64,7 +64,8 @@ class TestRegistry(unittest.TestCase):
         for s in old:
             new = sources.get(s.superseded_by)
             self.assertIsNotNone(new, f"{s.id}: superseded_by {s.superseded_by} is not registered")
-            self.assertEqual(new.url, s.url, s.id)                      # the same data set
+            same = lambda u: u.split("?")[0] if "bundesnetzagentur.de" in u else u   # BNetzA: ?v= is a cache version
+            self.assertEqual(same(new.url), same(s.url), s.id)          # the same data set
             self.assertFalse(new.superseded_by, f"{new.id}: the newest snapshot is not superseded")
             self.assertNotEqual(new.sha256, s.sha256, s.id)
 

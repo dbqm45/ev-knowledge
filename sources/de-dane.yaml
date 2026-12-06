@@ -1,4 +1,6 @@
 # Rejestr źródeł: dane Bundesnetzagentur (rejestr punktów ładowania wg Ladesäulenverordnung) — klasa A.
+# Pliki są aktualizowane w miejscu: przy zmianie dodaj nowy wpis z datą migawki, a stary dostaje `superseded_by`
+# (jak w sources/eu-dane.yaml).
 
 source_class: A
 owner: Bundesnetzagentur
@@ -7,10 +9,17 @@ retrieved: 2026-11-07
 
 documents:
   - id: BNETZA-LIS
+    superseded_by: BNETZA-LIS-20261206
     title: "Ladeinfrastruktur (LIS) in Zahlen — Stand: 01. September 2026 (XLSX)"
     url: "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/_DL/Ladesaeuleninfrastruktur.xlsx?__blob=publicationFile&v=36"
     sha256: 866de63203c03b40e981ccc1158a09c8d47f9671597c8431021ca0ef3662fcae
     note: "Arkusz XLSX — tools/ev_kb.py go nie indeksuje; cytuj bez lokalizatora. Obowiązek zgłoszenia: publiczne punkty > 3,7 kW uruchomione od 17.03.2016; punkty > 22 kW kompletne."
+  - id: BNETZA-LIS-20261206
+    title: "Ladeinfrastruktur (LIS) in Zahlen — Stand: 01. Oktober 2026 (XLSX), migawka 2026-12-06"
+    url: "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/_DL/Ladesaeuleninfrastruktur.xlsx?__blob=publicationFile&v=37"
+    sha256: 8be79035c3a2daed10691e0a477cb0caaa2a932bfaa0b6dd926d8f173d3d8975
+    date: 2026-12-06
+    note: "Arkusz XLSX — tools/ev_kb.py go nie indeksuje; cytuj bez lokalizatora. Obowiązek zgłoszenia (arkusz '1 Vorwort'): publiczne punkty > 3,7 kW uruchomione od 17.03.2016; punkty > 22 kW kompletne. Parametr v= w URL to tylko wersja pamięci podręcznej: v=36 i v=37 zwracały 2026-12-06 ten sam plik; strona BNetzA linkuje v=37."
   - id: BNETZA-KARTE
     title: "Bundesnetzagentur — Ladesäulenkarte (strona z warunkami wykorzystania danych)"
     url: https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/Ladesaeulenkarte/start.html
