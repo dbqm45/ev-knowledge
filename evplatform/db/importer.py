@@ -225,6 +225,7 @@ def _plan_sources(plan: Plan) -> None:
             "url": first.url or None, "authority": authority_of(first.registry), "license": first.licence or "unspecified",
             "classification": "public", "storage_mode": "locator_only", "delivery": "manual" if any(m.delivery == "manual" for m in members) else "fetched",
             "version_label": first.date or None, "fetched_at": to_date(first.date), "hash_kind": kind, "content_hash": chash,
+            "enabled": not all(m.superseded_by for m in members),     # a superseded snapshot is not synced
             "documents": [{"key": m.id, "title": m.title or m.id, "type": "package-member" if m.package else "document",
                            "url": m.url or None} for m in members]})
     # confidential sources: metadata only, never text
@@ -236,7 +237,7 @@ def _plan_sources(plan: Plan) -> None:
             "key": str(data.get("source") or path.stem), "registry": f"poufne/{path.name}", "name": str(data.get("source") or path.stem),
             "type": "confidential", "url": data.get("access_url"), "authority": "partner", "license": str(data.get("licence") or "confidential"),
             "classification": "confidential", "storage_mode": "metadata_only", "delivery": "fetched", "version_label": None,
-            "fetched_at": to_date(data.get("retrieved")), "hash_kind": "normalized", "content_hash": chash,
+            "fetched_at": to_date(data.get("retrieved")), "hash_kind": "normalized", "content_hash": chash, "enabled": True,
             "documents": [{"key": str(d["id"]), "title": str(d.get("title") or d["id"]), "type": "confidential", "url": d.get("url")} for d in docs]})
     for e in ev_kb.load_unavailable(plan.root):
         plan.unavailable.append({"title": e["nazwa"], "access": ACCESS_EN.get(e["dostep"], e["dostep"]), "topic": e["temat"] or None,
@@ -371,14 +372,14 @@ def apply(conn, plan: Plan) -> dict[str, int]:
         for s in plan.sources:
             sid = conn.execute(
                 "INSERT INTO source.sources (id, source_key, registry_file, name, source_type, canonical_url, authority_level, "
-                "license_policy, storage_mode, classification, delivery, update_frequency) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'unspecified') "
+                "license_policy, storage_mode, classification, delivery, update_frequency, enabled) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'unspecified', %s) "
                 "ON CONFLICT (source_key) DO UPDATE SET registry_file = EXCLUDED.registry_file, name = EXCLUDED.name, "
                 "source_type = EXCLUDED.source_type, canonical_url = EXCLUDED.canonical_url, authority_level = EXCLUDED.authority_level, "
                 "license_policy = EXCLUDED.license_policy, storage_mode = EXCLUDED.storage_mode, "
-                "classification = EXCLUDED.classification, delivery = EXCLUDED.delivery RETURNING id",
+                "classification = EXCLUDED.classification, delivery = EXCLUDED.delivery, enabled = EXCLUDED.enabled RETURNING id",
                 (new_id(), s["key"], s["registry"], s["name"], s["type"], s["url"], s["authority"], s["license"],
-                 s["storage_mode"], s["classification"], s["delivery"])).fetchone()[0]
+                 s["storage_mode"], s["classification"], s["delivery"], s["enabled"])).fetchone()[0]
             fetched = dt.datetime.combine(s["fetched_at"] or dt.date.today(), dt.time.min, tzinfo=dt.timezone.utc)
             vid = conn.execute(
                 "INSERT INTO source.source_versions (id, source_id, version_label, fetched_at, hash_kind, content_hash, status) "
