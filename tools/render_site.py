@@ -552,6 +552,17 @@ def _n(k: int, one: str, many: str = "") -> str:
     return f"{k} {one if k == 1 else (many or one + 's')}"
 
 
+_PL_RE = re.compile(r"[ąćęłńśźżĄĆĘŁŃŚŹŻ]|\b(oraz|się|dla|przez|jest|lub|albo|między|i|z|ze|w|we|na|od|po)\b(?![.-])"
+                    r"|\w(acja|acji|ania|anie|enia|enie|owe|owy|alne|alny|ości|ość)\b")
+_PL_BADGE = '<span class="lang" title="Written in Polish; the English translation is planned">PL</span>'
+
+
+def _pl(text) -> str:
+    """Znacznik „PL” przy treści, która jest jeszcze po polsku (heurystyka: polskie litery, częste słowa i końcówki)."""
+    t = _txt(text, "en") if isinstance(text, Bi) else str(text or "")
+    return " " + _PL_BADGE if _PL_RE.search(t) else ""
+
+
 def _src_title(s: dict) -> str:
     """Tytuł dokumentu z rejestru; gdy rejestr go nie podaje, nazwa pliku (też pole rejestru)."""
     return _txt(s.get("title"), "en") or s.get("file") or ""
@@ -569,6 +580,7 @@ ICONS = {
     "bolt": ["M13 3 5 14h6l-1 7 8-11h-6z"],
     "users": ["M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z", "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6", "M16 5.5a3 3 0 0 1 0 5.5", "M18 14.3c1.8.7 3 2.4 3 4.7"],
     "code": ["m8 8-4 4 4 4", "m16 8 4 4-4 4"],
+    "menu": ["M4 7h16", "M4 12h16", "M4 17h16"],
 }
 
 
@@ -1066,7 +1078,7 @@ def _proc_card(i: str, p: dict) -> str:
     sub = sub.partition(":")[2].strip()               # protokół jest w chipach; zostaje lista komunikatów po dwukropku
     steps, variants = p.get("steps") or [], p.get("variants") or []
     meta = f'{_n(len(steps), "step")} · {_n(len(variants), "variant")} · ' + ", ".join(_e(_actor_name(a)) for a in p.get("actors") or [])
-    return (f'<div class="card pcard"><div class="pmeta muted">{meta}</div><a href="#proces--{_e(i)}"><b>{_e(main)}</b></a>'
+    return (f'<div class="card pcard"><div class="pmeta muted">{meta}</div><a href="#proces--{_e(i)}"><b>{_e(main)}</b></a>{_pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))}'
             + (f'<div class="psub muted" title="{_e(sub)}">{_e(sub)}</div>' if sub else "")
             + f'<div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
             + f'<p class="clamp">{_e(p.get("summary", ""))}</p></div>')
@@ -1129,7 +1141,7 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
                     f'(marked UNAVAILABLE):</b><ul>{items}</ul></div>')
     xall = f' <button type="button" class="xall js-on" aria-expanded="false">{L("Expand all", "Rozwiń wszystkie")}</button>'
     actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in p.get("actors") or [])
-    art = (f'<h1>{_e(p.get("title", pid))} <span class="id">{_e(pid)}</span></h1>'
+    art = (f'<h1>{_e(p.get("title", pid))} <span class="id">{_e(pid)}</span>{_pl(str(p.get("title", pid)) + " " + str(p.get("summary", "")))}</h1>'
            + _props(L("participants", "uczestnicy") + ": " + actors,
                     L("confidence", "pewność") + f": {_e(p.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(p.get('last_verified', ''))}")
            + f'<div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
@@ -1170,7 +1182,7 @@ def view_akcje(d: dict) -> str:
     for cat, (en, pl) in CATEGORIES.items():
         items = by.get(cat, [])
         h.append(f'<h2>{L(en, pl)} <span class="muted">· {len(items)}</span></h2>')
-        h.append("<ul>" + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a> <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
+        h.append("<ul>" + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))} <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
                                   for i, a in items) + "</ul>" if items
                  else f'<p class="muted">{L("Not described yet.", "Jeszcze nieopisane.")}</p>')
     return _note(L("Actions", "Akcje"), "".join(h))
@@ -1191,7 +1203,7 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
             + (f'<p class="muted">{L("Variables", "Zmienne")}: ' + ", ".join(f"<code>{_e(x)}</code>" for x in v["variables"]) + "</p>" if v.get("variables") else "")
             + _not_specified(v.get("not_specified")) + f'<p>{_tag_refs(d, v.get("sources"))}</p>' + _unavail(d, v.get("unavailable")) + "</div>")
     en, pl = CATEGORIES.get(a.get("category", ""), (a.get("category", ""), a.get("category", "")))
-    art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span></h1>'
+    art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span>{_pl(str(a.get("title", aid)) + " " + str(a.get("summary", "")))}</h1>'
            + _props(L("category", "kategoria") + ": " + str(L(en, pl)), L("confidence", "pewność") + f": {_e(a.get('confidence', ''))}",
                     L("verified", "sprawdzono") + f" {_e(a.get('last_verified', ''))}")
            + f'<p>{_e(a.get("summary", ""))}</p>' + "".join(cards))
@@ -1252,7 +1264,7 @@ def view_aktor(d: dict, a: str) -> str:
 
 
 def view_wymagania(d: dict) -> str:
-    rows = "".join(f'<tr><td><a href="#wymagania--{_e(i)}">{_e(r.get("title", i))}</a> <span class="id">{_e(i)}</span></td>'
+    rows = "".join(f'<tr><td><a href="#wymagania--{_e(i)}">{_e(r.get("title", i))}</a> <span class="id">{_e(i)}</span>{_pl(r.get("title", i))}</td>'
                    f'<td>{len(r.get("requirements") or [])}</td></tr>' for i, r in d["kb"]["requirements"].items())
     art = (f'<h1>{L("Requirements", "Wymagania")}</h1><p class="muted">'
            + LH("Checkable requirements as paraphrases of official documents, by topic. The strength (must, should, may, undefined) comes from the source.",
@@ -1268,7 +1280,7 @@ def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
         + (f'<div class="muted">{_e(x["check_hint"])}</div>' if x.get("check_hint") else "") + "</td>"
         f'<td>{", ".join(_e(a) for a in x.get("artifacts") or [])}</td><td>{_tag_refs(d, x.get("sources"))}{_unavail(d, x.get("unavailable"))}</td></tr>'
         for x in r.get("requirements") or [])
-    art = (f'<h1>{_e(r.get("title", tid))} <span class="id">{_e(tid)}</span></h1>'
+    art = (f'<h1>{_e(r.get("title", tid))} <span class="id">{_e(tid)}</span>{_pl(r.get("title", tid))}</h1>'
            + _props(L("confidence", "pewność") + f": {_e(r.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(r.get('last_verified', ''))}")
            + f'<div class="tbl"><table><tr><th>ID</th><th>{L("Strength", "Siła")}</th><th>{L("Requirement", "Wymaganie")}</th>'
              f'<th>{L("For", "Dla")}</th><th>{L("Sources", "Źródła")}</th></tr>{rows}</table></div>')
@@ -1314,8 +1326,9 @@ VIEW_GRAF = (f'<h1>{L("Dependency graph", "Graf zależności")}</h1><p class="mu
                   "żeby zobaczyć jego połączenia; kliknij, aby otworzyć; przeciągaj węzły i tło, kółkiem myszy przybliżaj.")
              + f'</p><p class="js-off gap">{L("The graph needs JavaScript: open the file in a regular browser.", "Graf wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}</p>'
              f'<p><label><input type="checkbox" id="gss"> {L("skill–skill edges", "krawędzie skill–skill")}</label> · '
-             f'<label>{L("min. citations", "min. cytowań")} <input type="number" id="gmin" value="1" min="1" style="width:5em"></label>'
-             f' · <span id="ginfo" class="muted"></span></p><canvas id="gc"></canvas><div id="glegend" class="muted"></div>')
+             f'<label>{L("min. citations", "min. cytowań")} <input type="number" id="gmin" value="3" min="1" style="width:5em"></label>'
+             f' · <span id="ginfo" class="muted"></span></p><details id="glegwrap" open><summary>{L("Colours: source registries", "Kolory: rejestry źródeł")}</summary><div id="glegend" class="muted"></div></details>'
+             f'<canvas id="gc" role="img" aria-label="{L("Dependency graph of skills and source documents; the same links are listed on each skill and source page.", "Graf zależności skilli i dokumentów źródłowych.")}"></canvas>')
 
 VIEW_SZUKAJ = (f'<h1>{L("Search", "Wyszukiwanie")}</h1><p class="js-off gap">'
                f'{L("Search needs JavaScript: open the file in a regular browser.", "Wyszukiwanie wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}'
@@ -1548,6 +1561,11 @@ h2 .xall{font-size:12px;font-weight:600;padding:3px 10px;margin-left:10px;vertic
 .sfilter{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}.sfilter button{font-size:13px;padding:4px 11px}
 .sfilter button[aria-pressed=true]{background:var(--act);border-color:var(--accent)}
 .mlist .wl{display:inline-block;margin:0 10px 4px 0}
+.lang{display:inline-block;font:600 10.5px/1.5 var(--font);letter-spacing:.02em;color:var(--muted);border:1px solid var(--line2);border-radius:5px;padding:0 4px;margin-left:6px;vertical-align:2px;cursor:help}
+h1 .lang{vertical-align:6px}
+.skip{position:absolute;left:-9999px;top:8px;z-index:20;background:var(--card);color:var(--fg);border:1px solid var(--accent);border-radius:var(--r-m);padding:8px 14px;font-weight:600}
+.skip:focus{left:12px}
+.bnav{display:none}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:12px 14px;text-decoration:none!important}
 .tile:hover{border-color:var(--accent)}
@@ -1555,7 +1573,7 @@ h2 .xall{font-size:12px;font-weight:600;padding:3px 10px;margin-left:10px;vertic
 
 /* graf zależności */
 #gc{width:100%;height:72vh;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);touch-action:none}
-#glegend{margin-top:8px}
+#glegwrap{margin:0 0 8px;font-size:13px}#glegwrap>summary{cursor:pointer;color:var(--fg2);font-weight:600;margin-bottom:4px}
 .pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;margin:0 4px 4px 0;border-radius:var(--r-s);background:var(--chip);font-size:12.5px;font-weight:600}
 
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -1572,6 +1590,11 @@ h2 .xall{font-size:12px;font-weight:600;padding:3px 10px;margin-left:10px;vertic
   .topbar{flex-wrap:wrap;padding:10px 14px}
   .top-search{width:100%;margin-left:0;order:3}
   .theme-btn{margin-left:auto;order:2}.top-search .kbd{display:none}
+  .crumbs{flex:1 1 0}#theme-label{display:none}.theme-btn{width:38px;justify-content:center;padding:0}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--side);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .bnav a,.bnav button{flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:500;color:var(--fg2);background:none;border:0;border-radius:12px;padding:4px 0;text-decoration:none}
+  .bnav a.cur,.bnav button[aria-expanded=true]{color:var(--accent);background:var(--act)}
   .cols>article{padding:20px 16px 40px}.cols>aside{padding:0 16px 40px}
   article h1{font-size:24px}
   a.tag{white-space:normal}
@@ -1648,8 +1671,9 @@ def render(data: dict) -> str:
                "sources": {i: {"title": _txt(s["title"], "pl"), "title_en": _txt(s["title"], "en"), "registry": s["registry"],
                                 "cites": len(s["cites"])}
                            for i, s in d["sources"].items()},
-               "files": [{"skill": f["skill"], "file": f["file"], "title": _txt(f["title"], "pl"), "title_en": _txt(f["title"], "en"),
-                         "text": f["text"]} for f in d["files"]],
+               # bez treści plików: wyszukiwarka czyta ją z sekcji strony (te same pliki są już w HTML), co skraca stronę o ok. 1 MB
+               "files": [{"skill": f["skill"], "file": f["file"], "title": _txt(f["title"], "pl"), "title_en": _txt(f["title"], "en")}
+                         for f in d["files"]],
                "graph": d["graph"],
                "kb": [{"k": k, "id": i, "title": str(x.get("title") or x.get("name") or i), "text": _kb_text(x),
                        "snip": _kb_prose(x)}
@@ -1661,7 +1685,13 @@ def render(data: dict) -> str:
             .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
             .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
                                   f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
-            .replace("__GRAPH__", GRAPH_JS))
+            .replace("__GRAPH__", GRAPH_JS).replace("__BNAV__", BNAV))
+
+
+BNAV = ('<nav class="bnav" aria-label="Main views">'
+        + "".join(f'<a href="#{h}">{_ico(i, 22)}<span>{t}</span></a>' for h, i, t in
+                  (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"), ("aktorzy", "users", "Actors")))
+        + f'<button type="button" class="js-on" id="bmenu" aria-expanded="false">{_ico("menu", 22)}<span>Menu</span></button></nav>')
 
 
 GRAPH_JS = r"""function initGraf(){
@@ -1669,7 +1699,7 @@ GRAPH_JS = r"""function initGraf(){
   const PAL=['#1f77b4','#d62728','#2ca02c','#9467bd','#ff7f0e','#17becf','#8c564b','#e377c2','#bcbd22','#7f7f7f','#393b79','#637939'];
   const regs=[...new Set(Object.values(D.sources).map(s=>s.registry))].sort(),rc=r=>PAL[regs.indexOf(r)%PAL.length];
   $('#glegend').innerHTML=regs.map(r=>`<span class="pill"><span style="color:${rc(r)}">●</span> ${esc(r)}</span>`).join(' ')+' <span class="pill"><span style="color:'+col('--accent')+'">●</span> skill</span>';
-  let nodes,links,byId;
+  let nodes,links,byId;const R=320;
   function build(){
     const min=Math.max(1,+$('#gmin').value||1),ss=$('#gss').checked,keep=new Set();
     links=D.graph.skill_doc.filter(l=>l[2]>=min).map(([a,b,n])=>({a:'s:'+a,b:'d:'+b,n,t:'sd'}));
@@ -1678,10 +1708,10 @@ GRAPH_JS = r"""function initGraf(){
     const old=byId||{};byId={};nodes=[];
     for(const id of keep){const sk=id.startsWith('s:'),key=id.slice(2),o=old[id];
       const w=sk?D.skills[key].tags:D.sources[key].cites.length;
-      const n={id,key,sk,label:key,r:sk?9+Math.sqrt(w)/2.2:3+Math.sqrt(w)/1.6,color:sk?col('--accent'):rc(D.sources[key].registry),
+      const n={id,key,sk,label:sk&&cv.clientWidth<600?key.replace(/^ev-/,'').replace(/-expert$/,''):key,r:sk?9+Math.sqrt(w)/2.2:3+Math.sqrt(w)/1.6,color:sk?col('--accent'):rc(D.sources[key].registry),
         x:o?o.x:(Math.random()-.5)*600,y:o?o.y:(Math.random()-.5)*600,vx:0,vy:0};nodes.push(n);byId[id]=n}
     links.forEach(l=>{l.s=byId[l.a];l.d=byId[l.b]});
-    const sks=nodes.filter(n=>n.sk).sort((a,b)=>a.key.localeCompare(b.key)),R=320;
+    const sks=nodes.filter(n=>n.sk).sort((a,b)=>a.key.localeCompare(b.key));
     sks.forEach((n,i)=>{const a=2*Math.PI*i/sks.length-Math.PI/2;n.fx=R*Math.cos(a);n.fy=R*Math.sin(a);if(!old[n.id]){n.x=n.fx;n.y=n.fy}});
     {const a=nodes.filter(n=>n.sk).length,b=nodes.filter(n=>!n.sk).length;$('#ginfo').textContent=T(`${a} skills · ${b} documents · ${links.length} edges`,`${a} skilli · ${b} dokumentów · ${links.length} krawędzi`)}
     alpha=1}
@@ -1693,18 +1723,20 @@ GRAPH_JS = r"""function initGraf(){
     for(const l of links){const a=l.s,b=l.d;let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.01;
       const want=l.t==='ss'?260:120,k=(l.t==='ss'?.004:.012)*Math.min(3,1+Math.log(l.n));const f=(d-want)*k;a.vx+=f*dx/d;a.vy+=f*dy/d;b.vx-=f*dx/d;b.vy-=f*dy/d}
     for(const n of nodes){if(n===drag)continue;if(n.sk){n.x+=(n.fx-n.x)*.2;n.y+=(n.fy-n.y)*.2;n.vx=n.vy=0;continue}
-      n.vx-=n.x*.002;n.vy-=n.y*.002;n.x+=n.vx*alpha;n.y+=n.vy*alpha;n.vx*=.6;n.vy*=.6}
+      n.vx-=n.x*.002;n.vy-=n.y*.002;n.x+=n.vx*alpha;n.y+=n.vy*alpha;n.vx*=.6;n.vy*=.6;
+      const dd=Math.hypot(n.x,n.y),lim=R+40;if(dd>lim){n.x*=lim/dd;n.y*=lim/dd}}   // dokument nie ucieka poza okrąg skilli
     alpha=Math.max(.02,alpha*.985)}
   function draw(){
     const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.translate(w/2+view.x,h/2+view.y);ctx.scale(view.k,view.k);
     const nb=new Set();if(hover){nb.add(hover);links.forEach(l=>{if(l.s===hover)nb.add(l.d);if(l.d===hover)nb.add(l.s)})}
-    for(const l of links){const on=!hover||l.s===hover||l.d===hover;ctx.globalAlpha=on?(hover?.8:.35):.06;ctx.strokeStyle=l.t==='ss'?col('--muted'):l.d.color;
+    for(const l of links){const on=!hover||l.s===hover||l.d===hover;ctx.globalAlpha=on?(hover?.8:.22):.05;ctx.strokeStyle=l.t==='ss'?col('--muted'):l.d.color;
       ctx.lineWidth=(l.t==='ss'?1:Math.min(5,.6+Math.log(1+l.n)))/view.k;ctx.setLineDash(l.t==='ss'?[6/view.k,4/view.k]:[]);ctx.beginPath();ctx.moveTo(l.s.x,l.s.y);ctx.lineTo(l.d.x,l.d.y);ctx.stroke()}
     ctx.setLineDash([]);
     for(const n of nodes){ctx.globalAlpha=!hover||nb.has(n)?1:.15;ctx.fillStyle=n.color;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();
-      if(n.sk||nb.has(n)&&hover||view.k>1.6){ctx.font=`${n.sk?'600 ':''}${(n.sk?13:11)/view.k}px system-ui`;const tw=ctx.measureText(n.label).width,left=n.sk&&n.x<0;
-        const tx=left?n.x-n.r-4/view.k-tw:n.x+n.r+4/view.k,ty=n.y+4/view.k;ctx.lineWidth=3/view.k;ctx.strokeStyle=col('--card');ctx.strokeText(n.label,tx,ty);ctx.fillStyle=col('--fg');ctx.fillText(n.label,tx,ty)}}
+      if(n.sk||nb.has(n)&&hover||view.k>1.6){ctx.font=`${n.sk?'600 ':''}${(n.sk?13:11)/view.k}px system-ui`;const tw=ctx.measureText(n.label).width,left=n.sk&&n.x<0,vert=n.sk&&Math.abs(n.fx)<R*.2;
+        const tx=vert?n.x-tw/2:left?n.x-n.r-4/view.k-tw:n.x+n.r+4/view.k,
+          ty=vert?(n.y<0?n.y-n.r-6/view.k:n.y+n.r+14/view.k):n.y+4/view.k;ctx.lineWidth=3/view.k;ctx.strokeStyle=col('--card');ctx.strokeText(n.label,tx,ty);ctx.fillStyle=col('--fg');ctx.fillText(n.label,tx,ty)}}
     ctx.globalAlpha=1;
     if(hover){const t=hover.sk?T(`${hover.key}: ${D.skills[hover.key].tags} tags`,`${hover.key}: ${D.skills[hover.key].tags} znaczników`):T(`${hover.key}: ${D.sources[hover.key].title_en} · ${D.sources[hover.key].cites.length} citations`,`${hover.key}: ${D.sources[hover.key].title} · ${D.sources[hover.key].cites.length} cytowań`);
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='12px system-ui';const tw=ctx.measureText(t).width;ctx.fillStyle=col('--bg');ctx.fillRect(8,8,Math.min(tw+12,w-16),22);ctx.fillStyle=col('--fg');ctx.fillText(t,14,23)}}
@@ -1716,7 +1748,7 @@ GRAPH_JS = r"""function initGraf(){
   cv.onpointermove=e=>{const p=pt(e);if(drag){drag.x=p.x;drag.y=p.y;moved=true;alpha=Math.max(alpha,.3)}else if(pan){view.x=e.clientX-pan.x;view.y=e.clientY-pan.y;moved=true}else{hover=at(p);cv.style.cursor=hover?'pointer':'grab'}};
   cv.onpointerup=e=>{if(drag&&drag.sk&&moved){drag.fx=drag.x;drag.fy=drag.y}if(drag&&!moved)location.hash=drag.sk?'#skill--'+drag.key:'#zrodlo--'+drag.key;drag=null;pan=null};
   cv.onwheel=e=>{e.preventDefault();const k=Math.min(6,Math.max(.2,view.k*(e.deltaY<0?1.12:1/1.12)));view.k=k};
-  view.k=Math.min(1,cv.clientHeight/(2*320+200),cv.clientWidth/(2*320+520));
+  {const W=cv.clientWidth,lw=W<600?115:230;view.k=Math.max(.15,Math.min(1,cv.clientHeight/(2*R+140),(W-2*lw)/(2*R)))}   // miejsce na etykiety po bokach
   $('#gss').onchange=build;$('#gmin').onchange=build;build();loop();G.stop=()=>{cancelAnimationFrame(raf);G.stop=null}}
 """
 
@@ -1724,9 +1756,10 @@ PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EV Intelligence</title><style>__CSS__</style>
 <script>document.documentElement.classList.add('js');try{const t=localStorage.getItem('ev-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}catch(e){}</script></head><body>
+<a class="skip" href="#start">Skip to content</a>
 <div class="shell">
-<details class="treewrap sidebar" open><summary>Categories and skills</summary>
-<a class="brand" href="#start" title="Start"><span class="brand-mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></span>
+<details class="treewrap sidebar" open><summary>Menu: categories, skills and sources</summary>
+<a class="brand" href="#start" title="Start"><span class="brand-mark" aria-hidden="true"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></span>
 <span class="brand-text"><strong>EV Intelligence</strong><span title="__VERT__">__VER__</span></span></a>
 __TREE__</details>
 <main>
@@ -1736,6 +1769,7 @@ __TREE__</details>
 <button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button></header>
 __BODY__
 </main></div>
+__BNAV__
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent);
@@ -1743,6 +1777,8 @@ const T=(en,pl)=>en;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 D.sources=Object.fromEntries(Object.entries(D.sources).map(([k,v])=>[k,Object.assign({},v,{cites:{length:v.cites}})]));
 let SF='all';
+function ftext(f){if(f.text===undefined){const s=document.getElementById('plik--'+f.skill+'--'+f.file),a=s&&s.querySelector('article');
+  f.text=a?a.textContent.replace(/\s+/g,' '):''}return f.text}
 function szukaj(q){
   q=q.trim();const out=$('#wyniki');if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
   const words=q.toLowerCase().split(/\s+/).filter(Boolean),all=t=>words.every(w=>t.includes(w));
@@ -1756,7 +1792,7 @@ function szukaj(q){
   const href=x=>x.k==='komunikat'?'#komunikat--'+x.id.replace('/','--'):'#'+x.k+'--'+x.id;
   const kbAll=D.kb.map(x=>[x,(x.id+' '+x.title+' '+x.text).toLowerCase()]).filter(([x,lo])=>all(lo)),
     src=Object.entries(D.sources).filter(([i,s])=>all((i+' '+s.title+' '+s.title_en).toLowerCase())),hits=[];
-  for(const f of D.files){const low=f.text.toLowerCase();if(all(low))hits.push([f,low])}
+  for(const f of D.files){const low=ftext(f).toLowerCase();if(all(low))hits.push([f,low])}
   const cnt={all:kbAll.length+src.length+hits.length,src:src.length,files:hits.length};
   for(const k in KIND)cnt[k]=kbAll.filter(([x])=>x.k===k).length;
   const F=[['all','All'],['proces','Processes'],['akcja','Actions'],['komunikat','Messages'],['wymagania','Requirements'],['src','Sources'],['files','Skill files']];
@@ -1788,15 +1824,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!
   dlg.addEventListener('click',ev=>{if(ev.target===dlg||ev.target.closest('.seqdlg-x')||ev.target.closest('a'))dlg.close()});
   dlg.addEventListener('close',()=>dlg.remove());document.body.appendChild(dlg);dlg.showModal()});
 __GRAPH__
+const BN={'#proces--':'#procesy','#akcja--':'#akcje','#aktor--':'#aktorzy','#protokol--':'#start'};
+function markBnav(h){const k=Object.keys(BN).find(p=>h.startsWith(p)),t=k?BN[k]:h;
+  document.querySelectorAll('.bnav a').forEach(a=>{const on=a.getAttribute('href')===t;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+$('#bmenu').addEventListener('click',()=>{const w=$('.treewrap');w.open=!w.open;$('#bmenu').setAttribute('aria-expanded',w.open);if(w.open)window.scrollTo(0,0)});
+$('.treewrap').addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand')&&matchMedia('(max-width:860px)').matches){$('.treewrap').open=false;$('#bmenu').setAttribute('aria-expanded',false)}});
+$('.treewrap').addEventListener('toggle',()=>$('#bmenu').setAttribute('aria-expanded',$('.treewrap').open));
+$('.skip').addEventListener('click',e=>{e.preventDefault();const s=document.querySelector('main>section:target')||document.getElementById('start'),h=s&&s.querySelector('h1');
+  if(h){h.tabIndex=-1;h.focus();h.scrollIntoView({block:'start'})}});
 function markTree(){
   document.querySelectorAll('.tree a.cur').forEach(a=>a.classList.remove('cur'));
-  const h=location.hash||'#start',a=[...document.querySelectorAll('.tree a')].find(x=>x.getAttribute('href')===decodeURIComponent(h));
+  const h=location.hash||'#start';markBnav(h);
+  const a=[...document.querySelectorAll('.tree a')].find(x=>x.getAttribute('href')===decodeURIComponent(h));
   if(a){a.classList.add('cur');let p=a.parentElement;while(p&&!p.classList.contains('tree')){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}
     const r=a.getBoundingClientRect(),w=document.querySelector('.treewrap');if(w&&(r.top<60||r.bottom>innerHeight))a.scrollIntoView({block:'center'})}}
 function labels(){const dark=document.documentElement.dataset.theme==='dark';
   document.getElementById('theme').setAttribute('aria-pressed',dark);
   document.getElementById('theme-label').textContent=dark?T('Light','Jasny'):T('Dark','Ciemny');
-  document.getElementById('theme').title=T('Light / dark theme','Motyw jasny / ciemny');
+  document.getElementById('theme').title=T('Light / dark theme','Motyw jasny / ciemny');document.getElementById('theme').setAttribute('aria-label',T('Dark theme','Ciemny motyw'));
   $('#q').placeholder=T('Search the content…','Szukaj w treści…');$('#q').setAttribute('aria-label',T('Search','Szukaj'));
   document.title=T('EV Intelligence: knowledge browser','EV Intelligence: przeglądarka wiedzy')}
 function setTheme(dark,save){const r=document.documentElement;if(dark)r.dataset.theme='dark';else delete r.dataset.theme;
@@ -1808,8 +1853,8 @@ function syncCrumbs(){const s=document.querySelector('main>section:target')||doc
   document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:'';const cc=document.querySelector('#crumbs .crumb-current');if(cc)cc.title=cc.textContent}
 labels();
 function onHash(){syncCrumbs();if(location.hash==='#graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0)}
-if(matchMedia('(max-width:860px)').matches)document.querySelector('.treewrap').open=false;
-addEventListener('hashchange',onHash);onHash();addEventListener('load',()=>setTimeout(()=>{syncCrumbs();markTree();window.scrollTo(0,0)},0));   // :target bywa gotowe dopiero po load
+if(matchMedia('(max-width:860px)').matches){document.querySelector('.treewrap').open=false;document.getElementById('glegwrap').open=false}
+addEventListener('hashchange',onHash);onHash();addEventListener('load',()=>setTimeout(()=>{if(G.stop)G.stop();onHash()},0));   // :target bywa gotowe dopiero po load
 </script></body></html>
 """
 

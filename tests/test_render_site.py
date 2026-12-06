@@ -325,6 +325,27 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('class="card vcard" open', sec)                 # the first variant is open
         self.assertIn("Technical", self.body[self.body.index('<section id="techniczny">'):][:400])
 
+    def test_graph_starts_filtered_with_legend_above_the_canvas(self):
+        self.assertIn('id="gmin" value="3"', self.page)
+        self.assertLess(self.page.index('id="glegend"'), self.page.index('<canvas id="gc"'))
+        self.assertIn('<canvas id="gc" role="img" aria-label="', self.page)
+        self.assertIn("lim=R+40", self.page)                          # document nodes stay inside the skill ring
+
+    def test_file_texts_are_not_duplicated_in_the_search_index(self):
+        blob = json.loads(self.page[self.page.index('id="data" type="application/json">') + 34:self.page.index("</script>", self.page.index('id="data"'))].replace("<\\/", "</"))
+        self.assertTrue(blob["files"])
+        self.assertNotIn("text", blob["files"][0])                    # search reads the text from the file's section
+        self.assertIn("function ftext(f)", self.page)
+
+    def test_mobile_navigation_skip_link_and_polish_marker(self):
+        for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):
+            self.assertIn(needle, self.page)
+        self.assertTrue(rs._pl("Rezerwacja EVSE (OCPP 2.0.1)"))
+        self.assertTrue(rs._pl("Komendy zdalne OCPI 2.3.0"))
+        self.assertFalse(rs._pl("Cold boot of a Charging Station (OCPP 2.0.1: B01, B02, B03)"))
+        self.assertFalse(rs._pl("AC charging with an identifier (OCPP 1.6: Authorize, StartTransaction)"))
+        self.assertIn('class="lang"', self.body)
+
     def test_not_specified_is_shown(self):
         self.assertIn("Not specified by the source", self.page)
 
