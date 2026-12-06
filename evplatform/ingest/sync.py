@@ -125,9 +125,11 @@ def check_document(member, policy: fetcher.Policy, transport: fetcher.Transport,
         same = bool(member.sha256) and r.sha256 == member.sha256
         d.update(outcome="ok", accepted=True,
                  note="same bytes as the registry" if same else "first state recorded: compared from the next run")
-    elif r.status == fetcher.CHANGED and accepted is None and member.sha256 and r.sha256 == member.sha256:
-        # a page registered by the hash of its bytes: the fetcher compares the text, the bytes are what the registry has
-        d.update(outcome="ok", accepted=True, note="same bytes as the registry")
+    elif r.status == fetcher.CHANGED and accepted is None and member.sha256 and member.sha256 in (r.sha256, r.sha256_noscript):
+        # a page registered by the hash of its bytes: the fetcher compares the text, the bytes are what the registry
+        # has (a CDN may add an analytics <script> for some clients; scripts carry no document content)
+        d.update(outcome="ok", accepted=True, note="same bytes as the registry" if member.sha256 == r.sha256
+                 else "same bytes as the registry apart from an injected <script>")
     elif r.status == fetcher.CHANGED:
         d.update(outcome="changed", reason="the document changed: a person ingests the new version and updates the registry")
     elif r.status == fetcher.NEEDS_HUMAN:

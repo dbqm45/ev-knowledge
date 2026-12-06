@@ -105,6 +105,10 @@ class TestPure(unittest.TestCase):
         self.assertEqual(d["outcome"], "ok")
         d2 = sync.check_document(m, POLICY, answer(body=body + b" ", ctype="text/html"), None)
         self.assertEqual(d2["outcome"], "changed")                          # other bytes: a person checks
+        beacon = body.replace(b"</html>", b'<script src="https://cdn.example/beacon.js"></script></html>')
+        d3 = sync.check_document(m, POLICY, answer(body=beacon, ctype="text/html"), None)
+        self.assertEqual(d3["outcome"], "ok")                               # only an injected script differs
+        self.assertIn("injected", d3["note"])
 
     def test_registry_sources_used_by_the_database_tests(self):
         g = sync.registry_members(ROOT)
