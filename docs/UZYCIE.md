@@ -142,8 +142,9 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
 - **Knowledge updates** (lewy panel) i wskaźnik **Knowledge synced** w górnym pasku: stan synchronizacji źródeł
   (`source.sources`), ostatnie wczytania dokumentów (`ops.jobs`, `ingest.compare`) z liczbą dodanych, usuniętych,
   zmienionych i przenumerowanych sekcji oraz rekordami do ponownego sprawdzenia. Dane pochodzą z bazy platformy
-  (`EV_DB_URL`, tylko odczyt); wskaźnik liczy się z `last_successful_sync_at`, a żółty kolor oznacza źródła z błędem albo
-  bez udanej synchronizacji. Bez bazy widok i wskaźnik mówią „no database”, w pliku statycznym wskaźnika nie ma. Tekstu
+  (`EV_DB_URL`, tylko odczyt); wskaźnik liczy się z `last_successful_sync_at`, które ustawia zadanie
+  `python -m evplatform.ingest.sync` (opis w `docs/PLATFORM-DB.md`), a żółty kolor oznacza źródła z błędem, ze zmianą
+  czekającą na człowieka albo bez udanej synchronizacji. Źródła dostarczane ręcznie nie wchodzą do wskaźnika. Bez bazy widok i wskaźnik mówią „no database”, w pliku statycznym wskaźnika nie ma. Tekstu
   dokumentów nie pokazujemy (decyzja D-03). Panel czatu pojawi się dopiero ze skonfigurowanym dostawcą modelu (F5-17,
   D-14), rejestr urządzeń po fazie 7.
 
