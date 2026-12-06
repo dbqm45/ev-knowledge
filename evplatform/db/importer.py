@@ -13,6 +13,7 @@ Git stays the source of truth: the import can be repeated at any time and gives 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as dt
 import hashlib
 import json
@@ -33,6 +34,7 @@ import ev_kb  # noqa: E402
 import ev_kb_model  # noqa: E402
 
 KINDS_WITH_FILES = ("processes", "actions", "messages", "requirements", "variables")
+REGISTER_KINDS = ("source_document", "unavailable_document", "taxonomy")   # registers as records of the build (0010)
 ENTITY_KIND = {"processes": "process", "actions": "action", "messages": "message", "variables": "variable"}
 CONFIDENCE = {"official", "verified", "observed", "hypothesis"}
 MAX_SEARCH_TEXT = 100_000
@@ -265,21 +267,31 @@ def _plan_entities(plan: Plan) -> None:
                                         data.get("title") or data.get("name") or key,
                                         data.get("confidence") if data.get("confidence") in CONFIDENCE else None,
                                         to_date(data.get("last_verified")), data, rel, search_text(data)))
-    for meta in ev_kb.list_skills(root):
-        name = meta["skill"]
-        skill = ev_kb.read_skill(name, None, root)
-        body = {"name": name, "description": meta.get("description"), "references": skill.get("references") or [],
-                "content": skill.get("content")}
-        plan.entities.append(Entity(new_id(), "skill", name, None, None, name, None, None, body, f"skills/{name}/SKILL.md",
-                                    search_text(body)))
-        for ref in skill.get("references") or []:
-            content = ev_kb.read_skill(name, ref, root).get("content")
-            rb = {"skill": name, "file": ref, "content": content}
+    registers = ev_kb_model.registers_from_files(root)
+    for pos, s in enumerate(registers["skills"]):
+        name = s["skill"]
+        body = {"name": name, "description": s["description"], "references": s["references"], "content": s["content"],
+                "dir": s["dir"], "front_matter": s["front_matter"], "position": pos}
+        plan.entities.append(Entity(new_id(), "skill", name, None, None, name, None, None, body, s["path"],
+                                    search_text({k: body[k] for k in ("name", "description", "references", "content")})))
+        for ref in s["references"]:
+            rb = {"skill": name, "file": ref, "content": s["files"][ref]}
             plan.entities.append(Entity(new_id(), "skill_reference", f"{name}/{ref}", None, None, ref, None, None, rb,
-                                        f"skills/{name}/references/{ref}", search_text(rb)))
-    by_key = {(e.kind, e.key): e for e in plan.entities}
+                                        f"skills/{s['dir']}/references/{ref}", search_text(rb)))
+    content_entities = list(plan.entities)
+    # registers: not searchable, no source links (they describe the sources, they do not cite them)
+    for pos, src in enumerate(registers["sources"]):
+        plan.entities.append(Entity(new_id(), "source_document", src.id, None, None, src.title or src.id, None,
+                                    to_date(src.date), dict(dataclasses.asdict(src), position=pos),
+                                    f"sources/{src.registry}", ""))
+    for pos, u in enumerate(registers["unavailable"]):
+        plan.entities.append(Entity(new_id(), "unavailable_document", u["nazwa"], None, None, u["nazwa"], None, None,
+                                    dict(u, position=pos), "sources/niedostepne.yaml", ""))
+    plan.entities.append(Entity(new_id(), "taxonomy", "taxonomy", None, None, "taxonomy", None, None, registers["taxonomy"],
+                                "taxonomy/taxonomy.yaml", ""))
+    by_key = {(e.kind, e.key): e for e in content_entities}
     unav_titles = {u["title"] for u in plan.unavailable}
-    for e in plan.entities:
+    for e in content_entities:
         for ref_kind, field_name in (("message", "messages"), ("variable", "variables")):
             targets: list[str] = []
             for node in _nodes_with(e.body, field_name):
