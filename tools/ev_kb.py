@@ -50,6 +50,7 @@ class Source:
     file: str = ""
     note: str = ""
     delivery: str = ""          # "manual": the file was delivered by a person (`dostarczenie: reczne` in the registry)
+    superseded_by: str = ""     # a newer snapshot of the same data set; this entry stays citable but is not synced
 
 
 def _walk(node, out: list, ctx: dict, registry: str) -> None:
@@ -67,7 +68,8 @@ def _walk(node, out: list, ctx: dict, registry: str) -> None:
                     sha256=sha, sha_kind=kind, date=str(node.get("date") or node.get("retrieved") or ctx.get("retrieved", "")),
                     licence=str(ctx.get("licence", "")), registry=registry, package=str(ctx.get("package", "")),
                     file=str(node.get("file", "")), note=str(node.get("note", "")).strip(),
-                    delivery="manual" if node.get("dostarczenie") == "reczne" else ""))
+                    delivery="manual" if node.get("dostarczenie") == "reczne" else "",
+                    superseded_by=str(node.get("superseded_by") or "")))
             if is_package:
                 sub = dict(ctx, url=node.get("url", ""), package=str(node["id"]))
                 _walk(node["documents"], out, sub, registry)

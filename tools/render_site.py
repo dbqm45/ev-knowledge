@@ -451,6 +451,7 @@ def build_data(root: Path = ROOT) -> dict:
         src[sid] = {"title": _tr((en_reg.get("titles") or {}).get(sid), s.title), "url": s.url, "date": s.date,
                     "licence": _tr(en_lic.get(s.licence), s.licence), "registry": s.registry,
                     "package": s.package, "sha256": s.sha256, "file": getattr(s, "file", "") or "",
+                    "superseded_by": getattr(s, "superseded_by", "") or "",
                     "note": _tr((en_reg.get("source_notes") or {}).get(sid), s.note), "cites": cites.get(sid, [])}
     unavailable = []
     data = yaml.safe_load((root / "sources" / "niedostepne.yaml").read_text(encoding="utf-8")) or {}
@@ -851,6 +852,8 @@ def view_zrodlo(d: dict, i: str, s: dict) -> str:
            + f'<p>URL: {url}</p><p>{L("Licence", "Licencja")}: {_e(s["licence"]) or "—"}</p>'
              f'<p class="muted">SHA-256: <code>{_e(s["sha256"]) or "—"}</code></p>'
            + (f'<p class="muted">{_e(s["note"])}</p>' if s["note"] else "")
+           + (f'<p class="warn-box">{L("A newer snapshot of this data set is registered")}: {_a_src(s["superseded_by"])}. '
+              f'{L("Figures cited from this entry keep its date.")}</p>' if s.get("superseded_by") else "")
            + f'<h2>{L(f"Cited in ({len(s["cites"])})", f"Cytowany w ({len(s["cites"])})")}</h2>'
            + "".join(f'<details class="card"><summary>{_a_file(sk, f, sk + " / " + _stem(f))} <span class="muted">· {len(cs)}</span>'
                      "</summary><ul>" + "".join(f'<li><code>[{_e(c["tag"])}]</code> <span class="muted">{L("line", "linia")} {c["line"]}</span></li>'

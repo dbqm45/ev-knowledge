@@ -87,6 +87,11 @@ class TestPlan(unittest.TestCase):
         self.assertEqual(imp.protocol_version_of(["[AFIR art. 5]"]), ("AFIR", "unversioned", None))
         self.assertEqual(imp.protocol_version_of([]), ("unspecified", "unversioned", None))
 
+    def test_superseded_snapshots_are_not_synced(self):
+        src = {x["key"]: x for x in PLAN.sources}
+        self.assertFalse(src["ESTAT-EQR"]["enabled"])
+        self.assertTrue(src["ESTAT-EQR-20261206"]["enabled"])
+
     def test_registers_are_complete_and_confidential_sources_hold_metadata_only(self):
         import ev_kb
         self.assertEqual(sum(len(s["documents"]) for s in PLAN.sources if s["classification"] == "public"),
