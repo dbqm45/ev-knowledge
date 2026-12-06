@@ -107,7 +107,7 @@ class TestDatabase(unittest.TestCase):
             ov = q.sync_overview(c)
             row = next(s for s in ov["sources"] if s["source"] == src)
             self.assertGreaterEqual(row["pending_versions"], 1)
-            self.assertEqual(ov["summary"]["enabled"], sum(s["enabled"] for s in ov["sources"]))
+            self.assertEqual(ov["summary"]["enabled"] + ov["summary"]["manual"], sum(s["enabled"] for s in ov["sources"]))
             before = ov["summary"]["synced"]
             c.execute("UPDATE source.sources SET last_successful_sync_at = '2026-12-01T10:00:00Z', sync_status = 'ok' "
                       "WHERE source_key = %s", (src,))

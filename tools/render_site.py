@@ -1691,7 +1691,8 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
 
     def src_link(key: str) -> str:
         return _a_src(key) if f"zrodlo--{key}" in known else f"<code>{_e(key)}</code>"
-    parts = [_n(sm["enabled"], "source") + " enabled", f'{sm["synced"]} synced',
+    parts = [_n(sm["enabled"], "fetched source"), f'{sm["synced"]} synced',
+             _n(sm.get("manual", 0), "manual source") if sm.get("manual") else "",
              f'{sm["never_synced"]} never synced' if sm["never_synced"] else "",
              f'<span class="gap">{sm["failed"]} failed or waiting for a person</span>' if sm["failed"] else "",
              f'{sm["running"]} running' if sm["running"] else "",
@@ -1731,8 +1732,9 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
             st = f'<span class="gap">{_e(st)}</span>' if r["sync_status"] in ("failed", "needs_human") else _e(st)
             off = f' <span class="muted">({L("disabled")})</span>' if not r["enabled"] else ""
             pend = f'<br><span class="muted">{_n(r["pending_versions"], "version")} waiting for review</span>' if r["pending_versions"] else ""
+            why = "".join(f'<br><span class="muted">{_e(_cut(x, 140))}</span>' for x in r.get("attention") or [])
             h.append(f'<tr><td>{src_link(r["source"])}{off}<br><span class="muted">{_e(_cut(r["name"], 70))}</span></td>'
-                     f'<td>{_e(r["delivery"])}<br><span class="muted">{_e(r["update_frequency"])}</span></td><td>{st}</td>'
+                     f'<td>{_e(r["delivery"])}<br><span class="muted">{_e(r["update_frequency"])}</span></td><td>{st}{why}</td>'
                      f'<td>{_when(r["last_checked_at"])}</td><td>{_when(r["last_successful_sync_at"])}</td>'
                      f'<td>{_e(r["current_version"] or "—")}{pend}</td></tr>')
         h.append("</table></div>")
@@ -2038,7 +2040,7 @@ function syncState(){if(!SRV)return;get('api/status','json').then(st=>{const el=
   else if(st.database!=='ok'){text=T('Sync state unavailable','');tip=T('The platform database did not answer.','');warn=true}
   else if(!s.last_successful_sync_at){text=T('Never synced','');tip=T('No source has a successful sync yet.','');warn=true}
   else{text=T('Knowledge synced','')+' '+ago(s.last_successful_sync_at);
-    tip=T('Last successful sync','')+': '+s.last_successful_sync_at.slice(0,16).replace('T',' ')+' UTC · '+s.synced+'/'+s.enabled+' '+T('sources synced','')
+    tip=T('Last successful sync','')+': '+s.last_successful_sync_at.slice(0,16).replace('T',' ')+' UTC · '+s.synced+'/'+s.enabled+' '+T('fetched sources synced','')
       +(s.failed?' · '+s.failed+' '+T('failed or waiting for a person',''):'')+(s.never_synced?' · '+s.never_synced+' '+T('never synced',''):'');
     warn=!!(s.failed||s.never_synced)}
   tx.textContent=text;el.title=tip;el.setAttribute('aria-label',text+'. '+tip);el.classList.toggle('warn',warn);el.hidden=false})

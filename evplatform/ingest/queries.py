@@ -91,23 +91,37 @@ def _iso(t: Any) -> str | None:
     return t.isoformat() if t else None
 
 
+def _attention(detail: dict | None) -> list[str]:
+    """Why the last sync run of a source was not ok: one line per document (our messages and HTTP statuses only)."""
+    docs = (detail or {}).get("documents") or {}
+    out = [f"{k}: {d.get('reason') or d.get('outcome')}" for k, d in docs.items() if d.get("outcome") != "ok"]
+    if (detail or {}).get("reason"):
+        out.append(str(detail["reason"]))
+    return out[:5]
+
+
 def sync_overview(conn: Any) -> dict:
     """Sync state of the public registered sources (F5-14, F5-15): status, last check, last successful sync and the
     current and newest versions. The freshness indicator is computed from `last_successful_sync_at`, never assumed.
+    The summary counts the sources the sync job checks (enabled, delivered by fetching); manual ones are counted apart.
     Sources classified other than public are left out: the knowledge browser only shows public knowledge."""
     rows = conn.execute(
         "SELECT s.source_key, s.name, s.delivery, s.update_frequency, s.sync_status, s.last_checked_at, "
         "s.last_successful_sync_at, s.enabled, cur.version_label, cur.fetched_at, "
-        "(SELECT count(*) FROM source.source_versions v WHERE v.source_id = s.id AND v.status IN ('candidate', 'verified')) "
+        "(SELECT count(*) FROM source.source_versions v WHERE v.source_id = s.id AND v.status IN ('candidate', 'verified')), "
+        "(SELECT r.detail FROM ops.source_sync_runs r WHERE r.source_id = s.id AND r.finished_at IS NOT NULL "
+        "ORDER BY r.started_at DESC LIMIT 1) "
         "FROM source.sources s LEFT JOIN LATERAL (SELECT version_label, fetched_at FROM source.source_versions v "
         "WHERE v.source_id = s.id AND v.status = 'current' ORDER BY v.fetched_at DESC LIMIT 1) cur ON true "
         "WHERE s.classification = 'public' ORDER BY s.source_key").fetchall()
     sources = [{"source": r[0], "name": r[1], "delivery": r[2], "update_frequency": r[3], "sync_status": r[4],
                 "last_checked_at": _iso(r[5]), "last_successful_sync_at": _iso(r[6]), "enabled": r[7],
-                "current_version": r[8], "current_fetched_at": _iso(r[9]), "pending_versions": r[10]} for r in rows]
-    on = [s for s in sources if s["enabled"]]
+                "current_version": r[8], "current_fetched_at": _iso(r[9]), "pending_versions": r[10],
+                "attention": _attention(r[11])} for r in rows]
+    on = [s for s in sources if s["enabled"] and s["delivery"] == "fetched"]     # manual sources are not fetched
     synced = sorted(s["last_successful_sync_at"] for s in on if s["last_successful_sync_at"])
     summary = {"sources": len(sources), "enabled": len(on), "synced": len(synced),
+               "manual": sum(s["enabled"] and s["delivery"] != "fetched" for s in sources),
                "never_synced": len(on) - len(synced),
                "failed": sum(s["sync_status"] in ("failed", "needs_human") for s in on),
                "running": sum(s["sync_status"] == "running" for s in on),

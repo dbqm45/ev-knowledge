@@ -61,6 +61,33 @@ No S3 and no network are needed: an administrator supplies the text file.
 `add` stores sections (locators, titles, hashes), never the text, and writes the report to `ops.jobs`. A version becomes
 `current` only through `verified` and a named actor; the previous current version is kept as `superseded`. The MCP tools
 `ev_compare_versions`, `ev_document_changes` and `ev_related_requirements` read the result (they need `EV_DB_URL`).
+
+### Source sync job
+
+    python -m evplatform.ingest.sync --dry-run                 # which sources are due (not checked for 24 h)
+    python -m evplatform.ingest.sync                           # check the due sources
+    python -m evplatform.ingest.sync --all                     # check every fetched source now
+    python -m evplatform.ingest.sync --source OCPI230 --source AFIR
+
+The job checks every enabled public source delivered by fetching (`delivery = 'fetched'`) with the fetcher
+(`evplatform/ingest/fetcher.py`): only registry hosts, one request at a time (`--pause`, default 1 s), blocked hosts
+and manual documents are never fetched. Each document is compared with the state accepted by an earlier run, or with
+the SHA-256 in `sources/*.yaml` (a page registered by an HTML hash gets its first state recorded and is compared by its
+normalized text from the next run). Outcome per source:
+
+| Outcome | When | `last_successful_sync_at` |
+|---|---|---|
+| `ok` | every document unchanged, or its first state recorded | set to now |
+| `needs_human` | a document changed, or the host refuses automated access | unchanged |
+| `failed` | network or HTTP error, redirect to another host | unchanged |
+
+`last_checked_at` is set in every case. A changed document needs a person: ingest the new version with `cli add`,
+then update `sources/*.yaml` (hash, date) and re-import; the next run compares with the new registry hash. Each run is
+one `ops.jobs` row (`source.sync`) and one `ops.source_sync_runs` row per source with hashes and HTTP validators only
+(no text); runs left `running` for over an hour are closed as `failed`, so every run ends in a terminal status.
+Manual sources are not checked. The page shows the result in Knowledge updates and the Knowledge synced indicator.
+Scheduling is outside the job: locally a cron entry, on AWS a scheduled ECS task (F3-09). Exit code 1 when a source
+failed.
 ## Tests
 `tests/test_db_migrations.py`:
 - always: file names and numbering, checksums, no destructive statements;
