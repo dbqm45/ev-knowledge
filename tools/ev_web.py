@@ -9,6 +9,7 @@ Strona tylko pokazuje wiedzę publiczną z rejestru źródeł; niczego nie zapis
 from __future__ import annotations
 
 import base64
+import gzip
 import hmac
 import sys
 import threading
@@ -43,6 +44,7 @@ class SiteCache:
         self.root, self.renderer = Path(root), renderer or default_renderer
         self._sig: tuple | None = None
         self._body: bytes | None = None
+        self._gz: tuple[bytes, bytes] | None = None     # (strona, jej wersja gzip): kompresja raz na wersję strony
         self._lock = threading.Lock()
 
     def get(self) -> bytes | None:
@@ -55,6 +57,15 @@ class SiteCache:
                 except Exception as exc:        # noqa: BLE001: serwer ma działać dalej ze starą stroną
                     sys.stderr.write(f"Błąd generowania strony: {type(exc).__name__}: {str(exc)[:200]}\n")
             return self._body
+
+    def get_gzip(self) -> bytes | None:
+        body = self.get()
+        if body is None:
+            return None
+        with self._lock:
+            if self._gz is None or self._gz[0] is not body:
+                self._gz = (body, gzip.compress(body, compresslevel=6, mtime=0))
+            return self._gz[1]
 
 
 def authorized(headers: dict, token: str | None) -> bool:
@@ -96,8 +107,11 @@ class WebSite:
             await self._send(send, 401, "Wymagane logowanie (hasło = token serwera).\n".encode(), "text/plain; charset=utf-8",
                              [(b"www-authenticate", b'Basic realm="EV Intelligence", charset="UTF-8"')])
             return
-        body = self.cache.get()
+        headers = dict(scope.get("headers") or [])
+        gz = b"gzip" in headers.get(b"accept-encoding", b"").lower()
+        body = self.cache.get_gzip() if gz else self.cache.get()
         if body is None:
             await self._send(send, 503, "Strona nie została wygenerowana.\n".encode(), "text/plain; charset=utf-8")
             return
-        await self._send(send, 200, b"" if scope["method"] == "HEAD" else body, "text/html; charset=utf-8")
+        extra = [(b"vary", b"accept-encoding")] + ([(b"content-encoding", b"gzip")] if gz else [])
+        await self._send(send, 200, b"" if scope["method"] == "HEAD" else body, "text/html; charset=utf-8", extra)

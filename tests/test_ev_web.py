@@ -98,6 +98,18 @@ class Web(unittest.TestCase):
         self.f.write_text("a: 9\nc: 1\n", encoding="utf-8")
         self.assertIn("strona 1", self.cache.get().decode())
 
+    def test_page_is_gzipped_when_the_browser_accepts_it(self):
+        import gzip
+        r = call(self.site(None), headers=[(b"accept-encoding", b"gzip, deflate, br")])
+        self.assertEqual(r["headers"].get("content-encoding"), "gzip")
+        self.assertEqual(r["headers"].get("vary"), "accept-encoding")
+        self.assertEqual(gzip.decompress(r["body"]), b"<html>strona 1</html>")
+        self.assertEqual(int(r["headers"]["content-length"]), len(r["body"]))
+        plain = call(self.site(None))
+        self.assertNotIn("content-encoding", plain["headers"])
+        self.assertEqual(plain["body"], b"<html>strona 1</html>")
+        self.assertEqual(self.calls, 1)                              # one render, compressed once
+
     def test_real_repository_renders(self):
         body = ev_web.SiteCache(ROOT).get()
         self.assertIn(b'id="proces--ac-charging-rfid"', body)
