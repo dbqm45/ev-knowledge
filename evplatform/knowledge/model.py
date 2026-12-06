@@ -87,7 +87,9 @@ def _cached(url: str, build: Callable[[Any], Any]) -> Callable[[], Any]:
     def load() -> Any:
         try:
             import psycopg
-            with psycopg.connect(url, autocommit=True, connect_timeout=5) as conn:
+            # a read-only session: the knowledge tools never write (F5-06a)
+            with psycopg.connect(url, autocommit=True, connect_timeout=5,
+                                 options="-c default_transaction_read_only=on") as conn:
                 current = _current_build(conn)
                 if state["build"] != current:
                     state["value"] = build(conn)
