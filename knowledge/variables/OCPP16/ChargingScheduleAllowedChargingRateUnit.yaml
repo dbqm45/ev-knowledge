@@ -1,0 +1,18 @@
+component: OCPP16
+name: ChargingScheduleAllowedChargingRateUnit
+protocol: ocpp-1.6
+profile: SmartCharging
+title: Supported charging rate quantities
+required: true
+mutability: readonly
+datatype: CSL
+values:
+- Current
+- Power
+description: Quantities the station supports in a ChargingSchedule. According to the errata sheet, Current allows
+  only schedules with the charging rate unit A and Power only schedules with the unit W.
+sources:
+- '[16 §9.4.2]'
+- '[16E §3.88]'
+confidence: verified
+last_verified: '2026-12-04'

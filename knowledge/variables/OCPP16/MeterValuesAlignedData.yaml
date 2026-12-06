@@ -1,0 +1,14 @@
+component: OCPP16
+name: MeterValuesAlignedData
+protocol: ocpp-1.6
+profile: Core
+title: Clock-aligned measurands in MeterValues
+required: true
+mutability: readwrite
+datatype: CSL
+description: Clock-aligned measurands included in a MeterValues.req every ClockAlignedDataInterval seconds.
+sources:
+- '[16 §9.1.15]'
+- '[16E §3.13]'
+confidence: verified
+last_verified: '2026-12-04'

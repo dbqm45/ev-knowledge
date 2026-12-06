@@ -1,0 +1,11 @@
+component: TxCtrlr
+name: EVConnectionTimeOut
+title: Limit czasu na wpięcie kabla po starcie transakcji
+required: true
+mutability: readwrite
+datatype: integer
+unit: s
+description: "Czas od rozpoczęcia transakcji do jej automatycznego anulowania, gdy kierowca nie wepnie poprawnie kabla. Po anulowaniu stacja wraca do stanu pierwotnego, zwykle Available. Rozpoczęciem może być odczyt karty RFID, przycisk albo odebranie RequestStartTransaction."
+sources: ["[201-P2 §2.6.1]"]
+confidence: verified
+last_verified: 2026-12-03

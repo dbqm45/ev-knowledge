@@ -1,0 +1,11 @@
+name: NotifyEventResponse
+protocol: ocpp-2.0.1
+title: NotifyEventResponse, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified: [Response fields. The source states that no fields are defined.]
+schema_file: NotifyEventResponse.json
+sources: ["[201-P2 §1.38]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-04

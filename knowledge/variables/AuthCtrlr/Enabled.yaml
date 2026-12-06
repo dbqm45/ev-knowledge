@@ -1,0 +1,13 @@
+component: AuthCtrlr
+name: Enabled
+title: Włączenie autoryzacji przed startem transakcji
+aliases: [AuthEnabled, AuthCtrlr.AuthEnabled]
+required: false
+mutability: readwrite
+datatype: boolean
+description: "Gdy ma wartość false, stacja nie autoryzuje przed startem transakcji ani przy odczycie tokenu. Podany token trafia do pola idToken w TransactionEvent, a gdy tokenu nie podano, idToken jest puste i ma typ NoAuthorization."
+not_specified:
+  - "Rozbieżność nazewnicza w OCPP 2.0.1: wymaganie C01.FR.01 i nagłówek sekcji 2.3.1 nazywają zmienną AuthEnabled [201-P2 C01.FR.01], a tabela w tej samej sekcji podaje variableName Enabled w komponencie AuthCtrlr [201-P2 §2.3.1]. Dodatek (Appendices) też podaje Enabled [201-APP §3.1.2], a przypadki testowe piszą AuthCtrlr.AuthEnabled. Rozstrzygnięcie: nazwą w modelu urządzenia jest variableName z tabeli (Enabled); AuthEnabled to nazwa z nagłówka i tekstu wymagania. Źródło nie wyjaśnia, skąd różnica."
+sources: ["[201-P2 §2.3.1]", "[201-P2 C01.FR.01]", "[201-APP §3.1.2]"]
+confidence: verified
+last_verified: 2026-12-03

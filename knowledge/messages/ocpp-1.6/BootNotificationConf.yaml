@@ -1,0 +1,15 @@
+name: BootNotificationConf
+protocol: ocpp-1.6
+title: BootNotification.conf, whether the Central System has registered the Charge Point
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Pending, Rejected]
+fields:
+  - {name: status, required: true, type: RegistrationStatus}
+  - {name: currentTime, required: true, type: dateTime, note: "the Central System's current time"}
+  - {name: interval, required: true, type: integer, note: "with status Accepted: the heartbeat interval in seconds; with any other status: the minimum wait time before the next BootNotification request"}
+schema_file: BootNotificationResponse.json
+sources: ["[16 §6.4]", "[16 §7.38]", "[16 §4.2]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

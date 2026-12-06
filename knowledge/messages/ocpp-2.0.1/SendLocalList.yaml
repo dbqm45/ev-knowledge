@@ -1,0 +1,15 @@
+name: SendLocalList
+protocol: ocpp-2.0.1
+title: SendLocalListRequest, pełna albo różnicowa aktualizacja lokalnej listy autoryzacji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/SendLocalListResponse
+fields:
+  - {name: versionNumber, required: true, type: integer, note: "przy aktualizacji pełnej wersja nowej listy, przy różnicowej wersja listy po zastosowaniu zmian; musi być większa od 0"}
+  - {name: updateType, required: true, type: UpdateEnumType, note: "Full (zastąp listę) albo Differential (zastosuj zmiany)"}
+  - {name: localAuthorizationList, required: false, type: "AuthorizationData (0..*)", note: "wpisy listy; tokeny muszą być unikalne; przy Differential wpis z idTokenInfo jest dodawany lub aktualizowany, a wpis bez idTokenInfo jest usuwany"}
+schema_file: SendLocalListRequest.json
+sources: ["[201-P2 §1.50]", "[201-P2 §2.4]", "[201-P2 D01]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

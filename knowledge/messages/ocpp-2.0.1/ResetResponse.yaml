@@ -1,0 +1,14 @@
+name: ResetResponse
+protocol: ocpp-2.0.1
+title: ResetResponse, czy stacja wykona reset
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected, Scheduled]
+fields:
+  - {name: status, required: true, type: ResetStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: ResetResponse.json
+sources: ["[201-P2 §1.48]", "[201-P2 §3.75]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

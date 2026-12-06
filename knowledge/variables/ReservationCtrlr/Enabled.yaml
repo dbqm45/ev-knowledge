@@ -1,0 +1,11 @@
+component: ReservationCtrlr
+name: Enabled
+title: Włączenie rezerwacji
+aliases: [ReservationEnabled]
+required: false
+mutability: readwrite
+datatype: boolean
+description: "Określa, czy rezerwacje są włączone."
+sources: ["[201-P2 §2.8.1]"]
+confidence: verified
+last_verified: 2026-12-03

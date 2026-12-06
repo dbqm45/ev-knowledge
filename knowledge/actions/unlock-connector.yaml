@@ -1,0 +1,40 @@
+id: unlock-connector
+title: Odblokowanie złącza
+category: remote-control
+summary: Operator lub eMSP prosi o odblokowanie złącza, które nie odblokowało się po zakończeniu transakcji.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpi-2.3.0
+    version: "2.3.0"
+    messages: [ocpi-2.3.0/UnlockConnector, ocpi-2.3.0/CommandResponse, ocpi-2.3.0/CommandResult]
+    trigger: "Kierowca dzwoni do CPO albo eMSP, bo po zakończeniu transakcji złącze się nie odblokowało. Operator lub eMSP wysyła komendę UNLOCK_CONNECTOR metodą POST na punkt końcowy Commands CPO."
+    preconditions:
+      - "Komendę może wysłać tylko operator albo eMSP; kierowca nie może jej wysłać bezpośrednio."
+    expected_behaviour: "CPO odpowiada CommandResponse, a wynik ze stacji wysyła potem jako CommandResult. Komenda wskazuje lokalizację, EVSE i złącze. Gdy CPO nie zna lokalizacji, odpowiada CommandResponse REJECTED ze statusem OCPI 2003 (Unknown Location). Komendę trzeba stosować ostrożnie."
+    failure_scenarios:
+      - "Mechaniczne odblokowanie może się zacinać, np. gdy kabel jest naprężony, i wtedy kierowca prosi o ponowną próbę."
+    dependencies:
+      - "Moduły Locations i Sessions."
+    sources: ["[OCPI230 §13.3.7]", "[OCPI230 §13.4.3]", "[OCPI230 §13.1]"]
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/UnlockConnector, ocpp-2.0.1/UnlockConnectorResponse]
+    trigger: "Zewnętrzny wyzwalacz (zwykle operator, albo aplikacja kierowcy) prosi CSMS o odblokowanie złącza, bo po zakończeniu transakcji odblokowanie się nie udało, najczęściej przez naprężony kabel. CSMS wysyła UnlockConnectorRequest z evseId i connectorId."
+    preconditions:
+      - "Na wskazanym złączu nie ma trwającej transakcji."
+      - "Stacja ma blokadę złącza."
+    expected_behaviour: "Stacja odpowiada UnlockConnectorResponse. Unlocked: złącze odblokowane. UnlockFailed: nie udało się odblokować. OngoingAuthorizedTransaction: trwa autoryzowana transakcja, więc stacja nie próbuje odblokować ani zatrzymać transakcji. UnknownConnector: stacja nie zna złącza. Stacja próbuje odblokować złącze, także gdy nie wykryła kabla, i zwraca wynik próby. Przy złączu bez blokady albo z blokadą ręczną stacja powinna odpowiedzieć błędem RPC NotSupported. Komunikat dotyczy tylko blokady zatrzasku kabla, a nie drzwiczek dostępu do złącza."
+    failure_scenarios:
+      - "Naprężony kabel albo awaria mechanizmu: status UnlockFailed."
+    dependencies:
+      - "Operator stacji (CSO) jako typowy wyzwalacz."
+    sources: ["[201-P2 F05]", "[201-P2 §1.62]", "[201-P2 §3.83]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/UnlockConnector, ocpp-1.6/UnlockConnectorConf]
+    trigger: "Operator pomaga kierowcy, który nie może wyjąć kabla przy awarii blokady zatrzasku. Central System wysyła UnlockConnector.req z connectorId."
+    expected_behaviour: "Stacja odpowiada UnlockConnector.conf, czy odblokowała złącze. Unlocked: odblokowane. UnlockFailed: stacja próbowała i wykryła, że złącze nadal jest zablokowane albo mechanizm zawiódł. NotSupported: stacja nie ma blokady złącza albo connectorId jest nieznany; według errata UnlockFailed nie służy do tego drugiego przypadku."
+    failure_scenarios:
+      - "Komunikat nie powinien służyć do zdalnego zatrzymania trwającej transakcji; do tego służy RemoteStopTransaction."
+    sources: ["[16 §5.18]", "[16 §6.53]", "[16 §6.54]", "[16 §7.46]", "[16E §3.87]"]

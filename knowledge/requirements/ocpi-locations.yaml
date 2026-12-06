@@ -1,0 +1,81 @@
+topic: ocpi-locations
+title: "OCPI 2.3.0: synchronizacja lokalizacji, EVSE i złączy (moduł Locations)"
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ocpi-locations.01
+    text: "Obiekt Location jest najwyższym poziomem: ma wiele EVSE (1:n), a EVSE wiele złączy (1:n). Aktualizacje można przekazywać dla całej lokalizacji albo tylko dla EVSE lub pojedynczego złącza."
+    kind: must
+    artifacts: [code, story, design]
+    sources: ["[OCPI230 §8.1]"]
+  - id: ocpi-locations.02
+    text: "CPO przekazuje lokalizacje przez PUT na punkt końcowy Locations eMSP; zmiany może przekazywać przez PATCH, w którym są tylko faktyczne zmiany. eMSP bez obsługi push odpytuje GET na CPO, regularnie, ale nie za często."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §8.1]"]
+  - id: ocpi-locations.03
+    text: "Podczas normalnej pracy zaleca się kierunek push od nadawcy do odbiorcy (małe opóźnienie); interfejs nadawcy służy do pierwszego pobrania listy i do pełnej synchronizacji, gdy odbiorca nie ma pewności, że cache jest aktualny."
+    kind: should
+    artifacts: [story]
+    sources: ["[OCPI230 §8.2]"]
+  - id: ocpi-locations.04
+    text: "Aby usunąć EVSE z listy aktywnych, CPO ustawia jego status na REMOVED i wywołuje PUT albo PATCH u eMSP; lokalizację bez żadnego ważnego EVSE uznaje się za wygasłą i nie powinna być wyświetlana. Lokalizacji, EVSE ani złączy nie da się całkowicie usunąć, bo zależą od nich inne moduły (np. sesje)."
+    kind: must
+    artifacts: [code, story, design]
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2]"]
+  - id: ocpi-locations.05
+    text: "Prywatne lokalizacje, które nie służą do ładowania publicznego, nie są publikowane przez OCPI. Lokalizacje niedostępne ani do ładowania publicznego, ani do roamingu zaleca się nie wysyłać."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Pierwsze zdanie to SHALL NOT, drugie to RECOMMENDED: oceniaj osobno."
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.1.1]"]
+  - id: ocpi-locations.06
+    text: "Przy odwzorowaniu stacji OCPP na OCPI preferowana jest jedna Location dla grupy stacji w tym samym miejscu (zamiast jednej Location na stację), bo kierowcę interesuje liczba dostępnych EVSE, a mapa pokazuje to lepiej."
+    kind: should
+    artifacts: [story, design]
+    sources: ["[OCPI230 §8.1.2]"]
+  - id: ocpi-locations.07
+    text: "Dla stacji OCPP 1.x z wieloma złączami na jednym EVSE definiuje się jedno wirtualne EVSE na złącze; gdy złącze fizycznego EVSE staje się niedostępne, wszystkie wirtualne EVSE tego fizycznego EVSE ustawia się jako niedostępne."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §8.1.3]"]
+  - id: ocpi-locations.08
+    text: "Przy aktualizacji EVSE aktualizuje się też last_updated nadrzędnej lokalizacji, a przy aktualizacji złącza last_updated EVSE i lokalizacji; bez tego filtr date_from i date_to w GET list nie działa poprawnie."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §8.2.1.1]"]
+  - id: ocpi-locations.09
+    text: "Odpowiedź na GET list zawiera lokalizacje z ważnymi EVSE; informacje pominięte we wszystkich stronach razem uznaje się za nieważne. Pola nieokreślone mogą być uznane za null."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §8.2.1.1]"]
+  - id: ocpi-locations.10
+    text: "Interfejs nadawcy obsługuje tylko GET (lista albo pojedynczy obiekt: location_id, opcjonalnie evse_uid i connector_id jako segmenty adresu); POST, PUT, PATCH i DELETE nie są dostępne."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §8.2.1]", "[OCPI230 §8.2.1.1]"]
+  - id: ocpi-locations.11
+    text: "Interfejs odbiorcy (eMSP) obsługuje GET, PUT i PATCH; POST nie jest dostępny (używa się PUT), a DELETE nie jest dostępny (status REMOVED przez PATCH). Adres zawiera country_code i party_id CPO, które muszą być takie same jak w przekazywanym obiekcie."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §8.2.2]", "[OCPI230 §8.2.2.2]"]
+  - id: ocpi-locations.12
+    text: "Przy PUT i PATCH samego złącza odbiorca ustawia nowe last_updated także w nadrzędnym EVSE i lokalizacji, a przy EVSE w nadrzędnej lokalizacji."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §8.2.2.2]", "[OCPI230 §8.2.2.3]"]
+  - id: ocpi-locations.13
+    text: "Każde żądanie PATCH zawiera pole last_updated; pominięte pola uznaje się za niezmienione, więc PATCH nie nadaje się do usuwania wcześniej przekazanych informacji."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §8.2.2.3]"]
+  - id: ocpi-locations.14
+    text: "Gdy CPO nie jest pewien stanu albo istnienia obiektu w systemie eMSP, może wykonać GET u eMSP; rozbieżność CPO naprawia przez PUT albo PATCH, bo to CPO jest właścicielem obiektów."
+    kind: may
+    artifacts: [code]
+    sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2.1]"]
+  - id: ocpi-locations.15
+    text: "Status EVSE i złącza ma jedną z wartości: AVAILABLE, BLOCKED, CHARGING, INOPERATIVE, OUTOFORDER, PLANNED, REMOVED, RESERVED, UNKNOWN (UNKNOWN także dla stacji offline)."
+    kind: must
+    artifacts: [code, story, design]
+    sources: ["[OCPI230 §8.4.26]"]

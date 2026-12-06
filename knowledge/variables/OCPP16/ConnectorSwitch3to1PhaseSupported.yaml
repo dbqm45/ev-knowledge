@@ -1,0 +1,16 @@
+component: OCPP16
+name: ConnectorSwitch3to1PhaseSupported
+protocol: ocpp-1.6
+profile: SmartCharging
+title: Switching from three phases to one during a transaction
+required: false
+mutability: readonly
+datatype: boolean
+description: If the key is defined and true, the station supports switching from three phases to one during a transaction.
+sources:
+- '[16 §9.4.4]'
+- '[16E §4.28]'
+not_specified:
+- The errata sheet corrects the type name of the key from bool to boolean.
+confidence: verified
+last_verified: '2026-12-04'

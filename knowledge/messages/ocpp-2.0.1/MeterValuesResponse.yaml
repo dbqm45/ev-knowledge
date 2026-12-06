@@ -1,0 +1,11 @@
+name: MeterValuesResponse
+protocol: ocpp-2.0.1
+title: MeterValuesResponse, acknowledgement without fields (the source says the message might be removed in a future version)
+role: response
+sender: csms
+receiver: evse
+not_specified: [Response fields. The source states that no fields are defined.]
+schema_file: MeterValuesResponse.json
+sources: ["[201-P2 §1.32]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-04

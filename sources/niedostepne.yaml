@@ -1,0 +1,360 @@
+# Rejestr źródeł NIEDOSTĘPNYCH: normy i dokumenty, które przywołują nasze źródła albo skille, ale których treści
+# nie mamy (płatne, niezarejestrowane, zablokowany host). Decyzja właściciela projektu z 2026-11-07.
+#
+# Zasady:
+# - Wpis NIE jest źródłem. Celowo nie ma pola `id`, więc tools/ev_kb.py nie traktuje go jako dokumentu do cytowania.
+#   Znacznik [ISO 15118-2 §…] w skillu będzie błędem `check` (UNKNOWN_DOCUMENT).
+# - O treści takiej normy nie piszemy z pamięci. Wolno podać numer i kontekst, w jakim przywołuje ją dokument
+#   z `sources/*.yaml` (pole `przywolana_przez`).
+# - `dostep`:
+#   - `platna`: norma wydawana odpłatnie; brak kopii (płatność potwierdza dopiero zakup u wydawcy);
+#   - `niezarejestrowana`: dokument prawdopodobnie bezpłatny, ale jeszcze niepobrany i niesprawdzony;
+#   - `zablokowany`: host niedostępny z sieci sesji;
+#   - `licencja_poufna`: dokument dostępny, ale licencja zakazuje ujawniania treści (np. eMIP); nie opracowujemy go.
+# - `klucze` (opcjonalne): dodatkowe słowa do dopasowania pytań, gdy nazwa nie ma numeru normy (np. „emip”).
+# - Gdy uzyskamy dokument: pobranie (albo plik dostarczony ręcznie przez człowieka, pole `dostarczenie: reczne`, zob.
+#   sources/modbus.yaml) → wpis w `sources/<wydawca>.yaml` z SHA-256 → `tools/ev_kb.py index <plik>` → usunięcie wpisu stąd.
+# - `tylko_klucze: true` (opcjonalne): dopasowanie wyłącznie po `klucze`, bez nazw wyciąganych z pola `dokument`
+#   (gdy nazwa zawiera słowo, które dotyczy też dokumentów dostępnych, np. „SunSpec”).
+# - `przywolana_w`: skille, które wymieniają dokument (stan 2026-11-07). Aktualizuj przy zmianach.
+
+updated: 2026-12-03
+
+# Decyzja właściciela projektu (2026-12-03): projekt na razie nie przewiduje zakupu norm płatnych. Luki zostają oznaczone
+# (status NIEDOSTĘPNE, znacznik „płatna”, link do wydawcy), a treści norm nie uzupełniamy z pamięci. Ewentualny zakup
+# wymaga osobnej akceptacji właściciela. Pole `zakup` wynika z tej decyzji i nie jest ustawiane w poszczególnych wpisach.
+decyzja_platne:
+  data: 2026-12-03
+  zakup: nie-planowany
+  opis: "Brak zakupu norm płatnych; luki oznaczamy i linkujemy do wydawców. Zmiana tej decyzji należy do właściciela projektu."
+
+# Wydawcy norm: klucze używane w polu `wydawcy` wpisów. `sprawdzony: true` = strona odpowiedziała z tej sieci (2026-12-03);
+# false = adres oficjalny, ale host odrzuca zapytania automatyczne (403), więc go nie sprawdzono.
+wydawcy:
+  iso: {nazwa: ISO, url: "https://www.iso.org", sprawdzony: false}
+  iec: {nazwa: "IEC (sklep)", url: "https://webstore.iec.ch", sprawdzony: true}
+  cenelec: {nazwa: CEN-CENELEC, url: "https://www.cencenelec.eu", sprawdzony: true}
+  din: {nazwa: DIN, url: "https://www.din.de/en", sprawdzony: true}
+  ieee: {nazwa: "IEEE SA", url: "https://standards.ieee.org", sprawdzony: true}
+  ul: {nazwa: "UL Solutions", url: "https://www.ul.com", sprawdzony: true}
+  sae: {nazwa: "SAE International", url: "https://www.sae.org/standards", sprawdzony: true}
+  vde: {nazwa: VDE, url: "https://www.vde.com/en", sprawdzony: true}
+
+normy_platne:
+  - norma: "ISO 15118 (części -1, -2, -3, -4, -5, -20 oraz -20 Amendment 1)"
+    wydawca: ISO
+    wydawcy: [iso]
+    linki:
+      - {tytul: "ISO 15118-20 (iso.org)", url: "https://www.iso.org/standard/77845.html", sprawdzony: false}
+    dostep: platna
+    temat: "komunikacja pojazd–ładowarka, Plug & Charge, struktura V2G PKI, BPT"
+    przywolana_przez: ["AFIR Annex II pkt 2.1 (EN ISO 15118-1…-5, EN ISO 15118-20:2022)", "201-P2 blok A, C, K, M", "21-P2 bloki K, Q, R", "OCA-AN-PNC", "US-23CFR680 §680.108(a) (ISO 15118-2, -3, -4, -5, -20)"]
+    przywolana_w: [ev-domain-expert, ev-energy-smart-charging-expert, ev-evse-diagnostics-expert, ev-evse-hardware-expert, ev-ocpi-roaming-expert, ev-iso15118-pki-expert]
+  - norma: "IEC 61851-1 / EN IEC 61851-1:2019, EN 61851-23-1:2020"
+    wydawca: IEC / CENELEC
+    wydawcy: [iec, cenelec]
+    linki:
+      - {tytul: "IEC 61851-1:2017 (IEC Webstore)", url: "https://webstore.iec.ch/en/publication/33644", sprawdzony: true}
+    dostep: platna
+    temat: "tryby ładowania, sygnał Control Pilot, stacje DC"
+    przywolana_przez: ["AFIR Annex II", "201-P2 K02.FR.02"]
+    przywolana_w: [ev-domain-expert, ev-energy-smart-charging-expert, ev-evse-hardware-expert]
+  - norma: "EN IEC 62196-2 (2017, 2022), EN IEC 62196-3 (2014, 2022), IEC 60884-1:2022"
+    wydawca: IEC / CENELEC
+    wydawcy: [iec, cenelec]
+    dostep: platna
+    temat: "złącza i gniazda (Type 2, Combo 2); w PL przywoływane jako PN-EN 62196-2/-3"
+    przywolana_przez: ["AFIR Annex II pkt 1", "PL-R1316 § 15–16"]
+    przywolana_w: [ev-domain-expert, ev-evse-hardware-expert]
+  - norma: "EN IEC 61980-1:2021, EN 50696:2021"
+    wydawca: IEC / CENELEC
+    wydawcy: [iec, cenelec]
+    dostep: platna
+    temat: "ładowanie indukcyjne; pantograf / ładowanie ciężkich pojazdów"
+    przywolana_przez: ["AFIR Annex II"]
+    przywolana_w: [ev-evse-hardware-expert]
+  - norma: "IEC 60364-7-722"
+    wydawca: IEC
+    wydawcy: [iec]
+    dostep: platna
+    temat: "instalacje elektryczne zasilające pojazdy elektryczne"
+    przywolana_przez: []
+    przywolana_w: [ev-domain-expert]
+  - norma: "DIN SPEC 70121"
+    wydawca: DIN
+    wydawcy: [din]
+    dostep: platna
+    temat: "komunikacja DC pojazd–ładowarka (poprzednik ISO 15118-2)"
+    przywolana_przez: []
+    przywolana_w: [ev-domain-expert]
+  - norma: "ISO/IEC 14443, ISO/IEC 15693"
+    wydawca: ISO/IEC
+    wydawcy: [iso, iec]
+    dostep: platna
+    temat: "karty zbliżeniowe RFID (typy tokenów w OCPP)"
+    przywolana_przez: ["201-P2 (IdTokenEnumType)"]
+    przywolana_w: [ev-ocpp-expert]
+  - norma: "ISO 4217"
+    wydawca: ISO
+    wydawcy: [iso]
+    dostep: platna
+    temat: "kody walut; pole currency w OCPI i OCPP"
+    przywolana_przez: ["OCPI230 §10.3.1, §11.3.1", "201-APP §3.1.17"]
+    przywolana_w: [ev-billing-tariff-expert]
+    uwaga: "Lista kodów może być publikowana bezpłatnie przez agencję utrzymującą normę [niesprawdzone]."
+  - norma: "CEN/TS 16157-10:2022 (DATEX II)"
+    wydawca: CEN
+    wydawcy: [cenelec]
+    dostep: platna
+    temat: "format danych AFIR dla NAP"
+    przywolana_przez: ["AFIR-655 art. 1"]
+    przywolana_w: [ev-cpms-architect]
+  - norma: "IEC 61850 (m.in. -7-420), IEC 60870-5-104"
+    wydawca: IEC
+    wydawcy: [iec]
+    dostep: platna
+    temat: "komunikacja z siecią, DER, logiczne węzły (np. DWFL)"
+    przywolana_przez: ["201-P2 K §2.4", "21-P2 R §2.1", "21-E §2.22"]
+    przywolana_w: [ev-domain-expert, ev-energy-smart-charging-expert]
+    uwaga: "webstore.iec.ch, www.iec.ch, iec.ch: odmowa proxy sesji (403, 2026-12-01); status płatności potwierdza dopiero wydawca."
+  - norma: "IEEE 1547-2018, IEEE 2030.5-2018, IEEE 1815 (DNP3)"
+    wydawca: IEEE
+    wydawcy: [ieee]
+    dostep: platna
+    temat: "DER, kodeksy sieciowe (USA), komunikacja z operatorem sieci"
+    przywolana_przez: ["21-P2 R §1, §2.1", "201-P2 K §2.4"]
+    przywolana_w: [ev-domain-expert, ev-energy-smart-charging-expert]
+    uwaga: "standards.ieee.org i ieeexplore.ieee.org: odmowa proxy sesji (403, 2026-12-01); warunki dostępu nieustalone."
+  - norma: "UL 1741, SAE J3072"
+    wydawca: UL / SAE
+    wydawcy: [ul, sae]
+    dostep: platna
+    temat: "certyfikacja falowników i pojazdów AC V2G (USA)"
+    przywolana_przez: ["21-P2 R §1"]
+    przywolana_w: [ev-energy-smart-charging-expert]
+  - norma: "VDE-AR-N 4105"
+    wydawca: VDE FNN
+    wydawcy: [vde]
+    dostep: platna
+    temat: "przyłączanie wytwórców do sieci nN (DE), krzywe Q(U), cos φ(P)"
+    przywolana_przez: ["21-P2 R §2.7"]
+    przywolana_w: [ev-energy-smart-charging-expert]
+  - norma: "IEC 62443, ISO/IEC 27001, EN 18031"
+    wydawca: IEC / ISO / CEN-CENELEC
+    wydawcy: [iec, iso, cenelec]
+    dostep: platna
+    temat: "cyberbezpieczeństwo przemysłowe, ISMS, wymagania RED dla urządzeń radiowych"
+    przywolana_przez: []
+    przywolana_w: [ev-domain-expert]
+  - norma: "IEC 63110, IEC 63119"
+    wydawca: IEC
+    wydawcy: [iec]
+    dostep: platna
+    temat: "zarządzanie infrastrukturą ładowania; wymiana informacji roamingowych (w przygotowaniu)"
+    przywolana_przez: []
+    przywolana_w: [ev-domain-expert]
+  - norma: "VDE-AR-E 2802-100-1"
+    wydawca: VDE
+    wydawcy: [vde]
+    dostep: platna
+    temat: "pula certyfikatów umów (contract certificate pool) dla Plug & Charge"
+    przywolana_przez: ["201-P2 M01.FR.01, M02.FR.01"]
+    przywolana_w: [ev-iso15118-pki-expert]
+  - norma: "IEC 63584-210:2025 (OCPP 2.1 jako norma IEC)"
+    wydawca: IEC
+    wydawcy: [iec]
+    dostep: platna
+    temat: "OCPP 2.1"
+    przywolana_przez: ["OCA-N1", "OCA-N2"]
+    przywolana_w: [ev-domain-expert, ev-ocpp-expert]
+    uwaga: "Treść OCPP 2.1 mamy z bezpłatnej publikacji OCA (21-P0, 21-P2, 21-P4, 21-E). Zgodności tekstu IEC z wydaniem OCA nie sprawdzano."
+
+niezarejestrowane:
+  - dokument: "Eichrecht poza MessEG § 33: MessEV (Mess- und Eichverordnung), w tym załącznik 7; wymagania PTB"
+    dostep: niezarejestrowana
+    temat: "Eichrecht: kategorie rozwiązań, okresy ważności legalizacji, podstawa obowiązku publikacji kluczy"
+    przywolana_przez: ["OCA-AN-SMV §2.2, §2.2.5 (odnośniki EICH_A7, BNetzA)"]
+    przywolana_w: [ev-billing-tariff-expert, ev-domain-expert, ev-compliance-expert]
+    uwaga: "MID (2014/32/UE), MessEG § 33 i rejestr BNetzA z kluczami publicznymi (BNETZA-LSR) są zarejestrowane."
+  - dokument: "Ustawa Prawo o miarach (PL) i przepisy wykonawcze o prawnej kontroli metrologicznej"
+    dostep: niezarejestrowana
+    temat: "czy i jakie liczniki muszą mieć stacje ładowania w PL (MID art. 3 zostawia to państwom)"
+    przywolana_w: [ev-compliance-expert]
+  - dokument: "Format EDL (podpisane wartości pomiarowe)"
+    dostep: niezarejestrowana
+    temat: "kodowanie podpisanych wartości pomiarowych"
+    przywolana_przez: ["OCA-AN-SMV §2.2.2, §2.2.3", "OCPI230 §10.4.7"]
+    przywolana_w: [ev-billing-tariff-expert, ev-compliance-expert]
+    uwaga: "OCMF jest zarejestrowany (`sources/safe-ocmf.yaml`, id `OCMF`); wpis dotyczy już tylko EDL."
+  - dokument: "Standard PCI DSS (PCI SSC)"
+    dostep: niezarejestrowana
+    temat: "bezpieczeństwo danych kart płatniczych; PSD2 jest w rejestrze (`sources/eu-inne.yaml`, id `PSD2`)"
+    przywolana_przez: ["US-23CFR680 §680.106(l)"]
+    przywolana_w: [ev-billing-tariff-expert, ev-domain-expert, ev-compliance-expert]
+  - dokument: "Dyrektywa (UE) 2019/944 (rynek energii elektrycznej)"
+    dostep: niezarejestrowana
+    temat: "OSD, OSP, elastyczność; definicje przywołane przez AFIR"
+    przywolana_w: [ev-energy-smart-charging-expert]
+  - dokument: "Normy zharmonizowane do dyrektywy (UE) 2019/882 (EAA art. 15)"
+    dostep: niezarejestrowana
+    temat: "domniemanie zgodności z wymaganiami dostępności; numerów norm nie ustalono ze źródła"
+    przywolana_przez: ["EAA art. 15"]
+    przywolana_w: [ev-product-designer]
+    uwaga: "Sama dyrektywa (EAA) i ustawa PL (PL-DOST) są zarejestrowane."
+  - dokument: "Dane rynkowe i ekonomika stacji (wykorzystanie, przychody, CAPEX/OPEX, krajobraz rynku)"
+    dostep: niezarejestrowana
+    temat: "D15.02, D17 — ekonomika i wykorzystanie stacji bez źródeł oficjalnych"
+    przywolana_w: [ev-product-designer]
+    uwaga: "Zarejestrowane: EIPA, Eurostat, EAFO, BNetzA (pl-dane, eu-dane, de-dane). Brak: wykorzystanie, przychody, CAPEX/OPEX, aktualne ceny; IEA (403); CEPiK nieprzejrzany; pełne dane EIPA wymagają rejestracji konta."
+  - dokument: "Specyfikacja CHAdeMO"
+    dostep: niezarejestrowana
+    klucze: [chademo]
+    temat: "D01.08 komunikacja pojazd ↔ stacja DC (CHAdeMO)"
+    przywolana_w: [ev-domain-expert, ev-evse-hardware-expert, ev-cpms-architect]
+    uwaga: "Warunki dostępu (członkostwo, licencja) nieustalone."
+  - dokument: "OpenADR 2.0 (2.0a/2.0b) i OpenADR 3.0 (OpenADR Alliance)"
+    dostep: zablokowany
+    klucze: [openadr]
+    temat: "D01.09 sygnały operatora sieci / agregatora do CSMS (demand response)"
+    przywolana_przez: ["201-P1 §8.5", "201-P2 K §2.4"]
+    przywolana_w: [ev-domain-expert, ev-energy-smart-charging-expert]
+    uwaga: "www.openadr.org i openadr.org: odmowa proxy sesji (403, 2026-12-01). Warunki pobrania (rejestracja, licencja) nieustalone."
+  - dokument: "EEBUS (specyfikacje EEBus Initiative e.V.)"
+    dostep: zablokowany
+    klucze: [eebus]
+    temat: "D01.09 komunikacja z urządzeniami budynku / HEMS, limity zewnętrzne do stacji"
+    przywolana_przez: ["201-P2 K §2.4"]
+    przywolana_w: [ev-domain-expert, ev-energy-smart-charging-expert]
+    uwaga: "www.eebus.org i eebus.org: odmowa proxy sesji (403, 2026-12-01). Warunki pobrania nieustalone."
+  - dokument: "Specyfikacja „SunSpec Modbus” oraz dokumenty, do których odsyła SunSpec Information Model Specification 1.9: PICS, SunSpec Model Data Exchange, pliki SMDX i arkusz modeli (SunSpec Alliance)"
+    dostep: zablokowany
+    klucze: [sunspec modbus, smdx, sunspec pics, model data exchange]
+    tylko_klucze: true
+    temat: "dokumenty SunSpec poza SunSpec IM 1.9 (np. wartości „Not Implemented” dla uint64/float64, zmiany względem 1.9)"
+    przywolana_przez: ["21-P2 R §2.1", "SUNSPEC-IM"]
+    przywolana_w: [ev-energy-smart-charging-expert]
+    uwaga: "Host sunspec.org dopuszczony w sieci środowiska 2026-12-01, ale strona odrzuca pobieranie automatyczne: HTTP 403, wyzwanie Cloudflare „Just a moment...”. SunSpec Information Model Specification 1.9 dostarczył ręcznie właściciel projektu 2026-12-01 (sources/sunspec.yaml), definicje modeli JSON są w sources/urzadzenia-polowe.yaml. `tylko_klucze`: nazwa zawiera słowo SunSpec, ale wpis ma pasować tylko do kluczy, żeby pytania o SunSpec IM nie dostawały fałszywej informacji o niedostępności. Modbus (AP V1.1b3, Serial Line V1.02, TCP/IP Implementation Guide V1.0b) dostarczony ręcznie 2026-12-01: sources/modbus.yaml."
+  - dokument: "M-Bus (norma CEN, numer nieustalony ze źródła), IEC 62056 DLMS/COSEM, dokumenty DLMS User Association"
+    dostep: zablokowany
+    klucze: [m-bus, dlms, cosem]
+    temat: "D01.10 odczyt liczników M-Bus i DLMS/COSEM, kody OBIS"
+    przywolana_przez: ["OCMF (IEC 62056-6-1, -6-2 w odwołaniach)"]
+    przywolana_w: [ev-energy-smart-charging-expert]
+    uwaga: "www.dlms.com, www.m-bus.com, www.cencenelec.eu, webstore.iec.ch odrzucone (403, 2026-12-01). Normy IEC/CEN zwykle płatne; warunki DLMS UA niesprawdzone."
+  - dokument: "ISO 11898 (CAN) i profile CiA (CAN in Automation)"
+    wydawcy: [iso]
+    dostep: platna
+    temat: "D01.10 CAN w urządzeniach DC"
+    przywolana_w: [ev-energy-smart-charging-expert]
+    uwaga: "www.iso.org i www.can-cia.org odrzucone (403, 2026-12-01); warunki CiA niesprawdzone."
+  - dokument: "Prawo energetyczne (przepisy o świadectwach kwalifikacyjnych) i rozporządzenie w sprawie kwalifikacji osób zajmujących się eksploatacją urządzeń, przepisy BHP przy urządzeniach energetycznych"
+    dostep: niezarejestrowana
+    klucze: [świadectwo kwalifikacyjne, świadectwa kwalifikacyjne, uprawnienia sep]
+    temat: "D07.04 kto może serwisować stację: grupy i zakres uprawnień, egzamin, BHP"
+    przywolana_przez: ["PL-R1316 § 14"]
+    przywolana_w: [ev-charging-operations-expert]
+    uwaga: "Akty dostępne bezpłatnie w ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl są dopuszczone); do pobrania i zarejestrowania (2026-12-01)."
+  - dokument: "Ustawa o prawach konsumenta, Kodeks cywilny (rękojmia, reklamacje), zasady schematów kartowych (chargeback)"
+    dostep: niezarejestrowana
+    klucze: [chargeback, prawa konsumenta, reklamacja usługi ładowania]
+    temat: "D07.06 termin i forma rozpatrzenia reklamacji kierowcy, zwroty poza PSD2"
+    przywolana_w: [ev-charging-operations-expert]
+    uwaga: "Ustawy PL dostępne w ELI/ISAP (do zarejestrowania). Zasady Visa/Mastercard są dokumentami schematów — dostępność niesprawdzona (2026-12-01)."
+  - dokument: "eMIP (Gireve) — Protocol Description 1.0.17 i Implementation Guide 1.0.7 (eMIP v0.7.4)"
+    dostep: licencja_poufna
+    klucze: [emip]
+    temat: "protokół roamingowy Gireve, domena D01.04"
+    przywolana_w: [ev-ocpi-roaming-expert]
+    uwaga: "Pliki są publicznie do pobrania (www.gireve.com/download/), ale licencja (rozdz. 1.4 Confidentiality) zakazuje ujawniania protokołu osobom trzecim w jakiejkolwiek formie. Decyzja właściciela (2026-11-07): poziom źródeł poufnych — rejestr sources/poufne/gireve-emip.yaml, tekst tylko lokalnie, narzędzie ev_confidential_check zwraca wyłącznie werdykt i link."
+  - dokument: "SAE J1772 (złącze), normy UL dla urządzeń ładowania EV, certyfikacja ENERGY STAR (EPA)"
+    dostep: niezarejestrowana
+    temat: "wymagania sprzętowe NEVI przywołane bez numeru (UL) albo jako program certyfikacji (ENERGY STAR)"
+    przywolana_przez: ["US-23CFR680 §680.106(c)", "US-23CFR680 §680.106(g)"]
+    przywolana_w: [ev-compliance-expert]
+    uwaga: "Wydawcy: SAE International, UL, EPA. Dostępność i cena niesprawdzone (2026-11-27)."
+  - dokument: "NIST Handbook 44 (2026) — Section 1.10 General Code, Section 5.55 Timing Devices, Introduction, Appendix D"
+    dostep: niezarejestrowana
+    temat: "przepisy ogólne przywołane przez §3.40 (G-S.1, G-S.5.5, G-S.8.2) i definicje"
+    przywolana_przez: ["NIST-HB44 §3.40"]
+    przywolana_w: [ev-compliance-expert]
+    uwaga: "Bezpłatne na www.nist.gov; jeszcze niepobrane."
+  - dokument: "Federal Register 88 FR 12752 (28.02.2023) — preambuła reguły NEVI; 2 CFR 200, 49 CFR 37, 28 CFR 35/36, 23 CFR 655"
+    dostep: niezarejestrowana
+    temat: "data wejścia w życie 23 CFR 680 i przepisy, do których odsyła"
+    przywolana_przez: ["US-23CFR680"]
+    przywolana_w: [ev-compliance-expert]
+
+  - dokument: "SAE J3400 (NACS), GB/T 20234, IS 17017"
+    dostep: niezarejestrowana
+    temat: "normy złączy przywołane w opisach wartości złączy"
+    przywolana_przez: ["OCPI230 §8.4.6 (SAE_J3400, GB/T 20234)", "OCPI221 §8.4.5 (GB/T 20234)", "21-APP §7.3 (SAE J3400, GB/T 20234, IS 17017)"]
+    przywolana_w: [ev-evse-hardware-expert]
+    uwaga: "Wydawcy: SAE International, IEC, SAC, BIS. Dostępność i cena niesprawdzone (2026-11-27)."
+
+  - dokument: "EVRF „E-mobility ID-codes: the purpose of IDs, ID usage and ID format”, eMI3 V1.0 Part 2, DIN SPEC 91286:2011-11, ISO 3166-1, ITU-T E.164"
+    dostep: niezarejestrowana
+    temat: "formaty EVSE ID i contract ID (eMA ID, EvcoID), kody krajów i numeracja telefoniczna w identyfikatorach"
+    przywolana_przez: ["OCPI230 §2.5, §8.3.2, §12.3.2 (dokument EVRF)", "OCPI221 §8.3.2 (eMI3)", "OICP23-CPO-DT #EvseIDType (DIN SPEC 91286, ISO 3166-1, ITU-T E.164)"]
+    przywolana_w: [ev-domain-expert, ev-ocpi-roaming-expert, ev-product-designer]
+    uwaga: "Dokument EVRF może być do pobrania z evroaming.org — kandydat do rejestracji. Cyfry kontrolnej EMAID nie da się dziś sprawdzić."
+
+hosty_zablokowane:
+  - host: modelcontextprotocol.io
+    data: 2026-11-07
+    obejscie: "specyfikacja MCP z oficjalnego repozytorium github.com/modelcontextprotocol/modelcontextprotocol"
+  - host: www.iea.org
+    data: 2026-11-07
+    obejscie: "brak — HTTP 403 mimo odblokowania; Global EV Outlook"
+  - host: commission.europa.eu
+    data: 2026-11-07
+    obejscie: "brak — nota prawna Komisji (warunki ponownego wykorzystania danych)"
+  - host: www.ochp.eu
+    data: 2026-11-07
+    obejscie: "specyfikacja OCHP z github.com/e-clearing-net/OCHP; host dodany do listy, ale połączenie jest resetowane"
+  - host: www.ecfr.gov (strony poza /api/)
+    data: 2026-11-27
+    obejscie: "tekst 23 CFR 680 z /api/renderer i /api/versioner; strony Reader Aids (status prawny eCFR) przekierowują do unblock.federalregister.gov, które proxy odrzuca"
+  - host: eur-lex.europa.eu
+    data: 2026-11-18
+    obejscie: "brak — zapora CloudFront (HTTP 202, x-amzn-waf-action: challenge); publications.europa.eu odrzucony przez proxy; docs/DO-ZROBIENIA.md"
+  - host: modbus.org
+    data: 2026-12-01
+  - host: www.modbus.org
+    data: 2026-12-01
+    uwaga: "host dopuszczony w sieci środowiska 2026-12-01; strona odrzuca pobieranie automatyczne (HTTP 403, zapora WAF: „This request has been blocked by the Web Application Firewall policy.”); dokumenty tylko ręcznie od człowieka. Obejście: AP V1.1b3, Serial Line V1.02 i TCP/IP Implementation Guide V1.0b dostarczone ręcznie 2026-12-01 (sources/modbus.yaml)"
+  - host: sunspec.org
+    data: 2026-12-01
+    uwaga: "host dopuszczony w sieci środowiska 2026-12-01; strona odrzuca pobieranie automatyczne (HTTP 403, wyzwanie Cloudflare „Just a moment...”); dokumenty tylko ręcznie od człowieka. Obejście: Information Model Specification 1.9 dostarczona ręcznie 2026-12-01 (sources/sunspec.yaml); SunSpec Modbus nadal brak"
+  - host: www.sunspec.org
+    data: 2026-12-01
+  - host: www.oasis-open.org
+    data: 2026-12-01
+    uwaga: "nadal odmowa proxy (403, sprawdzone 2026-12-01); strona IPR komitetu MQTT niesprawdzona. Standardy MQTT pobrane z docs.oasis-open.org (sources/oasis-mqtt.yaml)"
+  - host: www.dlms.com
+    data: 2026-12-01
+  - host: www.m-bus.com
+    data: 2026-12-01
+  - host: www.iso.org
+    data: 2026-12-01
+  - host: www.can-cia.org
+    data: 2026-12-01
+  - host: webstore.iec.ch
+    data: 2026-12-01
+  - host: www.cencenelec.eu
+    data: 2026-12-01
+  - host: www.openadr.org
+    data: 2026-12-01
+  - host: openadr.org
+    data: 2026-12-01
+  - host: www.eebus.org
+    data: 2026-12-01
+  - host: eebus.org
+    data: 2026-12-01
+  - host: standards.ieee.org
+    data: 2026-12-01
+  - host: ieeexplore.ieee.org
+    data: 2026-12-01
+  - host: www.iec.ch
+    data: 2026-12-01
+  - host: iec.ch
+    data: 2026-12-01

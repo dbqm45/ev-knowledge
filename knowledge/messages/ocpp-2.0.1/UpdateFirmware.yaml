@@ -1,0 +1,33 @@
+name: UpdateFirmware
+protocol: ocpp-2.0.1
+title: UpdateFirmwareRequest, CSMS zleca stacji pobranie i instalację oprogramowania sprzętowego
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/UpdateFirmwareResponse
+fields:
+- name: retries
+  required: false
+  type: integer
+  note: Ile razy stacja ma ponowić pobieranie.
+- name: retryInterval
+  required: false
+  type: integer
+  note: Odstęp między ponowieniami w sekundach.
+- name: requestId
+  required: true
+  type: integer
+  note: Stacja wpisuje go w każdy FirmwareStatusNotificationRequest tej aktualizacji [201-P2 L01.FR.10].
+- name: firmware
+  required: true
+  type: FirmwareType
+  note: Adres (location), czas pobrania (retrieveDateTime) i opcjonalnie czas instalacji (installDateTime), certyfikat podpisu (signingCertificate) oraz podpis. Przy aktualizacji bezpiecznej CSMS dołącza certyfikat podpisu oprogramowania [201-P2 L01.FR.11].
+schema_file: UpdateFirmware.json
+sources:
+- '[201-P2 §1.64]'
+- '[201-P2 §2.24]'
+- '[201-P2 L01]'
+- '[201-P2 L02]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

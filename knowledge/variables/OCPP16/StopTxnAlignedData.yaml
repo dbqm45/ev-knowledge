@@ -1,0 +1,15 @@
+component: OCPP16
+name: StopTxnAlignedData
+protocol: ocpp-1.6
+profile: Core
+title: Clock-aligned measurands in StopTransaction
+required: true
+mutability: readwrite
+datatype: CSL
+description: Clock-aligned periodic measurands included in the transactionData of the StopTransaction.req for every
+  ClockAlignedDataInterval of the transaction.
+sources:
+- '[16 §9.1.25]'
+- '[16E §3.13]'
+confidence: verified
+last_verified: '2026-12-04'

@@ -1,0 +1,12 @@
+component: OCPPCommCtrlr
+name: MessageAttempts
+instance: TransactionEvent
+title: Liczba prób wysłania TransactionEvent
+aliases: [MessageAttemptsTransactionEvent]
+required: true
+mutability: readwrite
+datatype: integer
+description: "Ile razy stacja ma próbować wysłać TransactionEvent, gdy CSMS nie potrafi go przetworzyć."
+sources: ["[201-P2 §2.1.10]", "[201-P2 E13]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,14 @@
+name: CancelReservationResponse
+protocol: ocpp-2.0.1
+title: CancelReservationResponse, czy rezerwacja została anulowana
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: CancelReservationStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: CancelReservationResponse.json
+sources: ["[201-P2 §1.3]", "[201-P2 §3.6]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

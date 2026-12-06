@@ -1,0 +1,14 @@
+name: TransactionEventResponse
+protocol: ocpp-2.0.1
+title: TransactionEventResponse, potwierdzenie CSMS (może zawierać koszt i decyzję o tokenie)
+role: response
+sender: csms
+receiver: evse
+fields:
+  - {name: totalCost, required: false, type: decimal, note: "przy Updated bieżący koszt, przy Ended końcowy koszt z podatkami; zero oznacza transakcję bezpłatną, brak wartości tego nie oznacza"}
+  - {name: idTokenInfo, required: false, type: IdTokenInfoType, note: "wymagany, gdy żądanie zawierało idToken"}
+  - {name: chargingPriority, required: false, type: integer}
+  - {name: updatedPersonalMessage, required: false, type: MessageContentType}
+sources: ["[201-P2 §1.60]"]
+confidence: verified
+last_verified: 2026-12-03

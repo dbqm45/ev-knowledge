@@ -1,0 +1,11 @@
+component: LocalAuthListCtrlr
+name: Enabled
+title: Włączenie lokalnej listy autoryzacji
+required: false
+mutability: readwrite
+datatype: boolean
+aliases: [LocalAuthListEnabled]
+description: "Gdy zmienna istnieje i ma wartość true, lokalna lista autoryzacji jest włączona."
+sources: ["[201-P2 §2.5.1]", "[201-P2 D01.FR.13]"]
+confidence: verified
+last_verified: 2026-12-03

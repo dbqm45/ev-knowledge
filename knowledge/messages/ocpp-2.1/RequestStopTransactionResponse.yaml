@@ -1,0 +1,14 @@
+name: RequestStopTransactionResponse
+protocol: ocpp-2.1
+title: RequestStopTransactionResponse, whether the station will stop the transaction
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: RequestStartStopStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: RequestStopTransactionResponse.json
+sources: ["[21-P2 §1.67]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,75 @@
+topic: cold-boot
+title: Cold boot of a Charging Station (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-04
+requirements:
+  - id: cold-boot.01
+    text: "The station sends BootNotificationRequest to the CSMS after every boot or reboot (power outage, remote reset, firmware update, software error) and states the reason in the reason field."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B01.FR.01]", "[201-P2 B01.FR.03]", "[201-P2 B01.FR.09]"]
+  - id: cold-boot.02
+    text: "Between power-on and a BootNotification answered with Accepted or Pending, the station sends no other OCPP request except BootNotificationRequest, including cached messages from earlier sessions."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B01.FR.08]"]
+  - id: cold-boot.03
+    text: "The CSMS answers every BootNotificationRequest and states whether it accepts the station."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B01.FR.02]"]
+  - id: cold-boot.04
+    text: "When the answer is Accepted with an interval above 0, the station sets its heartbeat interval from the response and sends StatusNotification with the current state of each connector."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B01.FR.04]", "[201-P2 B01.FR.05]"]
+  - id: cold-boot.05
+    text: "A station configured to use heartbeats for time synchronization sets its clock from the CSMS time in BootNotificationResponse."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B01.FR.06]"]
+  - id: cold-boot.06
+    text: "The Unavailable status set by ChangeAvailability and the Reserved state of a reserved EVSE persist across reboots."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B01.FR.07]", "[201-P2 B01.FR.13]"]
+  - id: cold-boot.07
+    text: "The CSMS answers with CALLERROR SecurityError to any call from a station that is not accepted, except BootNotificationRequest and messages triggered by TriggerMessage, GetBaseReport or GetReport."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B01.FR.10]", "[201-P2 B02.FR.09]", "[201-P2 B03.FR.07]"]
+  - id: cold-boot.08
+    text: "With security profile 3 the CSMS compares the serial number in BootNotificationRequest with the serial number in the certificate common name and closes the WebSocket connection when they differ."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B01.FR.11]", "[201-P2 B01.FR.12]"]
+  - id: cold-boot.09
+    text: "While the station is Pending, the CSMS may read from or configure the station and the station answers; the station rejects RequestStartTransaction and RequestStopTransaction, and neither side closes the channel."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B02.FR.01]", "[201-P2 B02.FR.05]", "[201-P2 B02.FR.06]"]
+  - id: cold-boot.10
+    text: "Until Accepted the station sends no call other than BootNotificationRequest, unless the CSMS asked for it with TriggerMessage, GetBaseReport or GetReport, and it does not resend BootNotification earlier than the response interval unless triggered."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B02.FR.02]", "[201-P2 B02.FR.04]"]
+  - id: cold-boot.11
+    text: "When the interval in a non-Accepted response is 0, the station picks its own waiting time without flooding the CSMS; when it is above 0, it resends BootNotification after that interval."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B02.FR.07]", "[201-P2 B02.FR.08]", "[201-P2 B03.FR.05]", "[201-P2 B03.FR.06]"]
+  - id: cold-boot.12
+    text: "A station may be configured to accept transactions while Pending and queue their TransactionEvent messages, but it is uncertain whether they can ever be delivered to the CSMS."
+    kind: may
+    artifacts: [design, story]
+    sources: ["[201-P2 B02.FR.03]"]
+  - id: cold-boot.13
+    text: "After Rejected the station sends no OCPP message until the retry interval has passed, and the CSMS initiates no messages; the station may close the connection until the next BootNotification."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B03.FR.02]", "[201-P2 B03.FR.03]", "[201-P2 B03.FR.04]"]
+  - id: cold-boot.14
+    text: "A station configured to accept transactions before being accepted may allow locally authorized transactions while Rejected."
+    kind: may
+    artifacts: [design, story]
+    sources: ["[201-P2 B03.FR.01]"]

@@ -1,0 +1,28 @@
+id: clear-authorization-cache
+title: Czyszczenie cache autoryzacji
+category: authorization
+summary: CSMS prosi stację o usunięcie wszystkich tokenów z cache autoryzacji.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/ClearCache, ocpp-2.0.1/ClearCacheResponse]
+    variables: [AuthCacheCtrlr.Enabled]
+    trigger: "CSMS wysyła ClearCacheRequest (bez pól)."
+    preconditions:
+      - "Cache autoryzacji jest obsługiwany i włączony zmienną AuthCacheCtrlr.Enabled."
+    expected_behaviour: "Stacja próbuje wyczyścić cache i odpowiada ClearCacheResponse: Accepted, gdy się udało, a Rejected, gdy cache jest wyłączony albo czyszczenie się nie udało."
+    failure_scenarios:
+      - "Cache wyłączony zmienną AuthCacheCtrlr.Enabled równą false: status Rejected."
+      - "Stacja nie była w stanie wyczyścić cache: status Rejected."
+    sources: ["[201-P2 C11]", "[201-P2 C11.FR.01]", "[201-P2 C11.FR.02]", "[201-P2 C11.FR.03]", "[201-P2 C11.FR.04]", "[201-P2 C11.FR.05]", "[201-P2 §1.6]", "[201-P2 §3.17]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/ClearCache, ocpp-1.6/ClearCacheConf]
+    variables: [OCPP16.AuthorizationCacheEnabled]
+    trigger: "Central System wysyła ClearCache.req (bez pól), gdy ma wyczyścić Authorization Cache stacji."
+    expected_behaviour: "Stacja odpowiada ClearCache.conf ze statusem Accepted (polecenie zostało wykonane) albo Rejected."
+    not_specified:
+      - "Kiedy stacja odpowiada Rejected: użyty fragment źródła tego nie opisuje; klucz AuthorizationCacheEnabled mówi tylko, czy stacja obsługuje cache i czy jest włączony."
+    sources: ["[16 §5.4]", "[16 §6.11]", "[16 §6.12]", "[16 §7.20]"]

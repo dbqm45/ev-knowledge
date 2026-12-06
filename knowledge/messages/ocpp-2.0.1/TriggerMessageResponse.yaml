@@ -1,0 +1,14 @@
+name: TriggerMessageResponse
+protocol: ocpp-2.0.1
+title: TriggerMessageResponse, whether the Charging Station will send the requested message
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected, NotImplemented]
+fields:
+  - {name: status, required: true, type: TriggerMessageStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: TriggerMessageResponse.json
+sources: ["[201-P2 §1.61]", "[201-P2 §3.81]", "[201-P2 F06]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,35 @@
+topic: invalid-id
+title: Token niezaakceptowany po starcie transakcji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: invalid-id.01
+    text: "CSMS sprawdza ważność identyfikatora w każdym TransactionEvent z idToken, bo stacja mogła autoryzować go lokalnie na podstawie nieaktualnych danych."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E05.FR.01]"]
+  - id: invalid-id.02
+    text: "Gdy status tokenu nie jest Accepted, transakcja trwa, StopTxOnInvalidId ma wartość false, a MaxEnergyOnInvalidId nie jest zaimplementowane lub zostało przekroczone, stacja natychmiast przerywa dostarczanie energii i wysyła TransactionEvent Updated z triggerReason ChargingStateChanged i chargingState SuspendedEVSE."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E05.FR.02]"]
+  - id: invalid-id.03
+    text: "Gdy StopTxOnInvalidId ma wartość false, a MaxEnergyOnInvalidId jest ustawione i nie zostało przekroczone, stacja dopuszcza dostarczanie energii do osiągnięcia tej wartości."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E05.FR.03]"]
+  - id: invalid-id.04
+    text: "Gdy status tokenu nie jest Accepted, StopTxOnInvalidId ma wartość true, a TxStopPoint nie zawiera Authorized, PowerPathClosed ani EnergyTransfer, stacja przerywa energię i wysyła Updated z triggerReason Deauthorized oraz chargingState najlepiej EVConnected."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E05.FR.09]"]
+  - id: invalid-id.05
+    text: "Gdy status tokenu nie jest Accepted, StopTxOnInvalidId ma wartość true, a TxStopPoint zawiera Authorized, PowerPathClosed lub EnergyTransfer, stacja kończy transakcję i wysyła Ended z triggerReason Deauthorized i stoppedReason DeAuthorized."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E05.FR.10]"]
+  - id: invalid-id.06
+    text: "Po takim zakończeniu stacja, która potrafi zablokować kabel, powinna trzymać go zablokowanego, dopóki właściciel nie przedstawi identyfikatora."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[201-P2 E05.FR.11]"]

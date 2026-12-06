@@ -1,0 +1,10 @@
+name: ReservationStatusUpdateResponse
+protocol: ocpp-2.0.1
+title: ReservationStatusUpdateResponse (bez pól)
+role: response
+sender: csms
+receiver: evse
+not_specified: [Pola odpowiedzi. Źródło podaje, że nie ma żadnych.]
+sources: ["[201-P2 §1.46]"]
+confidence: verified
+last_verified: 2026-12-03

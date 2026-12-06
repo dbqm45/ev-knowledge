@@ -1,0 +1,12 @@
+name: GetTransactionStatusResponse
+protocol: ocpp-2.0.1
+title: GetTransactionStatusResponse, czy transakcja trwa i czy są zakolejkowane wiadomości
+role: response
+sender: evse
+receiver: csms
+fields:
+  - {name: messagesInQueue, required: true, type: boolean, note: "czy stacja ma jeszcze wiadomości do dostarczenia"}
+  - {name: ongoingIndicator, required: false, type: boolean, note: "czy transakcja trwa; stacja nie ustawia go, gdy żądanie nie zawierało transactionId"}
+sources: ["[201-P2 §1.27]", "[201-P2 E14]"]
+confidence: verified
+last_verified: 2026-12-03

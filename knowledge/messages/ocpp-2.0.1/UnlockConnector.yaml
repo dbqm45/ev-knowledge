@@ -1,0 +1,14 @@
+name: UnlockConnector
+protocol: ocpp-2.0.1
+title: UnlockConnectorRequest, odblokowanie złącza
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/UnlockConnectorResponse
+fields:
+  - {name: evseId, required: true, type: integer}
+  - {name: connectorId, required: true, type: integer}
+schema_file: UnlockConnectorRequest.json
+sources: ["[201-P2 §1.62]", "[201-P2 F05]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

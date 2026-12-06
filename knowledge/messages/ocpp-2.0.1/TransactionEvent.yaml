@@ -1,0 +1,23 @@
+name: TransactionEvent
+protocol: ocpp-2.0.1
+title: TransactionEventRequest, zdarzenie transakcji (Started, Updated, Ended)
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/TransactionEventResponse
+fields:
+  - {name: eventType, required: true, type: TransactionEventEnumType, note: "pierwsze zdarzenie transakcji ma Started, ostatnie Ended, pozostałe Updated"}
+  - {name: timestamp, required: true, type: dateTime}
+  - {name: triggerReason, required: true, type: TriggerReasonEnumType}
+  - {name: seqNo, required: true, type: integer, note: "rosnący numer sekwencyjny w ramach transakcji"}
+  - {name: transactionInfo, required: true, type: TransactionType}
+  - {name: idToken, required: false, type: IdTokenType, note: "wymagany, gdy kierowca zostaje autoryzowany i gdy kończy autoryzację; nie powinien być przesłany, gdy transakcję kończy RequestStopTransaction albo Reset"}
+  - {name: evse, required: false, type: EVSEType}
+  - {name: meterValue, required: false, type: "MeterValueType (0..*)", note: "zawartość zależy od zmiennych SampledDataTx*Measurands i AlignedDataTxEndedMeasurands"}
+  - {name: offline, required: false, type: boolean}
+  - {name: numberOfPhasesUsed, required: false, type: integer}
+  - {name: cableMaxCurrent, required: false, type: integer}
+  - {name: reservationId, required: false, type: integer}
+sources: ["[201-P2 §1.60]"]
+confidence: verified
+last_verified: 2026-12-03

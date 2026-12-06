@@ -1,0 +1,66 @@
+topic: authorization-cache
+title: Cache autoryzacji (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: authorization-cache.01
+    text: "Cache autoryzacji zawiera wszystkie ostatnio otrzymane identyfikatory, bez względu na ich status."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C10.FR.01]"]
+  - id: authorization-cache.02
+    text: "Wartości cache powinny przetrwać restart i zanik zasilania, więc powinny być w pamięci nieulotnej."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 C10.FR.02]"]
+  - id: authorization-cache.03
+    text: "Gdy przedstawiony token jest w cache ze statusem innym niż Accepted, a stacja jest online, stacja wysyła AuthorizeRequest, żeby sprawdzić bieżący stan tokenu."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Zachowanie można wyłączyć zmienną AuthCacheCtrlr.DisablePostAuthorize."
+    sources: ["[201-P2 C10.FR.03]", "[201-P2 C12.FR.05]"]
+  - id: authorization-cache.04
+    text: "Po odebraniu AuthorizeResponse albo TransactionEventResponse stacja aktualizuje wpis w cache wartością IdTokenInfo z odpowiedzi."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C10.FR.04]", "[201-P2 C10.FR.05]"]
+  - id: authorization-cache.05
+    text: "Stacja ma mechanizm przyjmowania nowych wpisów także wtedy, gdy cache jest pełny, przez usuwanie starszych wpisów."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C10.FR.07]"]
+  - id: authorization-cache.06
+    text: "Stacja nie zapisuje w cache informacji o taryfie."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C10.FR.09]"]
+  - id: authorization-cache.07
+    text: "Wpis w cache jest usuwany albo zmieniany na Expired po upływie AuthCacheLifeTime od ostatniej aktualizacji albo po cacheExpiryDateTime, gdy podano."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C10.FR.10]", "[201-P2 C10.FR.13]"]
+  - id: authorization-cache.08
+    text: "O włączeniu lub wyłączeniu cache autoryzacji decyduje zmienna AuthCacheCtrlr.Enabled."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C10.FR.11]"]
+  - id: authorization-cache.09
+    text: "Dane osobowe w cache zaleca się przechowywać bezpiecznie, np. zapisując tylko zahaszowane tokeny."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[201-P2 C10.FR.12]"]
+  - id: authorization-cache.10
+    text: "Po odebraniu ClearCache stacja próbuje wyczyścić cache i odpowiada Accepted, gdy się udało, a Rejected, gdy cache jest wyłączony albo czyszczenie się nie udało."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C11.FR.01]", "[201-P2 C11.FR.03]", "[201-P2 C11.FR.04]", "[201-P2 C11.FR.05]"]
+  - id: authorization-cache.11
+    text: "Gdy przedstawiony token jest w cache ze statusem Accepted, stacja wysyła TransactionEvent z idToken, a CSMS sprawdza status tokenu przy jego przetwarzaniu."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C12.FR.02]", "[201-P2 C12.FR.03]"]
+  - id: authorization-cache.12
+    text: "Tokeny z groupId równym MasterPassGroupId nie mogą startować transakcji."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C12.FR.09]"]

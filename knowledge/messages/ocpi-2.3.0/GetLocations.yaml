@@ -1,0 +1,30 @@
+name: GetLocations
+title: GET Locations, eMSP pobiera od CPO listę lokalizacji (pełna synchronizacja)
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+  note: tylko lokalizacje z last_updated od tej chwili włącznie
+- name: date_to
+  required: false
+  type: DateTime
+  note: tylko lokalizacje z last_updated do tej chwili, bez niej
+- name: offset
+  required: false
+  type: int
+  note: domyślnie 0
+- name: limit
+  required: false
+  type: int
+  note: maksymalna liczba obiektów
+not_specified:
+- Odpowiedź to stronicowana lista obiektów Location z ważnymi EVSE. Informacje, których nie ma w odpowiedzi (we wszystkich stronach razem), uznaje się za nieważne. Filtr dat działa tylko wtedy, gdy aktualizacja EVSE aktualizuje last_updated lokalizacji, a aktualizacja złącza last_updated EVSE i lokalizacji.
+sources:
+- '[OCPI230 §8.2.1]'
+- '[OCPI230 §8.2.1.1]'
+protocol: ocpi-2.3.0
+confidence: verified
+last_verified: '2026-12-03'

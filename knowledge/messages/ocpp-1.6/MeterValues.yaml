@@ -1,0 +1,15 @@
+name: MeterValues
+protocol: ocpp-1.6
+title: MeterValues.req, sampled meter values sent by the Charge Point
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/MeterValuesConf
+fields:
+  - {name: connectorId, required: true, type: integer, note: "number greater than 0 designating a connector; 0 designates the main power meter"}
+  - {name: transactionId, required: false, type: integer, note: "the transaction to which these meter samples are related"}
+  - {name: meterValue, required: true, type: "MeterValue (1..*)", note: "the sampled meter values with timestamps"}
+schema_file: MeterValues.json
+sources: ["[16 §6.31]", "[16 §4.7]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

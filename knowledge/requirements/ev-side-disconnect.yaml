@@ -1,0 +1,30 @@
+topic: ev-side-disconnect
+title: Odłączenie kabla od strony pojazdu (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ev-side-disconnect.01
+    text: "Gdy StopTxOnEVSideDisconnect ma wartość true, transakcja jest deautoryzowana po odłączeniu kabla od pojazdu, a po ponownym wpięciu energia nie płynie, dopóki transakcja nie zostanie autoryzowana od nowa."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E09.FR.01]"]
+  - id: ev-side-disconnect.02
+    text: "Gdy transakcja została deautoryzowana po odłączeniu kabla od pojazdu, UnlockOnEVSideDisconnect ma wartość true, a kabel nie jest przymocowany na stałe, stacja odblokowuje kabel."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E09.FR.02]"]
+  - id: ev-side-disconnect.03
+    text: "Gdy transakcja została deautoryzowana po odłączeniu kabla od pojazdu, UnlockOnEVSideDisconnect ma wartość false, a kabel nie jest przymocowany na stałe, stacja odblokowuje kabel dopiero po autoryzacji kierowcy."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E09.FR.03]"]
+  - id: ev-side-disconnect.04
+    text: "Gdy StopTxOnEVSideDisconnect ma wartość false, a kabel nie jest przymocowany na stałe, złącze pozostaje zablokowane, dopóki kierowca nie przedstawi tokenu."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E10.FR.01]"]
+  - id: ev-side-disconnect.05
+    text: "Gdy StopTxOnEVSideDisconnect ma wartość false, kabel jest przymocowany na stałe i nie zostanie wpięty w czasie oczekiwania, stacja deautoryzuje transakcję."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E10.FR.02]"]

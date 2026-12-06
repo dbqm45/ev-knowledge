@@ -1,0 +1,14 @@
+component: OCPP16
+name: LightIntensity
+protocol: ocpp-1.6
+profile: Core
+title: Lighting intensity
+required: false
+mutability: readwrite
+datatype: integer
+unit: '%'
+description: Percentage of the maximum intensity at which the station lighting shines.
+sources:
+- '[16 §9.1.11]'
+confidence: verified
+last_verified: '2026-12-04'

@@ -1,0 +1,2 @@
+# Database layer of the EV Intelligence platform (evplatform). Tests of the SQL also use pglast (optional, installed in CI).
+psycopg[binary]>=3.2,<4

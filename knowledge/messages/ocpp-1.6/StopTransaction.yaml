@@ -1,0 +1,18 @@
+name: StopTransaction
+protocol: ocpp-1.6
+title: StopTransaction.req, the Charge Point reports the end of a transaction
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/StopTransactionConf
+fields:
+  - {name: transactionId, required: true, type: integer, note: "the transaction id received in StartTransaction.conf"}
+  - {name: meterStop, required: true, type: integer, note: "meter value in Wh for the connector at the end of the transaction"}
+  - {name: timestamp, required: true, type: dateTime, note: "date and time at which the transaction is stopped"}
+  - {name: idTag, required: false, type: "IdToken (CiString20Type)", note: "the identifier that requested the stop; optional because the station may end charging without one (for example after a reset), but the station sends it when it is known"}
+  - {name: reason, required: false, type: Reason, note: "why the transaction stopped; may be omitted only when the reason is Local. Schema values: EmergencyStop, EVDisconnected, HardReset, Local, Other, PowerLoss, Reboot, Remote, SoftReset, UnlockCommand, DeAuthorized"}
+  - {name: transactionData, required: false, type: "MeterValue (0..*)", note: "transaction usage details relevant for billing"}
+schema_file: StopTransaction.json
+sources: ["[16 §6.49]", "[16 §7.36]", "[16 §4.10]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

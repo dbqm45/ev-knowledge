@@ -1,0 +1,14 @@
+name: StartTransactionConf
+protocol: ocpp-1.6
+title: StartTransaction.conf, the Central System assigns the transaction id and returns the authorization status
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Blocked, Expired, Invalid, ConcurrentTx]
+fields:
+  - {name: idTagInfo, required: true, type: IdTagInfo, note: "authorization status, expiry and parent id"}
+  - {name: transactionId, required: true, type: integer, note: "the transaction id supplied by the Central System; the Charge Point sends it back in StopTransaction.req"}
+schema_file: StartTransactionResponse.json
+sources: ["[16 §6.46]", "[16 §7.27]", "[16 §4.8]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

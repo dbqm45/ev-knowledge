@@ -1,0 +1,14 @@
+name: MeterValues
+protocol: ocpp-2.0.1
+title: MeterValuesRequest, sampled meter values sent by the Charging Station (the source says the message might be removed in a future version and replaced by Device Management monitoring events)
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/MeterValuesResponse
+fields:
+  - {name: evseId, required: true, type: integer, note: "number greater than 0 designating an EVSE; 0 designates the main power meter"}
+  - {name: meterValue, required: true, type: "MeterValueType (1..*)", note: "the sampled meter values with timestamps"}
+schema_file: MeterValuesRequest.json
+sources: ["[201-P2 §1.32]", "[201-P2 J01]", "[201-P2 J02]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-04

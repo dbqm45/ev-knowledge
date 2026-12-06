@@ -1,0 +1,18 @@
+component: OCPP16
+name: StopTransactionOnEVSideDisconnect
+protocol: ocpp-1.6
+profile: Core
+title: Stop the transaction when the cable is unplugged at the EV
+required: false
+mutability: either
+datatype: boolean
+description: When true, the station ends the transaction administratively as soon as the cable is pulled out at
+  the vehicle end. The errata sheet made the key optional and left it to the implementation whether it is read-only
+  or read-write, because the German calibration law does not allow implementing it.
+sources:
+- '[16 §9.1.23]'
+- '[16E §3.80]'
+not_specified:
+- In the original text of the specification the key is required and read-write; the errata sheet changed both.
+confidence: verified
+last_verified: '2026-12-04'

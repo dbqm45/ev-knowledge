@@ -1,0 +1,28 @@
+name: PutTariff
+protocol: ocpi-2.3.0
+title: PUT Tariffs, CPO przekazuje eMSP nowy albo zmieniony taryf
+role: request
+sender: cpo
+receiver: emsp
+fields:
+  - {name: country_code, required: true, type: "CiString(2)"}
+  - {name: party_id, required: true, type: "CiString(3)"}
+  - {name: id, required: true, type: "CiString(36)"}
+  - {name: currency, required: true, type: "string(3)"}
+  - {name: elements, required: true, type: "TariffElement (co najmniej jeden)", note: "pierwszy element z komponentem ceny dla danego wymiaru, którego ograniczenia pasują, wyznacza cenę tego wymiaru"}
+  - {name: tax_included, required: true, type: TaxIncluded}
+  - {name: last_updated, required: true, type: DateTime}
+  - {name: type, required: false, type: TariffType, note: "bez niego taryf dotyczy wszystkich sesji"}
+  - {name: tariff_alt_text, required: false, type: "DisplayText (lista)"}
+  - {name: tariff_alt_url, required: false, type: URL}
+  - {name: min_price, required: false, type: PriceLimit}
+  - {name: max_price, required: false, type: PriceLimit}
+  - {name: preauthorize_amount, required: false, type: number, note: "kwota do preautoryzacji przez dostawcę terminala płatniczego"}
+  - {name: start_date_time, required: false, type: DateTime}
+  - {name: end_date_time, required: false, type: DateTime}
+  - {name: energy_mix, required: false, type: EnergyMix}
+not_specified:
+  - "Różnice wobec OCPI 2.2.1 [OCPI221 §11.3.1]: pole tax_included i pole preauthorize_amount istnieją tylko w 2.3.0, a min_price i max_price mają w 2.3.0 typ PriceLimit, a w 2.2.1 typ Price. Szczegóły: komunikat ocpi-2.2.1/PutTariff. Typ Price też różni się między wersjami [OCPI230 §17.8] [OCPI221 §16.5]."
+sources: ["[OCPI230 §11.1.1]", "[OCPI230 §11.3.1]", "[OCPI221 §11.3.1]"]
+confidence: verified
+last_verified: 2026-12-03

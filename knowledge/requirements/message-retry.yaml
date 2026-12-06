@@ -1,0 +1,26 @@
+topic: message-retry
+title: Ponawianie komunikatów transakcji niezaakceptowanych przez CSMS (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: message-retry.01
+    text: "Liczbę prób i odstęp ponawiania komunikatów transakcji można skonfigurować zmiennymi MessageAttempts i MessageAttemptInterval dla TransactionEvent."
+    kind: may
+    artifacts: [code, story]
+    sources: ["[201-P2 E13.FR.01]"]
+  - id: message-retry.02
+    text: "Po pierwszej nieudanej dostawie komunikatu transakcji stacja wysyła go ponownie, dopóki liczba nieudanych prób nie osiągnie wartości MessageAttempts."
+    kind: must
+    artifacts: [code]
+    check_hint: "Sprawdź, czy limit prób dotyczy pojedynczego komunikatu, a nie całej kolejki."
+    sources: ["[201-P2 E13.FR.02]"]
+  - id: message-retry.03
+    text: "Przed kolejną próbą stacja czeka tyle sekund, ile wynosi MessageAttemptInterval pomnożone przez liczbę dotychczasowych prób wysłania tego samego komunikatu."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E13.FR.03]"]
+  - id: message-retry.04
+    text: "Po nieudanej ostatniej próbie stacja odrzuca komunikat i przechodzi do następnego komunikatu transakcji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E13.FR.04]"]

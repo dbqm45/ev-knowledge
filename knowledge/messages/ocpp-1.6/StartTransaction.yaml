@@ -1,0 +1,17 @@
+name: StartTransaction
+protocol: ocpp-1.6
+title: StartTransaction.req, the Charge Point reports the start of a transaction
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/StartTransactionConf
+fields:
+  - {name: connectorId, required: true, type: integer, note: "the connector used; greater than 0"}
+  - {name: idTag, required: true, type: "IdToken (CiString20Type)", note: "the identifier for which the transaction is started"}
+  - {name: meterStart, required: true, type: integer, note: "meter value in Wh for the connector at the start of the transaction"}
+  - {name: reservationId, required: false, type: integer, note: "the reservation that terminates as a result of this transaction"}
+  - {name: timestamp, required: true, type: dateTime, note: "date and time at which the transaction is started"}
+schema_file: StartTransaction.json
+sources: ["[16 §6.45]", "[16 §4.8]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,16 @@
+name: AuthorizationInfo
+protocol: ocpi-2.3.0
+title: AuthorizationInfo, odpowiedź eMSP na autoryzację tokenu w czasie rzeczywistym
+role: response
+sender: emsp
+receiver: cpo
+statuses: [ALLOWED, BLOCKED, EXPIRED, NO_CREDIT, NOT_ALLOWED]
+fields:
+  - {name: allowed, required: true, type: AllowedType, note: "status tokenu i zgoda na ładowanie w podanej lokalizacji (lista w statuses)"}
+  - {name: token, required: true, type: Token, note: "pełny obiekt tokenu"}
+  - {name: location, required: false, type: LocationReferences, note: "zwracana, gdy była w żądaniu i kierowca może ładować w tej lokalizacji; tylko EVSE, z których wolno mu korzystać"}
+  - {name: authorization_reference, required: false, type: "CiString(36)", note: "odniesienie do autoryzacji, które trafi do Session i CDR"}
+  - {name: info, required: false, type: DisplayText}
+sources: ["[OCPI230 §12.3.1]", "[OCPI230 §12.4.1]", "[OCPI230 §12.2.2.2]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,27 @@
+name: PutTariff
+protocol: ocpi-2.2.1
+title: PUT Tariffs (OCPI 2.2.1), CPO przekazuje eMSP nowy albo zmieniony taryf
+role: request
+sender: cpo
+receiver: emsp
+fields:
+  - {name: country_code, required: true, type: "CiString(2)"}
+  - {name: party_id, required: true, type: "CiString(3)"}
+  - {name: id, required: true, type: "CiString(36)"}
+  - {name: currency, required: true, type: "string(3)"}
+  - {name: elements, required: true, type: "TariffElement (co najmniej jeden)"}
+  - {name: last_updated, required: true, type: DateTime}
+  - {name: type, required: false, type: TariffType}
+  - {name: tariff_alt_text, required: false, type: "DisplayText (lista)"}
+  - {name: tariff_alt_url, required: false, type: URL}
+  - {name: min_price, required: false, type: Price, note: "w 2.2.1 typ Price (excl_vat, incl_vat)"}
+  - {name: max_price, required: false, type: Price, note: "w 2.2.1 typ Price (excl_vat, incl_vat)"}
+  - {name: start_date_time, required: false, type: DateTime}
+  - {name: end_date_time, required: false, type: DateTime}
+  - {name: energy_mix, required: false, type: EnergyMix}
+not_specified:
+  - "Brakuje tu pól tax_included i preauthorize_amount, które występują w OCPI 2.3.0 [OCPI230 §11.3.1]."
+  - "Źródłem jest plik OCPI-2.2.1-d2.pdf (wewnątrz: wersja dokumentu 2.2.1-d3-pre1, 2023-09-07), jedyna wersja 2.2.1 na stronie EVRF w rejestrze; wydania 2.2.1 w formie finalnej tam nie ma."
+sources: ["[OCPI221 §11.3.1]", "[OCPI221 §11.1.1]"]
+confidence: verified
+last_verified: 2026-12-03

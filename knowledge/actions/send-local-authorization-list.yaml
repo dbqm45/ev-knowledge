@@ -1,0 +1,32 @@
+id: send-local-authorization-list
+title: Aktualizacja lokalnej listy autoryzacji
+category: authorization
+summary: CSMS wysyła stacji pełną albo różnicową lokalną listę autoryzacji i może zapytać o jej wersję.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/SendLocalList, ocpp-2.0.1/SendLocalListResponse, ocpp-2.0.1/GetLocalListVersion, ocpp-2.0.1/GetLocalListVersionResponse]
+    variables: [LocalAuthListCtrlr.Enabled, LocalAuthListCtrlr.Entries, LocalAuthListCtrlr.ItemsPerMessage, LocalAuthListCtrlr.BytesPerMessage]
+    trigger: "CSMS synchronizuje listę: wysyła SendLocalListRequest z wersją i typem aktualizacji albo pyta o wersję GetLocalListVersionRequest."
+    preconditions:
+      - "Lokalna lista autoryzacji jest włączona zmienną LocalAuthListCtrlr.Enabled."
+    expected_behaviour: "Aktualizacja Full zastępuje listę (bez listy w żądaniu usuwa wszystkie tokeny, a numer wersji i tak jest ustawiany), a Differential dodaje lub aktualizuje wpisy z idTokenInfo i usuwa wpisy bez niego (bez listy lub z pustą listą nie zmienia listy, a wersję ustawia). Wersja w żądaniu jest większa od 0. Stacja odpowiada Accepted, Failed albo VersionMismatch; VersionMismatch dotyczy aktualizacji różnicowej o wersji mniejszej lub równej bieżącej. Tokeny na liście są unikalne, a stacja nie zmienia listy inaczej niż przez SendLocalList i powinna trzymać ją w pamięci nieulotnej. GetLocalListVersion zwraca wersję listy, a 0 oznacza brak listy: nie włączoną albo bez żadnej aktualizacji od CSMS (lista opróżniona przez CSMS ma wersję większą od 0)."
+    impact_on_session: "Lista pozwala autoryzować kierowców offline, a online skraca czas autoryzacji (przypadki użycia C13 i C14)."
+    failure_scenarios:
+      - "Status Failed albo VersionMismatch przy aktualizacji różnicowej: zalecane jest wysłanie przez CSMS pełnej listy; gdy lista nie mieści się w jednym komunikacie, CSMS zaczyna od aktualizacji Full i dosyła resztę aktualizacjami Differential."
+    dependencies:
+      - "Wielkość pojedynczego żądania ograniczają zmienne LocalAuthListCtrlr.ItemsPerMessage i BytesPerMessage, a liczbę tokenów na liście maxLimit zmiennej Entries."
+    sources: ["[201-P2 D01]", "[201-P2 D02]", "[201-P2 D01.FR.03]", "[201-P2 D01.FR.04]", "[201-P2 D01.FR.05]", "[201-P2 D01.FR.06]", "[201-P2 D01.FR.09]", "[201-P2 D01.FR.10]", "[201-P2 D01.FR.11]", "[201-P2 D01.FR.15]", "[201-P2 D01.FR.16]", "[201-P2 D01.FR.17]", "[201-P2 D01.FR.18]", "[201-P2 D01.FR.19]", "[201-P2 D02.FR.01]", "[201-P2 D02.FR.02]", "[201-P2 D02.FR.03]", "[201-P2 §1.23]", "[201-P2 §1.50]", "[201-P2 §3.76]", "[201-P2 §3.85]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/SendLocalList, ocpp-1.6/SendLocalListConf, ocpp-1.6/GetLocalListVersion, ocpp-1.6/GetLocalListVersionConf]
+    variables: [OCPP16.LocalAuthListEnabled, OCPP16.LocalAuthListMaxLength, OCPP16.SendLocalListMaxLength]
+    trigger: "Central System wysyła SendLocalList.req z typem aktualizacji Full (zastąpienie listy) albo Differential (zmiany) i numerem wersji listy. Do synchronizacji może wcześniej zapytać o wersję listy przez GetLocalListVersion.req."
+    expected_behaviour: "Stacja odpowiada SendLocalList.conf ze statusem Accepted, Failed, NotSupported albo VersionMismatch. Numer wersji z żądania stacja wiąże z listą po aktualizacji. Lista bez elementów przy Full usuwa wszystkie identyfikatory, a przy Differential nie zmienia listy. Identyfikatory na liście muszą być unikalne, a ich maksymalną liczbę podaje klucz SendLocalListMaxLength."
+    failure_scenarios:
+      - "Status Failed albo VersionMismatch przy aktualizacji Differential: Central System powinien ponowić wysyłkę pełnej listy (Full)."
+    not_specified:
+      - "Wartości specjalne numeru wersji listy (np. dla stacji bez listy) nie są widoczne w tekście źródła, więc ich tu nie opisano (G-053)."
+    sources: ["[16 §5.15]", "[16 §5.10]", "[16 §6.41]", "[16 §6.42]", "[16 §6.27]", "[16 §6.28]", "[16 §7.47]", "[16 §7.48]"]

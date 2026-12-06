@@ -1,0 +1,31 @@
+# Rejestr źródeł: OCMF (Open Charge Metering Format) — klasa A (wydawca formatu: S.A.F.E. e.V.).
+# Repozytorium github.com/SAFE-eV/OCMF-Open-Charge-Metering-Format, wersja przypięta do commita
+# e0a26beff725a6d4636d43da691b4a39af59f99b (master, 2026-10-15). README wskazuje OCMF-en.md jako „Latest english
+# version”; tabela „Revision Overview” podaje jako najnowszą rewizję 1.4.1 (2025-01-15), ale późniejsze commity
+# (2025-12 i 2026-02/09: m.in. długość EVCCID w tabeli 17) zmieniły treść bez nowego wiersza w tej tabeli.
+# Plik Markdown bez numerów sekcji: lokalizator to tytuł nagłówka, np. [OCMF #Readings], [OCMF #Signed Data].
+# Uwaga: niektóre tytuły powtarzają się („Meter Identification”, „User Assignment”) — `check` znajduje pierwszy
+# (tabela w „Payload Data Section”); tabele w „Further Data Fields” cytuj po unikalnym tytule, np. #Time Status.
+# Strona www.safe-ev.de nie odpowiada z sieci sesji (2026-12-01); licencja jest w samym dokumencie (§License).
+# Weryfikacja: pobierz url, porównaj sha256.
+
+source_class: A
+owner: "S.A.F.E. e.V. (Software Alliance for E-Mobility)"
+licence: "CC BY-ND 4.0 (sekcja „License” w OCMF-en.md) — cytujemy fakty z atrybucją i opisujemy własnymi słowami; nie publikujemy przetworzonej (np. przetłumaczonej) kopii dokumentu"
+retrieved: 2026-12-01
+
+documents:
+  - id: OCMF-README
+    title: "OCMF — README repozytorium S.A.F.E. (najnowsza wersja angielska, tryb prac UAG OCMF)"
+    url: https://raw.githubusercontent.com/SAFE-eV/OCMF-Open-Charge-Metering-Format/e0a26beff725a6d4636d43da691b4a39af59f99b/README.md
+    sha256: 47ad4990f0cd8bdc111cc09750e811eae8e4684ee92096f6103203d4fd8ed0c3
+  - id: OCMF
+    title: "Open Charge Metering Format (OCMF) — specyfikacja, rewizja 1.4.1 (OCMF-en.md)"
+    url: https://raw.githubusercontent.com/SAFE-eV/OCMF-Open-Charge-Metering-Format/e0a26beff725a6d4636d43da691b4a39af59f99b/OCMF-en.md
+    sha256: 2ebca9b1d2b891f1b188aec86e4998a28b1d01d5dc43fe4f3eeaf41dfa825a40
+    note: "Format danych podpisanych odczytów licznika; FV w przykładzie = 1.4. Klucz publiczny i weryfikacja podpisu poza zakresem formatu (out-of-band)."
+
+not_yet_reviewed:
+  - "docs/Datenformat_OCMF_v1.0.1-DRAFT.PDF w tym samym repozytorium (stara wersja robocza 1.0.1, po niemiecku)."
+  - "Gałęzie chargecontroller i updateReadMe (README: „Upcoming versions can be found in branches”)."
+  - "Transparenzsoftware (transparenz.software) — host nie odpowiada z sieci sesji (2026-12-01)."

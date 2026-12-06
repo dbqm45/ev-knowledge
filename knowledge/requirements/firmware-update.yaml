@@ -1,0 +1,100 @@
+topic: firmware-update
+title: "Aktualizacja oprogramowania sprzętowego stacji: bezpieczna (L01) i niezabezpieczona (L02), OCPP 2.0.1"
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: firmware-update.01
+    text: "Przy każdym wejściu w nowy stan aktualizacji stacja wysyła FirmwareStatusNotificationRequest z nowym statusem."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 L01.FR.01]", "[201-P2 L02.FR.01]"]
+  - id: firmware-update.02
+    text: "Każdy FirmwareStatusNotificationRequest zawiera to samo requestId co UpdateFirmwareRequest, który rozpoczął aktualizację; requestId jest wymagane, chyba że status to Idle."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.10]", "[201-P2 L01.FR.20]", "[201-P2 L02.FR.06]", "[201-P2 L02.FR.14]"]
+  - id: firmware-update.03
+    text: "W aktualizacji bezpiecznej CSMS dołącza do UpdateFirmwareRequest certyfikat podpisu oprogramowania, a stacja sprawdza go przed przyjęciem żądania; przy nieprawidłowym certyfikacie odpowiada UpdateFirmwareResponse ze statusem InvalidCertificate."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 L01.FR.11]", "[201-P2 L01.FR.21]", "[201-P2 L01.FR.22]"]
+  - id: firmware-update.04
+    text: "Gdy stacja wchodzi w stan InvalidCertificate, wysyła SecurityEventNotificationRequest ze zdarzeniem InvalidFirmwareSigningCertificate, a w stanie InvalidSignature ze zdarzeniem InvalidFirmwareSignature."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.02]", "[201-P2 L01.FR.03]"]
+  - id: firmware-update.05
+    text: "Po pobraniu oprogramowania stacja weryfikuje podpis liczony z całego pliku algorytmem RSA-PSS albo ECSchnorr z funkcją skrótu SHA256, używając certyfikatu podpisu oprogramowania."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.04]", "[201-P2 L01.FR.12]"]
+  - id: firmware-update.06
+    text: "Aktualizacje oprogramowania są chronione cyfrowo (podpis zapewnia autentyczność i dowód pochodzenia); zalecane jest przesyłanie oprogramowania szyfrowanego, bezpiecznym protokołem (HTTPS, SFTP, FTPS) albo zaszyfrowanego samego pliku."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 L01.FR.09]", "[201-P2 L01.FR.08]"]
+  - id: firmware-update.07
+    text: "Gdy stacja nie zaczyna pobierania, bo ładuje albo retrieveDateTime jest w przyszłości, wysyła status DownloadScheduled; gdy pobieranie jest wstrzymane, DownloadPaused."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.13]", "[201-P2 L01.FR.14]", "[201-P2 L02.FR.07]", "[201-P2 L02.FR.08]"]
+  - id: firmware-update.08
+    text: "Po wyczerpaniu prób pobrania stacja wysyła status DownloadFailed; może wysyłać nowy status Downloading przy każdej próbie."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.30]", "[201-P2 L02.FR.19]"]
+  - id: firmware-update.09
+    text: "Stacja instaluje oprogramowanie jak najszybciej po pobraniu, gdy installDateTime nie jest ustawione albo już minęło; gdy jest w przyszłości, wysyła InstallScheduled i instaluje o wskazanym czasie."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.05]", "[201-P2 L01.FR.16]", "[201-P2 L02.FR.02]", "[201-P2 L02.FR.10]"]
+  - id: firmware-update.10
+    text: "Gdy instalacja nie może ruszyć w trakcie transakcji, stacja czeka do końca wszystkich transakcji; jeśli zmienna AllowNewSessionsPendingFirmwareUpdate ma wartość false albo nie istnieje, ustawia wolne EVSE jako niedostępne, a każde EVSE, które stanie się dostępne, także, aż do instalacji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 L01.FR.06]", "[201-P2 L01.FR.07]", "[201-P2 L02.FR.03]", "[201-P2 L02.FR.04]"]
+  - id: firmware-update.11
+    text: "Gdy aktywacja zainstalowanego oprogramowania wymaga restartu, stacja czeka z aktywacją do końca wszystkich transakcji (np. przy aktualizacjach A/B)."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.33]"]
+  - id: firmware-update.12
+    text: "Przed restartem wymaganym do instalacji stacja wysyła status InstallRebooting; gdy bootloader nie może wysyłać komunikatów OCPP, może pominąć status Installing."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.15]", "[201-P2 L01.FR.23]", "[201-P2 L02.FR.09]"]
+  - id: firmware-update.13
+    text: "Po udanej instalacji stacja wysyła status Installed; gdy do aktywacji potrzebny jest restart, wysyła opcjonalnie InstallRebooting i status Installed wysyła już nowe oprogramowanie (zalecane), albo wysyła tylko Installed bez zgłaszania restartu."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.28]", "[201-P2 L01.FR.32]", "[201-P2 L02.FR.20]", "[201-P2 L02.FR.21]"]
+  - id: firmware-update.14
+    text: "Po udanej instalacji w aktualizacji bezpiecznej stacja wysyła SecurityEventNotificationRequest ze zdarzeniem FirmwareUpdated."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.31]"]
+  - id: firmware-update.15
+    text: "Gdy weryfikacja nowego oprogramowania (np. sumą kontrolną) się nie powiedzie, stacja wysyła status InstallVerificationFailed."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.29]"]
+  - id: firmware-update.16
+    text: "Gdy stacja instaluje albo ma zainstalować oprogramowanie później i dostanie nowy UpdateFirmwareRequest, powinna anulować trwającą aktualizację i odpowiedzieć AcceptedCanceled (nie sprawdza najpierw, czy nowy plik istnieje); gdy nie może anulować, może odpowiedzieć Rejected."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[201-P2 L01.FR.24]", "[201-P2 L01.FR.27]", "[201-P2 L02.FR.15]", "[201-P2 L02.FR.18]"]
+  - id: firmware-update.17
+    text: "Na TriggerMessage dla FirmwareStatusNotification stacja zwraca status Idle, gdy ostatnio wysłany status to Installed, a w pozostałych przypadkach ostatnio wysłany status."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L01.FR.25]", "[201-P2 L01.FR.26]", "[201-P2 L02.FR.16]", "[201-P2 L02.FR.17]"]
+  - id: firmware-update.18
+    text: "Producent nie używa certyfikatów pośrednich jako certyfikatu podpisu oprogramowania w stacji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 L01]"]
+  - id: firmware-update.19
+    text: "Zalecenie: przy migracji na nową wersję OCPP zainstalować zapasowy profil połączenia sieciowego (NetworkConnectionProfile) z nową konfiguracją; FTP musi działać w trybie pasywnym."
+    kind: should
+    artifacts: [story]
+    sources: ["[201-P2 L01]", "[201-P2 L02]"]

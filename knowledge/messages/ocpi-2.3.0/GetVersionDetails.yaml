@@ -1,0 +1,14 @@
+name: GetVersionDetails
+title: GET szczegółów wersji, pobranie listy punktów końcowych (modułów) wersji OCPI
+role: request
+sender: emsp
+receiver: cpo
+not_specified:
+- 'Żądanie nie ma ciała. Odpowiedź zawiera numer wersji i listę obiektów Endpoint (identifier modułu, role: SENDER albo RECEIVER, url). Dla modułu credentials wartość role nie ma znaczenia.'
+sources:
+- '[OCPI230 §6.2]'
+- '[OCPI230 §6.2.2]'
+- '[OCPI230 §6.2.3]'
+protocol: ocpi-2.3.0
+confidence: verified
+last_verified: '2026-12-03'

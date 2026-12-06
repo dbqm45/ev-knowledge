@@ -1,0 +1,29 @@
+name: GetCompositeScheduleResponse
+protocol: ocpp-2.0.1
+title: GetCompositeScheduleResponse, harmonogram wynikowy obliczony przez stację
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+fields:
+- name: status
+  required: true
+  type: GenericStatusEnumType
+  note: Rejected, gdy stacja nie może podać harmonogramu, np. dla nieznanego evseId [201-P2 K08.FR.05].
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+- name: schedule
+  required: false
+  type: CompositeScheduleType
+  note: Harmonogram jest orientacyjny dla danej chwili i może się zmienić z przyczyn zewnętrznych [201-P2 K08].
+schema_file: GetCompositeScheduleResponse.json
+sources:
+- '[201-P2 §1.20]'
+- '[201-P2 §3.35]'
+- '[201-P2 K08]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

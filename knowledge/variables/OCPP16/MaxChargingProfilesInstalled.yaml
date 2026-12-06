@@ -1,0 +1,13 @@
+component: OCPP16
+name: MaxChargingProfilesInstalled
+protocol: ocpp-1.6
+profile: SmartCharging
+title: Maximum installed charging profiles
+required: true
+mutability: readonly
+datatype: integer
+description: Maximum number of charging profiles that can be installed at one time.
+sources:
+- '[16 §9.4.5]'
+confidence: verified
+last_verified: '2026-12-04'

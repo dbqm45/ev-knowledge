@@ -1,0 +1,12 @@
+name: GetTransactionStatus
+protocol: ocpp-2.0.1
+title: GetTransactionStatusRequest, pytanie CSMS o zakolejkowane wiadomości transakcji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/GetTransactionStatusResponse
+fields:
+  - {name: transactionId, required: false, type: "identifierString[0..36]", note: "bez niego CSMS pyta o zakolejkowane wiadomości dowolnej transakcji"}
+sources: ["[201-P2 §1.27]", "[201-P2 E14]"]
+confidence: verified
+last_verified: 2026-12-03

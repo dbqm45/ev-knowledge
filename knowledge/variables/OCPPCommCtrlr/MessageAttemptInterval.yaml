@@ -1,0 +1,13 @@
+component: OCPPCommCtrlr
+name: MessageAttemptInterval
+instance: TransactionEvent
+title: Odstęp między próbami wysłania TransactionEvent
+aliases: [MessageAttemptIntervalTransactionEvent]
+required: true
+mutability: readwrite
+datatype: integer
+unit: s
+description: "Jak długo stacja ma czekać przed ponownym wysłaniem TransactionEvent, którego CSMS nie przetworzył. Czas oczekiwania to ta wartość pomnożona przez liczbę dotychczasowych prób wysłania tego samego komunikatu."
+sources: ["[201-P2 §2.1.11]", "[201-P2 E13.FR.03]"]
+confidence: verified
+last_verified: 2026-12-03

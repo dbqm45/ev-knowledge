@@ -1,0 +1,10 @@
+component: AuthCtrlr
+name: LocalPreAuthorize
+title: Start transakcji po autoryzacji lokalnej bez czekania na CSMS
+required: true
+mutability: readwrite
+datatype: boolean
+description: "Określa, czy stacja online wystartuje transakcję dla lokalnie autoryzowanych identyfikatorów bez czekania na AuthorizeResponse od CSMS i bez wysyłania AuthorizeRequest."
+sources: ["[201-P2 §2.3.6]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,63 @@
+topic: ocpi-cdr
+title: Rekord rozliczeniowy CDR (OCPI 2.3.0)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ocpi-cdr.01
+    text: "Wysłanego CDR nie wolno zmienić ani zastąpić; korektę przekazuje się jako Credit CDR."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź, czy system nie nadpisuje wysłanych CDR i czy ma ścieżkę Credit CDR."
+    sources: ["[OCPI230 §10.1]"]
+  - id: ocpi-cdr.02
+    text: "Credit CDR ma inny identyfikator niż korygowany CDR (może to być id oryginału z dopiskiem)."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §10.1.1]"]
+  - id: ocpi-cdr.03
+    text: "W Credit CDR pole credit ma wartość true, a credit_reference_id zawiera id korygowanego CDR."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §10.1.1]"]
+  - id: ocpi-cdr.04
+    text: "Credit CDR zawiera wszystkie dane oryginału, a w polach total_cost kwoty ujemne względem oryginału."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §10.1.1]"]
+  - id: ocpi-cdr.05
+    text: "CPO dodaje okres ładowania (ChargingPeriod) w każdej chwili, która ma znaczenie dla łącznego kosztu, np. gdy zaczyna obowiązywać inny składnik ceny."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź podział okresów przy zmianie taryfy w trakcie sesji (godzina, moc)."
+    sources: ["[OCPI230 §10.3.1]"]
+  - id: ocpi-cdr.06
+    text: "step_size jest uwzględniany raz na sesję dla ENERGY i raz łącznie dla PARKING_TIME i TIME."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź zaokrąglanie sumy sesji, a nie pojedynczego okresu ładowania."
+    sources: ["[OCPI230 §10.3.1]"]
+  - id: ocpi-cdr.07
+    text: "CDR zawiera dane lokalizacji, EVSE, taryf i tokenu takie, jakie były w chwili startu sesji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §10.3.1]"]
+  - id: ocpi-cdr.08
+    text: "Identyfikator CDR jest unikalny dla pary country_code i party_id, a zwykły CDR ma najwyżej 36 znaków."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §10.3.1]"]
+  - id: ocpi-cdr.09
+    text: "POST CDR zawiera pełny i końcowy obiekt CDR."
+    kind: should
+    artifacts: [code]
+    sources: ["[OCPI230 §10.2.2.2]"]
+  - id: ocpi-cdr.10
+    text: "CDR zawiera dość danych (wymiarów), żeby eMSP mógł sprawdzić łączny koszt."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[OCPI230 §10.1.2]"]
+  - id: ocpi-cdr.11
+    text: "Kwoty w CDR i Session mają w OCPI 2.3.0 postać before_taxes i taxes, a w OCPI 2.2.1 excl_vat i incl_vat, więc implementacja obsługująca obie wersje mapuje je zależnie od wersji partnera."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §17.8]", "[OCPI221 §16.5]"]

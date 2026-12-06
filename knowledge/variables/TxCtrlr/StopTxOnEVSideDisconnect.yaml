@@ -1,0 +1,10 @@
+component: TxCtrlr
+name: StopTxOnEVSideDisconnect
+title: Deautoryzacja transakcji po odłączeniu kabla od pojazdu
+required: true
+mutability: either
+datatype: boolean
+description: "Gdy ma wartość true, stacja deautoryzuje transakcję po odłączeniu kabla od strony pojazdu."
+sources: ["[201-P2 §2.6.2]"]
+confidence: verified
+last_verified: 2026-12-03

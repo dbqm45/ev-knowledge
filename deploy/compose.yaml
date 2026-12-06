@@ -1,0 +1,61 @@
+# Serwer MCP ev-intelligence za Caddy (HTTPS z automatycznym certyfikatem dla EV_KB_DOMAIN).
+# Użycie (z katalogu deploy/): cp env.example .env; uzupełnij; docker compose up -d --build
+services:
+  ev-kb:
+    image: ev-intelligence-mcp:${EV_KB_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        EV_KB_VERSION: ${EV_KB_VERSION:-nieznana}
+    environment:
+      EV_KB_TOKEN: ${EV_KB_TOKEN:?ustaw EV_KB_TOKEN w deploy/.env}
+      EV_KB_ALLOWED_HOSTS: ${EV_KB_DOMAIN:?ustaw EV_KB_DOMAIN w deploy/.env}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Opcjonalne kopie dokumentów źródłowych dla ev_cite (tylko odczyt). Zobacz docs/DEPLOY.md, „Licencje”.
+    # volumes:
+    #   - ${EV_KB_DOCS_HOST:-../.cache/ev-kb}:/docs:ro
+    # Teksty źródeł poufnych (np. eMIP) dla ev_confidential_check — tylko werdykt, nigdy w obrazie:
+    #   - ${EV_KB_POUFNE_HOST:-../.cache/ev-kb-poufne}:/poufne:ro
+    expose: ["8765"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10.2
+    depends_on: [ev-kb]
+    # Porty hosta: domyślnie 80/443 (HTTPS i wyzwania ACME wymagają ich od strony internetu). EV_KB_HTTP_PORT i
+    # EV_KB_HTTPS_PORT pozwalają je zmienić (np. za load balancerem), EV_KB_BIND zawęża publikację do jednego adresu.
+    ports:
+      - "${EV_KB_BIND:-0.0.0.0}:${EV_KB_HTTP_PORT:-80}:80"
+      - "${EV_KB_BIND:-0.0.0.0}:${EV_KB_HTTPS_PORT:-443}:443"
+    environment:
+      EV_KB_DOMAIN: ${EV_KB_DOMAIN:?ustaw EV_KB_DOMAIN w deploy/.env}
+    # Żadnych dodatkowych uprawnień: porty poniżej 1024 w sieci kontenera są dostępne przez sysctl, bez NET_BIND_SERVICE.
+    cap_drop: [ALL]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    # API administracyjne Caddy nasłuchuje tylko w kontenerze (localhost:2019).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

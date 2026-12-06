@@ -1,0 +1,14 @@
+name: UnlockConnectorResponse
+protocol: ocpp-2.0.1
+title: UnlockConnectorResponse, czy stacja odblokowała złącze
+role: response
+sender: evse
+receiver: csms
+statuses: [Unlocked, UnlockFailed, OngoingAuthorizedTransaction, UnknownConnector]
+fields:
+  - {name: status, required: true, type: UnlockStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: UnlockConnectorResponse.json
+sources: ["[201-P2 §1.62]", "[201-P2 §3.83]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

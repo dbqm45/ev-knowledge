@@ -1,0 +1,30 @@
+# Profil implementacji: skopiuj do `.ev-intelligence/profile.yaml` w repozytorium swojego projektu (nie do tego repozytorium).
+# Plik jest POUFNY: czyta go tylko lokalny serwer MCP (stdio) przez narzędzie ev_compare, serwer zdalny go nie dostaje.
+# Statusy: implemented (spełnione, podaj evidence), declared (deklarowane, bez dowodu), not-compliant (znane odstępstwo),
+# unknown (brak informacji; to nie jest niezgodność). Identyfikatory tematów i wymagań: ev_requirements.
+profile_version: 1
+system:
+  name: Nazwa systemu
+  role: csms                     # csms | cpo | emsp | evse
+protocols:
+  - {protocol: ocpp-2.0.1, version: "Edition 4"}
+  - {protocol: ocpi-2.3.0}
+
+# Domyślny status dla wszystkich wymagań tematu (nadpisują go wpisy poniżej).
+topics:
+  authorization-cache: declared
+
+# Wpisy dla pojedynczych wymagań: status i odniesienia do kodu (plik:linia) albo tekst „Jira PROJ-123”.
+requirements:
+  authorization.01:
+    status: implemented
+    evidence: ["src/main/java/pl/example/AuthorizeHandler.java:42"]
+  authorization.02:
+    status: declared
+    note: "Do sprawdzenia w przeglądzie kodu."
+
+# Znane odstępstwa: wymaganie dostaje status not-compliant, a powód trafia do raportu.
+deviations:
+  - requirement: authorization-cache.03
+    reason: "Cache autoryzacji wyłączony w tej wersji produktu."
+    ticket: PROJ-1234

@@ -1,0 +1,31 @@
+name: GetCdrs
+title: GET CDRs, eMSP pobiera od CPO listę rekordów rozliczeniowych (model pull)
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+  note: tylko CDR z last_updated od tej chwili włącznie
+- name: date_to
+  required: false
+  type: DateTime
+  note: tylko CDR z last_updated do tej chwili, bez niej (wyłącznie)
+- name: offset
+  required: false
+  type: int
+  note: przesunięcie pierwszego zwracanego obiektu; domyślnie 0
+- name: limit
+  required: false
+  type: int
+  note: maksymalna liczba zwracanych obiektów
+not_specified:
+- Odpowiedź zawiera listę obiektów CDR (z nagłówkami stronicowania). CPO nie musi zwracać wszystkich znanych CDR, tylko te istotne dla pytającego eMSP. Zakresu czasu dotyczy last_updated, a w tej wersji OCPI jest to jedynie data utworzenia.
+sources:
+- '[OCPI230 §10.2.1]'
+- '[OCPI230 §10.2.1.1]'
+- '[OCPI230 §10.1.3]'
+protocol: ocpi-2.3.0
+confidence: verified
+last_verified: '2026-12-03'

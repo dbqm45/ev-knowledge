@@ -1,0 +1,14 @@
+name: GetVersions
+title: GET versions, pobranie listy wersji OCPI obsługiwanych przez drugą stronę (bez pól)
+role: request
+sender: emsp
+receiver: cpo
+not_specified:
+- 'Żądanie nie ma ciała. Odpowiedź zawiera listę obiektów Version: numer wersji i adres szczegółów (url). Struktura adresu punktu końcowego nie jest zdefiniowana.'
+sources:
+- '[OCPI230 §6.1]'
+- '[OCPI230 §6.1.2]'
+- '[OCPI230 §6.1.3]'
+protocol: ocpi-2.3.0
+confidence: verified
+last_verified: '2026-12-03'

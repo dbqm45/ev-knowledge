@@ -1,0 +1,234 @@
+# English layer for the knowledge browser: texts from sources/niedostepne.yaml and notes from the source registries.
+# The Polish registers are the single source of truth. Entries are matched by the exact Polish `name`
+# (tests/test_render_site.py checks that every register entry has a translation).
+
+access:
+  platna: "paid"
+  niezarejestrowana: "not registered"
+  zablokowany: "blocked"
+  licencja_poufna: "confidential licence"
+
+unavailable:
+  - name: "ISO 15118 (części -1, -2, -3, -4, -5, -20 oraz -20 Amendment 1)"
+    name_en: "ISO 15118 (parts -1, -2, -3, -4, -5, -20 and -20 Amendment 1)"
+    topic: "vehicle–charger communication, Plug & Charge, the V2G PKI structure, BPT"
+  - name: "IEC 61851-1 / EN IEC 61851-1:2019, EN 61851-23-1:2020"
+    topic: "charging modes, the Control Pilot signal, DC stations"
+  - name: "EN IEC 62196-2 (2017, 2022), EN IEC 62196-3 (2014, 2022), IEC 60884-1:2022"
+    topic: "connectors and sockets (Type 2, Combo 2); in PL referred to as PN-EN 62196-2/-3"
+  - name: "EN IEC 61980-1:2021, EN 50696:2021"
+    topic: "inductive charging; pantograph / charging heavy vehicles"
+  - name: "IEC 60364-7-722"
+    topic: "electrical installations supplying electric vehicles"
+  - name: "DIN SPEC 70121"
+    topic: "DC vehicle–charger communication (the predecessor of ISO 15118-2)"
+  - name: "ISO/IEC 14443, ISO/IEC 15693"
+    topic: "contactless RFID cards (token types in OCPP)"
+  - name: "ISO 4217"
+    topic: "currency codes; the currency field in OCPI and OCPP"
+    note: "The list of codes may be published free of charge by the agency that maintains the standard [not verified]."
+  - name: "CEN/TS 16157-10:2022 (DATEX II)"
+    topic: "the AFIR data format for the NAP"
+  - name: "IEC 61850 (m.in. -7-420), IEC 60870-5-104"
+    name_en: "IEC 61850 (incl. -7-420), IEC 60870-5-104"
+    topic: "communication with the grid, DER, logical nodes (e.g. DWFL)"
+    note: "webstore.iec.ch, www.iec.ch, iec.ch: session proxy refused access (403, 2026-12-01); the payment status is confirmed only by the publisher."
+  - name: "IEEE 1547-2018, IEEE 2030.5-2018, IEEE 1815 (DNP3)"
+    topic: "DER, grid codes (USA), communication with the grid operator"
+    note: "standards.ieee.org and ieeexplore.ieee.org: session proxy refused access (403, 2026-12-01); access conditions not established."
+  - name: "UL 1741, SAE J3072"
+    topic: "certification of inverters and AC V2G vehicles (USA)"
+  - name: "VDE-AR-N 4105"
+    topic: "connecting generators to the LV grid (DE), Q(U) and cos φ(P) curves"
+  - name: "IEC 62443, ISO/IEC 27001, EN 18031"
+    topic: "industrial cybersecurity, ISMS, RED requirements for radio equipment"
+  - name: "IEC 63110, IEC 63119"
+    topic: "charging infrastructure management; roaming information exchange (in preparation)"
+  - name: "VDE-AR-E 2802-100-1"
+    topic: "the contract certificate pool for Plug & Charge"
+  - name: "IEC 63584-210:2025 (OCPP 2.1 jako norma IEC)"
+    name_en: "IEC 63584-210:2025 (OCPP 2.1 as an IEC standard)"
+    topic: "OCPP 2.1"
+    note: "We have the OCPP 2.1 text from the free OCA publication (21-P0, 21-P2, 21-P4, 21-E). Whether the IEC text matches the OCA edition was not checked."
+  - name: "Eichrecht poza MessEG § 33: MessEV (Mess- und Eichverordnung), w tym załącznik 7; wymagania PTB"
+    name_en: "Eichrecht beyond MessEG § 33: MessEV (Mess- und Eichverordnung), including Annex 7; PTB requirements"
+    topic: "Eichrecht: solution categories, calibration validity periods, the basis of the obligation to publish keys"
+    note: "The MID (2014/32/EU), MessEG § 33 and the BNetzA register with public keys (BNETZA-LSR) are registered."
+  - name: "Ustawa Prawo o miarach (PL) i przepisy wykonawcze o prawnej kontroli metrologicznej"
+    name_en: "The Law on Measures (PL) and the implementing regulations on legal metrological control"
+    topic: "whether and which meters charging stations must have in PL (MID Article 3 leaves this to the states)"
+  - name: "Format EDL (podpisane wartości pomiarowe)"
+    name_en: "The EDL format (signed meter values)"
+    topic: "encoding of signed meter values"
+    note: "OCMF is registered (`sources/safe-ocmf.yaml`, id `OCMF`); the entry now concerns EDL only."
+  - name: "Standard PCI DSS (PCI SSC)"
+    topic: "payment card data security; PSD2 is in the registry (`sources/eu-inne.yaml`, id `PSD2`)"
+  - name: "Dyrektywa (UE) 2019/944 (rynek energii elektrycznej)"
+    name_en: "Directive (EU) 2019/944 (electricity market)"
+    topic: "DSO, TSO, flexibility; definitions referred to by AFIR"
+  - name: "Normy zharmonizowane do dyrektywy (UE) 2019/882 (EAA art. 15)"
+    name_en: "Harmonised standards under Directive (EU) 2019/882 (EAA Article 15)"
+    topic: "presumption of conformity with the accessibility requirements; the standard numbers were not established from a source"
+    note: "The directive itself (EAA) and the Polish act (PL-DOST) are registered."
+  - name: "Dane rynkowe i ekonomika stacji (wykorzystanie, przychody, CAPEX/OPEX, krajobraz rynku)"
+    name_en: "Market data and station economics (utilisation, revenue, CAPEX/OPEX, market landscape)"
+    topic: "D15.02, D17: station economics and utilisation without official sources"
+    note: "Registered: EIPA, Eurostat, EAFO, BNetzA (pl-dane, eu-dane, de-dane). Missing: utilisation, revenue, CAPEX/OPEX, current prices; IEA (403); CEPiK not reviewed; the full EIPA data require registering an account."
+  - name: "Specyfikacja CHAdeMO"
+    name_en: "The CHAdeMO specification"
+    topic: "D01.08 vehicle ↔ DC station communication (CHAdeMO)"
+    note: "Access conditions (membership, licence) not established."
+  - name: "OpenADR 2.0 (2.0a/2.0b) i OpenADR 3.0 (OpenADR Alliance)"
+    name_en: "OpenADR 2.0 (2.0a/2.0b) and OpenADR 3.0 (OpenADR Alliance)"
+    topic: "D01.09 signals from the grid operator / aggregator to the CSMS (demand response)"
+    note: "www.openadr.org and openadr.org: session proxy refused access (403, 2026-12-01). Download conditions (registration, licence) not established."
+  - name: "EEBUS (specyfikacje EEBus Initiative e.V.)"
+    name_en: "EEBUS (EEBus Initiative e.V. specifications)"
+    topic: "D01.09 communication with building devices / HEMS, external limits to the station"
+    note: "www.eebus.org and eebus.org: session proxy refused access (403, 2026-12-01). Download conditions not established."
+  - name: "Specyfikacja „SunSpec Modbus” oraz dokumenty, do których odsyła SunSpec Information Model Specification 1.9: PICS, SunSpec Model Data Exchange, pliki SMDX i arkusz modeli (SunSpec Alliance)"
+    name_en: "The 'SunSpec Modbus' specification and the documents referred to by the SunSpec Information Model Specification 1.9: PICS, SunSpec Model Data Exchange, SMDX files and the model spreadsheet (SunSpec Alliance)"
+    topic: "SunSpec documents beyond SunSpec IM 1.9 (e.g. 'Not Implemented' values for uint64/float64, changes relative to 1.9)"
+    note: "The sunspec.org host was allowed on the environment's network on 2026-12-01, but the site rejects automated downloads: HTTP 403, a Cloudflare 'Just a moment...' challenge. The SunSpec Information Model Specification 1.9 was supplied manually by the project owner on 2026-12-01 (sources/sunspec.yaml), the JSON model definitions are in sources/urzadzenia-polowe.yaml. `tylko_klucze`: the name contains the word SunSpec, but the entry is meant to match keys only, so that questions about SunSpec IM do not get false information about unavailability. Modbus (AP V1.1b3, Serial Line V1.02, TCP/IP Implementation Guide V1.0b) was supplied manually on 2026-12-01: sources/modbus.yaml."
+  - name: "M-Bus (norma CEN, numer nieustalony ze źródła), IEC 62056 DLMS/COSEM, dokumenty DLMS User Association"
+    name_en: "M-Bus (a CEN standard, number not established from a source), IEC 62056 DLMS/COSEM, DLMS User Association documents"
+    topic: "D01.10 reading M-Bus and DLMS/COSEM meters, OBIS codes"
+    note: "www.dlms.com, www.m-bus.com, www.cencenelec.eu, webstore.iec.ch refused (403, 2026-12-01). IEC/CEN standards are usually paid; the DLMS UA conditions were not checked."
+  - name: "ISO 11898 (CAN) i profile CiA (CAN in Automation)"
+    name_en: "ISO 11898 (CAN) and CiA profiles (CAN in Automation)"
+    topic: "D01.10 CAN in DC devices"
+    note: "www.iso.org and www.can-cia.org refused (403, 2026-12-01); the CiA conditions were not checked."
+  - name: "Prawo energetyczne (przepisy o świadectwach kwalifikacyjnych) i rozporządzenie w sprawie kwalifikacji osób zajmujących się eksploatacją urządzeń, przepisy BHP przy urządzeniach energetycznych"
+    name_en: "The Energy Law (provisions on qualification certificates) and the regulation on the qualifications of persons operating equipment; OHS rules for energy equipment"
+    topic: "D07.04 who may service a station: groups and scope of qualifications, the exam, OHS"
+    note: "The acts are available free of charge in ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl are allowed); to be downloaded and registered (2026-12-01)."
+  - name: "Ustawa o prawach konsumenta, Kodeks cywilny (rękojmia, reklamacje), zasady schematów kartowych (chargeback)"
+    name_en: "The Consumer Rights Act, the Civil Code (statutory warranty, complaints), card scheme rules (chargeback)"
+    topic: "D07.06 the deadline and form for handling a driver's complaint, refunds outside PSD2"
+    note: "The Polish acts are available in ELI/ISAP (to be registered). The Visa/Mastercard rules are scheme documents; availability not checked (2026-12-01)."
+  - name: "eMIP (Gireve) — Protocol Description 1.0.17 i Implementation Guide 1.0.7 (eMIP v0.7.4)"
+    name_en: "eMIP (Gireve): Protocol Description 1.0.17 and Implementation Guide 1.0.7 (eMIP v0.7.4)"
+    topic: "the Gireve roaming protocol, domain D01.04"
+    note: "The files are publicly downloadable (www.gireve.com/download/), but the licence (chapter 1.4 Confidentiality) forbids disclosing the protocol to third parties in any form. The owner's decision (2026-11-07): the confidential source level, with the registry sources/poufne/gireve-emip.yaml, the text kept only locally, and the ev_confidential_check tool returning only a verdict and a link."
+  - name: "SAE J1772 (złącze), normy UL dla urządzeń ładowania EV, certyfikacja ENERGY STAR (EPA)"
+    name_en: "SAE J1772 (connector), UL standards for EV charging equipment, ENERGY STAR certification (EPA)"
+    topic: "NEVI hardware requirements referred to without a number (UL) or as a certification programme (ENERGY STAR)"
+    note: "Publishers: SAE International, UL, EPA. Availability and price not checked (2026-11-27)."
+  - name: "NIST Handbook 44 (2026) — Section 1.10 General Code, Section 5.55 Timing Devices, Introduction, Appendix D"
+    topic: "general provisions referred to by §3.40 (G-S.1, G-S.5.5, G-S.8.2) and definitions"
+    note: "Free of charge at www.nist.gov; not downloaded yet."
+  - name: "Federal Register 88 FR 12752 (28.02.2023) — preambuła reguły NEVI; 2 CFR 200, 49 CFR 37, 28 CFR 35/36, 23 CFR 655"
+    name_en: "Federal Register 88 FR 12752 (28.02.2023): the preamble of the NEVI rule; 2 CFR 200, 49 CFR 37, 28 CFR 35/36, 23 CFR 655"
+    topic: "the effective date of 23 CFR 680 and the provisions it refers to"
+  - name: "SAE J3400 (NACS), GB/T 20234, IS 17017"
+    topic: "connector standards referred to in the descriptions of connector values"
+    note: "Publishers: SAE International, IEC, SAC, BIS. Availability and price not checked (2026-11-27)."
+  - name: "EVRF „E-mobility ID-codes: the purpose of IDs, ID usage and ID format”, eMI3 V1.0 Part 2, DIN SPEC 91286:2011-11, ISO 3166-1, ITU-T E.164"
+    topic: "EVSE ID and contract ID formats (eMA ID, EvcoID), country codes and telephone numbering in identifiers"
+    note: "The EVRF document may be downloadable from evroaming.org and is a candidate for registration. The EMAID check digit cannot be verified today."
+
+source_notes:
+  BNETZA-LIS: "An XLSX sheet; tools/ev_kb.py does not index it, so cite without a locator. Reporting obligation: public points > 3.7 kW commissioned since 17.03.2016; points > 22 kW complete."
+  BNETZA-LSR: "55 MB, not indexed (cite without a locator). Columns include Art der Ladeeinrichtung, Nennleistung, Inbetriebnahmedatum, Bezahlsysteme, Steckertypen, EVSE-ID and Public Key for every point. According to the file header the list covers only operators who have completed the reporting procedure, so the number of devices in Germany is higher. The summaries in the skills were calculated with a script from this file."
+  DE-MESSEG-33: "Only § 33 was downloaded. MessEV (including Annex 7) and the PTB requirements are not covered."
+  AFIR: "The consolidated version 'is meant purely as a documentation tool and has no legal effect'. Comparison on 2026-11-07 with the original text (OJ L 234, 22.9.2023): Article 5 unchanged; Article 2 differs only in footnote numbering; Article 20(2) replaced (M2)."
+  AFIR-OJ: "For comparison only; Article 20(2) in this version is out of date."
+  AFIR-655: "Article 1 format (Annex; DATEX II, at least CEN/TS 16157-10:2022, from 14.4.2026), Article 2 frequency, Article 3 quality; applies from 14.4.2025 (Article 5). The consolidated version was not checked."
+  ESTAT-EQR: "Dataset update according to the API: 2026-10-06. The flag 'i' = value imputed by Eurostat or other receiving agencies."
+  ESTAT-EQS: "Flags: 'i' (imputed), 'b' (break in time series)."
+  ESTAT-ESMS: "Describes filling gaps with EAFO and ACEA data (flag 'i'). The definition of the category 'Electricity' (glossary) was not downloaded."
+  EAFO-PL-PKT: "Page: https://alternative-fuels-observatory.ec.europa.eu/transport-mode/road/poland/infrastructure (infrastructure reference date: September 2026)."
+  EAFO-EU-KAT: "Page: .../transport-mode/road/european-union-eu27/country-comparison; infrastructure reference date: September 2026."
+  EAFO-CENY: "Data from Eco-Movement, 'Latest update of the data: 2024.01.16'. The text refers to Directive 2014/94 and the 'proposed' AFIR, i.e. it predates the application of AFIR."
+  MID: "The consolidated version was not checked. Annex V = MI-003 (active electrical energy meters)."
+  EAA: "The consolidated version was not checked. Referred to by AFIR Article 14(2)(i). The harmonised standards (Article 15) are not covered. Polish transposition: PL-DOST."
+  PSD2: "The latest consolidated version on the EUR-Lex list on 2026-11-08 (earlier: 20151223, 20240408). A consolidated version has no legal force. Articles 75 and 76 read the same in the 20240408 version. The directive applies through national law; the Polish transposition (the act on payment services) was not checked. SCA (delegated regulation 2018/389) is not covered."
+  EVRF-DL: "The page states both 'OCPI v2.3.0 is available since 21st February 2025' and 'The current official release of OCPI is version 2.2.1, with deliverable 2 (d2)' (in the 2.2.1 section). OCPI 3.0: 'Update October 2026 … waiting official review by CENELEC … expected release date of OCPI v3.0 is H2 2027'. OCPI 2.2: 'will not be supported anymore'."
+  EVRF-V25: "Gives 'To be released – H2 2025' for 3.0, which is out of date compared with EVRF-DL (October 2026: H2 2027)."
+  HBJ-AUP: "A Hubject document on using the platform, not part of the protocol. The limits may change (the document itself anticipates this)."
+  MODBUS-AP: "Supplied manually by the project owner on 2026-12-01 (the publisher's site blocks automated downloads). 50 pages; the title and version from page 1, the date from the footer. url = the address printed in the footer (the document does not give the file's address)."
+  MODBUS-SL: "Supplied manually by the project owner on 2026-12-01 (the publisher's site blocks automated downloads). 44 pages; the title, version and date from page 1 (revision history: 1.0 Nov 02, 1.01 Aug 30 2006, 1.02 Dec 20 2006). url = the address printed in the footer."
+  MODBUS-TCP: "Supplied manually by the project owner on 2026-12-01 (the publisher's site blocks automated downloads). 46 pages; the title and version from page 1, the date from the footer, the header 'Modbus Organization'. url = the address printed in the footer. It does not describe the function code encoding (it refers to MODBUS-AP, §1.1)."
+  MQTT5: "No errata (the v5.0/ directory contains only the os and earlier working drafts). Authoritative version: mqtt-v5.0-os.docx."
+  MQTT311: "The edition with Errata 01 (= the 'Latest version' of 3.1.1). The os edition of 29.10.2014 is described in the file header; we do not cite it. Authoritative version: …-complete.doc."
+  OSCP20-S: "A ZIP archive; tools/ev_kb.py does not index it, so cite without a locator, giving the schema file name."
+  OCA-OSCP: "A dynamically generated page (every download has a different SHA-256); the hash applies to the copy of 2026-12-01. No section numbers: cite without a locator."
+  OCA-DL-OSCP: "The same list at https://openchargealliance.org/my-oca/oscp/. A dynamic page; the hash applies to the copy of 2026-12-01."
+  OCA-LIST: "A table loaded by a script; the content was not downloaded; check manually in a browser."
+  OCA-AN-SMV: "Applies to OCPP 1.6, 2.0.1 and 2.1; describes only the transport of signed values from station to CSMS."
+  OCA-WP-MIG: "Annexes A–D are case studies by OCA members (class B), not normative evidence."
+  OCA-WP-AFIR: "Downloaded, not covered."
+  EIPA-STAT: "Last row: 07.11.2026. Columns: charge points (locations, stations, points), CNG/LNG refuelling points (locations, stations, points). The page does not define the columns beyond the headers."
+  EIPA-API: "A link from the page https://eipa.udt.gov.pl/operator/docs. The user manual (EIPA-instrukcja-obslugi-1205.pdf) was downloaded, not reviewed and not registered."
+  PL-EMOB: "The base act DU/2018/317 has the status IN_FORCE; after the consolidated text 2026/1243 the API shows no further amending acts (as of 2026-11-07). The act implements, among others, Directive 2014/94/EU, repealed by AFIR Article 25 from 13.04.2024."
+  PL-R1316: "Status in the API: in force (2026-11-07); legal basis: Article 17(1) of the electromobility act."
+  PL-DOST: "Implements Directive (EU) 2019/882 (EAA). Status in the API: in force, entry into force 2025-06-28 (as of 2026-11-07). The original text; the consolidated text was not checked."
+  OCMF: "A data format for signed meter readings; FV in the example = 1.4. The public key and signature verification are outside the scope of the format (out-of-band)."
+  SUNSPEC-IM: "Supplied manually by the project owner on 2026-12-01 (the publisher's site blocks automated downloads). 21 pages. Date: the year from the copyright notice (no publication date). The page footer says 'Version 1.8' although the title page says 1.9. It covers the model structure, data types and 'Not Implemented' values, scale factors, mapping to Modbus registers ('SunS', base addresses) and procedural requirements; it does not contain the 'SunSpec Modbus' document or the PICS."
+  SUNSPEC-LIC: "The licence text without a filled-in Copyright line (the template 'Copyright [yyyy] [name of copyright owner]')."
+  US-23CFR680: "Title 23 in the eCFR 'up_to_date_as_of' 2026-11-24, last title change 2026-09-23 (API versioner/v1/titles.json, 2026-11-27). All sections §§ 680.100–680.118 have a single version from 2023-03-30 (versions/title-23.json?part=680); basis: 88 FR 12752, Feb. 28, 2023. The text in the registry is HTML from the eCFR renderer (indexed); the XML from the versioner API is the same content, saved for comparison. The eCFR is an editorial compilation, not an official edition of the CFR; this eCFR note could not be cited: the Reader Aids pages (e.g. /reader-aids/using-ecfr/ecfr-legal-status) redirect to unblock.federalregister.gov (403 proxy), so the legal status is [not verified]. The text has no section on incorporation by reference; the standards ISO 15118, SAE J1772, UL, PCI DSS and ENERGY STAR are only referred to. The eCFR text does not give the rule's effective date (the 88 FR 12752 preamble was not downloaded)."
+  NIST-HB44: "The NIST page 'Handbook 44 - Current Edition': 'Current Version - 2026 as adopted by the 109th National Conference on Weights and Measures'. Only section 3.40 was downloaded; Section 1.10 General Code (G-S.1, G-S.5.5, G-S.8.2), 5.55 Timing Devices, the Introduction and Appendix D (definitions) are not covered. The PDF metadata has the title '… - Tentative Code', while the section text says the code has been 'permanent' since 1.1.2023; the text prevails. The legal status of HB44 in individual states (adoption under state law) is not defined in section 3.40 and was not checked."
+
+# Licences (matched by the exact Polish text) and titles of sources (by id)
+licences:
+- pl: 'Licencja typu MIT (nota w OCHP.md, OCHP-direct.md i LICENSE): wolno kopiować i modyfikować z zachowaniem noty o prawach autorskich'
+  en: 'MIT-type licence (the notice in OCHP.md, OCHP-direct.md and LICENSE): copying and modifying is allowed provided the copyright notice is kept'
+- pl: '[niesprawdzone] zasady ponownego wykorzystania treści EUR-Lex — do sprawdzenia w nocie prawnej EUR-Lex; cytujemy z podaniem źródła'
+  en: '[not verified] the rules for reusing EUR-Lex content: to be checked in the EUR-Lex legal notice; we cite with attribution'
+- pl: '[niesprawdzone] zasady ponownego wykorzystania danych Eurostatu i EAFO — strony z warunkami nie zostały pobrane'
+  en: '[not verified] the rules for reusing Eurostat and EAFO data: the pages with the terms were not downloaded'
+- pl: '[niesprawdzone] zasady ponownego wykorzystania treści EUR-Lex — jak w eu-afir.yaml'
+  en: '[not verified] the rules for reusing EUR-Lex content: as in eu-afir.yaml'
+- pl: CC BY-ND 4.0 — cytujemy fakty z atrybucją, nie publikujemy zmienionych kopii
+  en: 'CC BY-ND 4.0: we cite facts with attribution and do not publish modified copies'
+- pl: CC BY-SA 4.0 (README i License.md repozytorium) — cytujemy fakty z atrybucją; kopie zmienione wymagałyby tej samej licencji
+  en: 'CC BY-SA 4.0 (the repository''s README and License.md): we cite facts with attribution; modified copies would require the same licence'
+- pl: 'Brak noty licencyjnej i warunków użycia w dokumentach (sprawdzono cały tekst); jedyna nota: „MODBUS is a registered trademark of Schneider Automation Inc.” (MODBUS-AP Annex A, s. 50). Cytujemy fakty z atrybucją, opisujemy własnymi słowami, tekstów nie publikujemy.'
+  en: 'No licence notice or terms of use in the documents (the whole text was checked); the only notice: ''MODBUS is a registered trademark of Schneider Automation Inc.'' (MODBUS-AP Annex A, p. 50). We cite facts with attribution, describe them in our own words and do not publish the texts.'
+- pl: 'Nota OASIS „Notices” w każdym dokumencie (Copyright © OASIS Open 2019 / 2015. All Rights Reserved.): kopiowanie i prace pochodne, które komentują lub objaśniają dokument, dozwolone z notą copyright i tą sekcją; samego dokumentu nie wolno modyfikować (poza tłumaczeniem). MQTT 5.0: Non-Assertion Mode of the OASIS IPR Policy (sekcja Status). Cytujemy fakty z atrybucją i opisujemy własnymi słowami.'
+  en: 'The OASIS ''Notices'' in every document (Copyright © OASIS Open 2019 / 2015. All Rights Reserved.): copying and derivative works that comment on or explain the document are allowed with the copyright notice and this section; the document itself may not be modified (except for translation). MQTT 5.0: Non-Assertion Mode of the OASIS IPR Policy (the Status section). We cite facts with attribution and describe them in our own words.'
+- pl: CC BY-ND 4.0 (nota w dokumentach i schematach) — cytujemy fakty z atrybucją, nie publikujemy zmienionych kopii
+  en: 'CC BY-ND 4.0 (the notice in the documents and schemas): we cite facts with attribution and do not publish modified copies'
+- pl: '[niesprawdzone] warunki ponownego wykorzystania danych EIPA — na stronach nie znaleziono licencji; cytujemy z podaniem źródła'
+  en: '[not verified] the terms for reusing EIPA data: no licence was found on the pages; we cite with attribution'
+- pl: '[niesprawdzone] status prawnoautorski aktów normatywnych — do potwierdzenia; cytujemy z podaniem źródła'
+  en: '[not verified] the copyright status of legislative acts: to be confirmed; we cite with attribution'
+- pl: CC BY-ND 4.0 (sekcja „License” w OCMF-en.md) — cytujemy fakty z atrybucją i opisujemy własnymi słowami; nie publikujemy przetworzonej (np. przetłumaczonej) kopii dokumentu
+  en: 'CC BY-ND 4.0 (the ''License'' section in OCMF-en.md): we cite facts with attribution and describe them in our own words; we do not publish a processed (e.g. translated) copy of the document'
+- pl: 'Nota na s. 2 dokumentu: „Copyright © SunSpec Alliance 2011, 2012, 2013, 2014. 2015 All Rights Reserved.” Dokument wolno używać, kopiować i przekazywać bez ograniczeń, ale nie wolno go modyfikować (poza Komitetem Technicznym SunSpec, wg SunSpec IPR Policy); dostarczony „AS IS”. Cytujemy fakty z atrybucją i opisujemy własnymi słowami.'
+  en: 'The notice on p. 2 of the document: ''Copyright © SunSpec Alliance 2011, 2012, 2013, 2014. 2015 All Rights Reserved.'' The document may be used, copied and passed on without restriction but may not be modified (except by the SunSpec Technical Committee, under the SunSpec IPR Policy); supplied ''AS IS''. We cite facts with attribution and describe them in our own words.'
+- pl: Apache License 2.0 — plik LICENSE w katalogu głównym repozytorium (id SUNSPEC-LIC); cytujemy fakty z atrybucją
+  en: 'Apache License 2.0: the LICENSE file in the repository root (id SUNSPEC-LIC); we cite facts with attribution'
+- pl: 'US-23CFR680: [niesprawdzone] — warunki ponownego wykorzystania eCFR nie zostały pobrane (strony Reader Aids zablokowane); cytujemy z podaniem źródła. NIST-HB44: wg NIST „Copyright, Fair Use, and Licensing Statements for SRD, Data, Software, and Technical Series Publications” (https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications): „Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works…”; zalecany dopisek „Republished courtesy of the National Institute of Standards and Technology.” Zastrzeżenie: „Some works published by NIST may have been written by third parties and may be subject to copyright protection.” (HB44 przyjmuje National Conference on Weights and Measures.)
+
+    '
+  en: 'US-23CFR680: [not verified] the terms for reusing the eCFR were not downloaded (the Reader Aids pages are blocked); we cite with attribution. NIST-HB44: per NIST ''Copyright, Fair Use, and Licensing Statements for SRD, Data, Software, and Technical Series Publications'' (https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications): ''Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works…''; the recommended credit line: ''Republished courtesy of the National Institute of Standards and Technology.'' The disclaimer: ''Some works published by NIST may have been written by third parties and may be subject to copyright protection.'' (HB44 is adopted by the National Conference on Weights and Measures.)'
+titles:
+  BNETZA-LSR: 'Ladesäulenregister Bundesnetzagentur: list of charging devices, letzte Aktualisierung 01.09.2026 (CSV)'
+  OCHPD02: 'OCHPdirect 0.2: an OCHP extension for direct communication (OCHP-direct.md)'
+  OCHP14-WSDL: 'OCHP 1.4: ochp.wsdl (the SOAP service definition)'
+  EAFO-CENY: 'EAFO: Electric vehicle recharging prices (a page describing the components of ad hoc and eMSP prices)'
+  EVRF-DL: OCPI Downloads (list of releases, status of 2.3.0 / 2.2.1 / 2.2 / 3.0)
+  OCPI221: 'OCPI 2.2.1-d2 (file); inside: ''document version 2.2.1-d3-pre1, 2023-09-07'''
+  OICP-README: 'OICP: the repository README (releases, the withdrawal of 2.1, licence)'
+  OICP23-CPO-INTRO: 'OICP 2.3 CPO: 00 README (the HBS platform, release management, service versions)'
+  OICP23-RN: OICP 2.3 Release Notes (changes relative to 2.2)
+  HBJ-AUP: Hubject Acceptable Use Policy v1.0 (rules for using the HBS, call limits per minute)
+  S16: OCPP 1.6 JSON schemas (56 files, 28 actions)
+  SWP4-S: JSON schemas of the 1.6 security messages (22 files, 11 actions)
+  201-P3: JSON schemas ('OCPP 2.0.1 FINAL', 128 files, 64 actions)
+  21-P3: JSON schemas ('OCPP 2.1 Edition 1', 181 files)
+  OSCP20-S: OSCP 2.0 JSON schemas (26 files, JSON Schema draft-07)
+  OCA-DL: The OCPP downloads page (list of current releases)
+  OCA-DL-OSCP: 'The OSCP downloads page (items: ''OSCP 2.0 (all files)'', ''OSCP 1.0 (all files)''; no errata)'
+  OCA-CERT: 'OCA: OCPP 2.0.1 certification (profiles: Core mandatory; Advanced Security, Smart Charging, ISO 15118 Support optional; procedure, PICS, laboratories)'
+  EIPA-STAT: 'EIPA: Statistics (number of locations, stations and charge points and CNG/LNG refuelling points, as at the end of the month since 31.12.2019), snapshot of 2026-11-07'
+  EIPA-API: 'EIPA REST API 2.1: the OpenAPI specification for operators of publicly accessible charging and refuelling stations'
+  PL-EMOB: 'Act of 11 January 2018 on electromobility and alternative fuels: consolidated text (Announcement of the Marshal of the Sejm of 1.09.2026, Dz.U. 2026 item 1243)'
+  PL-R1316: Regulation of the Minister of Energy of 26 June 2019 on technical requirements for charging stations and charge points that form part of the road public transport charging infrastructure (Dz.U. 2019 item 1316)
+  PL-DOST: Act of 26 April 2024 on ensuring that economic operators meet the accessibility requirements of certain products and services (Dz.U. 2024 item 731)
+
+# Texts of the "referenced by" column (matched by the exact Polish text)
+cited_by:
+  "OCA-AN-SMV §2.2, §2.2.5 (odnośniki EICH_A7, BNetzA)": "OCA-AN-SMV §2.2, §2.2.5 (references EICH_A7, BNetzA)"
+  "OCMF (IEC 62056-6-1, -6-2 w odwołaniach)": "OCMF (IEC 62056-6-1, -6-2 in the references)"

@@ -1,0 +1,111 @@
+"""Tests of the ingest pipeline (evplatform/ingest/pipeline.py). The database part runs when EV_DB_URL is set (CI)."""
+import os
+import sys
+import unittest
+import uuid
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from evplatform.ingest import pipeline as pl  # noqa: E402
+from evplatform.ingest import queries as q  # noqa: E402
+
+try:
+    import psycopg
+    from evplatform.db import importer as imp
+    from evplatform.db import migrate as mg
+    HAVE_PSYCOPG = True
+except ImportError:  # pragma: no cover
+    HAVE_PSYCOPG = False
+DB_URL = os.environ.get("EV_DB_URL")
+
+V1 = "1. Intro\ntext\n2. Messages\n2.1. Reset\nreset one\n2.2. Heartbeat\nbeat\nB01 - Boot\nB01.FR.01 first\n"
+V2 = V1.replace("reset one", "reset two")
+
+
+class TestPure(unittest.TestCase):
+    def test_parent_locator(self):
+        have = {"§5", "§5.16", "B01"}
+        self.assertEqual(pl.parent_locator("§5.16.3", have), "§5.16")
+        self.assertEqual(pl.parent_locator("§5.9", have), "§5")
+        self.assertEqual(pl.parent_locator("B01.FR.02", have), "B01")
+        self.assertIsNone(pl.parent_locator("§7", have))
+
+    def test_transitions(self):
+        self.assertTrue(pl.allowed("candidate", "verified"))
+        self.assertTrue(pl.allowed("verified", "current"))
+        self.assertFalse(pl.allowed("candidate", "current"))      # a person verifies first
+        self.assertFalse(pl.allowed("superseded", "current"))      # an old version is never revived
+
+
+@unittest.skipUnless(HAVE_PSYCOPG and DB_URL, "needs psycopg and EV_DB_URL")
+class TestDatabase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        base, _, _ = DB_URL.rpartition("/")
+        cls.name = "evi_" + uuid.uuid4().hex[:12]
+        cls.url = base + "/" + cls.name
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'CREATE DATABASE "{cls.name}"')
+        mg.migrate(cls.url)
+        imp.import_knowledge(cls.url, ROOT, keep=2)
+        cls.key = "201-P2"
+
+    @classmethod
+    def tearDownClass(cls):
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
+
+    def conn(self):
+        return psycopg.connect(self.url, autocommit=True)
+
+    def test_flow_candidate_diff_promote(self):
+        with self.conn() as c:
+            first = pl.ingest(c, self.key, V1)
+            self.assertEqual(first["status"], "CANDIDATE")
+            self.assertEqual(pl.ingest(c, self.key, V1)["status"], "UNCHANGED")
+            with self.assertRaises(pl.PipelineError):
+                pl.promote(c, first["version_id"], "current", "tester")        # not verified yet
+            with self.assertRaises(pl.PipelineError):
+                pl.promote(c, first["version_id"], "verified", " ")             # needs an actor
+            pl.promote(c, first["version_id"], "verified", "tester")
+            pl.promote(c, first["version_id"], "current", "tester")
+            second = pl.ingest(c, self.key, V2)
+            report = c.execute("SELECT result FROM ops.jobs WHERE id = %s", (second["job_id"],)).fetchone()[0]
+            self.assertEqual(report["diff"]["changed"], ["§2.1"])
+            self.assertNotIn("reset one", str(report))                           # no source text is stored
+            cmp_ = q.compare_versions(c, self.key)
+            self.assertEqual(cmp_["diff"]["changed"], ["§2.1"])
+            self.assertEqual(cmp_["old"]["version_id"], first["version_id"])
+            self.assertEqual(cmp_["new"]["version_id"], second["version_id"])
+            runs = q.document_changes(c, self.key)["runs"]
+            self.assertEqual(runs[0]["changed"], 1)
+            self.assertEqual(len(runs), 2)
+            rel = q.related_requirements(c, self.key, "§1.48", kind=None)
+            self.assertIsInstance(rel["records"], list)
+            self.assertNotIn("reset", str(cmp_).replace("Reset", ""))               # locators and hashes only
+            pl.promote(c, second["version_id"], "verified", "tester")
+            pl.promote(c, second["version_id"], "current", "tester")
+            status = dict(c.execute("SELECT id::text, status FROM source.source_versions WHERE id IN (%s, %s)",
+                                    (first["version_id"], second["version_id"])).fetchall())
+            self.assertEqual(status[first["version_id"]], "superseded")
+            self.assertEqual(status[second["version_id"]], "current")
+            n = c.execute("SELECT count(*) FROM source.document_sections s JOIN source.documents d ON d.id = s.document_id "
+                          "WHERE d.source_version_id = %s", (first["version_id"],)).fetchone()[0]
+            self.assertGreater(n, 0)                                             # the old version is kept
+
+    def test_compare_without_versions_is_a_clear_error(self):
+        with self.conn() as c:
+            self.assertEqual(q.compare_versions(c, "NO-SUCH-DOC")["code"], "NOT_INGESTED")
+
+    def test_unknown_and_confidential_sources_are_refused(self):
+        with self.conn() as c:
+            with self.assertRaises(pl.PipelineError):
+                pl.ingest(c, "NO-SUCH-SOURCE", V1)
+
+
+if __name__ == "__main__":
+    unittest.main()

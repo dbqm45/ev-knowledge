@@ -1,0 +1,738 @@
+# English layer for the knowledge browser (tools/render_site.py): descriptions of domains and names/topics of
+# subdomains from taxonomy/taxonomy.yaml. The Polish taxonomy is the single source of truth; this file only translates it.
+# Domain names come from `name_en` in taxonomy.yaml. A new id there needs an entry here (tests/test_render_site.py checks it).
+
+domains:
+  D00: "A shared language and model to which all protocols and systems are mapped."
+  D01: "The technical foundation: EV↔EVSE, EVSE↔CSMS, CPO↔eMSP and system↔energy communication."
+  D02: "The physical layer: charging modes, connectors, installation, protection, power quality."
+  D03: "Device datasheets, OCPP capabilities, firmware, hardware diagnostics."
+  D04: "The vehicle perspective: what affects the course of a session and compatibility."
+  D05: "Functions, modules and architectural patterns of charging management systems."
+  D06: "Cooperation between operators: agreements, data, processes, settlement."
+  D07: "The operator's daily work: monitoring, incidents, diagnostics, service, KPIs."
+  D08: "Local power management and cooperation with the electricity system."
+  D09: "From the price through the CDR to the invoice and the payment."
+  D10: "Trustworthy energy measurement as the basis for billing."
+  D11: "Protection of devices, communication, data and processes."
+  D12: "EU and national legal requirements affecting products and processes."
+  D13: "How to prove that an implementation works and is compliant."
+  D14: "Technical patterns for systems in the EV industry."
+  D15: "Using data from the charging network for decisions and automation."
+  D16: "How to turn technical knowledge into good products for different users."
+  D17: "The economics and structure of the e-mobility market."
+  D18: "From choosing a location to commissioning a station."
+  D19: "The specifics of different uses: requirements and differences compared with public charging."
+  D20: "The environmental dimension of charging: energy sources, emissions, reporting."
+  D21: "Practical knowledge from deployments, the key differentiator. Always with the model, firmware and the source of the observation."
+  D22: "End-to-end scenarios spanning many domains: a test of the value of the whole knowledge base."
+
+subdomains:
+  D00.01:
+    name: "Terminology glossary"
+    topics:
+      - "Definitions of terms and their synonyms (Charge Point / Station / EVSE / Connector / Outlet)"
+      - "Differences in the meaning of the same term between OCPP, OCPI, OICP, ISO 15118 and IEC"
+      - "PL ↔ EN terminology, names used in national regulations"
+      - "Commonly confused terms (offline vs unavailable vs faulted, session vs transaction, tariff vs price)"
+  D00.02:
+    name: "Canonical domain model"
+    topics:
+      - "Physical hierarchy (Site/Location → Station/ChargePoint → EVSE → Connector)"
+      - "Transactional entities (Token, Authorization, Session, Transaction, MeterValue, CDR)"
+      - "Commercial entities (Tariff, PriceComponent, Contract, Party, Agreement)"
+      - "Operational entities (Alarm, Incident, WorkOrder, MaintenanceWindow, Firmware)"
+      - "Energy entities (ChargingProfile, PowerLimit, Schedule, GridConnection)"
+      - "Mapping the canonical model to OCPP, OCPI, OICP and the internal CPMS model"
+  D00.03:
+    name: "Market actors and roles"
+    topics:
+      - "CPO, eMSP/MSP, hub, CSMS/CPMS vendor, site host, charge point owner"
+      - "Energy roles (DSO, TSO, supplier, aggregator, BRP)"
+      - "Combined roles (CPO+eMSP, white-label, platform operator)"
+      - "Matrix of responsibilities and data flows between roles"
+  D00.04:
+    name: "Identifiers and registries"
+    topics:
+      - "EVSE ID, Operator ID, Provider ID (eMI3 / ISO 15118 formats)"
+      - "Contract ID / EMAID, PCID, VIN, RFID UID"
+      - "OCPI country_code + party_id, national ID registries and their operators"
+      - "Uniqueness, normalisation and validation of identifiers in a CPMS"
+  D00.05:
+    name: "Ecosystem and standardisation bodies map"
+    topics:
+      - "Open Charge Alliance, EVRoaming Foundation, CharIN, Hubject, Gireve, e-clearing.net"
+      - "ISO, IEC, CEN-CENELEC, ETSI, SAE, OpenADR Alliance, EEBus Initiative, S.A.F.E."
+      - "EU and national institutions (European Commission, energy regulators, NAP)"
+      - "Relations between standards: which document overrides or refers to which"
+  D01.01:
+    name: "OCPP (EVSE ↔ CSMS)"
+    topics:
+      - "Versions 1.5, 1.6J (Edition 2), 2.0.1, 2.1: differences, errata, 1.6 ↔ 2.x incompatibility"
+      - "Status of OCPP 2.0.1 as the IEC 63584 standard"
+      - "Architecture (WebSocket, JSON-RPC-like, SOAP in 1.5/1.6S), sub-protocols, queuing"
+      - "Profiles/Functional Blocks (Core, Smart Charging, Firmware, Reservation, Local Auth List…)"
+      - "Messages: conditions of use, responses, timeouts, retries"
+      - "Configuration (Configuration Keys in 1.6) vs Device Model (2.x: Components/Variables)"
+      - "Transaction lifecycle 1.6 vs 2.x (TransactionEvent), offline behaviour, transaction queue"
+      - "Security profiles, certificates, security logs"
+      - "DataTransfer and manufacturer extensions"
+      - "Compliance and certification (OCTT, certification profiles)"
+  D01.02:
+    name: "OCPI (CPO ↔ eMSP / hub)"
+    topics:
+      - "Versions 2.1.1, 2.2, 2.2.1, 2.3.0 and the work on 3.0: differences and migration paths"
+      - "Roles (CPO, eMSP, Hub, NAP, NSP, SCSP) and the Credentials/Versions modules"
+      - "Locations, EVSE, Connector: model and updates"
+      - "Tariffs, Tokens, Sessions, CDRs, Commands, ChargingProfiles, HubClientInfo"
+      - "Push vs pull, pagination, routing through a hub, OCPI-to/from headers"
+      - "Signed data / signed meter values, CDR corrections (credit CDR)"
+      - "Extensions (e.g. ad hoc payments / DirectPayment) and industry recommendations"
+  D01.03:
+    name: "OICP (Hubject)"
+    topics:
+      - "OICP versions, CPO/EMP ↔ Hubject architecture"
+      - "EVSE Data/Status, Authorization, Charge Detail Records, Pricing, Plug & Charge"
+      - "Differences between the OICP and OCPI data models and the mapping"
+  D01.04:
+    name: "eMIP (Gireve)"
+    topics:
+      - "eMIP architecture and objects, differences from OCPI"
+      - "The role of Gireve and the coexistence of eMIP with OCPI"
+  D01.05:
+    name: "OCHP and other roaming protocols"
+    topics:
+      - "OCHP / OCHPdirect (e-clearing.net): status and use"
+      - "Historical and local protocols, migrations to OCPI"
+  D01.06:
+    name: "ISO 15118 (EV ↔ EVSE, high-level communication)"
+    topics:
+      - "Parts -1, -2, -3, -8, -10, -20 and -20 vs -2 (BPT, WPT, dynamic mode)"
+      - "Communication sequences (SLAC, SDP, TLS, V2G session)"
+      - "Plug & Charge: contracts, certificates, the role of the backend and OCPP"
+      - "Integrating ISO 15118 with OCPP 2.x (certificates, authorisation, charging profiles)"
+  D01.07:
+    name: "DIN SPEC 70121"
+    topics:
+      - "Scope and limitations relative to ISO 15118-2"
+      - "Autocharge (MAC as an identifier): mechanism, risks"
+  D01.08:
+    name: "Other EV ↔ EVSE communication systems"
+    topics:
+      - "CHAdeMO (versions, CAN, V2X)"
+      - "GB/T, ChaoJi"
+      - "SAE J1772, SAE J3400 (NACS) and communication"
+      - "MCS: Megawatt Charging System (CharIN, SAE J3271, ISO/IEC)"
+  D01.09:
+    name: "Energy management protocols"
+    topics:
+      - "OSCP (Open Smart Charging Protocol)"
+      - "OpenADR 2.0 / 3.0"
+      - "IEEE 2030.5"
+      - "EEBus (SHIP/SPINE): integration with a HEMS"
+      - "IEC 61850 in the context of stations and storage"
+  D01.10:
+    name: "Field and device communication"
+    topics:
+      - "Modbus RTU/TCP: meters, inverters, BESS, registers"
+      - "SunSpec"
+      - "MQTT: architecture, QoS, security, uses in EMS/IoT"
+      - "M-Bus / DLMS-COSEM in metering"
+      - "CAN in DC devices"
+  D01.11:
+    name: "Standards in preparation"
+    topics:
+      - "IEC 63110 (charging infrastructure management)"
+      - "IEC 63119 (roaming information exchange)"
+      - "New versions of OCPP/OCPI/ISO: drafts, consultations, announcements"
+  D02.01:
+    name: "IEC 61851: conductive charging systems"
+    topics:
+      - "Charging modes 1–4, pilot states A–F, CP and PP signals"
+      - "Parts -1, -21-x, -23, -24, -25: scope"
+      - "PWM signalling, current limiting, wake-up"
+  D02.02:
+    name: "Connectors and sockets (IEC 62196 and others)"
+    topics:
+      - "Type 1, Type 2, CCS1, CCS2, CHAdeMO, GB/T, NACS, MCS"
+      - "Tethered cables vs sockets, locks, cable cooling"
+      - "Mapping connector types to enum values in OCPP/OCPI"
+  D02.03:
+    name: "Electrical installation and protection"
+    topics:
+      - "IEC 60364-7-722 and national requirements"
+      - "RCD type A/B, 6 mA DC detection, overcurrent and surge protection"
+      - "Earthing, PEN fault detection, TN/TT/IT network systems"
+  D02.04:
+    name: "Power electronics and DC charging basics"
+    topics:
+      - "AC vs DC, rectifiers, power modules, efficiency"
+      - "400 V / 800 V architectures, limit voltages and currents"
+      - "Cooling, thermal derating"
+  D02.05:
+    name: "Power quality and EMC"
+    topics:
+      - "Power factor, THD, harmonics, phase imbalance"
+      - "EMC requirements and IP/IK protection ratings"
+  D03.01:
+    name: "Device categories"
+    topics:
+      - "AC wallbox, AC pillar, DC compact, DC fast, HPC"
+      - "Modular chargers, satellite systems (power cabinet + dispensers)"
+      - "Chargers with energy storage, mobile chargers"
+  D03.02:
+    name: "Components"
+    topics:
+      - "Communication and charging controllers, LTE/Ethernet/Wi-Fi modems"
+      - "Energy meters (AC/DC, MID, Eichrecht), RFID readers, displays"
+      - "Payment terminals, power modules, contactors, cooling, protection"
+  D03.03:
+    name: "Device datasheets"
+    topics:
+      - "Datasheet template (identification, power, connectors, communication, OCPP, parameters, limitations, diagnostics, firmware)"
+      - "Datasheets of leading manufacturers' device families"
+      - "Declared vs verified OCPP functions (capability matrix)"
+      - "Describing connectors and point capabilities in protocol data (OCPP ConnectorEnumType, OCPI ConnectorType and capabilities)"
+  D03.04:
+    name: "Manufacturers"
+    topics:
+      - "Manufacturer profiles, portfolios, markets, support channels"
+      - "Documentation and service portals, update policy"
+  D03.05:
+    name: "Firmware and device software lifecycle"
+    topics:
+      - "Versioning, release notes, CPMS compatibility"
+      - "Remote update and rollback procedures"
+      - "Known version issues (link to D21)"
+  D03.06:
+    name: "Error codes and hardware diagnostics"
+    topics:
+      - "OCPP error codes (ErrorCode, vendorErrorCode) vs manufacturer codes"
+      - "Logs, alarms, Device Model events"
+      - "Mapping codes to causes and actions"
+  D03.07:
+    name: "Device selection, purchase and TCO"
+    topics:
+      - "Selection criteria, tender requirements, warranties, manufacturer SLA"
+      - "TCO, service costs, parts availability"
+  D04.01:
+    name: "Battery and BMS"
+    topics:
+      - "Cell chemistries, pack architecture, the role of the BMS"
+      - "SOC, SOH, temperature limits, degradation"
+  D04.02:
+    name: "Charging curves and preconditioning"
+    topics:
+      - "Power curves by model, the effect of temperature and SOC"
+      - "Preconditioning, navigation to a charger"
+      - "Interpreting 'low power' in customer reports"
+  D04.03:
+    name: "Vehicle–charger compatibility"
+    topics:
+      - "Known compatibility issues (handshake, insulation, timeouts)"
+      - "Interoperability tests, compatibility matrices"
+  D04.04:
+    name: "Vehicle identification and authorisation"
+    topics:
+      - "Plug & Charge vs Autocharge vs RFID vs app"
+      - "Vehicle data available to the EVSE/CSMS (SOC, departure time, energy)"
+  D04.05:
+    name: "Telematics and vehicle manufacturer APIs"
+    topics:
+      - "OEM APIs (SOC, location, schedules), vehicle data aggregators"
+      - "Uses in smart charging and fleets"
+  D05.01:
+    name: "CPMS architecture"
+    topics:
+      - "Reference modules and boundaries of responsibility"
+      - "OCPP communication layer (connection management, WebSocket scaling)"
+      - "Multi-tenancy, white-label, organisation hierarchy"
+  D05.02:
+    name: "Device fleet management"
+    topics:
+      - "Charger provisioning and onboarding"
+      - "Configuration and firmware management at scale"
+      - "Inventory, location hierarchy, static data"
+  D05.03:
+    name: "Sessions, transactions and authorisation"
+    topics:
+      - "Session state machine (including edge cases and recovery)"
+      - "Remote start/stop, reservations, local authorisation list, cache"
+      - "Handling offline and delayed transactions"
+  D05.04:
+    name: "Statuses and availability"
+    topics:
+      - "Status model (connection, EVSE, connector) and its aggregation"
+      - "Offline vs unavailable vs faulted: rules for telling them apart"
+      - "Calculating availability (uptime) according to regulatory definitions"
+  D05.05:
+    name: "Own vs roaming / external chargers"
+    topics:
+      - "Scope of operations for OCPP devices vs OCPI data"
+      - "Synchronising statuses, locations, tariffs, sessions; data conflicts"
+      - "Detecting missing updates of external data"
+  D05.06:
+    name: "Users, roles and permissions"
+    topics:
+      - "RBAC/ABAC for CPOs, site hosts, service and fleet customers"
+      - "Auditing operator actions"
+  D05.07:
+    name: "CPMS APIs and integrations"
+    topics:
+      - "Public and partner APIs, webhooks, events"
+      - "ERP, CRM, ticketing, BI and payment integrations"
+  D05.08:
+    name: "eMSP platform"
+    topics:
+      - "Contract and token management, driver app"
+      - "Location aggregation, driver pricing, settlement with CPOs"
+  D05.09:
+    name: "Reporting"
+    topics:
+      - "Operational, financial and regulatory reports"
+      - "Reports for site hosts and fleet customers"
+  D06.01:
+    name: "Roaming models"
+    topics:
+      - "Peer-to-peer vs hub, multi-hub, routing"
+      - "Comparison of hubs (Hubject, Gireve, e-clearing.net and others)"
+  D06.02:
+    name: "Partner onboarding"
+    topics:
+      - "Technical process (credentials, versions, tests) and business process (agreements)"
+      - "Go-live checklists, test environments"
+  D06.03:
+    name: "Data synchronisation"
+    topics:
+      - "Locations, EVSE, statuses: delays, data quality, deduplication"
+      - "Tokens and whitelists, real-time vs offline authorisation"
+      - "Tariffs in roaming: presenting the price to the driver"
+  D06.04:
+    name: "Settlement and reconciliation"
+    topics:
+      - "CDR: completeness, validation, corrections, duplicates"
+      - "Reconciling sessions and CDRs between parties, disputes"
+      - "Clearing and inter-operator settlement"
+  D06.05:
+    name: "Roaming agreements"
+    topics:
+      - "Typical contract terms, B2B pricing models, data SLAs"
+      - "Liability for errors, complaint procedures"
+  D07.01:
+    name: "Monitoring and NOC"
+    topics:
+      - "NOC organisation, on-call duty, support levels (L1/L2/L3)"
+      - "Alerts, thresholds, reducing false alarms"
+      - "Detecting loss of communication (Heartbeat, WebSocket, missing data)"
+  D07.02:
+    name: "Remote diagnostics"
+    topics:
+      - "Diagnostic trees for typical problems"
+      - "Order of actions (no reflex restart), collecting evidence"
+      - "Tools: logs, GetDiagnostics/GetLog, triggers, configuration"
+  D07.03:
+    name: "Incident and escalation management"
+    topics:
+      - "Classification and priorities, response and repair SLAs"
+      - "Escalation to the manufacturer, service, DSO, roaming partner"
+  D07.04:
+    name: "Field service and maintenance"
+    topics:
+      - "Dispatch, work orders, periodic inspections"
+      - "Spare parts, logistics, work safety"
+      - "Statutory inspections and acceptance (e.g. national requirements)"
+  D07.05:
+    name: "Operator KPIs and SLAs"
+    topics:
+      - "Uptime, session success rate, MTTR, MTBF, utilisation"
+      - "KPI definitions consistent with regulations and contracts"
+  D07.06:
+    name: "Customer (driver) support"
+    topics:
+      - "24/7 hotline, typical requests, scripts"
+      - "Complaints, refunds, communication during an outage"
+  D08.01:
+    name: "Smart charging"
+    topics:
+      - "OCPP charging profiles (stack levels, purposes, composite schedule)"
+      - "Strategies: equal split, priorities, departure time, cost"
+      - "Local vs central control, fallback when connectivity is lost"
+  D08.02:
+    name: "Load balancing and DLM"
+    topics:
+      - "Static and dynamic load management, measurement at the connection point"
+      - "Power sharing algorithms for AC and DC"
+  D08.03:
+    name: "EMS, PV, energy storage"
+    topics:
+      - "Integration with a building EMS/BMS, HEMS"
+      - "PV, BESS, peak shaving, self-consumption"
+  D08.04:
+    name: "Grid connection"
+    topics:
+      - "Connection capacity, connection conditions, time and costs"
+      - "DSO restrictions, flexible connections"
+  D08.05:
+    name: "Energy market and prices"
+    topics:
+      - "Distribution tariffs, capacity charges, dynamic / spot prices"
+      - "Selling energy at the charge point, choosing a supplier"
+  D08.06:
+    name: "Flexibility, demand response and V2G/V2X"
+    topics:
+      - "Demand response, flexibility markets, system services, aggregation"
+      - "V2G, V2H, V2B: standards, requirements, business models"
+  D09.01:
+    name: "Tariff models"
+    topics:
+      - "kWh, time, start fee, idle/blocking fee, parking"
+      - "Complex tariffs, time restrictions, dynamic tariffs, subscriptions"
+      - "Rounding, min/max, price presentation"
+  D09.02:
+    name: "Session rating and CDRs"
+    topics:
+      - "Rating engine, inputs, tariff periods"
+      - "CDR generation, validation, corrections"
+  D09.03:
+    name: "Payments"
+    topics:
+      - "Ad hoc: terminals, QR/web, pre-authorisation and its release"
+      - "RFID, apps, fleet cards, recurring payments"
+      - "PCI DSS, PSD2/SCA, payment providers"
+  D09.04:
+    name: "Invoicing and taxes"
+    topics:
+      - "Invoices, notes, corrections, VAT in roaming and cross-border"
+      - "Currencies and exchange rates, e-invoicing"
+  D09.05:
+    name: "Complaints and corrections"
+    topics:
+      - "Complaint processes, refunds, chargebacks"
+      - "Correlating complaints with session and measurement data"
+  D10.01:
+    name: "MID and type approvals"
+    topics:
+      - "The MID directive, accuracy classes, AC meters"
+      - "DC meters and requirements (e.g. standards for DC measurement)"
+  D10.02:
+    name: "Eichrecht and national requirements"
+    topics:
+      - "German calibration law: requirements for CPOs and eMSPs"
+      - "Equivalents and requirements in other countries (including PL)"
+  D10.03:
+    name: "Signed meter values"
+    topics:
+      - "OCMF, signature formats, transparency software"
+      - "Carrying signed data through OCPP and OCPI"
+  D10.04:
+    name: "Metering data quality"
+    topics:
+      - "Gaps, jumps, meter resets, discrepancies with the CDR"
+      - "MeterValues validation rules"
+  D11.01:
+    name: "OCPP security"
+    topics:
+      - "Security profiles 1–3, Basic Auth, TLS, mTLS"
+      - "Station certificate management, password rotation"
+      - "Secure firmware update, firmware signatures"
+  D11.02:
+    name: "PKI in the EV ecosystem"
+    topics:
+      - "V2G PKI, root CA, Plug & Charge ecosystem, certificate pools"
+      - "Certificate lifecycle, revocation, OCSP"
+  D11.03:
+    name: "Device and network security"
+    topics:
+      - "Hardening, service ports, physical protection"
+      - "Network segmentation, private APNs, VPN"
+  D11.04:
+    name: "Backend and API security"
+    topics:
+      - "API authentication/authorisation, secrets management"
+      - "Logging, auditing, anomaly detection"
+  D11.05:
+    name: "Security standards and frameworks"
+    topics:
+      - "IEC 62443, ISO/IEC 27001"
+      - "EN 18031 (RED: cyber requirements for radio equipment)"
+      - "Vulnerability management and disclosure (CVD)"
+  D12.01:
+    name: "AFIR and implementing acts"
+    topics:
+      - "Infrastructure deployment targets, deadlines"
+      - "Ad hoc payments, price transparency, static and dynamic data"
+      - "Delegated/implementing acts: technical standards, communication, data (NAP)"
+  D12.02:
+    name: "Energy and buildings (EU)"
+    topics:
+      - "EPBD: building requirements (pre-cabling, charge points)"
+      - "RED III: elements on smart charging and access to battery data"
+      - "Electricity market: directives and regulations"
+  D12.03:
+    name: "Digital and cyber (EU)"
+    topics:
+      - "NIS2, Cyber Resilience Act, the RED delegated act"
+      - "GDPR in the context of sessions and driver data"
+      - "Data Act, European Accessibility Act"
+  D12.04:
+    name: "Product safety (EU)"
+    topics:
+      - "LVD, EMC, RED, CE marking, declarations of conformity"
+      - "Battery Regulation (as regards storage and vehicles)"
+  D12.05:
+    name: "Poland"
+    topics:
+      - "Act on electromobility and alternative fuels: obligations"
+      - "Technical supervision of charging stations (UDT): acceptance, periodic inspections"
+      - "Infrastructure register, reporting, the role of URE"
+      - "Rules on prices, consumer information, invoicing"
+  D12.06:
+    name: "Other countries"
+    topics:
+      - "Germany (Eichrecht, Ladesäulenverordnung), the Netherlands, France, the United Kingdom (regulations on public charge points)"
+      - "USA (owner's decision of 2026-11-15): NEVI (23 CFR 680, minimum standards for federally funded infrastructure), NIST Handbook 44 §3.40 (metering devices for EV charging)"
+      - "Country datasheet template: requirements, authorities, data"
+  D12.07:
+    name: "Support programmes and grants"
+    topics:
+      - "EU programmes (e.g. instruments for alternative fuels infrastructure)"
+      - "National programmes and their technical/reporting requirements"
+  D13.01:
+    name: "Protocol conformance"
+    topics:
+      - "OCTT and OCA certification, test plans"
+      - "OCPI tests, hub test environments"
+      - "ISO 15118 conformance (e.g. CharIN tests)"
+  D13.02:
+    name: "Interoperability testing"
+    topics:
+      - "Plugfests and testivals, lessons from the events"
+      - "The difference: conformance vs interoperability testing"
+  D13.03:
+    name: "CPMS–EVSE integration testing"
+    topics:
+      - "Charger and vehicle simulators, open-source tools"
+      - "Catalogue of test cases and acceptance criteria"
+      - "Regression tests after a firmware change"
+  D13.04:
+    name: "Product certification"
+    topics:
+      - "Safety testing, laboratories, national certificates"
+      - "Measurement certification (MID/Eichrecht)"
+  D14.01:
+    name: "Communication patterns"
+    topics:
+      - "REST, WebSocket, webhooks, gRPC"
+      - "Idempotency, retry, back-off, request correlation"
+  D14.02:
+    name: "Event-driven architecture"
+    topics:
+      - "Message brokers (Kafka, RabbitMQ, MQTT), event sourcing"
+      - "Event ordering, deduplication, outbox"
+  D14.03:
+    name: "Data storage"
+    topics:
+      - "Relational (PostgreSQL), cache (Redis), time series"
+      - "Data retention, archiving, partitioning"
+  D14.04:
+    name: "Scalability and reliability"
+    topics:
+      - "Scaling WebSocket connections, sticky sessions, failover"
+      - "Multi-region, disaster recovery"
+  D14.05:
+    name: "Observability"
+    topics:
+      - "Logs, metrics, tracing of OCPP/OCPI communication"
+      - "Synthetic monitoring, SLOs"
+  D14.06:
+    name: "IAM and API gateway"
+    topics:
+      - "IAM, SSO, multi-tenant identity"
+      - "API gateway, rate limiting, API versioning"
+  D14.07:
+    name: "Migrating stations between systems"
+    topics:
+      - "Migrating chargers to another CSMS (SetNetworkProfile, NetworkConfigurationPriority, order of steps)"
+      - "Changing the security profile and certificates during the move, SIM, data and a rollback plan"
+      - "Moving the same station from OCPP 1.6 to 2.0.1"
+  D15.01:
+    name: "Operational and business analytics"
+    topics:
+      - "Utilisation, revenue per point, session profile, driver behaviour"
+      - "Market benchmarks"
+  D15.02:
+    name: "Forecasting and optimisation"
+    topics:
+      - "Demand and load forecasts, expansion planning"
+      - "Price optimisation"
+  D15.03:
+    name: "Predictive maintenance and anomaly detection"
+    topics:
+      - "Early-warning signals from OCPP data"
+      - "Session and communication anomaly models"
+  D15.04:
+    name: "Open data and data sharing"
+    topics:
+      - "NAP, DATEX II, AFIR data requirements"
+      - "Data aggregators (maps, navigation), quality of public data"
+  D15.05:
+    name: "AI and agents in EV operations"
+    topics:
+      - "Uses of AI agents in the NOC, support, design"
+      - "Risks, human oversight, quality assessment"
+  D16.01:
+    name: "Personas and customer journeys"
+    topics:
+      - "Driver, NOC operator, technician, site host, fleet manager, administrator"
+      - "Journeys: finding, starting, charging, paying, a problem"
+  D16.02:
+    name: "UX for the operator and administrator"
+    topics:
+      - "NOC views, diagnostics, bulk operations"
+      - "UX patterns for statuses and alarms"
+  D16.03:
+    name: "Driver UX"
+    topics:
+      - "Apps, maps, price information, charger screens"
+      - "Error messages a driver can understand"
+  D16.04:
+    name: "Accessibility"
+    topics:
+      - "Physical accessibility of charging bays (people with disabilities)"
+      - "Digital accessibility (apps, terminals)"
+  D16.05:
+    name: "Functional benchmarks"
+    topics:
+      - "Comparing CPMS/eMSP functions on the market"
+      - "Catalogue of reference functions and their value"
+  D17.01:
+    name: "Business models"
+    topics:
+      - "CPO (ownership, operation, CPO-as-a-service), eMSP, hub"
+      - "SaaS, white-label, revenue share with the site host"
+  D17.02:
+    name: "Economics and financing"
+    topics:
+      - "Station unit economics, CAPEX/OPEX, break-even point"
+      - "Financing, leasing, infrastructure investors"
+  D17.03:
+    name: "Market landscape"
+    topics:
+      - "Key players (CPO, eMSP, CPMS, manufacturers) per country"
+      - "Trends, consolidation, market data"
+  D17.04:
+    name: "Partnerships and B2B sales"
+    topics:
+      - "Site host, retail, fleet, OEM, utilities"
+      - "Public tenders and their requirements"
+  D18.01:
+    name: "Site selection"
+    topics:
+      - "Analysis of traffic, demand, competition, available power"
+      - "Agreements with landowners"
+  D18.02:
+    name: "Permits and formalities"
+    topics:
+      - "Building and grid-connection procedures, notifications, supervision"
+  D18.03:
+    name: "Construction and installation"
+    topics:
+      - "Construction work, foundations, cabling, signage, protection against damage"
+  D18.04:
+    name: "Commissioning and acceptance"
+    topics:
+      - "Commissioning checklists, CPMS onboarding, acceptance tests"
+      - "Handover to operation and publication in roaming"
+  D19.01:
+    name: "Public charging (AC, DC, HPC corridors)"
+    topics:
+      - "Requirements, driver expectations, the specifics of TEN-T corridors"
+  D19.02:
+    name: "Home and multi-family buildings"
+    topics:
+      - "Home wallboxes, settlement in housing communities, building power management"
+  D19.03:
+    name: "Workplace and destination"
+    topics:
+      - "Employee billing, reimbursement of home charging, hotels, retail"
+  D19.04:
+    name: "Fleets and depots"
+    topics:
+      - "Schedules, vehicle priorities, integration with fleet systems"
+      - "Fleet cards, cost reporting"
+  D19.05:
+    name: "Trucks and buses (including MCS, pantographs)"
+    topics:
+      - "MCS, pantograph charging, depot vs opportunity charging"
+  D19.06:
+    name: "Light vehicles (LEV, two-wheelers)"
+    topics:
+      - "LEV connectors and standards, battery swapping"
+  D19.07:
+    name: "Alternative charging methods"
+    topics:
+      - "Wireless charging (SAE J2954, ISO 15118-20 WPT)"
+      - "Battery swapping, mobile chargers, dynamic charging"
+  D20.01:
+    name: "Green energy and guarantees of origin"
+    topics:
+      - "Guarantees of origin, PPAs, informing about the energy source"
+  D20.02:
+    name: "Emission credit mechanisms in transport"
+    topics:
+      - "National mechanisms (e.g. THG-Quote in Germany), RED III credit mechanisms"
+  D20.03:
+    name: "ESG reporting"
+    topics:
+      - "CSRD/ESRS in the context of operators, carbon footprint of infrastructure"
+  D20.04:
+    name: "Lifecycle and circular economy"
+    topics:
+      - "Refurbishment, recycling, component replacement"
+  D21.01:
+    name: "Manufacturer deviations and quirks"
+    topics:
+      - "'Standard vs implementation' differences per model/firmware"
+      - "Non-standard DataTransfer, unusual message sequences"
+  D21.02:
+    name: "Compatibility matrix"
+    topics:
+      - "CPMS × EVSE × firmware × function: verified/observed status"
+      - "EV × EVSE: known issues"
+  D21.03:
+    name: "Workarounds and proven configurations"
+    topics:
+      - "Recommended configuration settings per model"
+      - "Workarounds for problems, with a risk assessment"
+  D21.04:
+    name: "Library of production cases"
+    topics:
+      - "Anonymised incidents: symptoms, cause, solution, lessons"
+      - "Design and operational anti-patterns"
+  D22.01:
+    name: "Session lifecycle"
+    topics:
+      - "Remote start with timeout handling and acceptance without a start"
+      - "Offline session and late delivery of the transaction"
+      - "End-to-end roaming session (token → session → CDR → settlement)"
+  D22.02:
+    name: "Connectivity and availability"
+    topics:
+      - "Detecting Heartbeat loss and handling the incident"
+      - "Charger online, but the session does not start"
+  D22.03:
+    name: "Onboarding"
+    topics:
+      - "Onboarding a new charger to a CPMS"
+      - "Onboarding a roaming partner"
+  D22.04:
+    name: "Energy scenarios"
+    topics:
+      - "DLM at a site with a limited connection"
+      - "Sharing DC power between connectors"
+  D22.05:
+    name: "Billing scenarios"
+    topics:
+      - "Session and CDR reconciliation"
+      - "A tariff with an idle fee in roaming"
+      - "An AFIR-compliant ad hoc payment"

@@ -1,0 +1,12 @@
+name: GetLocalListVersionResponse
+protocol: ocpp-2.0.1
+title: GetLocalListVersionResponse, wersja lokalnej listy autoryzacji
+role: response
+sender: evse
+receiver: csms
+fields:
+  - {name: versionNumber, required: true, type: integer, note: "0 oznacza brak lokalnej listy autoryzacji (nie włączona albo bez żadnej aktualizacji od CSMS); lista opróżniona przez CSMS ma wersję większą od 0"}
+schema_file: GetLocalListVersionResponse.json
+sources: ["[201-P2 §1.23]", "[201-P2 D02]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

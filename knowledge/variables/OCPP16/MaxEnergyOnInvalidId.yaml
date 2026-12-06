@@ -1,0 +1,16 @@
+component: OCPP16
+name: MaxEnergyOnInvalidId
+protocol: ocpp-1.6
+profile: Core
+title: Maximum energy for an invalidated identifier
+required: false
+mutability: readwrite
+datatype: integer
+unit: Wh
+description: Maximum energy delivered when the Central System invalidates an identifier after a transaction has
+  started. An operator may use it to let the EV take a minimum amount of energy so that it can drive away.
+sources:
+- '[16 §9.1.14]'
+- '[16E §3.17]'
+confidence: verified
+last_verified: '2026-12-04'

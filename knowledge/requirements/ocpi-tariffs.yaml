@@ -1,0 +1,37 @@
+topic: ocpi-tariffs
+title: Taryfy (OCPI 2.3.0)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ocpi-tariffs.01
+    text: "Dla każdego wymiaru obowiązuje pierwszy element taryfy z komponentem ceny dla tego wymiaru, którego ograniczenia pasują w danej chwili; w danej chwili aktywny jest co najwyżej jeden komponent na wymiar."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź kolejność elementów i dopasowanie ograniczeń."
+    sources: ["[OCPI230 §11.3.1]"]
+  - id: ocpi-tariffs.02
+    text: "Gdy żaden element z danym wymiarem nie pasuje i nie ma elementu bez ograniczeń dla tego wymiaru, koszt dla tego wymiaru wynosi zero."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §11.3.1]"]
+  - id: ocpi-tariffs.03
+    text: "Warto dodać po wszystkich elementach danego wymiaru element bez ograniczeń jako wartość domyślną."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[OCPI230 §11.3.1]"]
+  - id: ocpi-tariffs.04
+    text: "Taryf bezpłatny to jeden element bez ograniczeń z jednym komponentem ceny typu FLAT w cenie 0.00."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §11.3.1]"]
+  - id: ocpi-tariffs.05
+    text: "Zaokrąglanie cen nie jest opisane w OCPI i należy do prawa, umów i waluty, więc implementacja musi je zdefiniować osobno."
+    kind: undefined
+    artifacts: [code, story, design]
+    sources: ["[OCPI230 §11.3.1]"]
+  - id: ocpi-tariffs.06
+    text: "Taryf OCPI 2.3.0 zawiera pole tax_included informujące, czy kwoty zawierają podatki; w OCPI 2.2.1 tego pola nie ma, więc implementacja obsługująca obie wersje mapuje je zależnie od wersji partnera."
+    kind: must
+    artifacts: [code, story, design]
+    check_hint: "Sprawdź, czy kwoty taryfu są prezentowane z właściwą informacją o podatkach dla wersji partnera."
+    sources: ["[OCPI230 §11.3.1]", "[OCPI221 §11.3.1]"]

@@ -1,0 +1,31 @@
+name: ReportChargingProfiles
+protocol: ocpp-2.0.1
+title: ReportChargingProfilesRequest, stacja zgłasza zainstalowane profile
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/ReportChargingProfilesResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+- name: chargingLimitSource
+  required: true
+  type: ChargingLimitSourceEnumType
+- name: chargingProfile
+  required: true
+  type: ChargingProfileType[1..*]
+- name: tbc
+  required: false
+  type: boolean
+  note: true we wszystkich zgłoszeniach poza ostatnim, gdy raport jest podzielony [201-P2 K09.FR.02].
+- name: evseId
+  required: true
+  type: integer
+schema_file: ReportChargingProfiles.json
+sources:
+- '[201-P2 §1.43]'
+- '[201-P2 K09]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

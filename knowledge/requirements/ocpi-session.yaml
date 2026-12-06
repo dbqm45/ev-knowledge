@@ -1,0 +1,30 @@
+topic: ocpi-session
+title: Obiekt Session i jego przekazywanie (OCPI 2.3.0)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ocpi-session.01
+    text: "PUT dla istniejącej sesji zastępuje cały obiekt, w tym charging_periods; brak lub pusta lista okresów usuwa dotychczasowe okresy."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §9.2.2.2]"]
+  - id: ocpi-session.02
+    text: "Każde żądanie PATCH sesji zawiera pole last_updated."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §9.2.2.3]"]
+  - id: ocpi-session.03
+    text: "Pole charging_periods w PATCH jest traktowane jako dodanie okresów do istniejącej listy, a pusta lub pominięta lista niczego nie zmienia."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §9.2.2.3]"]
+  - id: ocpi-session.04
+    text: "Wartości country_code i party_id w adresie PUT są takie same jak w przekazywanym obiekcie Session."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §9.2.2.2]"]
+  - id: ocpi-session.05
+    text: "Gdy sesja przechodzi z PENDING do ACTIVE, start_date_time jest ustawiany na moment przejścia na stacji."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §9.3.1]"]

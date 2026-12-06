@@ -1,0 +1,26 @@
+component: OCPP16
+name: ConnectorPhaseRotation
+protocol: ocpp-1.6
+profile: Core
+title: Phase rotation per connector
+required: true
+mutability: readwrite
+datatype: CSL
+values:
+- NotApplicable
+- Unknown
+- RST
+- RTS
+- SRT
+- STR
+- TRS
+- TSR
+description: Phase rotation of each connector relative to the connector's electrical meter (or the grid connection
+  when there is no meter). Each value names the order of the phases R, S and T, where R is phase 1 (L1), S is phase
+  2 (L2) and T is phase 3 (L3); NotApplicable is for single-phase or DC stations and Unknown for a rotation not
+  known yet. Under connector index 0 the station may also report how the main meter is rotated relative to the grid
+  connection, if it knows. Reported as a list, for example 0.RST, 1.RST, 2.RTS.
+sources:
+- '[16 §9.1.7]'
+confidence: verified
+last_verified: '2026-12-04'

@@ -1,0 +1,10 @@
+component: EVSE
+name: AllowReset
+title: Możliwość resetu pojedynczego EVSE
+required: false
+mutability: readonly
+datatype: boolean
+description: "Komponent można zresetować. Służy do ogłoszenia, że EVSE da się zresetować osobno."
+sources: ["[201-P2 §2.13.3]", "[201-P2 B11.FR.10]"]
+confidence: verified
+last_verified: 2026-12-03

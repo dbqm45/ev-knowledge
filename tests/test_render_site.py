@@ -1,0 +1,314 @@
+"""Przeglądarka wiedzy (tools/render_site.py): generuje się z repozytorium, linkuje znaczniki i nie zawiera tekstów źródeł."""
+import importlib.util
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("render_site", ROOT / "tools" / "render_site.py")
+rs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rs)
+
+
+class TestRenderSite(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = rs.build_data(ROOT)
+
+    def test_every_skill_and_file_present(self):
+        skills = sorted(p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md"))
+        self.assertEqual(sorted(self.data["skills"]), skills)
+        for s in skills:
+            refs = {p.name for p in (ROOT / "skills" / s / "references").glob("*.md")}
+            self.assertEqual(set(self.data["skills"][s]["files"]), refs | {"SKILL.md"}, s)
+
+    def test_tags_become_links_to_registered_sources(self):
+        f = next(x for x in self.data["files"] if x["skill"] == "ev-ocpp-expert" and x["file"] == "SKILL.md")
+        self.assertGreater(f["tags"], 0)
+        self.assertEqual(f["html"].count('class="tag"'), f["tags"])
+        for x in self.data["files"]:
+            for d in x["docs"]:
+                self.assertIn(d, self.data["sources"])
+
+    def test_linker_and_markdown(self):
+        lk = rs.Linker({"OCPI230": type("S", (), {"title": "OCPI"})()}, {"ev-x": ["SKILL.md", "a.md"]})
+        h = rs.md_to_html("| A | B |\n|---|---|\n| `[OCPI230 §10.3.1]` | `references/a.md` |\n\n- **x** [OCPI230 §8]\n",
+                          lk, "ev-x")
+        self.assertIn('href="#zrodlo--OCPI230"', h)
+        self.assertIn('href="#plik--ev-x--a.md"', h)
+        self.assertIn("<strong>x</strong>", h)
+        self.assertEqual(h.count('class="tag"'), 2)
+        self.assertNotIn("<script", rs.md_to_html("<script>alert(1)</script>", lk, "ev-x"))
+
+    def test_page_has_no_source_texts(self):
+        page = rs.render(self.data)
+        self.assertNotIn(".cache/ev-kb", page)
+        self.assertNotIn("ev-kb-poufne", page)
+        self.assertEqual(page.count("</script>"), 3)        # dane JSON nie mogą zamknąć znacznika <script>
+
+    def test_soft_layout_like_migration_intelligence(self):
+        """Układ „Soft”: biały panel boczny z marką, górny pasek z okruszkami i wyszukiwarką, jasny motyw."""
+        page = rs.render(self.data)
+        for needle in ('class="treewrap sidebar"', 'class="brand"', 'class="topbar"', 'id="crumbs"', 'id="q"',
+                       "--bg:#f8f7f5", "--accent:#e8710a", "color-scheme:light"):
+            self.assertIn(needle, page)
+        self.assertNotIn('data-theme="dark"><', page)                       # jasny jest domyślny: atrybut ustawia dopiero JS
+        self.assertIn('html[data-theme="dark"]{', page)                    # tryb ciemny z dawną paletą
+        self.assertIn("--accent:#5ee0c6", page)
+        self.assertIn('id="theme"', page)                                  # przełącznik w górnym pasku
+        self.assertIn("localStorage.getItem('ev-theme')", page)
+        self.assertEqual(page.count('class="crumb"'), page.count('<div class="cols">'))   # każda notatka ma okruszki
+        self.assertIn('class="crumb-current"', page)
+        self.assertEqual(rs._note(["A", "B"], "x").count('class="crumb-up"'), 1)
+
+    def test_three_panes_and_category_notes(self):
+        """Lewy panel kategorii, notatki domen i poddomen, prawy panel z linkami zwrotnymi."""
+        page = rs.render(self.data)
+        self.assertIn('<nav class="tree"', page)
+        for dom in self.data["domains"]:
+            self.assertIn(f'<section id="dom--{dom["id"]}">', page)
+            for s in dom["subdomains"]:
+                self.assertIn(f'<section id="sub--{s["id"]}">', page)
+                self.assertIn(f'href="#sub--{s["id"]}"', page)
+        f = next(x for x in self.data["files"] if x["file"] == "sesja-przerwana.md")
+        self.assertTrue(f["backlinks"])
+        self.assertTrue(all(isinstance(t, str) for d in self.data["domains"] for s in d["subdomains"] for t in s["topics"]))
+
+    def test_sequence_diagram(self):
+        lk = rs.Linker({"OCPI230": type("S", (), {"title": "OCPI"})()}, {"ev-x": ["SKILL.md"]})
+        src = ("tytul: T\nuczestnicy:\n  - {id: a, nazwa: A}\n  - {id: b, nazwa: B}\nkroki:\n"
+               "  - {od: a, do: b, tekst: X, zrodla: \"[OCPI230 §9.1.1] [NIEMA §1]\"}\n  - {notka: N, zrodla: \"[OCPI230 §10]\"}\n")
+        h = rs.md_to_html("```diagram-sekwencji\n" + src + "```\n", lk, "ev-x")
+        self.assertIn("<svg", h)
+        self.assertEqual(h.count('href="#zrodlo--OCPI230"'), 2)
+        self.assertIn("brak w rejestrze", h)                       # znacznik spoza rejestru widać od razu
+        bad = rs.md_to_html("```diagram-sekwencji\nuczestnicy: [\n```\n", lk, "ev-x")
+        self.assertIn("Diagram nieczytelny", bad)
+
+    def test_context_diagram(self):
+        lk = rs.Linker({"OCPI230": type("S", (), {"title": "OCPI"})()}, {"ev-x": ["SKILL.md"]})
+        src = ("wezly:\n  - {id: a, nazwa: A, kol: 0, wiersz: 0}\n  - {id: b, nazwa: B, kol: 1, wiersz: 0}\n"
+               "polaczenia:\n  - {od: a, do: b, tekst: X, zrodla: \"[OCPI230 §2.3]\", strzalka: true}\n")
+        h = rs.md_to_html("```diagram-kontekstu\n" + src + "```\n", lk, "ev-x")
+        self.assertIn("<svg", h)
+        self.assertIn('href="#zrodlo--OCPI230"', h)
+        self.assertIn("cx-head", h)
+
+    def test_repo_diagrams_cite_registered_sources(self):
+        page = rs.render(self.data)
+        self.assertIn('<figure class="seq">', page)
+        self.assertNotIn("brak w rejestrze", page)
+
+    def test_content_is_static_html(self):
+        """Treść jest w HTML, nie w JavaScript: podgląd pliku bez skryptów też ją pokazuje."""
+        page = rs.render(self.data)
+        body = page[page.index("<main>"):page.index("</main>")]
+        self.assertIn('<section id="start">', body)
+        self.assertIn('<section id="plik--ev-ocpp-expert--SKILL.md">', body)
+        self.assertIn('<section id="zrodlo--OCPI230">', body)
+        self.assertGreater(body.count('class="tag"'), 1000)
+        self.assertLess(body.rindex('<section id="start">'), len(body))
+        self.assertGreater(body.rindex('<section id="start">'), body.rindex('<section id="zrodlo--'))   # domyślny widok na końcu
+
+
+PL_CHARS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")
+
+
+def en_text(x) -> str:
+    return rs._txt(x, "en")
+
+
+class TestEnglishLayer(unittest.TestCase):
+    """Warstwa i18n/en/: angielskie metadane dla każdego wpisu; polskie pliki zostają źródłem prawdy."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = rs.build_data(ROOT)
+        cls.i18n = rs.load_i18n(ROOT)
+        cls.page = rs.render(cls.data)
+
+    def test_taxonomy_translated(self):
+        tr = self.i18n["taxonomy"]
+        for dom in self.data["domains"]:
+            self.assertIn(dom["id"], tr["domains"], f"brak opisu EN domeny {dom['id']} w i18n/en/taxonomy.yaml")
+            self.assertTrue(dom["name"].en and dom["name"].en != dom["name"].pl, f"brak name_en: {dom['id']}")
+            for s in dom["subdomains"]:
+                e = tr["subdomains"].get(s["id"])
+                self.assertTrue(e, f"brak poddomeny {s['id']} w i18n/en/taxonomy.yaml")
+                self.assertEqual(len(e["topics"]), len(s["topics"]), f"liczba tematów {s['id']}")
+                self.assertTrue(all(isinstance(t, rs.Bi) for t in s["topics"]), s["id"])
+        self.assertEqual(set(tr["subdomains"]), {s["id"] for d in self.data["domains"] for s in d["subdomains"]})
+
+    def test_skills_and_files_translated(self):
+        for name, s in self.data["skills"].items():
+            e = self.i18n["skills"].get(name) or {}
+            self.assertTrue(e.get("description") and e.get("katalog"), f"brak opisu EN skilla {name}")
+        for f in self.data["files"]:
+            self.assertIn(f"{f['skill']}/{f['file']}", self.i18n["files"]["titles"], f"brak tytułu EN {f['skill']}/{f['file']}")
+
+    def test_paid_norms_are_marked_with_links(self):
+        paid = [u for u in self.data["unavailable"] if u["paid"]]
+        self.assertTrue(paid)
+        self.assertTrue(all(u["no_purchase"] and u["publishers"] for u in paid))
+        iec = next(u for u in paid if "61851-1" in u["name"])
+        self.assertTrue(any(l["url"].endswith("/publication/33644") and l["verified"] for l in iec["links"]))
+        iso = next(u for u in paid if "ISO 15118 (" in u["name"])
+        self.assertTrue(any(not l["verified"] for l in iso["links"]))
+
+    def test_registers_translated(self):
+        reg = self.i18n["registers"]
+        un = {x["name"]: x for x in reg["unavailable"]}
+        import yaml
+        raw = yaml.safe_load((ROOT / "sources" / "niedostepne.yaml").read_text(encoding="utf-8"))
+        for section in ("normy_platne", "niezarejestrowane"):
+            for e in raw.get(section) or []:
+                name = str(e.get("norma") or e.get("dokument") or "")
+                x = un.get(name)
+                self.assertTrue(x and x.get("topic"), f"brak wpisu EN w registers.yaml: {name[:60]}")
+                if e.get("uwaga"):
+                    self.assertTrue(x.get("note"), f"brak notatki EN: {name[:60]}")
+        for sid, s in rs.ev_kb.load_sources(ROOT).items():
+            if s.note:
+                self.assertIn(sid, reg["source_notes"], f"brak notatki EN źródła {sid}")
+        self.assertEqual(set(reg["access"]), {"platna", "niezarejestrowana", "zablokowany", "licencja_poufna"})
+
+    def test_no_polish_left_in_english_texts(self):
+        """W angielskich wersjach nie ma polskich liter (nazwy własne po angielsku albo łacińskie)."""
+        def check(label, x):
+            self.assertFalse(PL_CHARS & set(en_text(x)), f"polskie znaki w EN: {label}: {en_text(x)[:80]}")
+        for dom in self.data["domains"]:
+            check(dom["id"], dom["name"]); check(dom["id"], dom["description"])
+            for s in dom["subdomains"]:
+                check(s["id"], s["name"]); [check(s["id"], t) for t in s["topics"]]
+        for name, s in self.data["skills"].items():
+            check(name, s["description"]); check(name, s["katalog"])
+        for f in self.data["files"]:
+            check(f["file"], f["title"])
+        for sid, s in self.data["sources"].items():
+            for k in ("title", "licence", "note"):
+                check(f"{sid}.{k}", s[k])
+        for u in self.data["unavailable"]:
+            for k in ("name", "access", "topic", "note"):
+                check(u["name"][:30], u[k])
+            [check(u["name"][:30], x) for x in u["cited_by"]]
+
+    def test_page_is_english_only(self):
+        p = self.page
+        self.assertIn('<html lang="en">', p)
+        for gone in ('class="t-pl"', 'class="t-en"', 'id="lang"', "ev-lang", "function setLang(", 'lang-btn'):
+            self.assertNotIn(gone, p)
+        self.assertIn(">Coverage map<", p)
+        self.assertIn(">Dependency graph<", p)
+        self.assertIn("const T=(en,pl)=>en;", p)
+
+    def test_equal_texts_are_not_duplicated_and_escaped(self):
+        self.assertEqual(str(rs.L("Start", "Start")), "Start")
+        self.assertEqual(str(rs.L("a<b", "a<b")), "a&lt;b")
+        b = rs.L("x & y", "x i y")
+        self.assertEqual((b.en, b.pl), ("x & y", "x i y"))
+        self.assertIn("x &amp; y", str(b))
+        self.assertEqual(rs._e(b), str(b))                                   # _e nie escapuje drugi raz
+        self.assertEqual(str(rs._trunc(rs.L("abcdef", "ąęśćżź"), 3)),
+                         'abc')
+
+
+class TestModelViews(unittest.TestCase):
+    """Widoki z knowledge/: procesy, akcje, komunikaty, uczestnicy; normy niedostępne i tryb techniczny."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = rs.build_data(ROOT)
+        cls.page = rs.render(cls.data)
+        cls.body = cls.page[cls.page.index("<main>"):cls.page.index("</main>")]
+
+    def test_every_model_object_has_a_section(self):
+        kb = self.data["kb"]
+        for i in kb["processes"]:
+            self.assertIn(f'<section id="proces--{i}">', self.body)
+        for i in kb["actions"]:
+            self.assertIn(f'<section id="akcja--{i}">', self.body)
+        for i in kb["messages"]:
+            self.assertIn('<section id="komunikat--' + i.replace("/", "--") + '">', self.body)
+        for a in rs.actor_ids(self.data):
+            self.assertIn(f'<section id="aktor--{a}">', self.body)
+        for s in ("procesy", "akcje", "aktorzy", "techniczny"):
+            self.assertIn(f'<section id="{s}">', self.body)
+
+    def test_modes_in_sidebar_and_explore_is_default(self):
+        tree = rs.tree(self.data)
+        for href in ("#start", "#procesy", "#akcje", "#aktorzy", "#techniczny"):
+            self.assertIn(f'href="{href}"', tree)
+        self.assertGreater(self.body.rindex('<section id="start">'), self.body.rindex('<section id="techniczny">'))
+        self.assertIn('id="xq"', self.body)
+        self.assertEqual(len(rs.CATEGORIES), 14)
+
+    def test_process_steps_have_tabs_and_boundaries(self):
+        pid, p = next(iter(self.data["kb"]["processes"].items()))
+        sec = self.body[self.body.index(f'<section id="proces--{pid}">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertGreaterEqual(sec.count('<details class="step">'), len(p["steps"]))
+        for tab in ("Business", "Flow", "Messages", "Technical details", "Sources"):
+            self.assertIn(f">{tab}<", sec)
+        self.assertIn("bd-evse-csms", sec)
+        self.assertIn("<svg", sec)                                     # diagram wariantu z istniejącego renderera
+
+    def test_unavailable_steps_are_marked_paid_with_links(self):
+        pid = "ac-charging-rfid"
+        sec = self.body[self.body.index(f'<section id="proces--{pid}">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertIn('class="nd"', sec)
+        self.assertIn(">UNAVAILABLE<", sec)
+        self.assertIn("paid standard", sec)
+        self.assertIn("No purchase planned", sec)
+        self.assertIn("webstore.iec.ch/en/publication/33644", sec)
+        self.assertIn("link unverified", sec)                         # adres iso.org nie był sprawdzony
+
+    def test_source_tags_link_to_source_views_without_texts(self):
+        pid = "ac-charging-rfid"
+        sec = self.body[self.body.index(f'<section id="proces--{pid}">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertIn('class="tag" href="#zrodlo--201-P2"', sec)
+        self.assertNotIn("tag-bad", sec)
+        self.assertNotIn("brak w rejestrze", self.page)
+
+    def test_actor_view_filters_steps(self):
+        sec = self.body[self.body.index('<section id="aktor--csms">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertIn("Authorize", sec)
+        self.assertNotIn(">Vehicle connected<", sec)                  # krok między kierowcą a stacją nie dotyczy CSMS
+
+    def test_reservation_process_and_all_boundaries_have_labels(self):
+        self.assertIn("reservation", self.data["kb"]["processes"])
+        self.assertIn('<section id="proces--reservation">', self.body)
+        used = {s.get("boundary") for p in self.data["kb"]["processes"].values() for s in p.get("steps") or []}
+        self.assertLessEqual(used - {None}, set(rs.BOUNDARIES))
+        for b in used - {None}:
+            self.assertIn(f".bd-{b}{{", self.page)
+            self.assertIn(f".sq-arrow.sqb-{b}{{", self.page)
+
+    def test_requirements_views_and_search_index(self):
+        for tid in self.data["kb"]["requirements"]:
+            self.assertIn(f'<section id="wymagania--{tid}">', self.body)
+        self.assertIn('<section id="wymagania">', self.body)
+        self.assertIn('href="#wymagania"', rs.tree(self.data))
+        blob = json.loads(self.page[self.page.index('id="data" type="application/json">') + 34:self.page.index("</script>", self.page.index('id="data"'))].replace("<\\/", "</"))
+        kinds = {x["k"] for x in blob["kb"]}
+        self.assertEqual(kinds, {"proces", "akcja", "komunikat", "wymagania"})
+        text = " ".join(x["text"] for x in blob["kb"])
+        self.assertIn("H01.FR.18", text)                    # znaczniki źródeł są w indeksie wyszukiwania
+        self.assertIn("RESERVE_NOW", text)
+        self.assertIn("function szukaj(q)", self.page)
+        self.assertIn("Processes, actions, messages, requirements", self.page)
+
+    def test_not_specified_is_shown(self):
+        self.assertIn("Not specified by the source", self.page)
+
+    def test_one_script_data_blob_stays_closed(self):
+        self.assertEqual(self.page.count("</script>"), 3)
+        self.assertTrue(self.data["kb"]["unav"])
+
+
+if __name__ == "__main__":
+    unittest.main()

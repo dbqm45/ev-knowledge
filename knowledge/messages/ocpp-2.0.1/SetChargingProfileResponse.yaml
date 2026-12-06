@@ -1,0 +1,25 @@
+name: SetChargingProfileResponse
+protocol: ocpp-2.0.1
+title: SetChargingProfileResponse, czy stacja przyjęła profil ładowania
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+fields:
+- name: status
+  required: true
+  type: ChargingProfileStatusEnumType
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: Zalecany reasonCode przy Rejected, np. TxNotFound, UnsupportedRateUnit, UnknownEVSE, InvalidSchedule [201-P2 K01.FR.09].
+schema_file: SetChargingProfileResponse.json
+sources:
+- '[201-P2 §1.51]'
+- '[201-P2 §3.14]'
+- '[201-P2 K01]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

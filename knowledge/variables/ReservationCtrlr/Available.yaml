@@ -1,0 +1,11 @@
+component: ReservationCtrlr
+name: Available
+title: Obsługa rezerwacji
+aliases: [ReservationAvailable]
+required: false
+mutability: readonly
+datatype: boolean
+description: "Określa, czy stacja obsługuje rezerwacje."
+sources: ["[201-P2 §2.8.2]"]
+confidence: verified
+last_verified: 2026-12-03

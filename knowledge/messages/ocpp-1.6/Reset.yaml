@@ -1,0 +1,12 @@
+name: Reset
+protocol: ocpp-1.6
+title: Reset.req, polecenie zresetowania stacji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/ResetConf
+fields:
+  - {name: type, required: true, type: ResetType, note: "Hard (restart sprzętu bez wymogu łagodnego kończenia transakcji) albo Soft (łagodne zakończenie transakcji i restart oprogramowania)"}
+sources: ["[16 §6.39]", "[16 §7.42]", "[16 §5.14]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,15 @@
+component: OCPP16
+name: SupportedFeatureProfilesMaxLength
+protocol: ocpp-1.6
+profile: Core
+title: Maximum items of SupportedFeatureProfiles
+required: false
+mutability: readonly
+datatype: integer
+description: Maximum number of items in the SupportedFeatureProfiles key. The errata sheet says the key does not
+  have to be implemented and should not have been part of OCPP 1.6, because SupportedFeatureProfiles is read-only.
+sources:
+- '[16 §9.1.30]'
+- '[16E §3.81]'
+confidence: verified
+last_verified: '2026-12-04'

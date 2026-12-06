@@ -1,0 +1,19 @@
+name: StatusNotification
+protocol: ocpp-1.6
+title: StatusNotification.req, the Charge Point reports the status of a connector or of the whole station
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/StatusNotificationConf
+fields:
+  - {name: connectorId, required: true, type: integer, note: "the connector; 0 designates the Charge Point main controller"}
+  - {name: errorCode, required: true, type: ChargePointErrorCode, note: "schema values: ConnectorLockFailure, EVCommunicationError, GroundFailure, HighTemperature, InternalError, LocalListConflict, NoError, OtherError, OverCurrentFailure, PowerMeterFailure, PowerSwitchFailure, ReaderFailure, ResetFailure, UnderVoltage, OverVoltage, WeakSignal"}
+  - {name: status, required: true, type: ChargePointStatus, note: "current status; schema values: Available, Preparing, Charging, SuspendedEVSE, SuspendedEV, Finishing, Reserved, Unavailable, Faulted"}
+  - {name: info, required: false, type: "CiString50Type", note: "additional free-form information related to the error"}
+  - {name: timestamp, required: false, type: dateTime, note: "time for which the status is reported; when absent the time of receipt is assumed"}
+  - {name: vendorId, required: false, type: "CiString255Type", note: "identifies the vendor-specific implementation"}
+  - {name: vendorErrorCode, required: false, type: "CiString50Type", note: "vendor-specific error code"}
+schema_file: StatusNotification.json
+sources: ["[16 §6.47]", "[16 §7.6]", "[16 §7.7]", "[16 §4.9]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

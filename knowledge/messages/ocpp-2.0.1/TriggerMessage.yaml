@@ -1,0 +1,14 @@
+name: TriggerMessage
+protocol: ocpp-2.0.1
+title: TriggerMessageRequest, the CSMS asks the Charging Station to send a given message
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/TriggerMessageResponse
+fields:
+  - {name: requestedMessage, required: true, type: MessageTriggerEnumType, note: "values in the schema: BootNotification, LogStatusNotification, FirmwareStatusNotification, Heartbeat, MeterValues, SignChargingStationCertificate, SignV2GCertificate, StatusNotification, TransactionEvent, SignCombinedCertificate, PublishFirmwareStatusNotification"}
+  - {name: evse, required: false, type: EVSEType, note: "specifies the EVSE and connector when the requested message needs them"}
+schema_file: TriggerMessageRequest.json
+sources: ["[201-P2 §1.61]", "[201-P2 §3.54]", "[201-P2 F06]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,56 @@
+topic: offline-transactions
+title: Transakcje bez połączenia z CSMS (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: offline-transactions.01
+    text: "Gdy stacja jest offline, kolejkuje wszystkie TransactionEvent, które wysłałaby do CSMS online."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź, czy kolejka przetrwa restart stacji i czy ma limit."
+    sources: ["[201-P2 E12.FR.01]"]
+  - id: offline-transactions.02
+    text: "Po odzyskaniu połączenia stacja wysyła zakolejkowane TransactionEvent z flagą offline równą true."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E12.FR.02]"]
+  - id: offline-transactions.03
+    text: "Przy braku pamięci stacja, usuwając zakolejkowane TransactionEvent Updated, usuwa najpierw pośrednie (drugie, czwarte, szóste), a nie zaczyna od początku i nie przestaje dodawać do kolejki."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E12.FR.05]"]
+  - id: offline-transactions.04
+    text: "Gdy stacja jest offline, a kierowca przedstawia token użyty do startu transakcji, stacja zatrzymuje oferowanie energii."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 E08.FR.01]"]
+  - id: offline-transactions.05
+    text: "Gdy stacja jest offline, a kierowca przedstawia token z tą samą grupą co token startowy, stacja zatrzymuje oferowanie energii."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E08.FR.02]"]
+  - id: offline-transactions.06
+    text: "Po offline zatrzymaniu transakcji stacja odblokowuje złącze, jeśli kabel nie jest przymocowany na stałe."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E08.FR.03]"]
+  - id: offline-transactions.07
+    text: "Po offline zatrzymaniu transakcji stacja generuje TransactionEvent z eventType Ended."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E08.FR.04]"]
+  - id: offline-transactions.08
+    text: "Token autoryzowany offline jako nieznany (OfflineTxForUnknownIdEnabled) nie jest dodawany do cache autoryzacji."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 C15.FR.01]"]
+  - id: offline-transactions.09
+    text: "Po odzyskaniu połączenia stacja wysyła TransactionEvent dla każdej transakcji autoryzowanej offline."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 C15.FR.02]"]
+  - id: offline-transactions.10
+    text: "Gdy stacja przechodzi w tryb offline, każdy komunikat pozostający w kolejce jest oznaczany jako offline."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E11.FR.07]"]

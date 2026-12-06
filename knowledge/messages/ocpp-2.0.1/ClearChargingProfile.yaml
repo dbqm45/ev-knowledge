@@ -1,0 +1,23 @@
+name: ClearChargingProfile
+protocol: ocpp-2.0.1
+title: ClearChargingProfileRequest, CSMS usuwa jeden profil albo grupę profili
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/ClearChargingProfileResponse
+fields:
+- name: chargingProfileId
+  required: false
+  type: integer
+  note: Identyfikator profilu do usunięcia.
+- name: chargingProfileCriteria
+  required: false
+  type: ClearChargingProfileType
+  note: 'Kryteria: evseId, stackLevel, chargingProfilePurpose; CSMS podaje id albo co najmniej jedno z tych pól [201-P2 K10.FR.02].'
+schema_file: ClearChargingProfile.json
+sources:
+- '[201-P2 §1.7]'
+- '[201-P2 K10]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

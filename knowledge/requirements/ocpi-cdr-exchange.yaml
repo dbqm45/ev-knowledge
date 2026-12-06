@@ -1,0 +1,57 @@
+topic: ocpi-cdr-exchange
+title: "OCPI 2.3.0: przekazywanie CDR między CPO a eMSP (push, pull, korekty)"
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ocpi-cdr-exchange.01
+    text: "CDR tworzy CPO; przekazuje go zwykle tylko eMSP, który ma zapłacić za sesję, i nie musi wysyłać każdego CDR każdemu eMSP."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Źródło pisze, że CPO może wysyłać CDR tylko właściwym eMSP; nie ma obowiązku rozsyłania wszystkich."
+    sources: ["[OCPI230 §10.1]", "[OCPI230 §10.1.2]"]
+  - id: ocpi-cdr-exchange.02
+    text: "Strony mogą użyć interfejsu nadawcy (pull), odbiorcy (push) albo obu; model push jest preferowany, bo odbiorca dostaje CDR niemal w czasie rzeczywistym."
+    kind: should
+    artifacts: [story]
+    sources: ["[OCPI230 §10.2]"]
+  - id: ocpi-cdr-exchange.03
+    text: "W modelu push CPO wysyła nowy CDR przez POST na punkt końcowy CDRs eMSP; odpowiedź zawiera nagłówek Location z adresem nowo utworzonego CDR w systemie eMSP."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §10.2.2.2]", "[OCPI230 §10.1.2]"]
+  - id: ocpi-cdr-exchange.04
+    text: "CPO może pobrać wysłany CDR przez GET pod adresem z nagłówka Location; struktura tego adresu nie jest zdefiniowana w OCPI."
+    kind: may
+    artifacts: [code]
+    sources: ["[OCPI230 §10.2.2.1]", "[OCPI230 §10.1.2]"]
+  - id: ocpi-cdr-exchange.05
+    text: "Interfejs odbiorcy (eMSP) pozwala tylko na GET i POST; PUT, PATCH i DELETE nie są dostępne, bo CDR nie można zastąpić, zmienić ani usunąć."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §10.2.2]"]
+  - id: ocpi-cdr-exchange.06
+    text: "W modelu pull eMSP wywołuje GET na punkcie końcowym CDRs CPO z opcjonalnymi date_from (włącznie), date_to (wyłącznie), offset i limit; odpowiedź jest stronicowana, a CPO może zwrócić tylko CDR istotne dla pytającego."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §10.2.1]", "[OCPI230 §10.2.1.1]", "[OCPI230 §10.1.3]"]
+  - id: ocpi-cdr-exchange.07
+    text: "Pull można łączyć z push, żeby po ponownym połączeniu pobrać CDR pominięte w czasie przestoju systemu eMSP."
+    kind: may
+    artifacts: [code, story]
+    sources: ["[OCPI230 §10.1.3]"]
+  - id: ocpi-cdr-exchange.08
+    text: "CDR można wysyłać także dla lokalizacji, które nie zostały opublikowane przez moduł Locations (typowo ładowarki domowe)."
+    kind: may
+    artifacts: [code, story]
+    sources: ["[OCPI230 §10.1]"]
+  - id: ocpi-cdr-exchange.09
+    text: "Po wysłaniu Credit CDR CPO może wysłać nowy CDR z nowym unikalnym id i bez pól credit oraz credit_reference_id."
+    kind: may
+    artifacts: [code]
+    sources: ["[OCPI230 §10.1.1]"]
+  - id: ocpi-cdr-exchange.10
+    text: "Jak daleko wstecz można wysłać Credit CDR, OCPI nie określa: zależy to od umów handlowych stron i lokalnego prawa."
+    kind: undefined
+    artifacts: [story]
+    check_hint: "Źródło tego nie rozstrzyga: w przeglądzie story zapisz to jako niedookreślone i dopisz pytanie o zasady umowne."
+    sources: ["[OCPI230 §10.1.1]"]

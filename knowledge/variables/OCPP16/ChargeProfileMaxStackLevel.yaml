@@ -1,0 +1,14 @@
+component: OCPP16
+name: ChargeProfileMaxStackLevel
+protocol: ocpp-1.6
+profile: SmartCharging
+title: Maximum stack level of a charging profile
+required: true
+mutability: readonly
+datatype: integer
+description: Highest stack level of a charging profile. The number also gives the maximum number of charging schedules
+  that can be installed per charging profile purpose.
+sources:
+- '[16 §9.4.1]'
+confidence: verified
+last_verified: '2026-12-04'

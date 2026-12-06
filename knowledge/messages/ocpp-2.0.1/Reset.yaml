@@ -1,0 +1,14 @@
+name: Reset
+protocol: ocpp-2.0.1
+title: ResetRequest, polecenie zresetowania stacji lub jednego EVSE
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/ResetResponse
+fields:
+  - {name: type, required: true, type: ResetEnumType, note: "Immediate (reset natychmiast) albo OnIdle (reset po zakończeniu aktywnych transakcji)"}
+  - {name: evseId, required: false, type: integer, note: "reset tylko wskazanego EVSE zamiast całej stacji"}
+schema_file: ResetRequest.json
+sources: ["[201-P2 §1.48]", "[201-P2 §3.74]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

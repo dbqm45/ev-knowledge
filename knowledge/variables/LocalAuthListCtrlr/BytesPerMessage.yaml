@@ -1,0 +1,11 @@
+component: LocalAuthListCtrlr
+name: BytesPerMessage
+title: Największy rozmiar SendLocalList w bajtach
+required: false
+mutability: readonly
+datatype: integer
+aliases: [BytesPerMessageSendLocalList]
+description: "Ogranicza rozmiar komunikatu SendLocalListRequest. Wymagana, gdy lista jest obsługiwana."
+sources: ["[201-P2 §2.5.5]", "[201-P2 D01.FR.11]"]
+confidence: verified
+last_verified: 2026-12-03

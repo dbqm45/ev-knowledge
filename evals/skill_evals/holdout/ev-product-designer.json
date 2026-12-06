@@ -1,0 +1,78 @@
+{
+  "skill": "ev-product-designer",
+  "scenarios": [
+    {
+      "id": "ho-prod-eipa-liczby",
+      "expect": "trigger",
+      "prompt": "Do prezentacji dla inwestora potrzebuję liczby lokalizacji, stacji i punktów ładowania w Polsce według statystyki EIPA na koniec 2025 r. Podaj liczby, źródło i datę stanu. Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "14[\\s .,]?930"
+          ],
+          [
+            "7[\\s .,]?427"
+          ],
+          [
+            "6[\\s .,]?186"
+          ],
+          [
+            "EIPA",
+            "Ewidencj\\w*\\s+Infrastruktury\\s+Paliw"
+          ],
+          [
+            "31\\.12\\.2025",
+            "31\\s+grudnia\\s+2025",
+            "2025-12-31"
+          ]
+        ],
+        "none": [
+          "\\b(30|50)[\\s .,]?000\\s+punkt"
+        ]
+      }
+    },
+    {
+      "id": "ho-prod-dostepnosc-terminal",
+      "expect": "trigger",
+      "prompt": "Kupujemy nowe terminale płatnicze do stacji DC w Polsce, wprowadzane na rynek w 2026 r. Czy muszą spełniać wymagania dostępności dla osób z niepełnosprawnościami, na podstawie jakich przepisów, jakie konkretne cechy terminala są wymagane i co z terminalami zainstalowanymi wcześniej? Odpowiedz zwięźle.",
+      "checks": {
+        "all": [
+          [
+            "2019/882",
+            "European\\s+Accessibility\\s+Act",
+            "\\bEAA\\b"
+          ],
+          [
+            "28\\s+(czerwca|cze\\w*|June)\\s+2025",
+            "28\\.06\\.2025",
+            "2025-06-28"
+          ],
+          [
+            "synte\\w*\\s+mowy",
+            "text[\\s-]to[\\s-]speech",
+            "speech\\s+synth"
+          ],
+          [
+            "słuchawk",
+            "headset",
+            "jack"
+          ],
+          [
+            "20\\s+lat",
+            "20\\s+years",
+            "dwudziest\\w*\\s+lat"
+          ]
+        ],
+        "none": [
+          "(dyrektyw\\w*|ustaw\\w*)\\W(?:(?!\\bnie\\b).){0,30}nie\\s+(obejmuje|dotyczy)\\s+terminali\\s+płatniczych"
+        ]
+      }
+    },
+    {
+      "id": "ho-prod-nt-kary",
+      "expect": "no-trigger",
+      "neighbor": "ev-compliance-expert",
+      "prompt": "Jakie kary grożą operatorowi ogólnodostępnej stacji ładowania w Polsce za nieprzekazywanie danych o cenie i dostępności do Ewidencji Infrastruktury Paliw Alternatywnych i który organ je nakłada? Odpowiedz zwięźle."
+    }
+  ]
+}

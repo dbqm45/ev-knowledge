@@ -1,0 +1,142 @@
+topic: smart-charging-central
+title: "Centralne ładowanie inteligentne: profile ładowania ustawiane przez CSMS (OCPP 2.0.1)"
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: smart-charging-central.01
+    text: "CSMS wysyłając TxProfile podaje transactionId w SetChargingProfileRequest; stacja stosuje profil do transakcji o tym identyfikatorze, a gdy transakcja jest nieznana, odrzuca żądanie."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Czy kod CSMS wypełnia transactionId dla TxProfile i obsługuje Rejected z kodem TxNotFound."
+    sources: ["[201-P2 K01.FR.03]", "[201-P2 K01.FR.04]", "[201-P2 K01.FR.33]"]
+  - id: smart-charging-central.02
+    text: "TxProfile wolno stosować tylko z evseId większym od 0."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.16]"]
+  - id: smart-charging-central.03
+    text: "Gdy na wskazanym EVSE nie ma aktywnej transakcji, stacja odpowiada na SetChargingProfileRequest z TxProfile statusem Rejected (zalecany reasonCode TxNotFound)."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K01.FR.09]"]
+  - id: smart-charging-central.04
+    text: "Profil z już znanym ChargingProfile.id zastępuje istniejący, z wyjątkiem profili o przeznaczeniu ChargingStationExternalConstraints, których CSMS nie może zastąpić."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.05]"]
+  - id: smart-charging-central.05
+    text: "CSMS nie wysyła profilu o przeznaczeniu ChargingStationExternalConstraints."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.22]"]
+  - id: smart-charging-central.06
+    text: "Dla przeznaczenia innego niż TxProfile CSMS nie wysyła profilu o kombinacji stackLevel, przeznaczenia i evseId, która już istnieje w innym profilu (o innym id) o nakładającym się okresie ważności; dla TxProfile analogicznie dla kombinacji stackLevel i transactionId."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.06]", "[201-P2 K01.FR.39]"]
+  - id: smart-charging-central.07
+    text: "Gdy ważnych jest kilka profili o tym samym przeznaczeniu, harmonogram z wyższym stackLevel ma pierwszeństwo przed harmonogramem z niższym."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K01.FR.17]"]
+  - id: smart-charging-central.08
+    text: "TxDefaultProfile wysłany z evseId równym 0 stacja stosuje do wszystkich EVSE (nie kopiuje go), a z evseId większym od 0 tylko do wskazanego EVSE; trwającą transakcję kontynuuje, przechodząc na nowy lub zaktualizowany profil."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K01.FR.14]", "[201-P2 K01.FR.15]", "[201-P2 K01.FR.32]"]
+  - id: smart-charging-central.09
+    text: "Profile ustawione przez SetChargingProfileRequest stacja zachowuje po restarcie i wyłączeniu zasilania."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K01.FR.27]"]
+  - id: smart-charging-central.10
+    text: "Stacja odrzuca żądanie z jednostką chargingRateUnit, której nie ma w zmiennej konfiguracyjnej ChargingScheduleChargingRateUnit (zalecany reasonCode UnsupportedRateUnit), oraz żądanie dla nieistniejącego evseId (zalecany reasonCode UnknownEVSE)."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.26]", "[201-P2 K01.FR.28]"]
+  - id: smart-charging-central.11
+    text: "Stacja bez obsługi ładowania inteligentnego odpowiada błędem RPC CALLERROR NotSupported albo NotImplemented."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.29]"]
+  - id: smart-charging-central.12
+    text: "Pierwszy okres (startPeriod) harmonogramu zawsze ma wartość 0, a okresy są uporządkowane rosnąco według startPeriod."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.31]", "[201-P2 K01.FR.35]"]
+  - id: smart-charging-central.13
+    text: "Dla rodzaju profilu Absolute i Recurring harmonogram musi mieć startSchedule, a dla Relative pole startSchedule nie występuje; rodzaj Relative nie jest dozwolony dla ChargingStationMaxProfile."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.40]", "[201-P2 K01.FR.41]", "[201-P2 K01.FR.38]"]
+  - id: smart-charging-central.14
+    text: "Profil bez validFrom i validTo jest ważny bezterminowo, aż zostanie zastąpiony; profil jest ważny, gdy bieżący czas jest co najmniej równy validFrom i mniejszy od validTo."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.10]", "[201-P2 K01.FR.36]", "[201-P2 K01.FR.37]"]
+  - id: smart-charging-central.15
+    text: "Bez powiadomienia NotifyEVChargingNeeds dla bieżącej transakcji (sesja bez ISO 15118) ChargingProfile w SetChargingProfileRequest zawiera tylko jeden harmonogram."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.34]"]
+    unavailable: ["ISO 15118"]
+  - id: smart-charging-central.16
+    text: "CSMS nie ustawia phaseToUse, gdy numberPhases jest inne niż 1 albo gdy EVSE nie ma zmiennej ACPhaseSwitchingSupported ustawionej na true."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K01.FR.19]", "[201-P2 K01.FR.20]"]
+  - id: smart-charging-central.17
+    text: "Profil TxProfile może trafić do stacji już w żądaniu RequestStartTransaction (jego przeznaczenie to zawsze TxProfile, a transactionId w nim nie występuje, bo nie jest jeszcze znane); stacja bez obsługi ładowania inteligentnego ignoruje profil."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K05.FR.01]", "[201-P2 K05.FR.02]", "[201-P2 K05.FR.04]"]
+  - id: smart-charging-central.18
+    text: "Po GetCompositeScheduleRequest stacja oblicza przedziały od chwili odebrania żądania przez czas duration w sekundach; dla evseId równego 0 podaje łączne oczekiwane pobranie z przyłącza."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K08.FR.02]", "[201-P2 K08.FR.03]"]
+  - id: smart-charging-central.19
+    text: "Harmonogram wynikowy nie przekracza w żadnej chwili najniższej wartości z łączonych harmonogramów (ChargingStationMaxProfile, ChargingStationExternalConstraints i TxDefaultProfile albo TxProfile); gdy na EVSE nie ma transakcji, stacja liczy go tak, jakby trwała transakcja z TxDefaultProfile."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K08.FR.04]", "[201-P2 K08.FR.06]"]
+  - id: smart-charging-central.20
+    text: "Stacja odpowiada Rejected na GetCompositeScheduleRequest, gdy nie może podać harmonogramu (np. nieznany evseId) albo gdy jednostka chargingRateUnit nie jest skonfigurowana."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K08.FR.05]", "[201-P2 K08.FR.07]"]
+  - id: smart-charging-central.21
+    text: "CSMS w GetChargingProfilesRequest podaje albo listę chargingProfileId, albo co najmniej jedno z pól stackLevel, chargingLimitSource i chargingProfilePurpose."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K09.FR.03]"]
+  - id: smart-charging-central.22
+    text: "Stacja wpisuje requestId w każdy ReportChargingProfilesRequest i ustawia tbc na true we wszystkich zgłoszeniach poza ostatnim; gdy nie ma pasujących profili, odpowiada NoProfiles."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K09.FR.01]", "[201-P2 K09.FR.02]", "[201-P2 K09]"]
+  - id: smart-charging-central.23
+    text: "ClearChargingProfileRequest zawiera id profilu albo co najmniej jedno z pól stackLevel, evseId i chargingProfilePurpose; bez pasującego profilu stacja odpowiada Unknown, a profili ChargingStationExternalConstraints nie usuwa."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K10.FR.01]", "[201-P2 K10.FR.02]", "[201-P2 K10.FR.08]", "[201-P2 K10.FR.09]"]
+  - id: smart-charging-central.24
+    text: "Po usunięciu profili stacja przelicza harmonogram wynikowy i ustawia wynikowe maksimum mocy albo prądu dla wszystkich trwających transakcji; transakcję, którą rozpoczął usunięty TxDefaultProfile, kontynuuje tak, jakby go nie było."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K10.FR.05]", "[201-P2 K10.FR.07]"]
+  - id: smart-charging-central.25
+    text: "Zalecenie: okresy harmonogramu typu Relative liczy się od chwili, gdy stacja jest gotowa dostarczać energię (kierowca autoryzowany i pojazd podłączony); w następnej wersji OCPP ma to być wymaganie ścisłe."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[201-P2 K01.FR.42]"]
+  - id: smart-charging-central.26
+    text: "Gdy stacja przechodzi w tryb offline po otrzymaniu profilu TxProfile dla transakcji, stosuje go dalej przez czas transakcji albo do jego wygaśnięcia, zależnie od tego, co nastąpi wcześniej; bez żadnych profili prowadzi transakcję tak, jakby nie obowiązywały ograniczenia."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K06.FR.01]", "[201-P2 K06.FR.02]"]
+  - id: smart-charging-central.27
+    text: "Gdy stacja przechodzi w tryb offline przed startem transakcji albo przed odebraniem profilu TxProfile, stosuje dostępne profile; TxDefaultProfile obowiązuje wtedy tylko na czas bieżącej transakcji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K07.FR.01]"]

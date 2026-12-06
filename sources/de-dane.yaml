@@ -1,0 +1,22 @@
+# Rejestr źródeł: dane Bundesnetzagentur (rejestr punktów ładowania wg Ladesäulenverordnung) — klasa A.
+
+source_class: A
+owner: Bundesnetzagentur
+licence: "CC BY 4.0, uznanie autorstwa: Bundesnetzagentur.de (BNETZA-KARTE, 'Hinweis zur Datennutzung')"
+retrieved: 2026-11-07
+
+documents:
+  - id: BNETZA-LIS
+    title: "Ladeinfrastruktur (LIS) in Zahlen — Stand: 01. September 2026 (XLSX)"
+    url: "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/_DL/Ladesaeuleninfrastruktur.xlsx?__blob=publicationFile&v=36"
+    sha256: 866de63203c03b40e981ccc1158a09c8d47f9671597c8431021ca0ef3662fcae
+    note: "Arkusz XLSX — tools/ev_kb.py go nie indeksuje; cytuj bez lokalizatora. Obowiązek zgłoszenia: publiczne punkty > 3,7 kW uruchomione od 17.03.2016; punkty > 22 kW kompletne."
+  - id: BNETZA-KARTE
+    title: "Bundesnetzagentur — Ladesäulenkarte (strona z warunkami wykorzystania danych)"
+    url: https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/Ladesaeulenkarte/start.html
+    sha256_html: c52182304cdf77390f0eecf4b54d498d1b38c6a76f0241db41e478e441f700bd
+  - id: BNETZA-LSR
+    title: "Ladesäulenregister Bundesnetzagentur — lista urządzeń ładowania, letzte Aktualisierung 01.09.2026 (CSV)"
+    url: https://data.bundesnetzagentur.de/Bundesnetzagentur/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/Ladesaeulenregister_BNetzA_2026-09-01.csv
+    sha256: cdd8e38f1fa7e8512bd97caa8cf77e9f875436be1f8fe3fe1f2bd9789a504c5b
+    note: "55 MB, nie indeksujemy (cytuj bez lokalizatora). Kolumny m.in. Art der Ladeeinrichtung, Nennleistung, Inbetriebnahmedatum, Bezahlsysteme, Steckertypen, EVSE-ID i Public Key dla każdego punktu. Według nagłówka pliku lista obejmuje tylko operatorów z zakończoną procedurą zgłoszenia, więc liczba urządzeń w Niemczech jest większa. Zestawienia w skillach policzone skryptem z tego pliku."

@@ -1,0 +1,38 @@
+name: PatchLocation
+title: PATCH Locations, CPO przekazuje eMSP częściową zmianę lokalizacji, EVSE albo złącza (np. statusu)
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+  note: kraj CPO; taka sama wartość jak w obiekcie Location
+- name: party_id
+  required: true
+  type: CiString(3)
+  note: identyfikator CPO; taka sama wartość jak w obiekcie Location
+- name: location_id
+  required: true
+  type: CiString(36)
+  note: Location.id nowego obiektu albo lokalizacji, do której należy przekazywany EVSE lub złącze
+- name: evse_uid
+  required: false
+  type: CiString(36)
+  note: Evse.uid; wymagane, gdy przekazywany jest EVSE albo złącze
+- name: connector_id
+  required: false
+  type: CiString(36)
+  note: Connector.id; wymagane, gdy przekazywane jest złącze
+- name: last_updated
+  required: true
+  type: DateTime
+  note: każde żądanie PATCH musi zawierać to pole
+not_specified:
+- Ciało żądania zawiera tylko zmieniane pola; pominięte pola uznaje się za niezmienione, więc PATCH nie służy do usuwania wcześniej przekazanych informacji. Przy PATCH złącza odbiorca ustawia nowe last_updated także w EVSE i lokalizacji, a przy PATCH EVSE w lokalizacji.
+sources:
+- '[OCPI230 §8.2.2]'
+- '[OCPI230 §8.2.2.3]'
+protocol: ocpi-2.3.0
+confidence: verified
+last_verified: '2026-12-03'

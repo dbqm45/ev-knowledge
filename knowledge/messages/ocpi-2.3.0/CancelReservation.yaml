@@ -1,0 +1,13 @@
+name: CancelReservation
+protocol: ocpi-2.3.0
+title: Komenda CANCEL_RESERVATION, eMSP prosi CPO o anulowanie rezerwacji
+role: request
+sender: emsp
+receiver: cpo
+expected_response: ocpi-2.3.0/CommandResponse
+fields:
+  - {name: response_url, required: true, type: URL}
+  - {name: reservation_id, required: true, type: "CiString(36)", note: "id nadane przez eMSP w RESERVE_NOW"}
+sources: ["[OCPI230 §13.3.1]"]
+confidence: verified
+last_verified: 2026-12-03

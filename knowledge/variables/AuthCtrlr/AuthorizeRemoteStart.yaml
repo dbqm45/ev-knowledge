@@ -1,0 +1,10 @@
+component: AuthCtrlr
+name: AuthorizeRemoteStart
+title: Czy zdalny start jest autoryzowany jak start lokalny
+required: true
+mutability: either
+datatype: boolean
+description: "Określa, czy żądanie RequestStartTransaction ma być wcześniej autoryzowane tak jak lokalny start transakcji. Stacja może udostępniać zmienną tylko do odczytu albo do zapisu."
+sources: ["[201-P2 §2.3.4]"]
+confidence: verified
+last_verified: 2026-12-03

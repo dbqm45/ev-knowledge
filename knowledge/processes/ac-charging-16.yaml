@@ -1,0 +1,135 @@
+id: ac-charging-16
+title: "AC charging with an identifier (OCPP 1.6: Authorize, StartTransaction, StatusNotification, MeterValues, StopTransaction)"
+summary: "Start and stop of a charging transaction in OCPP 1.6 JSON: usage is initiated, the connector reports Preparing, the identifier is authorized, the Central System assigns a transaction id in StartTransaction.conf, the connector reports Charging, meter values are sent and StopTransaction ends the transaction. Variants cover what happens when the cable is disconnected on the EV side (StopTransactionOnEVSideDisconnect). Out of scope: offline behaviour and queued messages, local authorization list and cache, remote start and stop, and reservation. The configuration keys that steer the steps are listed in the `variables` of each step."
+confidence: verified
+last_verified: 2026-12-04
+actors: [driver, ev, evse, csms]
+steps:
+  - id: usage-initiated
+    name: Usage is initiated
+    boundary: ev-evse
+    from: driver
+    to: evse
+    description: "Usage starts with an event such as inserting the plug, bay occupancy detection, presenting an idTag, pushing a start button or receiving RemoteStartTransaction.req. The connector status then changes from Available to Preparing."
+    sources: ["[16 §4.9]"]
+    not_specified:
+      - "The source does not fix the order of plugging in and presenting the idTag; it lists both as events that initiate usage."
+  - id: status-preparing
+    name: StatusNotification Preparing
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    description: "The Charge Point may report the change to Preparing. It may leave out a StatusNotification when the status was active for less time than the configuration key MinimumStatusDuration. The Central System answers every StatusNotification.req with StatusNotification.conf."
+    variables: [OCPP16.MinimumStatusDuration]
+    sources: ["[16 §4.9]", "[16 §6.47]"]
+  - id: authorize
+    name: Authorization of the identifier
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/Authorize, ocpp-1.6/AuthorizeConf]
+    description: "The Charge Point supplies energy only after authorization. It may authorize an identifier locally (Local Authorization List, Authorization Cache). When the idTag is in neither, the Charge Point must send Authorize.req; when it is in one of them, it may still send it. The Central System answers with idTagInfo: an authorization status and optionally a parent id tag. A station with an Authorization Cache updates the entry from the response when the idTag is not in the Local Authorization List."
+    variables: [OCPP16.LocalPreAuthorize, OCPP16.LocalAuthorizeOffline, OCPP16.AuthorizationCacheEnabled, OCPP16.LocalAuthListEnabled]
+    sources: ["[16 §4.1]", "[16 §6.1]", "[16 §6.2]", "[16 §7.2]"]
+    unavailable: ["ISO/IEC 14443"]
+    not_specified:
+      - "How the reader reads the card: the use case starts when the idTag is presented to the station."
+  - id: charging-preparation
+    name: Charging preparation
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "Vehicle and station agree on the conditions for charging before energy flows (status Preparing becomes Charging when all prerequisites are met)."
+    sources: ["[16 §4.9]"]
+    unavailable: ["IEC 61851-1"]
+    not_specified:
+      - "The exchange between vehicle and station is described by a standard that is not available in this base."
+  - id: start-transaction
+    name: StartTransaction
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StartTransaction, ocpp-1.6/StartTransactionConf]
+    description: "The Charge Point sends StartTransaction.req with connector, idTag, meter value at start and timestamp (and the reservation id when the transaction ends a reservation). The Central System answers with a transaction id and an authorization status. It must verify the idTag again, because the station may have authorized it locally from outdated data. Sanity-check failures on its side must not stop it from sending the confirmation, because a missing StartTransaction.conf only makes the station retry the same message. A station with an Authorization Cache updates the entry from the response."
+    variables: [OCPP16.StopTransactionOnInvalidId, OCPP16.MaxEnergyOnInvalidId]
+    sources: ["[16 §4.8]", "[16 §6.45]", "[16 §6.46]"]
+  - id: status-charging
+    name: StatusNotification Charging
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    description: "When all prerequisites are met and charging starts, the connector changes from Preparing to Charging, possibly with a short SuspendedEV or SuspendedEVSE in between. When charging is suspended by both the EV and the EVSE, SuspendedEVSE takes precedence. Charging stops at the request of the EVSE (for example a smart charging restriction, or a transaction invalidated by the authorization status in StartTransaction.conf), and the connector then reports SuspendedEVSE."
+    sources: ["[16 §4.9]", "[16 §7.7]"]
+  - id: metering
+    name: Meter values
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/MeterValues, ocpp-1.6/MeterValuesConf]
+    description: "During the transaction the Charge Point sends sampled meter values with timestamps; the optional transaction id relates the samples to the transaction, and connector 0 designates the main power meter."
+    variables: [OCPP16.MeterValueSampleInterval, OCPP16.MeterValuesSampledData, OCPP16.ClockAlignedDataInterval, OCPP16.MeterValuesAlignedData]
+    sources: ["[16 §6.31]", "[16 §6.32]"]
+    not_specified:
+      - "The measurands and the intervals are set by the configuration keys listed in `variables`; their default values and the values a given station supports are not specified here."
+  - id: stop-transaction
+    name: StopTransaction
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StopTransaction, ocpp-1.6/StopTransactionConf]
+    description: "When a transaction stops, the Charge Point sends StopTransaction.req with the transaction id, meter value at the end, timestamp, the reason and optionally the idTag and transaction data for billing. When the transaction ends normally the reason may be omitted and is assumed to be Local; otherwise the station sets a correct reason. The station sends an Authorize.req for the stop only when the identifier differs from the one that started the transaction. The idTag may be omitted when the station stops the transaction itself, for example on a reset. The Central System cannot prevent the stop: it acknowledges and may return idTagInfo, which updates the Authorization Cache if implemented. As part of the normal termination the station unlocks the cable when it is not permanently attached."
+    variables: [OCPP16.StopTxnSampledData, OCPP16.StopTxnAlignedData]
+    sources: ["[16 §4.10]", "[16 §6.49]", "[16 §6.50]", "[16 §4.1]"]
+  - id: status-finishing
+    name: StatusNotification Finishing and Available
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    description: "When the transaction is stopped and further user action is required (for example removing the cable), the connector reports Finishing; after all user actions are completed it returns to Available."
+    sources: ["[16 §4.9]"]
+  - id: ev-side-disconnect-continue
+    name: Cable disconnected on the EV side, transaction continues
+    boundary: ev-evse
+    from: ev
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    description: "With StopTransactionOnEVSideDisconnect set to false the transaction is not stopped. The station should send StatusNotification with status SuspendedEV, errorCode NoError and an info text such as 'EV side disconnected'. If the EV is reconnected, energy transfer is allowed again, and nothing prevents another EV from charging during the same transaction. With UnlockConnectorOnEVSideDisconnect set to false the connector stays locked until the user presents the identifier."
+    variables: [OCPP16.StopTransactionOnEVSideDisconnect, OCPP16.UnlockConnectorOnEVSideDisconnect]
+    sources: ["[16 §4.10]", "[16 §4.9]"]
+  - id: ev-side-disconnect-stop
+    name: Cable disconnected on the EV side, transaction stops
+    boundary: ev-evse
+    from: ev
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    description: "With StopTransactionOnEVSideDisconnect set to true the transaction stops. The station should send StatusNotification with status Finishing, errorCode NoError and an info text such as 'EV side disconnected'. If the EV is reconnected, energy transfer is not allowed until a new transaction is started. With UnlockConnectorOnEVSideDisconnect set to true the connector is also unlocked."
+    variables: [OCPP16.StopTransactionOnEVSideDisconnect, OCPP16.UnlockConnectorOnEVSideDisconnect]
+    sources: ["[16 §4.10]", "[16 §4.9]"]
+variants:
+  - id: normal
+    title: Normal transaction
+    condition: "Authorized identifier, the transaction ends by the user or the station"
+    sequence: [usage-initiated, status-preparing, authorize, charging-preparation, start-transaction, status-charging, metering, stop-transaction, status-finishing]
+    sources: ["[16 §4.1]", "[16 §4.8]", "[16 §4.9]", "[16 §4.10]"]
+  - id: ev-disconnect-keeps-transaction
+    title: Cable disconnected on the EV side, transaction continues
+    condition: "Configuration key StopTransactionOnEVSideDisconnect is false"
+    sequence: [start-transaction, status-charging, ev-side-disconnect-continue]
+    sources: ["[16 §4.9]", "[16 §4.10]"]
+  - id: ev-disconnect-stops-transaction
+    title: Cable disconnected on the EV side, transaction stops
+    condition: "Configuration key StopTransactionOnEVSideDisconnect is true"
+    sequence: [start-transaction, status-charging, ev-side-disconnect-stop, stop-transaction]
+    sources: ["[16 §4.9]", "[16 §4.10]"]

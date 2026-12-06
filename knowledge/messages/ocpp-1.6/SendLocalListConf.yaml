@@ -1,0 +1,13 @@
+name: SendLocalListConf
+protocol: ocpp-1.6
+title: SendLocalList.conf, whether the Charge Point accepted the list update
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Failed, NotSupported, VersionMismatch]
+fields:
+  - {name: status, required: true, type: UpdateStatus, note: "when the status is Failed or VersionMismatch and the update was Differential, the Central System should retry with a Full update"}
+schema_file: SendLocalListResponse.json
+sources: ["[16 §6.42]", "[16 §7.47]", "[16 §5.15]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

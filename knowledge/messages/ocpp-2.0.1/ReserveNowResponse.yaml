@@ -1,0 +1,14 @@
+name: ReserveNowResponse
+protocol: ocpp-2.0.1
+title: ReserveNowResponse, czy rezerwacja została dokonana
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Faulted, Occupied, Rejected, Unavailable]
+fields:
+  - {name: status, required: true, type: ReserveNowStatusEnumType}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: ReserveNowResponse.json
+sources: ["[201-P2 §1.47]", "[201-P2 §3.73]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-03

@@ -1,0 +1,34 @@
+name: PutLocation
+title: PUT Locations, CPO przekazuje eMSP nową albo zastępuje istniejącą lokalizację, EVSE albo złącze
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+  note: kraj CPO; taka sama wartość jak w obiekcie Location
+- name: party_id
+  required: true
+  type: CiString(3)
+  note: identyfikator CPO; taka sama wartość jak w obiekcie Location
+- name: location_id
+  required: true
+  type: CiString(36)
+  note: Location.id nowego obiektu albo lokalizacji, do której należy przekazywany EVSE lub złącze
+- name: evse_uid
+  required: false
+  type: CiString(36)
+  note: Evse.uid; wymagane, gdy przekazywany jest EVSE albo złącze
+- name: connector_id
+  required: false
+  type: CiString(36)
+  note: Connector.id; wymagane, gdy przekazywane jest złącze
+not_specified:
+- Ciało żądania zawiera nowy albo zaktualizowany obiekt (Location, EVSE albo Connector). Przy PUT samego złącza odbiorca ustawia nowe last_updated także w nadrzędnym EVSE i w lokalizacji, a przy PUT samego EVSE w nadrzędnej lokalizacji.
+sources:
+- '[OCPI230 §8.2.2]'
+- '[OCPI230 §8.2.2.2]'
+protocol: ocpi-2.3.0
+confidence: verified
+last_verified: '2026-12-03'

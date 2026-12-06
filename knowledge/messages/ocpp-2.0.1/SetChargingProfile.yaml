@@ -1,0 +1,23 @@
+name: SetChargingProfile
+protocol: ocpp-2.0.1
+title: SetChargingProfileRequest, CSMS ustawia profil ładowania na EVSE albo na całej stacji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/SetChargingProfileResponse
+fields:
+- name: evseId
+  required: true
+  type: integer
+  note: EVSE, którego dotyczy profil; 0 oznacza stację jako całość. TxProfile wolno wysłać tylko z evseId większym od 0 [201-P2 K01.FR.16].
+- name: chargingProfile
+  required: true
+  type: ChargingProfileType
+  note: Profil ze stackLevel, przeznaczeniem (purpose), rodzajem (kind) i harmonogramem. Dla TxProfile CSMS podaje transactionId [201-P2 K01.FR.03].
+schema_file: SetChargingProfile.json
+sources:
+- '[201-P2 §1.51]'
+- '[201-P2 K01]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-03'

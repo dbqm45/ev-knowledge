@@ -1,0 +1,14 @@
+name: RequestStartTransactionResponse
+protocol: ocpp-2.0.1
+title: RequestStartTransactionResponse, czy stacja spróbuje wystartować transakcję
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: RequestStartStopStatusEnumType}
+  - {name: transactionId, required: false, type: "identifierString[0..36]", note: "gdy transakcja już wystartowała (np. kabel wpięty najpierw), tu jest jej identyfikator"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+sources: ["[201-P2 §1.44]", "[201-P2 §3.71]", "[201-P2 F01]"]
+confidence: verified
+last_verified: 2026-12-03

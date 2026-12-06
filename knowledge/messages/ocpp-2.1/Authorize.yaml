@@ -1,0 +1,15 @@
+name: Authorize
+protocol: ocpp-2.1
+title: AuthorizeRequest, the station asks the CSMS to authorize an identifier
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/AuthorizeResponse
+fields:
+  - {name: idToken, required: true, type: IdTokenType, note: "identifier to authorize. In 2.1 the token type is a free string (maximum 20 characters) whose standard values are listed in an appendix, while 2.0.1 has a closed enumeration"}
+  - {name: certificate, required: false, type: "string[0..10000]", note: "certificate chain presented by the EV in PEM format (leaf first, root excluded); only for central contract validation when the station cannot validate the contract certificate. Maximum length is 10000 in the 2.1 schema"}
+  - {name: iso15118CertificateHashData, required: false, type: "OCSPRequestDataType (0..4)", note: "data to verify the contract certificate via OCSP; not needed when certificate is provided"}
+schema_file: AuthorizeRequest.json
+sources: ["[21-P2 §1.3]", "[21-APP §7.1]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

@@ -1,0 +1,21 @@
+id: get-composite-schedule
+title: Pobranie harmonogramu wynikowego
+category: smart-charging
+summary: CSMS prosi stację o harmonogram wynikowy ze wszystkich aktywnych profili i lokalnych ograniczeń.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/GetCompositeSchedule, ocpp-2.0.1/GetCompositeScheduleResponse]
+    trigger: "CSMS wysyła GetCompositeScheduleRequest z evseId, duration i opcjonalnie chargingRateUnit."
+    preconditions:
+      - "Blok funkcjonalny Smart Charging jest zainstalowany."
+    expected_behaviour: "Stacja liczy przedziały od chwili odebrania żądania przez duration sekund i odpowiada GetCompositeScheduleResponse ze statusem i harmonogramem. Wynik to minimum z aktywnych harmonogramów (ChargingStationMaxProfile, ChargingStationExternalConstraints, TxDefaultProfile albo TxProfile) i lokalnych limitów, a dla evseId 0 oczekiwane pobranie z przyłącza. Bez trwającej transakcji stacja liczy tak, jakby trwała transakcja z TxDefaultProfile."
+    failure_scenarios:
+      - "Rejected, gdy stacja nie może podać harmonogramu (np. nieznany evseId) albo jednostka nie jest skonfigurowana."
+    dependencies:
+      - "Harmonogram jest orientacyjny dla danej chwili: może się zmienić np. przez lokalne bilansowanie obciążenia."
+    not_specified:
+      - "Zmienne konfiguracji bloku Smart Charging (m.in. SmartChargingCtrlr.Enabled i ChargingScheduleChargingRateUnit) są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
+    sources: ["[201-P2 K08]", "[201-P2 §1.20]", "[201-P2 §3.35]", "[201-P2 K08.FR.02]", "[201-P2 K08.FR.03]", "[201-P2 K08.FR.04]", "[201-P2 K08.FR.06]"]

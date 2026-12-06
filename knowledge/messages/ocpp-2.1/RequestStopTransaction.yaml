@@ -1,0 +1,13 @@
+name: RequestStopTransaction
+protocol: ocpp-2.1
+title: RequestStopTransactionRequest, remote stop of a transaction
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/RequestStopTransactionResponse
+fields:
+  - {name: transactionId, required: true, type: "string[0..36]"}
+schema_file: RequestStopTransactionRequest.json
+sources: ["[21-P2 §1.67]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-04

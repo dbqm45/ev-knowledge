@@ -1,0 +1,57 @@
+topic: reset
+title: Reset stacji lub EVSE (OCPP 2.0.1)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: reset.01
+    text: "Stacja odpowiada ResetResponse na każdy ResetRequest."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B11.FR.01]"]
+  - id: reset.02
+    text: "Gdy stacja nie może teraz wykonać resetu, odpowiada statusem Rejected."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B11.FR.06]"]
+  - id: reset.03
+    text: "Gdy stacja nie może zresetować się teraz, ale zaplanowała reset na później, odpowiada statusem Scheduled."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B11.FR.07]"]
+  - id: reset.04
+    text: "Żądanie resetu pojedynczego EVSE do stacji, która tego nie obsługuje, kończy się statusem Rejected."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B11.FR.09]"]
+  - id: reset.05
+    text: "Stacja obsługująca reset pojedynczego EVSE powinna ustawić zmienną AllowReset na true dla tego EVSE."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 B11.FR.10]"]
+  - id: reset.06
+    text: "ResetRequest typu OnIdle przy trwającej transakcji kończy się statusem Scheduled."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B12.FR.01]", "[201-E §2.5]"]
+  - id: reset.07
+    text: "ResetRequest typu Immediate przy trwającej transakcji kończy się statusem Accepted."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 B12.FR.02]", "[201-E §2.5]"]
+  - id: reset.08
+    text: "Przy resecie Immediate całej stacji stacja próbuje zakończyć trwające transakcje i przed restartem wysyła dla każdej TransactionEvent z eventType Ended, triggerReason ResetCommand i stoppedReason ImmediateReset."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Sprawdź, czy zakończenie transakcji poprzedza restart i czy niedostarczone zdarzenia trafiają do kolejki."
+    sources: ["[201-P2 B12.FR.04]", "[201-E §2.5]"]
+  - id: reset.09
+    text: "Przy resecie OnIdle stacja może po zakończeniu transakcji poczekać z restartem stacji (bez evseId) albo z resetem EVSE (z evseId) na odłączenie kabla."
+    kind: may
+    artifacts: [code, story]
+    check_hint: "Sprawdź, czy oczekiwanie na odłączenie kabla nie blokuje restartu na stałe."
+    sources: ["[201-E §2.5]"]
+  - id: reset.10
+    text: "Po oczekiwaniu na odłączenie kabla stacja wykonuje restart stacji (bez evseId) albo reset wskazanego EVSE (z evseId)."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-E §2.5]"]

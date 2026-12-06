@@ -1,0 +1,14 @@
+name: PatchSession
+protocol: ocpi-2.3.0
+title: PATCH Sessions, CPO przekazuje eMSP zmiany w obiekcie Session
+role: request
+sender: cpo
+receiver: emsp
+fields:
+  - {name: last_updated, required: true, type: DateTime, note: "każde żądanie PATCH musi zawierać to pole"}
+  - {name: charging_periods, required: false, type: "ChargingPeriod (lista)", note: "w PATCH okresy są dodawane do istniejącej listy; pusta lub pominięta lista niczego nie zmienia; do zastąpienia lub usunięcia okresów służy PUT całego obiektu"}
+not_specified:
+  - "Pozostałe pola Session mogą wystąpić w PATCH (tylko te do zmiany); PATCH działa na całym obiekcie Session, bez adresowania pól wewnętrznych."
+sources: ["[OCPI230 §9.2.2.3]", "[OCPI230 §9.3.1]"]
+confidence: verified
+last_verified: 2026-12-03

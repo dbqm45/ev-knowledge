@@ -1,0 +1,21 @@
+id: register-roaming-connection
+title: Rejestracja połączenia roamingowego
+category: roaming
+summary: Dwie platformy OCPI wymieniają tokeny i punkty końcowe, żeby móc się komunikować.
+confidence: verified
+last_verified: 2026-12-03
+variants:
+  - protocol: ocpi-2.3.0
+    version: "2.3.0"
+    messages: [ocpi-2.3.0/GetVersions, ocpi-2.3.0/GetVersionDetails, ocpi-2.3.0/PostCredentials, ocpi-2.3.0/PutCredentials, ocpi-2.3.0/DeleteCredentials, ocpi-2.3.0/GetCredentials]
+    trigger: "Nadawca (strona wybrana poza OCPI) po otrzymaniu tokenu A i adresu wersji odbiorcy pobiera wersje i szczegóły wersji, a potem wysyła POST credentials z tokenem B."
+    preconditions:
+      - "Strony ustaliły poza OCPI, kto jest nadawcą, i przekazały sobie token A oraz adres wersji bezpiecznym kanałem."
+      - "Obie strony mają punkty końcowe wersji i szczegółów wersji."
+    expected_behaviour: "Odbiorca zapisuje token B, pobiera wersje i punkty końcowe nadawcy, generuje token C i zwraca go w odpowiedzi na POST. Odtąd nadawca używa tokenu C, a token A traci ważność. Aktualizacje (PUT) i wyrejestrowanie (DELETE) działają na tym samym punkcie końcowym."
+    impact_on_session: "Bez ważnych danych dostępowych żadne żądanie modułów funkcjonalnych (Sessions, CDRs, Commands i inne) nie przejdzie, bo każde wymaga tokenu w nagłówku Authorization."
+    failure_scenarios:
+      - "Status 3001: serwer nie może użyć API klienta podczas rejestracji."
+      - "Status 3003: brak wspólnych modułów albo oczekiwanych punktów końcowych."
+      - "HTTP 405: POST dla zarejestrowanego klienta albo PUT i DELETE dla niezarejestrowanego."
+    sources: ["[OCPI230 §7]", "[OCPI230 §7.1.1]", "[OCPI230 §7.2.2]", "[OCPI230 §7.2.3]", "[OCPI230 §7.2.4]", "[OCPI230 §6.1]", "[OCPI230 §6.2]", "[OCPI230 §5.3]"]

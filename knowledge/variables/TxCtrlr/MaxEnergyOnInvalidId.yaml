@@ -1,0 +1,11 @@
+component: TxCtrlr
+name: MaxEnergyOnInvalidId
+title: Maksymalna energia po deautoryzacji tokenu przez CSMS
+required: false
+mutability: readwrite
+datatype: integer
+unit: Wh
+description: "Maksymalna ilość energii dostarczona po tym, jak CSMS zdeautoryzuje identyfikator po starcie transakcji. Gra rolę tylko wtedy, gdy StopTxOnInvalidId ma wartość false."
+sources: ["[201-P2 §2.6.7]", "[201-P2 E05]"]
+confidence: verified
+last_verified: 2026-12-03

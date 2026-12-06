@@ -1,0 +1,17 @@
+name: StartSession
+protocol: ocpi-2.3.0
+title: Komenda START_SESSION, eMSP prosi CPO o start sesji
+role: request
+sender: emsp
+receiver: cpo
+expected_response: ocpi-2.3.0/CommandResponse
+fields:
+  - {name: response_url, required: true, type: URL, note: "adres, na który CPO wyśle asynchroniczny CommandResult"}
+  - {name: token, required: true, type: Token, note: "token, którego ma użyć stacja; autoryzowany wcześniej przez eMSP"}
+  - {name: location_id, required: true, type: "CiString(36)"}
+  - {name: evse_uid, required: false, type: "CiString(36)", note: "wymagane, gdy podano connector_id; bez niego stacja sama wybiera EVSE (nie każda to obsługuje)"}
+  - {name: connector_id, required: false, type: "CiString(36)", note: "wymagane, gdy EVSE ma capability START_SESSION_CONNECTOR_REQUIRED"}
+  - {name: authorization_reference, required: false, type: "CiString(36)", note: "trafi do Session i CDR"}
+sources: ["[OCPI230 §13.3.5]", "[OCPI230 §13.2.1.1]"]
+confidence: verified
+last_verified: 2026-12-03

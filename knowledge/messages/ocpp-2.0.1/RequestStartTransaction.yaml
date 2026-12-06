@@ -1,0 +1,16 @@
+name: RequestStartTransaction
+protocol: ocpp-2.0.1
+title: RequestStartTransactionRequest, zdalny start transakcji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/RequestStartTransactionResponse
+fields:
+  - {name: remoteStartId, required: true, type: integer, note: "identyfikator nadany przez CSMS; stacja zwraca go w pierwszym TransactionEvent nowej transakcji"}
+  - {name: idToken, required: true, type: IdTokenType, note: "identyfikator, którego stacja ma użyć do startu transakcji"}
+  - {name: evseId, required: false, type: integer, note: "musi być większy od 0"}
+  - {name: chargingProfile, required: false, type: ChargingProfileType, note: "cel profilu musi mieć wartość TxProfile"}
+  - {name: groupIdToken, required: false, type: IdTokenType, note: "istotny tylko przy rezerwacji dla grupy i AuthorizeRemoteStart = false"}
+sources: ["[201-P2 §1.44]", "[201-P2 F01]", "[201-P2 F02]"]
+confidence: verified
+last_verified: 2026-12-03

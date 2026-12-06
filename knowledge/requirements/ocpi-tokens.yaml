@@ -1,0 +1,51 @@
+topic: ocpi-tokens
+title: Tokeny i autoryzacja w czasie rzeczywistym (OCPI 2.3.0)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ocpi-tokens.01
+    text: "Gdy eMSP nie zna tokenu w autoryzacji w czasie rzeczywistym, odpowiada kodem HTTP 404, a odpowiedź zawiera status OCPI 2004 (Unknown Token) bez pola danych."
+    kind: must
+    artifacts: [code]
+    check_hint: "Źródło zawiera oba zdania; sprawdź, czy implementacja spełnia oba jednocześnie."
+    sources: ["[OCPI230 §12.2.2.2]"]
+  - id: ocpi-tokens.02
+    text: "Gdy w autoryzacji w czasie rzeczywistym brakuje informacji (np. LocationReferences), żeby ocenić użycie tokenu, eMSP odpowiada statusem OCPI 2002."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §12.2.2.2]"]
+  - id: ocpi-tokens.03
+    text: "Gdy żądanie autoryzacji zawiera LocationReferences, eMSP sprawdza, czy token może być użyty w tej lokalizacji, i zwraca lokalizację z dozwolonymi EVSE."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §12.2.2.2]"]
+  - id: ocpi-tokens.04
+    text: "Przy autoryzacji w czasie rzeczywistym eMSP nie ocenia, czy ładowanie jest możliwe, na podstawie godzin otwarcia, statusu EVSE ani podobnych danych, bo mogą być nieaktualne."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §12.1.3]"]
+  - id: ocpi-tokens.05
+    text: "Gdy token ma valid równe false, a pole whitelist wymaga autoryzacji w czasie rzeczywistym, CPO wykonuje taką autoryzację, bo stan tokenu mógł się zmienić."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §12.4.5]"]
+  - id: ocpi-tokens.06
+    text: "eMSP, który chce autoryzacji w czasie rzeczywistym, implementuje POST authorize i ustawia whitelist równe NEVER dla takich tokenów; gdy wszystkie jego tokeny mają ALWAYS, POST authorize nie jest potrzebny."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §12.1.3]"]
+  - id: ocpi-tokens.07
+    text: "Gdy komunikacja CPO z eMSP nie działa, a token ma whitelist równe ALLOWED_OFFLINE, CPO zezwala na jego użycie."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §12.4.5]"]
+  - id: ocpi-tokens.08
+    text: "Dla tokenów używanych na stacjach OCPP 1.x identyfikator grupy (group_id) nie powinien być dłuższy niż 20 znaków."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[OCPI230 §12.3.2]"]
+  - id: ocpi-tokens.09
+    text: "W OCPI 2.3.0 eMSP nie przekazuje tokenów typu EMAID, bo CPO poznaje wystawcę tokenu ze stacji i prosi go o autoryzację w czasie rzeczywistym; w OCPI 2.2.1 typ EMAID nie istnieje."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[OCPI230 §12.4.4]", "[OCPI221 §12.4.4]"]

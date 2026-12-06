@@ -1,0 +1,12 @@
+name: UnlockConnectorConf
+protocol: ocpp-1.6
+title: UnlockConnector.conf, czy stacja odblokowała złącze
+role: response
+sender: evse
+receiver: csms
+statuses: [Unlocked, UnlockFailed, NotSupported]
+fields:
+  - {name: status, required: true, type: UnlockStatus}
+sources: ["[16 §6.54]", "[16 §7.46]", "[16E §3.87]"]
+confidence: verified
+last_verified: 2026-12-03

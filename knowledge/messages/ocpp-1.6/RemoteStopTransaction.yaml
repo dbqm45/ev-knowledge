@@ -1,0 +1,12 @@
+name: RemoteStopTransaction
+protocol: ocpp-1.6
+title: RemoteStopTransaction.req, zdalne zatrzymanie transakcji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/RemoteStopTransactionConf
+fields:
+  - {name: transactionId, required: true, type: integer}
+sources: ["[16 §6.35]", "[16 §5.12]"]
+confidence: verified
+last_verified: 2026-12-03

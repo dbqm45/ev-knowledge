@@ -1,0 +1,13 @@
+component: OCPP16
+name: MeterValuesAlignedDataMaxLength
+protocol: ocpp-1.6
+profile: Core
+title: Maximum items of MeterValuesAlignedData
+required: false
+mutability: readonly
+datatype: integer
+description: Maximum number of items in the MeterValuesAlignedData key.
+sources:
+- '[16 §9.1.16]'
+confidence: verified
+last_verified: '2026-12-04'

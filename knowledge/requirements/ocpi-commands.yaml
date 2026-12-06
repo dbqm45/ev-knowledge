@@ -1,0 +1,53 @@
+topic: ocpi-commands
+title: Komendy zdalne OCPI 2.3.0 (START_SESSION, RESERVE_NOW, UNLOCK_CONNECTOR)
+confidence: verified
+last_verified: 2026-12-03
+requirements:
+  - id: ocpi-commands.01
+    text: "Token w START_SESSION i RESERVE_NOW jest autoryzowany przez eMSP przed wysłaniem komendy, a CPO nie sprawdza jego ważności przed przekazaniem komendy stacji."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §13.3.5]"]
+  - id: ocpi-commands.02
+    text: "eMSP używa w START_SESSION i RESERVE_NOW wyłącznie tokenów, których jest właścicielem; tokeny innych eMSP są niedozwolone."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §13.3.5]"]
+  - id: ocpi-commands.03
+    text: "Dla tokenu RFID CPO nie wykonuje autoryzacji w czasie rzeczywistym u eMSP na danym EVSE lub stacji przez 15 minut po otrzymaniu START_SESSION lub RESERVE_NOW; dla tokenów AD_HOC_USER i APP_USER nie wykonuje jej wcale."
+    kind: must
+    artifacts: [code]
+    check_hint: "Sprawdź okno 15 minut i typ tokenu przed zapytaniem do eMSP."
+    sources: ["[OCPI230 §13.3.5]"]
+  - id: ocpi-commands.04
+    text: "Informacje o tokenie z START_SESSION trafiają do Session i CDR, nawet gdy token nie został wcześniej przekazany w module Tokens."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §13.3.5]"]
+  - id: ocpi-commands.05
+    text: "Identyfikator rezerwacji od eMSP nie jest wysyłany bezpośrednio do stacji; CPO nadaje stacji unikalny identyfikator, żeby jeden eMSP nie zastąpił ani nie anulował rezerwacji innego."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §13.3.4]"]
+  - id: ocpi-commands.06
+    text: "UNLOCK_CONNECTOR nigdy nie może być wysłany bezpośrednio przez kierowcę, tylko przez operatora lub eMSP."
+    kind: must
+    artifacts: [code, story, design]
+    check_hint: "Sprawdź, czy aplikacja kierowcy nie udostępnia tej komendy."
+    sources: ["[OCPI230 §13.4.3]"]
+  - id: ocpi-commands.07
+    text: "W START_SESSION pole connector_id jest wymagane, gdy EVSE ma capability START_SESSION_CONNECTOR_REQUIRED, a evse_uid jest wymagane, gdy podano connector_id."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §13.3.5]"]
+  - id: ocpi-commands.08
+    text: "Dla stacji OCPP 1.x CPO powinien przedstawić złącza jednego EVSE jako osobne EVSE."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[OCPI230 §13.3.5]"]
+  - id: ocpi-commands.09
+    text: "Komenda działa asynchronicznie: CPO odpowiada od razu CommandResponse, a wynik ze stacji wysyła potem na adres response_url; po upływie czasu timeout z CommandResponse eMSP może uznać, że wynik mógł nigdy nie nadejść."
+    kind: undefined
+    artifacts: [code, story, design]
+    check_hint: "Sprawdź obsługę braku wyniku po upływie timeout."
+    sources: ["[OCPI230 §13.3.2]"]

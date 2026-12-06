@@ -1,0 +1,107 @@
+# Rejestr źródeł: OCPP (Open Charge Alliance) — klasa A (normatywne, właściciel protokołu).
+# Pliki NIE są w repozytorium (rozmiar; licencja CC BY-ND 4.0 pozwala na niezmienione kopie, ale trzymamy tylko odwołania).
+# Weryfikacja: pobierz pakiet z `url`, porównaj sha256, rozpakuj; cytaty w skillach wskazują `id` + sekcję.
+# Strona pobrań sprawdzona: 2026-11-07 (https://openchargealliance.org/my-oca/ocpp/).
+
+source_class: A
+owner: Open Charge Alliance
+licence: CC BY-ND 4.0 (nota w dokumentach i schematach) — cytujemy fakty z atrybucją, nie publikujemy zmienionych kopii
+retrieved: 2026-11-07
+
+packages:
+  - id: oca-ocpp16
+    title: OCPP 1.6 (all files & errata)
+    url: https://openchargealliance.org/download/7b06ab293c68fb6b4f4ae0960e502579c1c5516aa2b7acf0fdcedba585b9ea7f/
+    sha256: 2a1d80284ca60449e85951fc55bc0538b5d45bd6f97c6d9228745acacb52c11b
+    documents:
+      - {id: "16", file: "ocpp-1.6 edition 2.pdf", title: "Open Charge Point Protocol 1.6, edition 2 FINAL", date: 2017-09-28, sha256: 2dff43381502ca107b788d6aaeacc8ba329ff97a0e6dbc85401cec7d8ad7bd45}
+      - {id: "16E", file: ocpp-1.6-errata-sheet.pdf, title: "OCPP 1.6 Errata sheet 2025-04 (1.6 edition 2 i 1.6 FINAL)", date: 2025-04, sha256: 8fec6da49e35866eb3914c582507e9b6a0e3fdd86e52895353dbbb8bc1b45012}
+      - {id: "J16", file: ocpp-j-1.6-specification.pdf, title: "OCPP-J 1.6 specification (JSON over WebSocket)", sha256: 3e4a481d74f9d290cb27acae1f4461ba7ba4feaa8a4266ef6ac8fe55a6b3db1d}
+      - {id: "J16E", file: ocpp-j-1.6-errata-sheet.pdf, title: "OCPP 1.6-J Errata sheet 2025-04", date: 2025-04-30, sha256: da082ddab84718af03bad4c44366b894d9d47e2d232086692b1d925ad1bae69b}
+      - {id: "S16", file: "schemas/json/*.json", title: "Schematy JSON OCPP 1.6 (56 plików, 28 akcji)"}
+
+  - id: oca-ocpp16-security
+    title: OCPP 1.6 Security Whitepaper Edition 4
+    url: https://openchargealliance.org/download/cd0eabc67e9b6ef5b6df2367f94bb3dd88b4898c5a2b90de5a1f794e077eaac9/
+    sha256: 158b883e8ee712fd80fad3610b69fad355f7831d7a0ccdd996ce6b5452ce6859
+    documents:
+      - {id: "SWP4", file: "OCPP 1.6 security whitepaper edition 4.pdf", title: "Improved security for OCPP 1.6-J, edition 4", date: 2026-02-05, sha256: 18d6854e6018dd5b09d6e3ad87b839055c76c9b3537ccfacb7f57d46d37d5b7c}
+      - {id: "SWP4-S", file: "JSON_schemas.zip", title: "Schematy JSON komunikatów bezpieczeństwa 1.6 (22 pliki, 11 akcji)"}
+
+  - id: oca-ocpp201-ed4
+    title: OCPP 2.0.1 Edition 4 (all files)
+    url: https://openchargealliance.org/download/caaab79c63336ff203104d9940c8eba29adb7d324c384e0578f7f3b7265e03ac/
+    sha256: 9e025b7d0ef45deb221a7b0bb24b6eb0d199dce8927e1512a8aa75419f511a64
+    documents:
+      - {id: "201-P0", file: OCPP-2.0.1_edition4_part0_introduction.pdf, date: 2025-12-03, sha256: 9272f05c26120869a13dda24bea9233a66cf38228c89074764de71f67d8c8d4c}
+      - {id: "201-P1", file: OCPP-2.0.1_edition4_part1_architecture_topology.pdf, date: 2025-12-03, sha256: 65181a8fae27c249e93c12a89c4f4ed4855fb142919544ab0808327c92ff940e}
+      - {id: "201-P2", file: OCPP-2.0.1_edition4_part2_specification.pdf, date: 2025-12-03, sha256: 2bd854c01abdf20290d016e05779f952655177f09fedff2149126921dd5557e2}
+      - {id: "201-P3", file: OCPP-2.0.1_part3_JSON_schemas.zip, title: "Schematy JSON („OCPP 2.0.1 FINAL”, 128 plików, 64 akcje)", date: 2020-03-31, sha256: 6279c40b74929cce7fca439622194a8890a0d250de5665f3e4d80ef8529c51ce}
+      - {id: "201-P4", file: OCPP-2.0.1_edition4_part4_ocpp-j-specification.pdf, date: 2025-12-03, sha256: 63eff96483d453b79b299e0a40b054d106f28dfc9a6c175f1d97d82fbeba47b3}
+      - {id: "201-P5", file: OCPP-2.0.1_edition4_part5_certification_profiles.pdf, date: 2025-12-03, sha256: cc6ad34dc23a8498dd1d7f0e871f74ee29bc38d9610aa7a954a7acdde099f39c}
+      - {id: "201-P6", file: OCPP-2.0.1_edition4_part6-testcases.pdf, date: 2025-12-03, sha256: e091bb13907f85b0897a8d2d08416e97bd781f00ef25119f08c5264c21c84b3b}
+      - {id: "201-APP", file: OCPP-2.0.1_edition4_part2_appendices_v15.pdf, title: "Part 2 Appendices v1.5 (komponenty i zmienne standardowe)", date: 2025-12-03, sha256: 3a8a97133ed904047b128a9bbb906e110f899d42b9f99423c2df27e0327338b3}
+      - {id: "201-CSV", file: Appendices_CSV_v1.5.zip, title: "Appendices CSV v1.5 (komponenty i zmienne Device Model)", date: 2025-12-03, sha256: ed42805cea7328cc3f5a5c5d885e38abe46645bf87f7e06da14f90cd5c660577}
+      - {id: "201-E", file: OCPP-2.0.1_edition4_errata_2026-09.pdf, date: 2026-10-07, sha256: 65827b28394462db57fe6d1b7520ed7f12e7127a2a5d071a5962c9547e9398dd}
+
+  - id: oca-ocpp21-ed2
+    title: OCPP 2.1 Edition 2 (all files)
+    url: https://openchargealliance.org/download/f6531d9fc45e3603186edb68e78b11c281b260f71af967330aaa611bda4888da/
+    sha256: 2774ada26a709e3bf8680ee6721b3b215b8bc345dc6d8979b4c6b3d77f3a1f69
+    documents:
+      - {id: "21-P0", file: OCPP-2.1_edition2_part0_introduction.pdf, date: 2025-12-03, sha256: 88cc395e0030a3c07b1907c87d2ed399089b1f778a719302d9993522fae06e78}
+      - {id: "21-P2", file: OCPP-2.1_edition2_part2_specification.pdf, date: 2025-12-03, sha256: 264a0d16c45cfe28236dc8683df88ef44e78b19fd09f082a7815d689dd2a2ae7}
+      - {id: "21-APP", file: OCPP-2.1_edition2_part2_appendices_v21.pdf, title: "Part 2 Appendices v2.1 (komponenty i zmienne standardowe)", date: 2025-12-03, sha256: f9e48d3d3ee9102086e88c05aa46e0bf36c644f1a591b5a0c4d3fd157f3e4165}
+      - {id: "21-P3", file: OCPP-2.1_part3_JSON_schemas.zip, title: "Schematy JSON („OCPP 2.1 Edition 1”, 181 plików)", date: 2025-01-23, sha256: af012407f31f6e24600068c0f96759115a40eadcacb48e0a10eae8ccaf1cc499}
+      - {id: "21-P4", file: OCPP-2.1_edition2_part4_ocpp-j-specification.pdf, date: 2025-12-03, sha256: c91b1d2b5c2adb7b4e1843dfade66effaaa33f3e802af3286a659567dfbd9a2f}
+      - {id: "21-E", file: OCPP-2.1_edition2_errata_2026-09.pdf, date: 2026-10-07, sha256: f07e284f6f810179b8d0b56093c6d3e816fb57a62a8fc034a023496c3c0269fa}
+
+  # OSCP (Open Smart Charging Protocol) — strona pobrań https://openchargealliance.org/download-oscp/ (sprawdzona 2026-12-01,
+  # dwie pozycje: „OSCP 2.0 (all files)” i „OSCP 1.0 (all files)”). Według strony OCA-OSCP protokół nie jest obecnie
+  # aktywnie rozwijany w OCA. Licencja 2.0: CC BY-ND 4.0 (nota „Disclaimer” na s. 1 PDF; schematy JSON bez noty).
+  - id: oca-oscp20
+    title: OSCP 2.0 (all files)
+    url: https://openchargealliance.org/download/6ff0be34e5379264fe33f7697d4fc122e1f25e1bb271ba8d82961daf81f61ab3/
+    sha256: 742eaa48e3cfcbd56f81c957a01c298c5048295e40be129a2dea2d6a52f2f853
+    retrieved: 2026-12-01
+    note: >-
+      Przekierowanie na wp-content/uploads/downloads/OSCP_2.0_Specification.zip. OSCP 1.0 (all files, 2015) nie jest
+      zarejestrowany jako źródło: pakiet https://openchargealliance.org/download/4f9b571903961d181c0311a34e2a62331e7ee296edc1c540eda171cffa30c005/
+      (sha256 19b54be293c4f87b5169648090c056d6ce7fcf82e455a7882367d12cba269113; PDF „Open Smart Charging Protocol 1.0”,
+      Final, 09-04-2015, i dwa pliki WSDL) ma notę „All rights reserved … may not be reprinted, reproduced, copied or utilized
+      in whole or in part … without the prior written consent of the Open Charge Alliance” zamiast CC BY-ND 4.0.
+    documents:
+      - {id: "OSCP20", file: "OSCP 2.0 Specification.pdf", title: "OSCP 2.0 - Specification, FINAL", date: 2020-10-12, sha256: 7d04d4dd56a1125e0e099019f736a1abbca5b385181f9e9f9d2a476ac5962cc0}
+      - {id: "OSCP20-S", file: schemas.zip, title: "Schematy JSON OSCP 2.0 (26 plików, JSON Schema draft-07)", date: 2020-10-12, sha256: 72172497575e07db1dfb28c894f663a5d94b386d3718ffd31881940ee4ee4b48, note: "Archiwum ZIP — tools/ev_kb.py go nie indeksuje; cytuj bez lokalizatora, podając nazwę pliku schematu."}
+
+news:
+  - {id: OCA-N1, title: "OCPP 2.1 accepted by IEC as IEC 63584-210", date: 2025-09-02, url: "https://openchargealliance.org/ocpp-2-1-accepted-by-iec-as-iec-63584-210/"}
+  - {id: OCA-N2, title: "OCPP 2.1 edition 1 is now officially published by IEC as IEC 63584-210: 2025", date: 2025-12-09, url: "https://openchargealliance.org/ocpp-2-1-edition-1-is-now-officially-published-by-iec-as-iec-63584-210-2025/"}
+  - {id: OCA-DL, title: "Strona pobrań OCPP (lista aktualnych wydań)", date: 2026-11-07, url: "https://openchargealliance.org/my-oca/ocpp/"}
+  - {id: OCA-OSCP, title: "OSCP: Open smart charging protocol (strona OCA: status w OCA, wersje 1.0 i 2.0, zmiany w 2.0)", date: 2026-12-01, url: "https://openchargealliance.org/protocols/open-smart-charging-protocol/", sha256_html: 284b712891ba711a1b6ea4a596e6ac19ec24da235176b259b726a139de967fd5, note: "Strona generowana dynamicznie (każde pobranie ma inny SHA-256); hash dotyczy kopii z 2026-12-01. Brak numerów sekcji — cytuj bez lokalizatora."}
+  - {id: OCA-DL-OSCP, title: "Strona pobrań OSCP (pozycje: „OSCP 2.0 (all files)”, „OSCP 1.0 (all files)”; brak errat)", date: 2026-12-01, url: "https://openchargealliance.org/download-oscp/", sha256_html: 993d94fea90f06e4def0790ddaf8ef8124f5cca87a015048e52653189ebdeb84, note: "Ten sam wykaz pod https://openchargealliance.org/my-oca/oscp/. Strona dynamiczna; hash dotyczy kopii z 2026-12-01."}
+
+certification:
+  - id: OCA-CERT
+    title: "OCA — Certification OCPP 2.0.1 (profile: Core obowiązkowy; Advanced Security, Smart Charging, ISO 15118 Support opcjonalne; procedura, PICS, laboratoria)"
+    url: https://openchargealliance.org/certificationocpp/certification-ocpp-2-0-1/
+    retrieved: 2026-11-07
+  - id: OCA-LIST
+    title: "OCA — Certified products (pola: OCPP version, product type, certificate type Full/Subset/Core/Security/Family, profile S/L/C/D/R/U/I, software version; osobno: Withdrawn certificates, verification page)"
+    url: https://openchargealliance.org/certified-companies/
+    retrieved: 2026-11-07
+    note: "Tabela ładowana skryptem — zawartości nie pobrano; sprawdzać ręcznie w przeglądarce."
+  - id: PICS-CS
+    title: "OCPP 2.0.1 PICS Charging Station 3.0.5 (Protocol Implementation Conformance Statement), 2026-09-29; dotyczy Edition 4 FINAL i Errata 2026-09"
+    url: https://openchargealliance.org/wp-content/uploads/2026/10/OCPP-2.0.1-PICS-CS-3.0.5.xlsx
+    sha256: ea5e9a224d2ba9dd93acfec5bcc5558f4c19ea024a4b019ce4d7f96b20b3a2c3
+    sheets: [Explanation, Hardware Feature set, Profile selection, Optional features, Additional questions, Other relevant settings, Vendor Specific Settings, Performance Measurement, Charging Station Testcases, Statement of Approval, OCPP family members]
+
+whitepapers:
+  # Białe księgi i noty aplikacyjne OCA (strona: https://openchargealliance.org/ocpp-info-whitepapers/), CC BY-ND 4.0.
+  - {id: OCA-AN-MC, title: "Multiple Connectors per EVSE in OCPP 1.x implementations (OCA Application Note), v1.2 Final", date: 2024-03-25, url: "https://openchargealliance.org/wp-content/uploads/2024/03/ocpp_1_x_multiple_connectors_per_evse-1.pdf", sha256: 6ece1782bcf52b5d6a2c542b49aa30f6464e24618893ce5bee834b4055dc243a}
+  - {id: OCA-AN-PNC, title: "Using ISO 15118 Plug & Charge with OCPP 1.6 (OCA Application Note), v1.0", date: 2020-09-16, url: "https://openchargealliance.org/wp-content/uploads/2025/05/ocpp_1_6_ISO_15118_v10-3.pdf", sha256: e6d85f59e524db71b5afec3261984ce55b7c3ccb272a2c32219ab15543febc9c}
+  - {id: OCA-AN-SMV, title: "Signed Meter Values in OCPP (OCA Application Note), v1.0", date: 2025-02-10, url: "https://openchargealliance.org/wp-content/uploads/2025/05/signed_meter_values-v10-1.pdf", sha256: 9cd628544c8e4feda3fa23421613fd129d509de582464f414f4fb979c9914a6f, note: "Dotyczy OCPP 1.6, 2.0.1 i 2.1; opisuje tylko transport podpisanych wartości stacja–CSMS."}
+  - {id: OCA-WP-MIG, title: "Migrating Charging Stations (OCA White Paper), v1.0", date: 2025-11, url: "https://openchargealliance.org/wp-content/uploads/2025/11/migrating_charging_stations-v10-1.pdf", sha256: f1187cc57361b65637d75c89cf5ce74b0148ca4ae967a081e8063ade3cd83b6c, note: "Załączniki A–D to studia przypadków członków OCA (klasa B) — nie są dowodem normatywnym."}
+  - {id: OCA-WP-CUST, title: "Customizing OCPP Implementations (OCA Whitepaper), v1.1", date: 2020-06-30, url: "https://openchargealliance.org/wp-content/uploads/2025/05/OCA-Customizing-OCPP-Implementations.pdf", sha256: c33e83ece866bfbc7753b47d0a9577135b7d8a803e714e8533b51faa17561602}
+  - {id: OCA-WP-AFIR, title: "AFIR and OCPP (OCA White Paper), v1.0", date: 2024-01, url: "https://openchargealliance.org/wp-content/uploads/2025/05/ocpp_and_afir-white-paper.pdf", sha256: f3acff3f8c8491bdf9a85e0e36c5004c67326246625fb9a6e7ec28fc64897ebd, note: "Pobrany, nieopracowany."}

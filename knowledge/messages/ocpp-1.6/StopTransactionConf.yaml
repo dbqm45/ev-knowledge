@@ -1,0 +1,13 @@
+name: StopTransactionConf
+protocol: ocpp-1.6
+title: StopTransaction.conf, acknowledgement that may carry the authorization status of the stop identifier
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Blocked, Expired, Invalid, ConcurrentTx]
+fields:
+  - {name: idTagInfo, required: false, type: IdTagInfo, note: "status information about the identifier that stopped the transaction"}
+schema_file: StopTransactionResponse.json
+sources: ["[16 §6.50]", "[16 §7.27]", "[16 §4.10]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-04

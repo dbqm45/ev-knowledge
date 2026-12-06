@@ -1,0 +1,12 @@
+name: HeartbeatResponse
+protocol: ocpp-2.0.1
+title: HeartbeatResponse, the current time of the CSMS
+role: response
+sender: csms
+receiver: evse
+fields:
+  - {name: currentTime, required: true, type: dateTime, note: "the CSMS's current time"}
+schema_file: HeartbeatResponse.json
+sources: ["[201-P2 §1.29]", "[201-P2 G02]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-04

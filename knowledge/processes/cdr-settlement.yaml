@@ -1,0 +1,84 @@
+id: cdr-settlement
+title: "Rozliczenie sesji roamingowej: przekazanie CDR i korekty (OCPI 2.3.0)"
+summary: "Jak CPO przekazuje eMSP rekord rozliczeniowy (CDR) po zakończonej sesji: model push (POST na CDRs eMSP z nagłówkiem Location), model pull (GET na CDRs CPO), odzyskanie CDR po przestoju oraz korekta wysłanego CDR przez Credit CDR i nowy CDR. CDR jest rekordem rozliczeniowym i po wysłaniu nie można go zmienić ani zastąpić. Zasady wyliczania kosztu z taryfy opisują wymagania ocpi-tariffs i ocpi-cdr oraz skill rozliczeń. Poza zakresem: faktury eMSP dla kierowcy, płatności i moduł Payments."
+confidence: verified
+last_verified: 2026-12-03
+actors: [cpo, emsp]
+steps:
+  - id: post-cdr
+    name: CPO pushes the CDR to the eMSP
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PostCdr]
+    description: "Po zakończonej sesji CPO tworzy CDR i wysyła go przez POST na punkt końcowy CDRs eMSP, który ma za sesję zapłacić. Ciało żądania zawiera pełny i końcowy obiekt CDR (dane lokalizacji, EVSE, taryf i tokenu z chwili startu sesji oraz okresy ładowania). CDR powinien zawierać dość wymiarów, żeby eMSP mógł sprawdzić łączny koszt i policzyć własny koszt dla kierowcy. CPO nie musi wysyłać każdego CDR każdemu eMSP. CDR można wysłać także dla lokalizacji, które nie są publikowane modułem Locations (typowo ładowarki domowe)."
+    sources: ["[OCPI230 §10.1]", "[OCPI230 §10.1.2]", "[OCPI230 §10.2.2.2]", "[OCPI230 §10.3.1]"]
+  - id: location-header
+    name: The eMSP returns the CDR address
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PostCdr]
+    description: "Odpowiedź eMSP na POST zawiera nagłówek Location z adresem nowo utworzonego CDR w systemie eMSP. Struktura tego adresu nie jest zdefiniowana w OCPI."
+    sources: ["[OCPI230 §10.2.2.2]"]
+  - id: get-cdr
+    name: The CPO fetches its CDR back (optional)
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetCdr]
+    description: "Jeśli CPO chce zobaczyć CDR, który wysłał, wykonuje GET pod adresem z nagłówka Location."
+    sources: ["[OCPI230 §10.1.2]", "[OCPI230 §10.2.2.1]"]
+  - id: get-cdrs
+    name: The eMSP pulls CDRs from the CPO
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetCdrs]
+    description: "eMSP, który nie obsługuje modelu push, wywołuje GET na punkcie końcowym CDRs CPO (opcjonalne date_from włącznie, date_to wyłącznie, offset i limit). Odpowiedź jest stronicowana, a CPO może zwrócić tylko CDR istotne dla pytającego. Ten sam GET służy po ponownym połączeniu do pobrania CDR pominiętych w czasie przestoju systemu eMSP."
+    sources: ["[OCPI230 §10.1.3]", "[OCPI230 §10.2.1]", "[OCPI230 §10.2.1.1]"]
+  - id: post-credit-cdr
+    name: The CPO sends a Credit CDR
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PostCdr]
+    description: "Gdy CPO chce zmienić wysłany CDR, wysyła Credit CDR dla pierwszego CDR. Ma on inny CDR.id (zupełnie inny numer albo id oryginału z dopiskiem, np. -C), pole credit ustawione na true i credit_reference_id równe id oryginału. Zawiera wszystkie dane oryginału, a tylko w total_cost kwoty ujemne względem oryginału. Jak daleko wstecz można wysłać Credit CDR, OCPI nie określa."
+    sources: ["[OCPI230 §10.1]", "[OCPI230 §10.1.1]"]
+    not_specified:
+      - "Jak długo po wysłaniu CDR można go skorygować: zależy od umów handlowych stron i lokalnego prawa, a nie od OCPI."
+  - id: post-corrected-cdr
+    name: The CPO sends the corrected CDR
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PostCdr]
+    description: "Po Credit CDR CPO może wysłać nowy CDR z nowym unikalnym id i bez pól credit oraz credit_reference_id."
+    sources: ["[OCPI230 §10.1.1]"]
+variants:
+  - id: push-model
+    title: Model push (preferowany)
+    condition: "eMSP implementuje interfejs odbiorcy CDRs"
+    sequence: [post-cdr, location-header, get-cdr]
+    sources: ["[OCPI230 §10.1.2]", "[OCPI230 §10.2]"]
+  - id: pull-model
+    title: Model pull
+    condition: "eMSP nie obsługuje modelu push i pobiera CDR z interfejsu nadawcy CPO"
+    sequence: [get-cdrs]
+    sources: ["[OCPI230 §10.1.3]"]
+  - id: pull-after-downtime
+    title: Pull po przestoju eMSP
+    condition: "System eMSP był niedostępny i po ponownym połączeniu pobiera pominięte CDR (model push z uzupełnieniem przez pull)"
+    sequence: [get-cdrs]
+    sources: ["[OCPI230 §10.1.3]"]
+  - id: credit-and-reissue
+    title: Korekta wysłanego CDR
+    condition: "CPO musi zmienić CDR, który już wysłał"
+    sequence: [post-cdr, post-credit-cdr, post-corrected-cdr]
+    sources: ["[OCPI230 §10.1]", "[OCPI230 §10.1.1]"]

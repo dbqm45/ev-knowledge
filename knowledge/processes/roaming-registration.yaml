@@ -1,0 +1,126 @@
+id: roaming-registration
+title: "Nawiązanie połączenia roamingowego: wersje i wymiana danych dostępowych (OCPI 2.3.0)"
+summary: "Jak dwie platformy OCPI (np. CPO i eMSP) zaczynają współpracę: wymiana tokenu początkowego poza protokołem, pobranie wersji i punktów końcowych, rejestracja przez POST credentials z tokenami B i C, a potem aktualizacja wersji, punktów końcowych albo tokenu (PUT) i wyrejestrowanie (DELETE). Moduł jest symetryczny: rolę nadawcy (rozpoczynającego rejestrację) i odbiorcy ustalają strony poza OCPI. W opisie nadawcą jest eMSP, a odbiorcą CPO. Poza zakresem: moduły Locations, ChargingProfiles i HubClientInfo oraz routing przez huby."
+confidence: verified
+last_verified: 2026-12-03
+actors: [emsp, cpo]
+steps:
+  - id: exchange-token-a
+    name: Initial token and versions address exchanged outside OCPI
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    description: "Odbiorca tworzy unikalny CREDENTIALS_TOKEN_A i przekazuje go wraz z adresem punktu końcowego wersji nadawcy bezpiecznym kanałem poza OCPI (przykład w źródle: e-mail). Który uczestnik jest nadawcą w module Credentials, ustalają strony poza OCPI przed pierwszym połączeniem."
+    sources: ["[OCPI230 §7.1.1]"]
+    not_specified:
+      - "Sposób przekazania tokenu A i adresu wersji: źródło mówi tylko, że ma to być bezpieczny sposób poza zakresem protokołu."
+  - id: get-versions
+    name: The sender fetches the receiver's versions
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetVersions]
+    description: "Nadawca wywołuje GET na punkcie końcowym wersji odbiorcy (z tokenem A w nagłówku Authorization) i wybiera najnowszą wspólną wersję. Zarówno CPO, jak i eMSP muszą mieć taki punkt końcowy, a jego adres przekazuje się stronom poza OCPI."
+    sources: ["[OCPI230 §6.1]", "[OCPI230 §6.1.3]", "[OCPI230 §7.1.1]"]
+  - id: get-version-details
+    name: The sender fetches the endpoints of the chosen version
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetVersionDetails]
+    description: "Nadawca pobiera szczegóły wybranej wersji: listę modułów z rolą interfejsu (SENDER albo RECEIVER) i adresami. Strony będące zarazem CPO i eMSP (albo hubem) mogą wystawić jeden punkt końcowy dla obu ról. Gdy nadawca nie znajduje oczekiwanych punktów końcowych, nie wysyła POST z danymi dostępowymi i powiadamia administratora."
+    sources: ["[OCPI230 §6.2]", "[OCPI230 §7.1.1]", "[OCPI230 §7.1.6]"]
+  - id: post-credentials
+    name: POST credentials with token B
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PostCredentials]
+    description: "Nadawca generuje unikalny CREDENTIALS_TOKEN_B i wysyła go w POST na punkt końcowy credentials odbiorcy razem z adresem swoich wersji i listą ról. Odbiorca zapisuje token B i używa go do wszystkich żądań do nadawcy. Gdy klient jest już zarejestrowany, serwer zwraca HTTP 405."
+    sources: ["[OCPI230 §7.1.1]", "[OCPI230 §7.2.2]", "[OCPI230 §7.3.1]"]
+  - id: callback-versions
+    name: The receiver fetches the sender's versions and endpoints
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetVersions, ocpi-2.3.0/GetVersionDetails]
+    description: "Odbiorca nie odpowiada od razu na POST: najpierw (z tokenem B) pobiera wersje i punkty końcowe nadawcy. Zna wersję z adresu, którego użył nadawca, a adres szczegółów bierze z listy wersji. Gdy nie może użyć API nadawcy, dodaje do odpowiedzi na POST kod statusu 3001."
+    sources: ["[OCPI230 §7.1.1]", "[OCPI230 §7.1.5]", "[OCPI230 §5.3]"]
+  - id: respond-credentials
+    name: The receiver responds with token C
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PostCredentials]
+    description: "Odbiorca generuje unikalny CREDENTIALS_TOKEN_C i zwraca go w odpowiedzi na POST jako nowe dane dostępowe do swojego systemu (razem z danymi firmowymi). Od tej chwili nadawca używa wyłącznie tokenu C, a token A traci ważność."
+    sources: ["[OCPI230 §7.1.1]", "[OCPI230 §7.2.2]"]
+  - id: endpoints-missing
+    name: Expected endpoints missing
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PostCredentials]
+    description: "Gdy odbiorca nie znajduje oczekiwanych punktów końcowych nadawcy (albo nie ma wspólnych modułów), odpowiada na żądanie kodem statusu 3003."
+    sources: ["[OCPI230 §7.1.6]", "[OCPI230 §5.3]"]
+  - id: put-credentials
+    name: PUT credentials (new version, endpoints or token)
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PutCredentials]
+    description: "Aktualizację wersji, punktów końcowych albo samych danych dostępowych zleca PUT na punkt końcowy credentials odpowiedniej wersji. PUT przełącza na wersję z tym punktem końcowym, serwer zawsze pobiera punkty końcowe klienta od nowa, generuje nowy token i zwraca zaktualizowane dane. PUT dla niezarejestrowanego klienta kończy się HTTP 405."
+    sources: ["[OCPI230 §7.1.2]", "[OCPI230 §7.1.3]", "[OCPI230 §7.1.4]", "[OCPI230 §7.2.3]"]
+  - id: delete-credentials
+    name: DELETE credentials (unregistering)
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/DeleteCredentials]
+    description: "DELETE informuje serwer, że dane dostępowe klienta są unieważnione. Obie strony kończą automatyczną komunikację. DELETE dla niezarejestrowanego klienta kończy się HTTP 405."
+    sources: ["[OCPI230 §7.2.4]"]
+variants:
+  - id: registration
+    title: Rejestracja (scenariusz podstawowy)
+    condition: "Dwie platformy łączą się po raz pierwszy"
+    sequence: [exchange-token-a, get-versions, get-version-details, post-credentials, callback-versions, respond-credentials]
+    sources: ["[OCPI230 §7.1.1]"]
+  - id: registration-api-error
+    title: Rejestracja z błędem wywołania zwrotnego
+    condition: "Odbiorca nie może użyć API nadawcy podczas otwartego POST"
+    sequence: [exchange-token-a, get-versions, get-version-details, post-credentials, callback-versions]
+    sources: ["[OCPI230 §7.1.5]"]
+  - id: registration-endpoints-missing
+    title: Rejestracja bez oczekiwanych punktów końcowych
+    condition: "Odbiorca (albo nadawca) nie znajduje oczekiwanych punktów końcowych"
+    sequence: [exchange-token-a, get-versions, get-version-details, post-credentials, callback-versions, endpoints-missing]
+    sources: ["[OCPI230 §7.1.6]"]
+    not_specified:
+      - "Gdy to nadawca nie znajduje oczekiwanych punktów końcowych, nie wysyła POST w ogóle (krok post-credentials się nie odbywa); ten wariant opisuje przypadek, w którym brakuje ich odbiorcy."
+  - id: version-update
+    title: Przejście na nowszą wersję OCPI
+    condition: "Obie platformy wdrożyły nowszą wersję"
+    sequence: [get-versions, get-version-details, put-credentials, callback-versions]
+    sources: ["[OCPI230 §7.1.2]"]
+  - id: endpoints-change
+    title: Zmiana punktów końcowych bieżącej wersji
+    condition: "Lista punktów końcowych tej samej wersji się zmieniła"
+    sequence: [put-credentials, callback-versions]
+    sources: ["[OCPI230 §7.1.3]"]
+  - id: token-rotation
+    title: Wymiana tokenu
+    condition: "Podejrzenie wycieku tokenu albo planowe odnowienie (zalecane co najmniej raz w miesiącu)"
+    sequence: [put-credentials, callback-versions]
+    sources: ["[OCPI230 §7.1.4]"]
+  - id: unregistration
+    title: Wyrejestrowanie
+    condition: "Jedna ze stron kończy współpracę"
+    sequence: [delete-credentials]
+    sources: ["[OCPI230 §7.2.4]"]

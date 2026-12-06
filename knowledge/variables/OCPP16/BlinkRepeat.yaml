@@ -1,0 +1,14 @@
+component: OCPP16
+name: BlinkRepeat
+protocol: ocpp-1.6
+profile: Core
+title: Number of lighting blinks
+required: false
+mutability: readwrite
+datatype: integer
+unit: times
+description: How many times the station lighting blinks when it signals something.
+sources:
+- '[16 §9.1.4]'
+confidence: verified
+last_verified: '2026-12-04'

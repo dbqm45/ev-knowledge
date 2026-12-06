@@ -1,0 +1,13 @@
+component: AuthCacheCtrlr
+name: DisablePostAuthorize
+title: Wyłączenie ponownej autoryzacji tokenów niezaakceptowanych w cache
+required: false
+mutability: readwrite
+datatype: boolean
+aliases: [AuthCacheDisablePostAuthorize]
+not_specified:
+  - "Nazwa zmiennej w opisie AuthCtrlr.DisableRemoteAuthorization to AuthCacheCtrlr.DisablePostAuthorization [201-P2 §2.3.8], a variableName w tabeli to DisablePostAuthorize [201-P2 §2.4.6]. Rozstrzygnięcie: obowiązuje variableName z tabeli."
+description: "Gdy ma wartość true, wyłącza zachowanie polegające na zapytaniu CSMS o token zapisany w cache ze statusem innym niż Accepted (C10.FR.03 i C12.FR.05)."
+sources: ["[201-P2 §2.4.6]"]
+confidence: verified
+last_verified: 2026-12-03
