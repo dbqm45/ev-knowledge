@@ -97,6 +97,33 @@ class TestDatabase(unittest.TestCase):
                           "WHERE d.source_version_id = %s", (first["version_id"],)).fetchone()[0]
             self.assertGreater(n, 0)                                             # the old version is kept
 
+    def test_sync_overview_and_recent_changes_for_the_site(self):
+        with self.conn() as c:
+            pl.ingest(c, self.key, V1.replace("beat", "beat sync"))
+            changes = q.recent_changes(c, 5)
+            self.assertTrue(changes and changes[0]["document"] == self.key)
+            self.assertNotIn("beat sync", str(changes))                                          # no source text
+            src = changes[0]["source"]
+            ov = q.sync_overview(c)
+            row = next(s for s in ov["sources"] if s["source"] == src)
+            self.assertGreaterEqual(row["pending_versions"], 1)
+            self.assertEqual(ov["summary"]["enabled"], sum(s["enabled"] for s in ov["sources"]))
+            before = ov["summary"]["synced"]
+            c.execute("UPDATE source.sources SET last_successful_sync_at = '2026-12-01T10:00:00Z', sync_status = 'ok' "
+                      "WHERE source_key = %s", (src,))
+            sm = q.sync_overview(c)["summary"]
+            self.assertEqual(sm["synced"], before + 1)
+            self.assertTrue(sm["last_successful_sync_at"].startswith("2026-12-01T10:00:00"))   # from the column, not assumed
+        old = os.environ.get("EV_DB_URL")
+        os.environ["EV_DB_URL"] = self.url
+        try:
+            import ev_web
+            st = ev_web.db_state("updates")
+            self.assertEqual(st["database"], "ok")
+            self.assertTrue(st["changes"])
+        finally:
+            os.environ["EV_DB_URL"] = old
+
     def test_compare_without_versions_is_a_clear_error(self):
         with self.conn() as c:
             self.assertEqual(q.compare_versions(c, "NO-SUCH-DOC")["code"], "NOT_INGESTED")

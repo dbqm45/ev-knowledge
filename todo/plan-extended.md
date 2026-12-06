@@ -364,14 +364,21 @@ Cel: zatwierdzone kontrakty, zanim powstanie kod. Specyfikacje v0.9 to punkt wyj
 Cel z koncepcji §2. Kryterium: źródła OCA i OCPI plus jedno regulacyjne synchronizują się same, wersjonują i raportują błędy.
 
 - [ ] F3-01 Rejestr źródeł w bazie wypełniany z `sources/*.yaml` (pola: licencja, częstotliwość, `last_checked_at`, `sync_status`, hash); `niedostepne` i `poufne` nie są pobierane (M)
-- [x] F3-02 Polityka pobierania per źródło: respektuje licencję, robots i limity; bez obchodzenia logowania i paywalli; zablokowane hosty (EUR-Lex, `www.iea.org` …) kończą się statusem `wymaga człowieka`, nie ponawianiem (M) **Zrobione (PR #63):** `evplatform/ingest/fetcher.py`, polityka z rejestru, `NEEDS_HUMAN` dla zablokowanych hostów.
+- [x] F3-02 Polityka pobierania per źródło: respektuje licencję, robots i limity; bez obchodzenia logowania i paywalli; zablokowane hosty (EUR-Lex, `www.iea.org` …) kończą się statusem `wymaga człowieka`, nie ponawianiem (M)
+ **Zrobione (PR #63):** `evplatform/ingest/fetcher.py`, polityka z rejestru, `NEEDS_HUMAN` dla zablokowanych hostów.
 - [ ] F3-02a Tryb przechowywania treści per źródło (`metadata_only` / `locator_only` / `paraphrase` / `full_text_internal`) egzekwowany przez parser i publisher (SP-13); początkowo wszystkie OCA/EVRF na `locator_only` do decyzji D-03 (S)
-- [x] F3-02b Ręczne wgrywanie źródeł (SP-14): endpoint administratora, hash i metadane, `dostarczenie: reczne`; status `wymaga człowieka` dla EUR-Lex, Modbus, SunSpec i innych zablokowanych hostów (M) **Częściowo (PR #63):** dokumenty `dostarczenie: reczne` dają `NEEDS_HUMAN`; wgrywanie ręczne przez CLI (MVP-3).
-- [~] F3-03 Fetcher: ETag, Last-Modified, SHA-256, zapis oryginału w S3 z wersjonowaniem; strony dynamiczne (np. lista pobrań OCA) porównywane po znormalizowanym ekstrakcie (lista pozycji i wersji), nie po hashu bajtów (SP-01) (M) **Częściowo (PR #63):** ETag, hash, znormalizowany HTML; zapis do S3 to szew `keep` (faza 10).
-- [~] F3-04 Parser PDF/HTML/JSON/ZIP schematów; błędy do kolejki DLQ; test na dokumentach z rejestru (zgodność z `ev_kb.py index`) (L) **Częściowo (PR #62):** indeks sekcji z tekstu (`sections.py`); brak parsera PDF/ZIP i DLQ.
-- [x] F3-05 Diff wersji dokumentu: sekcje dodane, usunięte, zmienione (wyniki oznaczone „wygenerowane maszynowo”) (L) **Zrobione (PR #62):** `sections.diff`, CLI `python -m evplatform.ingest.compare`.
-- [~] F3-06 Statusy wersji: `candidate` → `verified` → `current` → `superseded` / `withdrawn`; nowa wersja nigdy nie nadpisuje starej; zatwierdza ekspert przy zmianach o dużym wpływie (M) **W toku (ten PR):** `pipeline.ingest` i `pipeline.promote`, testy bazodanowe w CI.
-- [x] F3-07 Impact Analysis dokumentów: zmienione sekcje → wymagania, komunikaty, zmienne, procesy w `knowledge/` (po znacznikach `[id §…]`, deterministycznie, bez LLM) → raport „do ponownego sprawdzenia” (M) **Zrobione (PR #62, zapis raportu w ten PR):** `sections.impact`, raport w `ops.jobs.result`.
+- [x] F3-02b Ręczne wgrywanie źródeł (SP-14): endpoint administratora, hash i metadane, `dostarczenie: reczne`; status `wymaga człowieka` dla EUR-Lex, Modbus, SunSpec i innych zablokowanych hostów (M)
+ **Częściowo (PR #63):** dokumenty `dostarczenie: reczne` dają `NEEDS_HUMAN`; wgrywanie ręczne przez CLI (MVP-3).
+- [~] F3-03 Fetcher: ETag, Last-Modified, SHA-256, zapis oryginału w S3 z wersjonowaniem; strony dynamiczne (np. lista pobrań OCA) porównywane po znormalizowanym ekstrakcie (lista pozycji i wersji), nie po hashu bajtów (SP-01) (M)
+ **Częściowo (PR #63):** ETag, hash, znormalizowany HTML; zapis do S3 to szew `keep` (faza 10).
+- [~] F3-04 Parser PDF/HTML/JSON/ZIP schematów; błędy do kolejki DLQ; test na dokumentach z rejestru (zgodność z `ev_kb.py index`) (L)
+ **Częściowo (PR #62):** indeks sekcji z tekstu (`sections.py`); brak parsera PDF/ZIP i DLQ.
+- [x] F3-05 Diff wersji dokumentu: sekcje dodane, usunięte, zmienione (wyniki oznaczone „wygenerowane maszynowo”) (L)
+ **Zrobione (PR #62):** `sections.diff`, CLI `python -m evplatform.ingest.compare`.
+- [~] F3-06 Statusy wersji: `candidate` → `verified` → `current` → `superseded` / `withdrawn`; nowa wersja nigdy nie nadpisuje starej; zatwierdza ekspert przy zmianach o dużym wpływie (M)
+ **W toku (ten PR):** `pipeline.ingest` i `pipeline.promote`, testy bazodanowe w CI.
+- [x] F3-07 Impact Analysis dokumentów: zmienione sekcje → wymagania, komunikaty, zmienne, procesy w `knowledge/` (po znacznikach `[id §…]`, deterministycznie, bez LLM) → raport „do ponownego sprawdzenia” (M)
+ **Zrobione (PR #62, zapis raportu w ten PR):** `sections.impact`, raport w `ops.jobs.result`.
 - [ ] F3-08 Powiadomienia o zmianach (kanał do ustalenia: issue w Git, Jira, e-mail), raport miesięczny po angielsku (zmiana względem `docs/PLAN.md` etap 2, wg reguły językowej z 2026-12-04) (S)
 - [ ] F3-09 Orkiestracja: na start zaplanowane zadanie ECS (EventBridge Scheduler → RunTask) z tabelą jobów w bazie (SP-18); kolejka SQS z DLQ według wzorca infrastruktury (SNS i SQS są już używane) tylko gdy zajdzie potrzeba; Step Functions lub Temporal dopiero po ADR (M)
 - [ ] F3-12 Relacje errata → wymaganie (`source_relations`, `requirement_amendments`; SP-03): import z istniejących notatek o errata w `knowledge/` (G-010) (M)
@@ -418,9 +425,9 @@ Cel z koncepcji §4, §5, spec 03. Wszystko do odczytu.
 - [ ] F5-13 (w okrojonej formie: limity i koszty na użytkownika, bez routingu modeli) Routing modeli (tańszy do klasyfikacji, mocniejszy do syntezy), limity kosztów i koszty per przebieg (M)
 
 **5C. Interfejs**
-- [ ] F5-14 Rozszerzyć obecną stronę (`tools/render_site.py`) o: Chat, Knowledge Updates (zmiany źródeł), Device Registry (po fazie 7); pozostałe widoki bez zmian (L)
+- [~] F5-14 Rozszerzyć obecną stronę (`tools/render_site.py`) o: Chat, Knowledge Updates (zmiany źródeł), Device Registry (po fazie 7); pozostałe widoki bez zmian (L) (2026-12-06: Knowledge Updates zrobione, widok renderowany przez serwer z bazy (`/site/views/aktualizacje`, `evplatform.ingest.queries.sync_overview` i `recent_changes`); strona z serwera ładuje widoki na żądanie (`/site/views/<id>`), plik statyczny bez zmian. Chat czeka na F5-17 i D-14, Device Registry na fazę 7)
 - [ ] F5-14a Nowe widoki korzystają z istniejących kategorii i rejestrów: filtr po domenach i fasetach taksonomii, pokrycie per domena, wskaźnik źródeł (`id`, wersja, data sprawdzenia), lista norm NIEDOSTĘPNYCH przy każdym wyniku audytu i procesu, odnośniki do skilli. Istniejące widoki bez zmian funkcjonalnych (S)
-- [ ] F5-15 Wskaźnik świeżości wiedzy („Knowledge synced”) liczony z `last_successful_sync_at`, nie atrapa z makiety koncepcji (S)
+- [x] F5-15 Wskaźnik świeżości wiedzy („Knowledge synced”) liczony z `last_successful_sync_at`, nie atrapa z makiety koncepcji (S) (2026-12-06: `/site/api/status`; uwaga: na razie nic nie zapisuje `last_successful_sync_at`, więc do czasu zadania synchronizacji źródeł wskaźnik pokazuje „Never synced”)
 - [ ] F5-17 Adapter dostawcy modelu dla czatu: jeden wewnętrzny interfejs (czat z wywoływaniem narzędzi i strumieniowaniem); pierwszy adapter dla drogi wybranej w D-14 (brama Claude apps gateway z tokenem użytkownika, tożsamość usługi albo Bedrock; do ustalenia w Q-INF-4), kolejne dodawane osobno (np. protokół zgodny z OpenAI, który oferuje m.in. Gemini API); dostawca, model i klucz jako konfiguracja (SSM i Vault) per środowisko; bez skonfigurowanego dostawcy panel czatu jest ukryty, a reszta działa. Pętla wywołań narzędzi używa tych samych funkcji co serwer MCP (jedna implementacja) (L)
 - [ ] F5-18 Panel czatu na stronie: zakres tylko wiedza (bez danych CPMS do czasu D-06), cytowanie źródeł z wyników narzędzi, kontrola twierdzeń normatywnych bez znacznika, informacja o zależności od źródła NIEDOSTĘPNEGO, limity na użytkownika, brak zapisu rozmów domyślnie (opcjonalny schemat `chat` z retencją), odporność na wstrzyknięcia w dokumentach (M)
 - [ ] F5-19 Przewodnik klientów MCP niezależny od dostawcy (`docs/MCP-CLIENTS.md`, dodany) i test z co najmniej dwoma różnymi klientami i modelami; każde narzędzie działa bez modelu po stronie platformy (S)
