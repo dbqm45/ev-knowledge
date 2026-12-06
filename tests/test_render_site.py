@@ -1,6 +1,7 @@
 """Przeglądarka wiedzy (tools/render_site.py): generuje się z repozytorium, linkuje znaczniki i nie zawiera tekstów źródeł."""
 import importlib.util
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -101,16 +102,59 @@ class TestRenderSite(unittest.TestCase):
         self.assertIn('<figure class="seq">', page)
         self.assertNotIn("brak w rejestrze", page)
 
-    def test_content_is_static_html(self):
-        """Treść jest w HTML, nie w JavaScript: podgląd pliku bez skryptów też ją pokazuje."""
+    def test_views_are_inert_templates_mounted_by_the_router(self):
+        """Every view is pre-rendered HTML in an inert <template>; the router mounts it on first visit (JavaScript required)."""
         page = rs.render(self.data)
         body = page[page.index("<main>"):page.index("</main>")]
+        self.assertEqual(body.count("<template data-view="), body.count("<section id="))
+        self.assertIn('<template data-view="start"><section id="start">', body)
+        self.assertIn("<noscript>", body)
+        self.assertNotIn("section:target", page)
+        for fn in ("function viewSource(id)", "function mount(id)", "function show(id)"):
+            self.assertIn(fn, page)
         self.assertIn('<section id="start">', body)
         self.assertIn('<section id="plik--ev-ocpp-expert--SKILL.md">', body)
         self.assertIn('<section id="zrodlo--OCPI230">', body)
         self.assertGreater(body.count('class="tag"'), 1000)
         self.assertLess(body.rindex('<section id="start">'), len(body))
         self.assertGreater(body.rindex('<section id="start">'), body.rindex('<section id="zrodlo--'))   # domyślny widok na końcu
+
+    def test_server_page_is_a_shell_with_views_loaded_on_demand(self):
+        """F5-14: the page from the server embeds the first screen and search; the other views come from the server."""
+        parts = rs.render_parts(self.data)
+        shell = parts["shell"]
+        body = shell[shell.index("<main>"):shell.index("</main>")]
+        self.assertEqual(sorted(x.split('"')[1] for x in body.split("<template data-view=")[1:]), sorted(rs.SHELL_VIEWS))
+        self.assertEqual(shell.count("</script>"), 3)
+        self.assertLess(len(shell), len(parts["page"]) / 5)
+        tag = '<script id="data" type="application/json">'
+        data = json.loads(shell[shell.index(tag) + len(tag):].split("</script>")[0])
+        self.assertEqual(data["server"]["dynamic"], ["aktualizacje"])
+        self.assertIn("proces--ac-charging-rfid", data["server"]["views"])
+        self.assertEqual(set(parts["views"]), set(data["server"]["views"]) - {"aktualizacje"})
+        self.assertTrue(parts["views"]["proces--ac-charging-rfid"].startswith('<section id="proces--ac-charging-rfid">'))
+        self.assertIn("fetch(BASE+path", shell)
+        self.assertEqual(len(parts["texts"]), len(self.data["files"]))
+        self.assertFalse(any(re.search(r"<(p|a|div|span)[ >]", t) for t in parts["texts"].values()))   # plain text
+        self.assertNotIn('"server"', parts["page"])                       # the static file stays self-contained
+
+    def test_knowledge_updates_view_states(self):
+        """F5-14, F5-15: no data means a clear message, never invented values."""
+        static = rs.view_updates(None)
+        self.assertIn("static file", static)
+        self.assertIn("EV_DB_URL", rs.view_updates({"database": "not_configured"}))
+        self.assertIn("did not answer", rs.view_updates({"database": "error"}))
+        empty = rs.view_updates({"database": "ok", "summary": {"sources": 0, "enabled": 0, "synced": 0, "never_synced": 0,
+                                                               "failed": 0, "running": 0, "pending_versions": 0,
+                                                               "last_successful_sync_at": None,
+                                                               "oldest_successful_sync_at": None},
+                                 "sources": [], "changes": []})
+        self.assertIn("never", empty)
+        self.assertIn("No document has been ingested yet", empty)
+        page = rs.render(self.data)
+        self.assertIn('<section id="aktualizacje">', page)
+        self.assertIn('href="#aktualizacje"', page)
+        self.assertIn('id="sync" href="#aktualizacje" hidden', page)       # the indicator needs the server
 
 
 PL_CHARS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")
@@ -210,8 +254,10 @@ class TestEnglishLayer(unittest.TestCase):
         self.assertEqual((b.en, b.pl), ("x & y", "x i y"))
         self.assertIn("x &amp; y", str(b))
         self.assertEqual(rs._e(b), str(b))                                   # _e nie escapuje drugi raz
-        self.assertEqual(str(rs._trunc(rs.L("abcdef", "ąęśćżź"), 3)),
-                         'abc')
+        self.assertEqual(str(rs._trunc(rs.L("abcdef", "ąęśćżź"), 3)), "abc…")
+        self.assertEqual(rs._cut("Standards and test cases", 14), "Standards and…")   # cut at a word boundary
+        self.assertEqual(rs._cut("short", 14), "short")
+        self.assertEqual((rs._n(1, "step"), rs._n(2, "step"), rs._n(2, "process", "processes")), ("1 step", "2 steps", "2 processes"))
 
 
 class TestModelViews(unittest.TestCase):
@@ -241,7 +287,10 @@ class TestModelViews(unittest.TestCase):
         for href in ("#start", "#procesy", "#akcje", "#aktorzy", "#techniczny"):
             self.assertIn(f'href="{href}"', tree)
         self.assertGreater(self.body.rindex('<section id="start">'), self.body.rindex('<section id="techniczny">'))
-        self.assertIn('id="xq"', self.body)
+        self.assertNotIn('id="xq"', self.body)                        # one search box: the one in the top bar
+        for x in rs.protocol_ids(self.data):
+            self.assertIn(f'<section id="protokol--{x}">', self.body)
+            self.assertIn(f'href="#protokol--{x}"', self.body)
         self.assertEqual(len(rs.CATEGORIES), 14)
 
     def test_process_steps_have_tabs_and_boundaries(self):
@@ -301,6 +350,45 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("RESERVE_NOW", text)
         self.assertIn("function szukaj(q)", self.page)
         self.assertIn("Processes, actions, messages, requirements", self.page)
+
+    def test_search_snippets_skip_actor_lists_and_tags(self):
+        p = self.data["kb"]["processes"]["ac-charging-rfid"]
+        snip = rs._kb_prose(p)
+        self.assertTrue(snip.startswith(p["summary"][:40]))
+        self.assertNotIn("payment-provider", snip)                   # actor ids are not prose
+        self.assertNotRegex(snip, r"\[[A-Z0-9][\w.-]* §")
+
+    def test_process_page_lists_unavailable_steps_and_pairs_messages(self):
+        sec = self.body[self.body.index('<section id="proces--ac-charging-16">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertIn('data-step="', sec)
+        self.assertIn("depend on a standard that is not available here", sec)
+        self.assertIn("StatusNotification</a> <span class=\"muted\">→</span>", sec)
+        self.assertIn(">Driver<", sec)                                # actor labels in English, as in the Actors view
+        self.assertNotIn(">Kierowca<", sec)
+        self.assertIn('class="card vcard" open', sec)                 # the first variant is open
+        self.assertIn("Technical", self.body[self.body.index('<section id="techniczny">'):][:400])
+
+    def test_graph_starts_filtered_with_legend_above_the_canvas(self):
+        self.assertIn('id="gmin" value="3"', self.page)
+        self.assertLess(self.page.index('id="glegend"'), self.page.index('<canvas id="gc"'))
+        self.assertIn('<canvas id="gc" role="img" aria-label="', self.page)
+        self.assertIn("lim=R+40", self.page)                          # document nodes stay inside the skill ring
+
+    def test_file_texts_are_not_duplicated_in_the_search_index(self):
+        blob = json.loads(self.page[self.page.index('id="data" type="application/json">') + 34:self.page.index("</script>", self.page.index('id="data"'))].replace("<\\/", "</"))
+        self.assertTrue(blob["files"])
+        self.assertNotIn("text", blob["files"][0])                    # search reads the text from the file's section
+        self.assertIn("function ftext(f)", self.page)
+
+    def test_mobile_navigation_skip_link_and_polish_marker(self):
+        for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):
+            self.assertIn(needle, self.page)
+        self.assertTrue(rs._pl("Rezerwacja EVSE (OCPP 2.0.1)"))
+        self.assertTrue(rs._pl("Komendy zdalne OCPI 2.3.0"))
+        self.assertFalse(rs._pl("Cold boot of a Charging Station (OCPP 2.0.1: B01, B02, B03)"))
+        self.assertFalse(rs._pl("AC charging with an identifier (OCPP 1.6: Authorize, StartTransaction)"))
+        self.assertIn('class="lang"', self.body)
 
     def test_not_specified_is_shown(self):
         self.assertIn("Not specified by the source", self.page)

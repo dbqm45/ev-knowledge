@@ -143,9 +143,16 @@ def _clip(text: str | None, limit: int = 200) -> str | None:
 
 
 @functools.lru_cache(maxsize=1)
-def _registry_sources() -> dict:
-    """Source registry, loaded once per process (it only changes with a new release of the knowledge base)."""
+def _file_sources() -> dict:
+    """Source registry from the files, loaded once per process (it only changes with a new release of the knowledge base)."""
     return ev_kb.load_sources(ROOT)
+
+
+def _registry_sources() -> dict:
+    """Source registry of the active backend: the current index build with EV_KB_BACKEND=db, else the files."""
+    if ev_kb_model.using_registers_provider():
+        return ev_kb_model.registered_sources(ROOT)
+    return _file_sources()
 
 
 BREAKER = ev_limits.CircuitBreaker()
@@ -165,13 +172,16 @@ def _model_unavailable():
 
 
 def enable_database_backend(url: str | None = None) -> None:
-    """Makes ev_process, ev_action, ev_message, ev_requirements, ev_variable and the process checks answer from the
-    platform database (EV_DB_URL). Called at start when EV_KB_BACKEND=db."""
+    """Makes ev_process, ev_action, ev_message, ev_requirements, ev_variable, the process checks and the registers
+    (ev_sources, ev_unavailable, ev_skill, ev_route, the registry of ev_cite and ev_check) answer from the platform
+    database (EV_DB_URL). Called at start when EV_KB_BACKEND=db. Server instructions and skill prompts are built from
+    the files at start (they are server metadata, not tool answers)."""
     from evplatform.knowledge import model as dbmodel
     url = url or os.environ.get("EV_DB_URL")
     if not url:
         raise SystemExit("EV_KB_BACKEND=db needs EV_DB_URL")
     ev_kb_model.set_model_provider(dbmodel.provider(url))
+    ev_kb_model.set_registers_provider(dbmodel.registers_provider(url))
 
 
 if _use_database_backend() and os.environ.get("EV_DB_URL"):
@@ -196,7 +206,11 @@ def _enveloped(fn):
                 BREAKER.failure()
             result = {"error": f"the knowledge database is unavailable: {exc}", "code": "NOT_CONFIGURED"}
         result = ev_limits.cap_response(result, int(os.environ.get("EV_KB_MAX_RESPONSE", ev_limits.MAX_RESPONSE_BYTES)))
-        return ev_envelope.build(fn.__name__, result, _registry_sources(), knowledge_version(ROOT), local_tools=LOCAL_TOOLS)
+        try:
+            sources = _registry_sources()
+        except _model_unavailable():                             # the result already says the database is unavailable
+            sources = {}
+        return ev_envelope.build(fn.__name__, result, sources, knowledge_version(ROOT), local_tools=LOCAL_TOOLS)
     return inner
 
 @server.tool(title="Dobór skilli i domen", annotations=READ_ONLY)
@@ -204,7 +218,7 @@ def _enveloped(fn):
 def ev_route(task: str, limit: int = 5) -> dict[str, Any]:
     """Które skille EV Intelligence i które poddomeny taksonomii dotyczą zadania. Zwraca też skille zaplanowane,
     ale jeszcze nieopracowane (wtedy baza tej wiedzy nie ma). Wywołaj na początku zadania z branży EV."""
-    return ev_kb.cmd_route(task, max(1, min(limit, 20)), ROOT)
+    return ev_kb_model.cmd_route(task, max(1, min(limit, 20)), ROOT)
 
 
 @server.tool(title="Treść skilla", annotations=READ_ONLY)
@@ -212,9 +226,7 @@ def ev_route(task: str, limit: int = 5) -> dict[str, Any]:
 def ev_skill(name: str | None = None, file: str | None = None) -> dict[str, Any]:
     """Bez argumentów: lista skilli z opisami i plikami references. Z `name`: treść SKILL.md (procedura, przykład,
     pułapki). Z `name` i `file`: plik z references/ (np. "taryfy-ocpi.md")."""
-    if not name:
-        return {"skills": ev_kb.list_skills(ROOT)}
-    return ev_kb.read_skill(name, file, ROOT)
+    return ev_kb_model.cmd_skill(name, file, ROOT)
 
 
 @server.tool(title="Szukaj w wiedzy", annotations=READ_ONLY)
@@ -231,7 +243,7 @@ def ev_search(query: str, limit: int = 5, protocol: str | None = None, version: 
         sources = ev_kb.load_sources(ROOT)
         hits = ev_kb.cmd_search(query, max(1, min(limit, 20)), sources, ROOT)
         res = {"hits": hits, "note": "" if hits else "Brak trafień: baza tego nie obejmuje. Nie uzupełniaj z pamięci."}
-    missing = ev_kb.unavailable_matches(query, ROOT)
+    missing = ev_kb_model.unavailable_matches(query, ROOT)
     if missing:
         res["unavailable"] = missing
         res["notice"] = ev_kb.unavailable_notice(missing)
@@ -394,11 +406,11 @@ def ev_compare(topics: list[str] | None = None, profile: str | None = None) -> d
 def ev_cite(tag: str) -> dict[str, Any]:
     """Rozwija znacznik, np. "[OCPI230 §10.3.1]" albo "AFIR art. 5 ust. 4": dokument z rejestru (tytuł, URL, data,
     SHA-256, licencja) i, gdy jest lokalna kopia, początek wskazanej sekcji."""
-    sources = ev_kb.load_sources(ROOT)
+    sources = _registry_sources()
     tag = tag.strip().strip("`").strip("[]")
     doc_id, _ = ev_kb.split_tag(tag)
     if doc_id not in sources:
-        missing = ev_kb.unavailable_matches(tag, ROOT)
+        missing = ev_kb_model.unavailable_matches(tag, ROOT)
         if missing:
             return {"tag": tag, "reason": "UNAVAILABLE", "unavailable": missing,
                     "notice": ev_kb.unavailable_notice(missing)}
@@ -421,7 +433,7 @@ def ev_confidential_check(terms: list[str], source: str = "emip") -> dict[str, A
 def ev_check(text: str, require_text: bool = False) -> dict[str, Any]:
     """Sprawdza wszystkie znaczniki `[ID §…]` w tekście (np. opis PR, odpowiedź, dokument): czy dokument jest w
     rejestrze i czy sekcja istnieje w jego tekście. ok=false przy nieznanym dokumencie albo nieznalezionej sekcji."""
-    sources = ev_kb.load_sources(ROOT)
+    sources = _registry_sources()
     texts: dict = {}
     results = []
     for line, tag in ev_kb.extract_tags(text, sources):
@@ -430,7 +442,7 @@ def ev_check(text: str, require_text: bool = False) -> dict[str, Any]:
     failing = {"UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "UNAVAILABLE"} | ({"NO_TEXT"} if require_text else set())
     res: dict[str, Any] = {"ok": not any(r["status"] in failing for r in results), "count": len(results),
                            "results": results}
-    missing = ev_kb.unavailable_matches(text, ROOT)
+    missing = ev_kb_model.unavailable_matches(text, ROOT)
     if missing:   # tekst powołuje się na normy niedostępne: odpowiedź musi to powiedzieć wprost
         res["unavailable"] = missing
         res["notice"] = ev_kb.unavailable_notice(missing)

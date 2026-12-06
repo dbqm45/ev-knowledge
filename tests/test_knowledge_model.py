@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
+import ev_kb  # noqa: E402
 import ev_kb_model  # noqa: E402
 from evplatform.knowledge import model as dbmodel  # noqa: E402
 
@@ -26,6 +27,7 @@ DB_URL = os.environ.get("EV_DB_URL")
 class TestSeam(unittest.TestCase):
     def tearDown(self):
         ev_kb_model.set_model_provider(None)
+        ev_kb_model.set_registers_provider(None)
 
     def test_provider_replaces_the_files_and_none_restores_them(self):
         fake = {"processes": {"x": {"id": "x"}}, "actions": {}, "messages": {}, "requirements": {}, "variables": {}}
@@ -34,10 +36,37 @@ class TestSeam(unittest.TestCase):
         ev_kb_model.set_model_provider(None)
         self.assertIn("cold-boot", ev_kb_model.load_model(ROOT)["processes"])
 
+    def test_registers_provider_replaces_the_files_and_none_restores_them(self):
+        reg = ev_kb_model.registers_from_files(ROOT)
+        fake = dict(reg, sources=reg["sources"][:1], unavailable=[], skills=reg["skills"][:1])
+        ev_kb_model.set_registers_provider(lambda: fake)
+        try:
+            self.assertEqual(list(ev_kb_model.registered_sources(ROOT)), [reg["sources"][0].id])
+            self.assertEqual(ev_kb_model.cmd_unavailable("15118", None, ROOT)["count"], 0)
+            self.assertEqual([s["skill"] for s in ev_kb_model.cmd_skill(None, None, ROOT)["skills"]], [fake["skills"][0]["skill"]])
+        finally:
+            ev_kb_model.set_registers_provider(None)
+        self.assertGreater(len(ev_kb_model.registered_sources(ROOT)), 1)
+        self.assertGreater(ev_kb_model.cmd_unavailable("15118", None, ROOT)["count"], 0)
+
+    def test_skill_answers_match_the_file_reader(self):
+        reg = ev_kb_model.registers_from_files(ROOT)
+        calls = [(None, None), ("ev-ocpp-expert", None), ("ev-ocpp-expert", "SKILL.md"), ("nope", None),
+                 ("ev-ocpp-expert", "missing.md")]
+        name = next(s["skill"] for s in reg["skills"] if s["references"])
+        calls.append((name, next(s for s in reg["skills"] if s["skill"] == name)["references"][0]))
+        expected = [ev_kb_model.cmd_skill(n, f, ROOT) for n, f in calls]
+        ev_kb_model.set_registers_provider(lambda: reg)
+        try:
+            self.assertEqual([ev_kb_model.cmd_skill(n, f, ROOT) for n, f in calls], expected)
+            self.assertEqual(ev_kb_model.cmd_route("OCPP reset stacji", 5, ROOT), ev_kb.cmd_route("OCPP reset stacji", 5, ROOT))
+        finally:
+            ev_kb_model.set_registers_provider(None)
+
     def test_unreachable_database_is_model_unavailable(self):
-        load = dbmodel.provider("postgresql://nobody@127.0.0.1:1/none")
-        with self.assertRaises(dbmodel.ModelUnavailable):
-            load()
+        for make in (dbmodel.provider, dbmodel.registers_provider):
+            with self.assertRaises(dbmodel.ModelUnavailable):
+                make("postgresql://nobody@127.0.0.1:1/none")()
 
 
 @unittest.skipUnless(HAVE_PSYCOPG and DB_URL, "needs psycopg and EV_DB_URL")
@@ -52,12 +81,15 @@ class TestDatabase(unittest.TestCase):
         mg.migrate(cls.url)
         imp.import_knowledge(cls.url, ROOT, keep=2)
         cls.files = ev_kb_model.load_model(ROOT)
+        cls.files_reg = ev_kb_model.registers_from_files(ROOT)
         with psycopg.connect(cls.url, autocommit=True) as c:
             cls.db = dbmodel.build_model(c)
+            cls.db_reg = dbmodel.build_registers(c)
 
     @classmethod
     def tearDownClass(cls):
         ev_kb_model.set_model_provider(None)
+        ev_kb_model.set_registers_provider(None)
         with psycopg.connect(DB_URL, autocommit=True) as c:
             c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
 
@@ -85,6 +117,41 @@ class TestDatabase(unittest.TestCase):
         expected = [c() for c in calls]
         ev_kb_model.set_model_provider(dbmodel.provider(self.url))
         self.assertEqual([c() for c in calls], expected)
+
+    def test_registers_are_identical_to_the_files(self):
+        """F2-10d: YAML -> database -> the structure the tools read, without differences."""
+        self.assertEqual(self.db_reg["sources"], self.files_reg["sources"])         # Source dataclasses, registry order
+        self.assertEqual(self.db_reg["unavailable"], self.files_reg["unavailable"])
+        self.assertEqual(self.db_reg["taxonomy"], self.files_reg["taxonomy"])
+        self.assertEqual(self.db_reg["skills"], self.files_reg["skills"])           # SKILL.md and every reference file
+
+    def test_register_tools_answer_the_same_from_either_backend(self):
+        skill = next(s for s in self.files_reg["skills"] if s["references"])
+        calls = [lambda: ev_kb_model.cmd_sources(None, None, None, 50, 0, ROOT),
+                 lambda: ev_kb_model.cmd_sources(None, "oca-ocpp", None, 5, 3, ROOT),
+                 lambda: ev_kb_model.cmd_sources(None, None, "ocpi", 50, 0, ROOT),
+                 lambda: ev_kb_model.cmd_sources("BNETZA-LIS", None, None, 50, 0, ROOT),
+                 lambda: ev_kb_model.cmd_sources("no-such-id", None, None, 50, 0, ROOT),
+                 lambda: ev_kb_model.cmd_unavailable(None, None, ROOT),
+                 lambda: ev_kb_model.cmd_unavailable("15118", None, ROOT),
+                 lambda: ev_kb_model.cmd_unavailable(None, "paid", ROOT),
+                 lambda: ev_kb_model.cmd_skill(None, None, ROOT),
+                 lambda: ev_kb_model.cmd_skill(skill["skill"], None, ROOT),
+                 lambda: ev_kb_model.cmd_skill(skill["skill"], skill["references"][0], ROOT),
+                 lambda: ev_kb_model.cmd_route("roaming OCPI tariffs", 5, ROOT),
+                 lambda: ev_kb_model.cmd_route("rozliczenie sesji i CDR", 20, ROOT),
+                 lambda: ev_kb_model.unavailable_matches("ISO 15118 i IEC 61851", ROOT),
+                 lambda: ev_kb_model.cmd_process("cold-boot", None, None, ROOT)]             # unavailable details of steps
+        ev_kb_model.set_model_provider(None)
+        ev_kb_model.set_registers_provider(None)
+        expected = [c() for c in calls]
+        ev_kb_model.set_model_provider(dbmodel.provider(self.url))
+        ev_kb_model.set_registers_provider(dbmodel.registers_provider(self.url))
+        try:
+            self.assertEqual([c() for c in calls], expected)
+        finally:
+            ev_kb_model.set_model_provider(None)
+            ev_kb_model.set_registers_provider(None)
 
 
 if __name__ == "__main__":

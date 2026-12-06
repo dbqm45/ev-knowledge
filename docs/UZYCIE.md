@@ -128,13 +128,25 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   luki w kategorii.
 - **Diagramy sekwencji** w plikach z treścią (np. `sesja-ocpp-ocpi.md` w skillu integracji): kroki z numerami, a przy
   każdej strzałce chipy źródeł prowadzące do dokumentu.
-- **Motyw:** w górnym pasku jest przycisk **Ciemny/Jasny** (domyślnie jasny); wybór zapamiętuje przeglądarka. Interfejs jest tylko po angielsku
+- **Motyw:** w górnym pasku jest przycisk **Ciemny/Jasny** (domyślnie według ustawień systemu); wybór zapamiętuje przeglądarka. Interfejs jest tylko po angielsku
   (decyzja właściciela, `todo/plan-english.md`). Treść plików (SKILL.md, references) i modelu w `knowledge/` jest jeszcze po polsku do czasu etapów E3 do E5 tego planu.
 - **Warstwa angielska** (metadane wyświetlane na stronie) leży w `i18n/en/` (`taxonomy.yaml`, `skills.yaml`, `files.yaml`, `registers.yaml`). Pliki polskie
   są źródłem prawdy (bramka, serwer MCP, cytaty), a `i18n/en/` tłumaczy metadane do wyświetlania. Nowa domena, poddomena, skill, plik z treścią albo wpis w
   `sources/niedostepne.yaml` wymaga wpisu po angielsku, bo inaczej nie przejdzie test `tests/test_render_site.py`. Warstwa zniknie po etapie E4.
-- **Mapa pokrycia, graf zależności i wyszukiwanie** w treści wszystkich skilli. Graf i wyszukiwanie wymagają JavaScript;
-  reszta działa także w podglądzie pliku bez skryptów.
+- **Mapa pokrycia, graf zależności i wyszukiwanie** w treści wszystkich skilli. Strona wymaga JavaScript (decyzja właściciela
+  2026-12-06): widoki są w nieaktywnych elementach `<template>` i router wstawia je przy pierwszym wejściu.
+- **Widoki z serwera (F5-14, F5-15):** strona serwowana przez serwer (`tools/run_app.py`, `tools/ev_kb_mcp.py --transport
+  http`) zawiera tylko pierwszy ekran i wyszukiwarkę (ok. 0,5 MB zamiast 5,4 MB); pozostałe widoki przeglądarka pobiera z
+  `/site/views/<id>` przy pierwszym wejściu, teksty plików skilli do wyszukiwania z `/site/api/texts`. Logowanie jest to
+  samo co dla strony. Plik statyczny (`site`, `render_site.py`) nadal zawiera wszystkie widoki i działa bez serwera.
+- **Knowledge updates** (lewy panel) i wskaźnik **Knowledge synced** w górnym pasku: stan synchronizacji źródeł
+  (`source.sources`), ostatnie wczytania dokumentów (`ops.jobs`, `ingest.compare`) z liczbą dodanych, usuniętych,
+  zmienionych i przenumerowanych sekcji oraz rekordami do ponownego sprawdzenia. Dane pochodzą z bazy platformy
+  (`EV_DB_URL`, tylko odczyt); wskaźnik liczy się z `last_successful_sync_at`, które ustawia zadanie
+  `python -m evplatform.ingest.sync` (opis w `docs/PLATFORM-DB.md`), a żółty kolor oznacza źródła z błędem, ze zmianą
+  czekającą na człowieka albo bez udanej synchronizacji. Źródła dostarczane ręcznie nie wchodzą do wskaźnika. Bez bazy widok i wskaźnik mówią „no database”, w pliku statycznym wskaźnika nie ma. Tekstu
+  dokumentów nie pokazujemy (decyzja D-03). Panel czatu pojawi się dopiero ze skonfigurowanym dostawcą modelu (F5-17,
+  D-14), rejestr urządzeń po fazie 7.
 
 Przeglądarka tylko pokazuje treść: niczego nie zapisuje, a zmiany robisz jak dotąd, przez pliki i bramkę. Teksty
 dokumentów źródłowych (`.cache/`) do niej nie trafiają ze względu na licencje (m.in. CC BY-ND, eMIP poufny), więc plik

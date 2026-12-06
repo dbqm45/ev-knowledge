@@ -450,7 +450,8 @@ def build_data(root: Path = ROOT) -> dict:
     for sid, s in sources.items():
         src[sid] = {"title": _tr((en_reg.get("titles") or {}).get(sid), s.title), "url": s.url, "date": s.date,
                     "licence": _tr(en_lic.get(s.licence), s.licence), "registry": s.registry,
-                    "package": s.package, "sha256": s.sha256,
+                    "package": s.package, "sha256": s.sha256, "file": getattr(s, "file", "") or "",
+                    "superseded_by": getattr(s, "superseded_by", "") or "",
                     "note": _tr((en_reg.get("source_notes") or {}).get(sid), s.note), "cites": cites.get(sid, [])}
     unavailable = []
     data = yaml.safe_load((root / "sources" / "niedostepne.yaml").read_text(encoding="utf-8")) or {}
@@ -522,8 +523,9 @@ def build_data(root: Path = ROOT) -> dict:
 
 
 # ───────────────────────────── strona: trzy panele (drzewo kategorii · notatka · kontekst) ─────────────────────────────
-# Statyczny HTML: każdy widok to <section>, przełączany przez CSS :target, więc treść działa bez JavaScript (podgląd
-# pliku). JavaScript tylko dla wyszukiwania, grafu i podświetlenia bieżącej pozycji w drzewie.
+# Każdy widok to <section> w nieaktywnym <template data-view>; router w JavaScript wstawia widok do <main> dopiero przy
+# pierwszym wejściu (decyzja właściciela 2026-12-06: strona może wymagać JavaScript). Dzięki temu DOM ma tylko otwarte
+# widoki, a funkcja viewSource() jest szwem: później widoki i dane (F5-14, F5-15) może dostarczać serwer.
 
 def _e(s) -> str:
     if isinstance(s, Bi):
@@ -531,9 +533,41 @@ def _e(s) -> str:
     return html.escape(str(s if s is not None else ""))
 
 
+def _cut(t: str, n: int) -> str:
+    """Skraca czysty tekst do n znaków na granicy słowa (gdy jest w drugiej połowie) i dodaje „…”."""
+    if len(t) <= n:
+        return t
+    c = t[:n]
+    sp = c.rfind(" ")
+    if sp >= n // 2:
+        c = c[:sp]
+    return c.rstrip(" ,;:·—-(") + "…"
+
+
 def _trunc(s, n: int):
     """Skraca tytuł do n znaków; dla tekstu dwujęzycznego skraca każdą wersję osobno (nie znaczniki HTML)."""
-    return L(s.en[:n], s.pl[:n]) if isinstance(s, Bi) else _e(str(s)[:n])
+    return L(_cut(s.en, n), _cut(s.pl, n)) if isinstance(s, Bi) else _e(_cut(str(s), n))
+
+
+def _n(k: int, one: str, many: str = "") -> str:
+    """Liczba z rzeczownikiem w liczbie pojedynczej albo mnogiej (angielski: 1 step, 2 steps)."""
+    return f"{k} {one if k == 1 else (many or one + 's')}"
+
+
+_PL_RE = re.compile(r"[ąćęłńśźżĄĆĘŁŃŚŹŻ]|\b(oraz|się|dla|przez|jest|lub|albo|między|i|z|ze|w|we|na|od|po)\b(?![.-])"
+                    r"|\w(acja|acji|ania|anie|enia|enie|owe|owy|alne|alny|ości|ość)\b")
+_PL_BADGE = '<span class="lang" title="Written in Polish; the English translation is planned">PL</span>'
+
+
+def _pl(text) -> str:
+    """Znacznik „PL” przy treści, która jest jeszcze po polsku (heurystyka: polskie litery, częste słowa i końcówki)."""
+    t = _txt(text, "en") if isinstance(text, Bi) else str(text or "")
+    return " " + _PL_BADGE if _PL_RE.search(t) else ""
+
+
+def _src_title(s: dict) -> str:
+    """Tytuł dokumentu z rejestru; gdy rejestr go nie podaje, nazwa pliku (też pole rejestru)."""
+    return _txt(s.get("title"), "en") or s.get("file") or ""
 
 
 # Ikony kreskowe (siatka 24 px) w stylu repozytorium internal-repo.
@@ -548,6 +582,8 @@ ICONS = {
     "bolt": ["M13 3 5 14h6l-1 7 8-11h-6z"],
     "users": ["M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z", "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6", "M16 5.5a3 3 0 0 1 0 5.5", "M18 14.3c1.8.7 3 2.4 3 4.7"],
     "code": ["m8 8-4 4 4 4", "m16 8 4 4-4 4"],
+    "menu": ["M4 7h16", "M4 12h16", "M4 17h16"],
+    "sync": ["M20 11a8 8 0 0 0-14.9-4", "M4 4v4h4", "M4 13a8 8 0 0 0 14.9 4", "M20 20v-4h-4"],
 }
 
 
@@ -570,7 +606,7 @@ def _stem(f: str) -> str:
 
 
 def _a_skill(s: str) -> str:
-    return _a(f"skill--{s}", s, "wl")
+    return _a(f"skill--{s}", s, "wl sk")
 
 
 def _a_file(s: str, f: str, label: str | None = None) -> str:
@@ -626,8 +662,9 @@ def _doc_list(d: dict, ids, counts: dict | None = None) -> str:
         if not s:
             continue
         n = (counts or {}).get(i, len(s["cites"]))
-        title = f' · {_trunc(s["title"], 70)}' if s["title"] else ""
-        rows.append(f'<div class="li">{_a_src(i)} <span class="muted">· {n} {L("cit.", "cyt.")}{title}</span></div>')
+        full = _src_title(s)
+        title = f' · {_e(_cut(full, 70))}' if full else ""
+        rows.append(f'<div class="li" title="{_e(full)}">{_a_src(i)} <span class="muted">· {n} {L("cit.", "cyt.")}{title}</span></div>')
     return "".join(rows)
 
 
@@ -639,15 +676,17 @@ def tree(d: dict) -> str:
          _a("wymagania", L("Requirements", "Wymagania"), "top", icon="file"),
          _a("mapa", L("Coverage map", "Mapa pokrycia"), "top", icon="overview"),
          _a("graf", L("Dependency graph", "Graf zależności"), "top js-on", icon="graph"),
+         _a("aktualizacje", L("Knowledge updates"), "top", icon="sync"),
          '<div class="sb-sep" role="separator"></div>',
          f'<details open><summary>{L("Categories (taxonomy)", "Kategorie (taksonomia)")}</summary>']
     for dom in d["domains"]:
         g = _gaps(dom)
-        badge = f' <span class="gap">{g}</span>' if g else ""
-        h.append(f'<details><summary>{_a(f"dom--{dom["id"]}", dom["name"], title=dom["id"])}{badge}</summary>')
+        tip = _n(g, "subdomain") + " without a skill"
+        badge = f' <span class="gap" title="{tip}" aria-label="{tip}">{g}</span>' if g else ""
+        h.append(f'<details><summary>{_a(f"dom--{dom["id"]}", dom["name"], title=_txt(dom["name"], "en") + " · " + dom["id"])}{badge}</summary>')
         for s in dom["subdomains"]:
-            gap = f' <span class="gap">{L("gap", "luka")}</span>' if not s["skills"] else ""
-            h.append(f'<div class="leaf">{_a(f"sub--{s["id"]}", s["name"], title=s["id"])}{gap}</div>')
+            gap = f' <span class="gap" title="no skill covers this subdomain">{L("gap", "luka")}</span>' if not s["skills"] else ""
+            h.append(f'<div class="leaf">{_a(f"sub--{s["id"]}", s["name"], title=_txt(s["name"], "en") + " · " + s["id"])}{gap}</div>')
         h.append("</details>")
     h.append(f'</details><details><summary>{L("Skills", "Skille")}</summary>')
     for n, s in d["skills"].items():
@@ -697,7 +736,7 @@ def view_start(d: dict) -> str:
              + _panel(L("Gaps (subdomains without a skill)", "Luki (poddomeny bez skilla)"),
                       "".join(f'<div class="li">{_a_sub(s)}</div>' for dom in d["domains"]
                               for s in dom["subdomains"] if not s["skills"])))
-    return _note(L("Start", "Start"), art, aside)
+    return _note(L("Technical", "Techniczny"), art, aside)
 
 
 ID_TITLE = "taxonomy identifier / identyfikator w taksonomii"
@@ -813,6 +852,8 @@ def view_zrodlo(d: dict, i: str, s: dict) -> str:
            + f'<p>URL: {url}</p><p>{L("Licence", "Licencja")}: {_e(s["licence"]) or "—"}</p>'
              f'<p class="muted">SHA-256: <code>{_e(s["sha256"]) or "—"}</code></p>'
            + (f'<p class="muted">{_e(s["note"])}</p>' if s["note"] else "")
+           + (f'<p class="warn-box">{L("A newer snapshot of this data set is registered")}: {_a_src(s["superseded_by"])}. '
+              f'{L("Figures cited from this entry keep its date.")}</p>' if s.get("superseded_by") else "")
            + f'<h2>{L(f"Cited in ({len(s["cites"])})", f"Cytowany w ({len(s["cites"])})")}</h2>'
            + "".join(f'<details class="card"><summary>{_a_file(sk, f, sk + " / " + _stem(f))} <span class="muted">· {len(cs)}</span>'
                      "</summary><ul>" + "".join(f'<li><code>[{_e(c["tag"])}]</code> <span class="muted">{L("line", "linia")} {c["line"]}</span></li>'
@@ -982,7 +1023,7 @@ def _step_panel(d: dict, pid: str, p: dict, s: dict) -> str:
     badge = (f' <span class="nd">{L("UNAVAILABLE", "NIEDOSTĘPNE")}</span>' if s.get("unavailable") else "")
     panels = [(L("Business", "Biznes"), biz), (L("Flow", "Przepływ"), flow), (L("Messages", "Komunikaty"), msgs),
               (L("Technical details", "Szczegóły techniczne"), tech), (L("Sources", "Źródła"), srcs)]
-    return (f'<details class="step"><summary>{_bd(s.get("boundary"))} <b>{_e(s["name"])}</b>{badge}</summary>'
+    return (f'<details class="step"><summary data-step="{_e(sid)}">{_bd(s.get("boundary"))} <b>{_e(s["name"])}</b>{badge}</summary>'
             + _tabs(f"{pid}-{sid}", panels) + "</details>")
 
 
@@ -1009,18 +1050,70 @@ def _variant_diagram(d: dict, p: dict, v: dict, linker: Linker) -> str:
     return render_sequence(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), linker, col=290)
 
 
+def _split_title(t: str) -> tuple[str, str]:
+    """Tytuł procesu „Nazwa (OCPP 1.6: A, B, C)” → („Nazwa”, „OCPP 1.6: A, B, C”); bez nawiasu na końcu bez zmian."""
+    m = re.match(r"^(.+?)\s*\((.+)\)\s*$", t)
+    return (m[1], m[2]) if m else (t, "")
+
+
+def _proto_name(x: str) -> str:
+    name, _, ver = x.partition("-")
+    return f"{name.upper()} {ver}".strip()
+
+
+def _a_proto(x: str) -> str:
+    return f'<a class="pchip" href="#protokol--{_e(x)}">{_e(_proto_name(x))}</a>'
+
+
+def _proc_protocols(p: dict) -> list[str]:
+    return sorted({x for s in p.get("steps") or [] for x in s.get("protocols") or []})
+
+
+def protocol_ids(d: dict) -> list[str]:
+    kb = d["kb"]
+    out = {x for p in kb["processes"].values() for x in _proc_protocols(p)}
+    out |= {v.get("protocol") for a in kb["actions"].values() for v in a.get("variants") or [] if v.get("protocol")}
+    out |= {m.get("protocol") for m in kb["messages"].values() if m.get("protocol")}
+    return sorted(out)
+
+
+def _proc_card(i: str, p: dict) -> str:
+    """Karta procesu: metadane nad tytułem, tytuł bez listy komunikatów (ta w szarym podtytule), chipy protokołów, opis
+    przycięty do kilku linii (pełny opis jest na stronie procesu)."""
+    main, sub = _split_title(str(p.get("title", i)))
+    sub = sub.partition(":")[2].strip()               # protokół jest w chipach; zostaje lista komunikatów po dwukropku
+    steps, variants = p.get("steps") or [], p.get("variants") or []
+    meta = f'{_n(len(steps), "step")} · {_n(len(variants), "variant")} · ' + ", ".join(_e(_actor_name(a)) for a in p.get("actors") or [])
+    return (f'<div class="card pcard"><div class="pmeta muted">{meta}</div><a href="#proces--{_e(i)}"><b>{_e(main)}</b></a>{_pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))}'
+            + (f'<div class="psub muted" title="{_e(sub)}">{_e(sub)}</div>' if sub else "")
+            + f'<div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
+            + f'<p class="clamp">{_e(p.get("summary", ""))}</p></div>')
+
+
 def view_procesy(d: dict) -> str:
-    cards = "".join(
-        f'<div class="card"><a href="#proces--{_e(i)}"><b>{_e(p.get("title", i))}</b></a><p>{_e(p.get("summary", ""))}</p>'
-        f'<p class="muted">{L(f"{len(p.get("steps") or [])} steps · {len(p.get("variants") or [])} variants", f"{len(p.get("steps") or [])} kroków · {len(p.get("variants") or [])} wariantów")}'
-        f' · {", ".join(_e(_actor_name(a)) for a in p.get("actors") or [])}</p></div>'
-        for i, p in d["kb"]["processes"].items())
+    cards = "".join(_proc_card(i, p) for i, p in d["kb"]["processes"].items())
     art = (f'<h1>{L("Processes", "Procesy")}</h1><p class="muted">'
            + LH("End-to-end flows with the communication boundaries between participants. Every step has a source tag or the "
                 "mark that the source does not specify it.",
                 "Przepływy od początku do końca z granicami komunikacji między uczestnikami. Każdy krok ma znacznik źródła "
                 "albo informację, że źródło go nie określa.") + '</p><div class="grid">' + (cards or "—") + "</div>")
     return _note(L("Processes", "Procesy"), art)
+
+
+def view_protokol(d: dict, x: str) -> str:
+    kb = d["kb"]
+    procs = [(i, p) for i, p in kb["processes"].items() if x in _proc_protocols(p)]
+    acts = [(i, a) for i, a in kb["actions"].items() if any(v.get("protocol") == x for v in a.get("variants") or [])]
+    msgs = [i for i, m in kb["messages"].items() if m.get("protocol") == x]
+    art = (f'<h1>{_e(_proto_name(x))} <span class="id">{_e(x)}</span></h1>'
+           + _props(_n(len(procs), "process", "processes"), _n(len(acts), "action"), _n(len(msgs), "message"))
+           + f'<h2>{L("Processes", "Procesy")}</h2>'
+           + (f'<div class="grid">{"".join(_proc_card(i, p) for i, p in procs)}</div>' if procs
+              else f'<p class="muted">{L("No process uses this protocol yet.", "Żaden proces nie używa jeszcze tego protokołu.")}</p>')
+           + (f'<h2>{L("Actions", "Akcje")}</h2><ul>' + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a></li>' for i, a in acts) + "</ul>" if acts else "")
+           + (f'<h2>{L("Messages", "Komunikaty")} <span class="muted">· {len(msgs)}</span></h2><p class="mlist">'
+              + " ".join(_a_msg(m) for m in msgs) + "</p>" if msgs else ""))
+    return _note([L("Protocols", "Protokoły"), _e(_proto_name(x))], art)
 
 
 def _structurizr_link(pid: str, p: dict) -> str:
@@ -1042,22 +1135,46 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
         return (f'<p class="muted">{_e(v.get("condition", ""))}</p><p>{legend}</p>' + _variant_diagram(d, p, v, linker)
                 + "<ol>" + "".join(f'<li>{_e(next((s["name"] for s in steps if s["id"] == i), i))}</li>' for i in v.get("sequence") or [])
                 + "</ol>" + _not_specified(v.get("not_specified")) + f'<p>{_tag_refs(d, v.get("sources"))}</p>' + _unavail(d, v.get("unavailable")))
-    variants = "".join(f'<details class="card"><summary><b>{_e(v.get("title", v["id"]))}</b></summary>{variant_panel(v)}</details>'
-                       for v in p.get("variants") or [])
-    art = (f'<h1>{_e(p.get("title", pid))} <span class="id">{_e(pid)}</span></h1>'
-           + _props(L("participants", "uczestnicy") + ": " + ", ".join(_a(f"aktor--{a}", str(_txt(_actor_name(a), "pl")), "wl") for a in p.get("actors") or []),
+    variants = "".join(f'<details class="card vcard"{" open" if k == 0 else ""}><summary><b>{_e(v.get("title", v["id"]))}</b></summary>{variant_panel(v)}</details>'
+                       for k, v in enumerate(p.get("variants") or []))
+    unav_steps = [s for s in steps if s.get("unavailable")]
+    unav_box = ""
+    if unav_steps:
+        verb = "depends" if n_unav == 1 else "depend"
+        items = "".join(f'<li><a href="#proces--{_e(pid)}" data-step="{_e(s["id"])}">{_e(s["name"])}</a>'
+                        f' <span class="muted">— {", ".join(_e(x) for x in s["unavailable"])}</span></li>' for s in unav_steps)
+        unav_box = (f'<div class="warn-box"><b>{_n(n_unav, "step")} {verb} on a standard that is not available here '
+                    f'(marked UNAVAILABLE):</b><ul>{items}</ul></div>')
+    xall = f' <button type="button" class="xall js-on" aria-expanded="false">{L("Expand all", "Rozwiń wszystkie")}</button>'
+    actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in p.get("actors") or [])
+    art = (f'<h1>{_e(p.get("title", pid))} <span class="id">{_e(pid)}</span>{_pl(str(p.get("title", pid)) + " " + str(p.get("summary", "")))}</h1>'
+           + _props(L("participants", "uczestnicy") + ": " + actors,
                     L("confidence", "pewność") + f": {_e(p.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(p.get('last_verified', ''))}")
+           + f'<div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
            + f'<p>{_e(p.get("summary", ""))}</p>'
            + _structurizr_link(pid, p)
-           + (f'<p class="warn-box">{L(f"{n_unav} steps depend on a standard that is not available here (marked UNAVAILABLE).", f"{n_unav} kroków zależy od normy niedostępnej w tej bazie (oznaczone NIEDOSTĘPNE).")}</p>' if n_unav else "")
+           + unav_box
            + f'<h2>{L("Communication boundaries", "Granice komunikacji")}</h2><p>{legend}</p>'
-           + f'<h2>{L("Variants", "Warianty")}</h2>' + (variants or "—")
-           + f'<h2>{L("Steps", "Kroki")}</h2>' + "".join(_step_panel(d, pid, p, s) for s in steps))
+           + f'<h2>{L("Variants", "Warianty")}{xall}</h2><div class="xgroup">' + (variants or "—") + "</div>"
+           + f'<h2>{L("Steps", "Kroki")}{xall}</h2><div class="xgroup">' + "".join(_step_panel(d, pid, p, s) for s in steps) + "</div>")
     msgs = list(dict.fromkeys(m for s in steps for m in s.get("messages") or []))
-    aside = (_panel(L("Messages in this process", "Komunikaty w tym procesie"), "".join(f'<div class="li">{_a_msg(m)}</div>' for m in msgs))
-             + _panel(L("Source documents", "Dokumenty źródłowe"),
-                      "".join(f'<div class="li">{_a_src(i)}</div>' for i in dict.fromkeys(
-                          ev_kb.split_tag(str(t).strip("[]"))[0] for s in steps for t in s.get("sources") or []) if i in d["sources"])))
+    rows, used = [], set()
+    for m in msgs:                                    # para żądanie → odpowiedź w jednym wierszu
+        if m in used:
+            continue
+        r = (d["kb"]["messages"].get(m) or {}).get("expected_response")
+        if r in msgs and r not in used:
+            used.add(r)
+            rows.append(f'<div class="li">{_a_msg(m)} <span class="muted">→</span> {_a_msg(r)}</div>')
+        else:
+            rows.append(f'<div class="li">{_a_msg(m)}</div>')
+        used.add(m)
+    docs = [i for i in dict.fromkeys(ev_kb.split_tag(str(t).strip("[]"))[0] for s in steps for t in s.get("sources") or [])
+            if i in d["sources"]]
+    doc_rows = "".join(f'<div class="li" title="{_e(_src_title(d["sources"][i]))}">{_a_src(i)}'
+                       f' <span class="muted">· {_e(_cut(_src_title(d["sources"][i]), 60))}</span></div>' for i in docs)
+    aside = (_panel(L("Messages in this process", "Komunikaty w tym procesie"), "".join(rows))
+             + _panel(L("Source documents", "Dokumenty źródłowe"), doc_rows))
     return _note([_a("procesy", L("Processes", "Procesy")), _e(p.get("title", pid))], art, aside)
 
 
@@ -1071,7 +1188,7 @@ def view_akcje(d: dict) -> str:
     for cat, (en, pl) in CATEGORIES.items():
         items = by.get(cat, [])
         h.append(f'<h2>{L(en, pl)} <span class="muted">· {len(items)}</span></h2>')
-        h.append("<ul>" + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a> <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
+        h.append("<ul>" + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))} <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
                                   for i, a in items) + "</ul>" if items
                  else f'<p class="muted">{L("Not described yet.", "Jeszcze nieopisane.")}</p>')
     return _note(L("Actions", "Akcje"), "".join(h))
@@ -1092,7 +1209,7 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
             + (f'<p class="muted">{L("Variables", "Zmienne")}: ' + ", ".join(f"<code>{_e(x)}</code>" for x in v["variables"]) + "</p>" if v.get("variables") else "")
             + _not_specified(v.get("not_specified")) + f'<p>{_tag_refs(d, v.get("sources"))}</p>' + _unavail(d, v.get("unavailable")) + "</div>")
     en, pl = CATEGORIES.get(a.get("category", ""), (a.get("category", ""), a.get("category", "")))
-    art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span></h1>'
+    art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span>{_pl(str(a.get("title", aid)) + " " + str(a.get("summary", "")))}</h1>'
            + _props(L("category", "kategoria") + ": " + str(L(en, pl)), L("confidence", "pewność") + f": {_e(a.get('confidence', ''))}",
                     L("verified", "sprawdzono") + f" {_e(a.get('last_verified', ''))}")
            + f'<p>{_e(a.get("summary", ""))}</p>' + "".join(cards))
@@ -1102,7 +1219,7 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
 def view_komunikat(d: dict, mid: str, m: dict) -> str:
     rows = "".join(f'<tr><td><code>{_e(f.get("name", ""))}</code></td><td>{L("yes", "tak") if f.get("required") else L("no", "nie")}</td>'
                    f'<td><code>{_e(f.get("type", ""))}</code></td><td>{_e(f.get("note", ""))}</td></tr>' for f in m.get("fields") or [])
-    snd = " → ".join(_a(f"aktor--{x}", str(_txt(_actor_name(x), "pl")), "wl") for x in (m.get("sender"), m.get("receiver")) if x)
+    snd = " → ".join(_a(f"aktor--{x}", _txt(_actor_name(x), "en"), "wl") for x in (m.get("sender"), m.get("receiver")) if x)
     art = (f'<h1>{_e(m.get("name", mid))} <span class="id">{_e(m.get("protocol", ""))}</span></h1>'
            + _props(L("role", "rola") + f": {_e(m.get('role', ''))}", snd, L("verified", "sprawdzono") + f" {_e(m.get('last_verified', ''))}")
            + f'<p>{_e(m.get("title", ""))}</p>'
@@ -1127,7 +1244,7 @@ def actor_ids(d: dict) -> list[str]:
 
 def view_aktorzy(d: dict) -> str:
     items = "".join(f'<div class="card"><a href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b></a> <span class="id">{_e(a)}</span>'
-                    f'<p class="muted">{L(f"{len(_actor_steps(d, a))} steps", f"{len(_actor_steps(d, a))} kroków")}</p></div>' for a in actor_ids(d))
+                    f'<p class="muted">{_n(len(_actor_steps(d, a)), "step")}</p></div>' for a in actor_ids(d))
     known = [x for x in d["facets"].get("actor", []) if x not in actor_ids(d)]
     art = (f'<h1>{L("Actors", "Uczestnicy")}</h1><p class="muted">'
            + LH("Choose a participant to see only the steps and messages that concern it (the perspective of a role).",
@@ -1153,7 +1270,7 @@ def view_aktor(d: dict, a: str) -> str:
 
 
 def view_wymagania(d: dict) -> str:
-    rows = "".join(f'<tr><td><a href="#wymagania--{_e(i)}">{_e(r.get("title", i))}</a> <span class="id">{_e(i)}</span></td>'
+    rows = "".join(f'<tr><td><a href="#wymagania--{_e(i)}">{_e(r.get("title", i))}</a> <span class="id">{_e(i)}</span>{_pl(r.get("title", i))}</td>'
                    f'<td>{len(r.get("requirements") or [])}</td></tr>' for i, r in d["kb"]["requirements"].items())
     art = (f'<h1>{L("Requirements", "Wymagania")}</h1><p class="muted">'
            + LH("Checkable requirements as paraphrases of official documents, by topic. The strength (must, should, may, undefined) comes from the source.",
@@ -1169,7 +1286,7 @@ def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
         + (f'<div class="muted">{_e(x["check_hint"])}</div>' if x.get("check_hint") else "") + "</td>"
         f'<td>{", ".join(_e(a) for a in x.get("artifacts") or [])}</td><td>{_tag_refs(d, x.get("sources"))}{_unavail(d, x.get("unavailable"))}</td></tr>'
         for x in r.get("requirements") or [])
-    art = (f'<h1>{_e(r.get("title", tid))} <span class="id">{_e(tid)}</span></h1>'
+    art = (f'<h1>{_e(r.get("title", tid))} <span class="id">{_e(tid)}</span>{_pl(r.get("title", tid))}</h1>'
            + _props(L("confidence", "pewność") + f": {_e(r.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(r.get('last_verified', ''))}")
            + f'<div class="tbl"><table><tr><th>ID</th><th>{L("Strength", "Siła")}</th><th>{L("Requirement", "Wymaganie")}</th>'
              f'<th>{L("For", "Dla")}</th><th>{L("Sources", "Źródła")}</th></tr>{rows}</table></div>')
@@ -1183,17 +1300,25 @@ def view_explore(d: dict) -> str:
         by_cat[a.get("category", "")] += 1
     tiles = "".join(f'<a class="tile" href="#akcje"><b>{L(en, pl)}</b><span class="muted">{L(f"{by_cat[c]} actions", f"{by_cat[c]} akcji")}</span></a>'
                     for c, (en, pl) in CATEGORIES.items())
-    procs = "".join(f'<div class="card"><a href="#proces--{_e(i)}"><b>{_e(p.get("title", i))}</b></a><p>{_e(p.get("summary", ""))}</p></div>'
-                    for i, p in kb["processes"].items())
+    protos = []
+    for x in protocol_ids(d):
+        n_p = sum(1 for p in kb["processes"].values() if x in _proc_protocols(p))
+        n_m = sum(1 for m in kb["messages"].values() if m.get("protocol") == x)
+        protos.append(f'<a class="tile" href="#protokol--{_e(x)}"><b>{_e(_proto_name(x))}</b>'
+                      f'<span class="muted">{_n(n_p, "process", "processes")} · {_n(n_m, "message")}</span></a>')
+    roles = "".join(f'<a class="tile" href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b><span class="muted">{_n(len(_actor_steps(d, a)), "step")}</span></a>'
+                    for a in actor_ids(d))
+    procs = "".join(_proc_card(i, p) for i, p in kb["processes"].items())
     doms = "".join(f'<a class="tile" href="#dom--{_e(x["id"])}"><b>{_e(x["name"])}</b><span class="muted">{_e(x["id"])}</span></a>' for x in d["domains"])
     n_un = sum(1 for p in kb["processes"].values() for s in p.get("steps") or [] if s.get("unavailable"))
     art = (f'<h1>{L("Explore", "Przeglądaj")}</h1>'
            + _props(L(f"{len(kb['processes'])} processes", f"{len(kb['processes'])} procesów"), L(f"{len(kb['actions'])} actions", f"{len(kb['actions'])} akcji"),
                     L(f"{len(kb['messages'])} messages", f"{len(kb['messages'])} komunikatów"),
                     L(f"{n_un} steps need unavailable standards", f"{n_un} kroków wymaga norm niedostępnych"))
-           + f'<form class="js-on xsearch" onsubmit="return false"><input type="search" id="xq" placeholder="Search processes, actions, messages and requirements…" '
-             f'autocomplete="off" aria-label="Search"></form><div id="xres"></div>'
-           + f'<h2>{L("Popular processes", "Popularne procesy")}</h2><div class="grid">{procs or "—"}</div>'
+           + f'<p class="muted js-on">{LH("Search everything with the box at the top (press <kbd class=kbd>/</kbd>), or start from a protocol or a role.", "Szukaj polem u góry (klawisz /) albo zacznij od protokołu lub roli.")}</p>'
+           + f'<h2>{L("By protocol", "Według protokołu")}</h2><div class="tiles">{"".join(protos)}</div>'
+           + f'<h2>{L("By role", "Według roli")}</h2><div class="tiles">{roles}</div>'
+           + f'<h2>{L("Processes", "Procesy")}</h2><div class="grid">{procs or "—"}</div>'
            + f'<h2>{L("Action categories", "Kategorie akcji")}</h2><div class="tiles">{tiles}</div>'
            + f'<h2>{L("Knowledge domains", "Domeny wiedzy")}</h2><div class="tiles">{doms}</div>'
            + f'<p class="muted">{L("The technical browser (skills, files, sources, coverage map) is under Technical.", "Przeglądarka techniczna (skille, pliki, źródła, mapa pokrycia) jest w widoku Technical.")}</p>')
@@ -1204,15 +1329,13 @@ VIEW_GRAF = (f'<h1>{L("Dependency graph", "Graf zależności")}</h1><p class="mu
              + LH("Skills (large circles on a ring) and source documents (colour = registry, size = number of citations). "
                   "Hover a node to see its connections; click to open it; drag nodes and the background; zoom with the mouse wheel.",
                   "Skille (duże koła na okręgu) i dokumenty źródłowe (kolor = rejestr, wielkość = liczba cytowań). Najedź na węzeł, "
-                  "żeby zobaczyć jego połączenia; kliknij, aby otworzyć; przeciągaj węzły i tło, kółkiem myszy przybliżaj.")
-             + f'</p><p class="js-off gap">{L("The graph needs JavaScript: open the file in a regular browser.", "Graf wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}</p>'
+                  "żeby zobaczyć jego połączenia; kliknij, aby otworzyć; przeciągaj węzły i tło, kółkiem myszy przybliżaj.")+ '</p>'
              f'<p><label><input type="checkbox" id="gss"> {L("skill–skill edges", "krawędzie skill–skill")}</label> · '
-             f'<label>{L("min. citations", "min. cytowań")} <input type="number" id="gmin" value="1" min="1" style="width:5em"></label>'
-             f' · <span id="ginfo" class="muted"></span></p><canvas id="gc"></canvas><div id="glegend" class="muted"></div>')
+             f'<label>{L("min. citations", "min. cytowań")} <input type="number" id="gmin" value="3" min="1" style="width:5em"></label>'
+             f' · <span id="ginfo" class="muted"></span></p><details id="glegwrap" open><summary>{L("Colours: source registries", "Kolory: rejestry źródeł")}</summary><div id="glegend" class="muted"></div></details>'
+             f'<canvas id="gc" role="img" aria-label="{L("Dependency graph of skills and source documents; the same links are listed on each skill and source page.", "Graf zależności skilli i dokumentów źródłowych.")}"></canvas>')
 
-VIEW_SZUKAJ = (f'<h1>{L("Search", "Wyszukiwanie")}</h1><p class="js-off gap">'
-               f'{L("Search needs JavaScript: open the file in a regular browser.", "Wyszukiwanie wymaga JavaScript — otwórz plik w zwykłej przeglądarce.")}'
-               '</p><div id="wyniki"></div>')
+VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
 
 
 CSS = """
@@ -1232,7 +1355,7 @@ CSS = """
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   color-scheme:light;
 }
-/* Tryb ciemny: dawna paleta (ciemne tło, turkusowy akcent); włącza go przycisk w górnym pasku, domyślny jest jasny */
+/* Tryb ciemny: dawna paleta (ciemne tło, turkusowy akcent); domyślnie według ustawień systemu, przycisk w górnym pasku zapamiętuje wybór */
 html[data-theme="dark"]{
   --bg:#0c0e11; --side:#0f1215; --card:#151920; --raise:#1b2028; --frame:#1b2028;
   --fg:#e6e9ee; --fg2:#a6aeb9; --muted:#77808c; --faint:#4a525c;
@@ -1266,11 +1389,14 @@ html.js .js-off{display:none}html:not(.js) .js-on{display:none}
 .brand-text strong{font-size:16px;font-weight:600;line-height:1.2}
 .brand-text span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{flex:1;min-width:0;min-height:100vh;background:var(--bg)}
-main>section{display:none}main>section:target{display:block}main>#start{display:block}main>section:target~#start{display:none}
+main>section[hidden]{display:none}
+.nojs{margin:24px 32px;max-width:60ch}
 
 /* górny pasek: okruszki i wyszukiwarka */
 .topbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:12px 24px;background:var(--topbar-bg);border-bottom:1px solid var(--line)}
 .crumbs,.crumb{display:flex;align-items:center;flex-wrap:wrap;gap:0;min-width:0;font-size:14px}
+.crumbs{flex-wrap:nowrap;flex:0 1 auto}.crumbs>span{white-space:nowrap;flex:none}
+.crumbs>.crumb-current{flex:0 1 auto;min-width:0;max-width:52ch;overflow:hidden;text-overflow:ellipsis}
 .crumb-up,.crumb-up a{color:var(--muted)}
 .crumb-sep{color:var(--faint);margin:0 6px}
 .crumb-current{background:var(--chip);border-radius:var(--r-s);padding:3px 10px;font-weight:600}
@@ -1280,6 +1406,10 @@ html:not(.js) .crumb{padding:12px 24px;border-bottom:1px solid var(--line)}
 .top-search input{flex:1;min-width:0;border:0;background:transparent;height:auto;padding:0;font:inherit;font-size:14px;color:var(--fg)}
 .top-search input[type=search],.top-search input[type=search]:hover,.top-search input[type=search]:focus,.top-search input[type=search]:focus-visible{border:0;border-radius:0;outline:none;box-shadow:none;background:transparent;padding:0;-webkit-appearance:none;appearance:none}
 .theme-btn{display:inline-flex;align-items:center;gap:8px;height:38px;flex:none;color:var(--fg2)}
+.sync{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 10px;border-radius:var(--r-m);font-size:13px;color:var(--fg2);text-decoration:none;flex:none;white-space:nowrap}
+.sync[hidden]{display:none}.sync:hover{background:var(--raise)}
+.sync .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}.sync.warn{color:var(--warn)}.sync.warn .dot{background:var(--warn)}
+main[aria-busy=true]{cursor:progress}
 .theme-btn .ico-sun{display:none}html[data-theme="dark"] .theme-btn .ico-sun{display:inline}html[data-theme="dark"] .theme-btn .ico-moon{display:none}
 .top-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
 button{background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:var(--r-m);padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
@@ -1304,7 +1434,7 @@ input[type=number],input[type=search]{font:inherit;color:var(--fg);background:va
 .tree>details>summary{font-size:14px;font-weight:600;padding:8px 12px 6px}
 .tree>details>summary::before{display:none}
 .tree .leaf{margin-left:22px;border-left:1px solid var(--line);padding-left:4px}
-.tree .gap{font-size:11px;font-weight:600;background:var(--gap-bg);color:var(--gap);border-radius:999px;padding:0 7px;margin-left:4px}
+.tree .gap{font-size:11px;font-weight:600;background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:0 7px;margin-left:4px}
 
 /* treść i prawy panel */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
@@ -1320,7 +1450,7 @@ article strong{font-weight:600}
 article a:not(.tag){text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:2px}
 article a:not(.tag):hover{text-decoration-color:var(--accent)}
 h1 .btn{display:inline-block;border:1px solid var(--line2);border-radius:var(--r-m);padding:5px 12px;font-weight:600;background:var(--card)}
-.id{font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px;vertical-align:5px;margin-left:6px;user-select:all}
+.id{white-space:nowrap;font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px;vertical-align:5px;margin-left:6px;user-select:all}
 .props{color:var(--muted);font-size:13px;margin:0 0 8px}
 .tags{margin:8px 0 20px}
 .tags span{display:inline-block;background:var(--accent-dim);color:var(--accent-ink);border-radius:var(--r-s);padding:2px 9px;margin:0 6px 4px 0;font-size:12.5px;font-weight:600}
@@ -1425,15 +1555,33 @@ html[data-theme="dark"] .bd{background:rgba(255,255,255,.07);color:var(--fg2);bo
 .tabs>input:focus-visible+label{outline:2px solid var(--accent)}
 .tabs>.tp{display:none;border-top:1px solid var(--line);padding-top:8px}
 .tabs>input.k0:checked~.tp.k0,.tabs>input.k1:checked~.tp.k1,.tabs>input.k2:checked~.tp.k2,.tabs>input.k3:checked~.tp.k3,.tabs>input.k4:checked~.tp.k4,.tabs>input.k5:checked~.tp.k5,.tabs>input.k6:checked~.tp.k6,.tabs>input.k7:checked~.tp.k7,.tabs>input.k8:checked~.tp.k8,.tabs>input.k9:checked~.tp.k9,.tabs>input.k10:checked~.tp.k10,.tabs>input.k11:checked~.tp.k11,.tabs>input.k12:checked~.tp.k12,.tabs>input.k13:checked~.tp.k13,.tabs>input.k14:checked~.tp.k14,.tabs>input.k15:checked~.tp.k15,.tabs>input.k16:checked~.tp.k16,.tabs>input.k17:checked~.tp.k17,.tabs>input.k18:checked~.tp.k18,.tabs>input.k19:checked~.tp.k19{display:block}
+a.sk{white-space:nowrap}
+.cols>article td a{overflow-wrap:normal}
+.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.pcard{display:flex;flex-direction:column;gap:2px}.pcard .pmeta{font-size:12.5px;margin-bottom:4px}
+.pcard .psub{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+a.pchip{font-size:12px;font-weight:600;background:var(--accent-dim);color:var(--accent-ink);border-radius:999px;padding:1px 9px;text-decoration:none!important}
+a.pchip:hover{background:var(--act)}
+.kbd{display:inline-block;font:500 11px/1.4 var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--muted);background:var(--card)}
+.top-search .kbd{flex:none}
+h2 .xall{font-size:12px;font-weight:600;padding:3px 10px;margin-left:10px;vertical-align:3px}
+.sfilter{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}.sfilter button{font-size:13px;padding:4px 11px}
+.sfilter button[aria-pressed=true]{background:var(--act);border-color:var(--accent)}
+.mlist .wl{display:inline-block;margin:0 10px 4px 0}
+.lang{display:inline-block;font:600 10.5px/1.5 var(--font);letter-spacing:.02em;color:var(--muted);border:1px solid var(--line2);border-radius:5px;padding:0 4px;margin-left:6px;vertical-align:2px;cursor:help}
+h1 .lang{vertical-align:6px}
+.skip{position:absolute;left:-9999px;top:8px;z-index:20;background:var(--card);color:var(--fg);border:1px solid var(--accent);border-radius:var(--r-m);padding:8px 14px;font-weight:600}
+.skip:focus{left:12px}
+.bnav{display:none}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:12px 14px;text-decoration:none!important}
 .tile:hover{border-color:var(--accent)}
-.xsearch input{width:100%;max-width:520px;padding:9px 14px;font-size:15px}
-.id{font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px}
+.id{white-space:nowrap;font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px}
 
 /* graf zależności */
 #gc{width:100%;height:72vh;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);touch-action:none}
-#glegend{margin-top:8px}
+#glegwrap{margin:0 0 8px;font-size:13px}#glegwrap>summary{cursor:pointer;color:var(--fg2);font-weight:600;margin-bottom:4px}
 .pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;margin:0 4px 4px 0;border-radius:var(--r-s);background:var(--chip);font-size:12.5px;font-weight:600}
 
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -1449,7 +1597,13 @@ html[data-theme="dark"] .bd{background:rgba(255,255,255,.07);color:var(--fg2);bo
   main{min-height:0}
   .topbar{flex-wrap:wrap;padding:10px 14px}
   .top-search{width:100%;margin-left:0;order:3}
-  .theme-btn{margin-left:auto}
+  .theme-btn{margin-left:auto;order:2}.top-search .kbd{display:none}
+  .crumbs{flex:1 1 0}#theme-label{display:none}.theme-btn{width:38px;justify-content:center;padding:0}
+  .sync{order:2;width:38px;justify-content:center;padding:0}#sync-text{display:none}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--side);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .bnav a,.bnav button{flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:500;color:var(--fg2);background:none;border:0;border-radius:12px;padding:4px 0;text-decoration:none}
+  .bnav a.cur,.bnav button[aria-expanded=true]{color:var(--accent);background:var(--act)}
   .cols>article{padding:20px 16px 40px}.cols>aside{padding:0 16px 40px}
   article h1{font-size:24px}
   a.tag{white-space:normal}
@@ -1480,8 +1634,120 @@ def _kb_text(node, limit: int = 7000) -> str:
     return re.sub(r"\s+", " ", " ".join(out))[:limit]
 
 
-def render(data: dict) -> str:
-    d = data
+_KB_PROSE = {"summary", "description", "condition", "trigger", "expected_behaviour", "impact_on_session", "text",
+             "check_hint", "note", "preconditions", "failure_scenarios", "dependencies", "not_specified"}
+
+
+def _kb_prose(node, limit: int = 3000) -> str:
+    """Tekst do fragmentu w wynikach wyszukiwania: tylko pola opisowe, bez list aktorów, identyfikatorów i znaczników."""
+    out: list[str] = []
+
+    def walk(n, key=""):
+        if isinstance(n, dict):
+            for k, v in n.items():
+                walk(v, k)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v, key)
+        elif isinstance(n, str) and key in _KB_PROSE:
+            out.append(re.sub(r"\s*\[[A-Z0-9][\w.-]*(?: [^\]]+)?\]", "", n))
+    walk(node)
+    return re.sub(r"\s+", " ", " ".join(out))[:limit] or str(node.get("title") or "") if isinstance(node, dict) else ""
+
+# ───────────────────────────── Knowledge updates (F5-14) ─────────────────────────────
+# A dynamic view: the server (tools/ev_web.py) renders it per request from the platform database (source sync state and
+# ingest runs, `evplatform.ingest.queries`). The static page carries only the explanation; nothing is shown instead of data.
+
+DYNAMIC_VIEWS = ("aktualizacje",)
+SYNC_STATUS = {"ok": "ok", "idle": "idle", "running": "running", "failed": "failed", "needs_human": "needs a person"}
+
+
+def _when(iso: str | None) -> str:
+    if not iso:
+        return f'<span class="muted">{L("never")}</span>'
+    return f'<time datetime="{_e(iso)}">{_e(iso[:16].replace("T", " "))} UTC</time>' if "T" in iso else _e(iso)
+
+
+def view_updates(state: dict | None = None, known=frozenset()) -> str:
+    """`state` None: the static page (no server). Otherwise the answer of `ev_web.updates_state()`:
+    {"database": "not_configured" | "error" | "ok", "summary", "sources", "changes"}."""
+    head = (f'<h1>{L("Knowledge updates")}</h1><p class="muted">'
+            + LH("Sync state of the registered sources and the latest changes of their documents, from the platform "
+                 "database. Changes are machine-generated from section locators and hashes; a person verifies a version "
+                 "before it becomes current. No document text is shown.") + "</p>")
+    crumb = L("Knowledge updates")
+    db = (state or {}).get("database")
+    if state is None:
+        msg = LH("This copy of the page is a static file, so it has no update data. Knowledge updates come from the "
+                 "platform server: run <code>python3 tools/run_app.py</code> with <code>EV_DB_URL</code> set and open the page "
+                 "it serves.")
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    if db == "not_configured":
+        msg = LH("The server runs without the platform database (<code>EV_DB_URL</code> is not set). Source sync and "
+                 "document changes are stored there, so there is nothing to show; the rest of the page works from files.")
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    if db != "ok":
+        msg = L("The platform database did not answer, so the update data cannot be shown now. Try again later; the "
+                "server log has the details.")
+        return _note(crumb, head + f'<p class="warn-box">{_e(msg)}</p>')
+    sm, sources, changes = state["summary"], state["sources"], state["changes"]
+
+    def src_link(key: str) -> str:
+        return _a_src(key) if f"zrodlo--{key}" in known else f"<code>{_e(key)}</code>"
+    parts = [_n(sm["enabled"], "fetched source"), f'{sm["synced"]} synced',
+             _n(sm.get("manual", 0), "manual source") if sm.get("manual") else "",
+             f'{sm["never_synced"]} never synced' if sm["never_synced"] else "",
+             f'<span class="gap">{sm["failed"]} failed or waiting for a person</span>' if sm["failed"] else "",
+             f'{sm["running"]} running' if sm["running"] else "",
+             _n(sm["pending_versions"], "version") + " waiting for review" if sm["pending_versions"] else ""]
+    h = [head, _props(*parts),
+         f'<p>{L("Last successful sync")}: {_when(sm["last_successful_sync_at"])}'
+         + (f' · {L("oldest")}: {_when(sm["oldest_successful_sync_at"])}'
+            if sm["oldest_successful_sync_at"] and sm["oldest_successful_sync_at"] != sm["last_successful_sync_at"] else "")
+         + "</p>",
+         f'<h2>{L("Recent document changes")}</h2>']
+    if changes:
+        h.append(f'<div class="tbl"><table><tr><th>{L("Document")}</th><th>{L("Version")}</th>'
+                 f'<th>{L("Ingested")}</th><th>{L("Sections")}</th>'
+                 f'<th>{L("Added · removed · changed · renumbered")}</th>'
+                 f'<th>{L("Records to re-check")}</th></tr>')
+        for c in changes:
+            delta = (f'{c["added"]} · {c["removed"]} · {c["changed"]} · {c["renumbered"]}' if c["compared"]
+                     else "" if c["note"] else L("first version: nothing to compare"))
+            recs = c["records_to_recheck"]
+            rec = (f'<details><summary>{len(recs)}</summary>{"<br>".join(f"<code>{_e(r)}</code>" for r in recs[:50])}'
+                   + (f'<br><span class="muted">+{len(recs) - 50}</span>' if len(recs) > 50 else "") + "</details>"
+                   if recs else '<span class="muted">0</span>')
+            ver = " ".join(x for x in (_e(c["version_label"] or ""), f'<span class="muted">{_e(c["version_status"] or c["status"])}</span>') if x)
+            note = f'{"<br>" if delta else ""}<span class="muted">{_e(c["note"])}</span>' if c["note"] else ""
+            h.append(f'<tr><td>{src_link(c["document"] or "")}</td><td>{ver}</td><td>{_when(c["finished_at"] or c["created_at"])}</td>'
+                     f'<td>{_e(c["sections"] if c["sections"] is not None else "—")}</td><td>{delta}{note}</td><td>{rec}</td></tr>')
+        h.append("</table></div>")
+    else:
+        h.append(f'<p class="muted">{L("No document has been ingested yet.")}</p>')
+    h.append(f'<h2>{L("Sources")}</h2>')
+    if sources:
+        h.append(f'<div class="tbl"><table><tr><th>{L("Source")}</th><th>{L("Delivery")}</th>'
+                 f'<th>{L("Status")}</th><th>{L("Last checked")}</th>'
+                 f'<th>{L("Last successful sync")}</th><th>{L("Current version")}</th></tr>')
+        for r in sources:
+            st = SYNC_STATUS.get(r["sync_status"], r["sync_status"])
+            st = f'<span class="gap">{_e(st)}</span>' if r["sync_status"] in ("failed", "needs_human") else _e(st)
+            off = f' <span class="muted">({L("disabled")})</span>' if not r["enabled"] else ""
+            pend = f'<br><span class="muted">{_n(r["pending_versions"], "version")} waiting for review</span>' if r["pending_versions"] else ""
+            why = "".join(f'<br><span class="muted">{_e(_cut(x, 140))}</span>' for x in r.get("attention") or [])
+            h.append(f'<tr><td>{src_link(r["source"])}{off}<br><span class="muted">{_e(_cut(r["name"], 70))}</span></td>'
+                     f'<td>{_e(r["delivery"])}<br><span class="muted">{_e(r["update_frequency"])}</span></td><td>{st}{why}</td>'
+                     f'<td>{_when(r["last_checked_at"])}</td><td>{_when(r["last_successful_sync_at"])}</td>'
+                     f'<td>{_e(r["current_version"] or "—")}{pend}</td></tr>')
+        h.append("</table></div>")
+    else:
+        h.append(f'<p class="muted">{L("No sources in the database yet (import the registry first).")}</p>')
+    return _note(crumb, "".join(h))
+
+
+def _views(d: dict) -> list[tuple[str, str]]:
+    """Every view of the page as (id, HTML of its <section> content), in page order; "start" is last."""
     linker = Linker({i: type("S", (), {"title": _txt(s["title"], "pl")})() for i, s in d["sources"].items()}, {})
     kb = d["kb"]
     sections = [("techniczny", view_start(d)), ("procesy", view_procesy(d)), ("akcje", view_akcje(d)), ("aktorzy", view_aktorzy(d)), ("wymagania", view_wymagania(d))]
@@ -1489,9 +1755,11 @@ def render(data: dict) -> str:
     sections += [(f"akcja--{i}", view_akcja(d, i, a)) for i, a in kb["actions"].items()]
     sections += [("komunikat--" + i.replace("/", "--"), view_komunikat(d, i, m)) for i, m in kb["messages"].items()]
     sections += [(f"aktor--{a}", view_aktor(d, a)) for a in actor_ids(d)]
+    sections += [(f"protokol--{x}", view_protokol(d, x)) for x in protocol_ids(d)]
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
     sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
-                ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d))]
+                ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d)),
+                ("aktualizacje", view_updates(None))]
     for dom in d["domains"]:
         sections.append((f"dom--{dom['id']}", view_dom(d, dom)))
         sections += [(f"sub--{s['id']}", view_sub(d, dom, s)) for s in dom["subdomains"]]
@@ -1499,31 +1767,76 @@ def render(data: dict) -> str:
     sections += [(f'plik--{f["skill"]}--{f["file"]}', view_file(d, f)) for f in d["files"]]
     sections += [(f"zrodlo--{i}", view_zrodlo(d, i, s)) for i, s in d["sources"].items()]
     sections.append(("start", view_explore(d)))   # ostatnia: widoczna domyślnie, ukrywana przez „:target ~ #start”
-    body = "\n".join(f'<section id="{_e(i)}">{h}</section>' for i, h in sections)
+    return sections
+
+
+def section_html(view_id: str, inner: str) -> str:
+    return f'<section id="{_e(view_id)}">{inner}</section>'
+
+
+# Views always embedded in the page served by the server: the first screen and the search results (search runs at once).
+SHELL_VIEWS = ("szukaj", "start")
+
+
+def render(data: dict) -> str:
+    """The whole page in one file (static mode: tools/open_site.py, artifact): every view is an embedded template."""
+    return _page(data, _views(data))
+
+
+def render_parts(data: dict) -> dict:
+    """The page split for the server (tools/ev_web.py): a small shell with the first screen, the other views as HTML
+    fragments loaded on demand, and the plain text of skill files for search. Rendered once per knowledge version."""
+    sections = _views(data)
+    views = {i: section_html(i, h) for i, h in sections if i not in DYNAMIC_VIEWS}
+    keep = [(i, h) for i, h in sections if i in SHELL_VIEWS]
+    shell = _page(data, keep, server={"views": [i for i, _ in sections], "dynamic": list(DYNAMIC_VIEWS)})
+    texts = {}
+    for i, h in sections:
+        if i.startswith("plik--"):
+            m = re.search(r"<article>(.*?)</article>", h, re.S)       # the same text the static page searches
+            texts[i[len("plik--"):]] = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", m.group(1) if m else ""))).strip()
+    return {"page": _page(data, sections), "shell": shell, "views": views, "texts": texts}
+
+
+def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) -> str:
+    kb = d["kb"]
+    body = "\n".join(f'<template data-view="{_e(i)}">{section_html(i, h)}</template>' for i, h in sections)
     js_data = {"version": d["version"], "skills": {n: {"tags": s["tags"]} for n, s in d["skills"].items()},
                "sources": {i: {"title": _txt(s["title"], "pl"), "title_en": _txt(s["title"], "en"), "registry": s["registry"],
                                 "cites": len(s["cites"])}
                            for i, s in d["sources"].items()},
-               "files": [{"skill": f["skill"], "file": f["file"], "title": _txt(f["title"], "pl"), "title_en": _txt(f["title"], "en"),
-                         "text": f["text"]} for f in d["files"]],
+               # bez treści plików: wyszukiwarka czyta ją z sekcji strony (te same pliki są już w HTML), co skraca stronę o ok. 1 MB
+               "files": [{"skill": f["skill"], "file": f["file"], "title": _txt(f["title"], "pl"), "title_en": _txt(f["title"], "en")}
+                         for f in d["files"]],
                "graph": d["graph"],
-               "kb": [{"k": k, "id": i, "title": str(x.get("title") or x.get("name") or i), "text": _kb_text(x)}
+               "kb": [{"k": k, "id": i, "title": str(x.get("title") or x.get("name") or i), "text": _kb_text(x),
+                       "snip": _kb_prose(x)}
                       for k, items in (("proces", kb["processes"]), ("akcja", kb["actions"]), ("komunikat", kb["messages"]),
                                        ("wymagania", kb["requirements"]))
                       for i, x in items.items()]}
+    if server:
+        js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
     return (PAGE.replace("__CSS__", CSS).replace("__TREE__", tree(d)).replace("__BODY__", body).replace("__DATA__", blob)
+            .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
             .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
                                   f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
-            .replace("__GRAPH__", GRAPH_JS))
+            .replace("__GRAPH__", GRAPH_JS).replace("__BNAV__", BNAV))
+
+
+BNAV = ('<nav class="bnav" aria-label="Main views">'
+        + "".join(f'<a href="#{h}">{_ico(i, 22)}<span>{t}</span></a>' for h, i, t in
+                  (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"), ("aktorzy", "users", "Actors")))
+        + f'<button type="button" class="js-on" id="bmenu" aria-expanded="false">{_ico("menu", 22)}<span>Menu</span></button></nav>')
 
 
 GRAPH_JS = r"""function initGraf(){
+  if(NARROW&&!G.leg){G.leg=1;document.getElementById('glegwrap').open=false}   // na telefonie legenda zwinięta
   const cv=document.getElementById('gc'),ctx=cv.getContext('2d'),css=getComputedStyle(document.documentElement),col=v=>css.getPropertyValue(v).trim();
   const PAL=['#1f77b4','#d62728','#2ca02c','#9467bd','#ff7f0e','#17becf','#8c564b','#e377c2','#bcbd22','#7f7f7f','#393b79','#637939'];
   const regs=[...new Set(Object.values(D.sources).map(s=>s.registry))].sort(),rc=r=>PAL[regs.indexOf(r)%PAL.length];
   $('#glegend').innerHTML=regs.map(r=>`<span class="pill"><span style="color:${rc(r)}">●</span> ${esc(r)}</span>`).join(' ')+' <span class="pill"><span style="color:'+col('--accent')+'">●</span> skill</span>';
-  let nodes,links,byId;
+  let nodes,links,byId;const R=320;
   function build(){
     const min=Math.max(1,+$('#gmin').value||1),ss=$('#gss').checked,keep=new Set();
     links=D.graph.skill_doc.filter(l=>l[2]>=min).map(([a,b,n])=>({a:'s:'+a,b:'d:'+b,n,t:'sd'}));
@@ -1532,10 +1845,10 @@ GRAPH_JS = r"""function initGraf(){
     const old=byId||{};byId={};nodes=[];
     for(const id of keep){const sk=id.startsWith('s:'),key=id.slice(2),o=old[id];
       const w=sk?D.skills[key].tags:D.sources[key].cites.length;
-      const n={id,key,sk,label:key,r:sk?9+Math.sqrt(w)/2.2:3+Math.sqrt(w)/1.6,color:sk?col('--accent'):rc(D.sources[key].registry),
+      const n={id,key,sk,label:sk&&cv.clientWidth<600?key.replace(/^ev-/,'').replace(/-expert$/,''):key,r:sk?9+Math.sqrt(w)/2.2:3+Math.sqrt(w)/1.6,color:sk?col('--accent'):rc(D.sources[key].registry),
         x:o?o.x:(Math.random()-.5)*600,y:o?o.y:(Math.random()-.5)*600,vx:0,vy:0};nodes.push(n);byId[id]=n}
     links.forEach(l=>{l.s=byId[l.a];l.d=byId[l.b]});
-    const sks=nodes.filter(n=>n.sk).sort((a,b)=>a.key.localeCompare(b.key)),R=320;
+    const sks=nodes.filter(n=>n.sk).sort((a,b)=>a.key.localeCompare(b.key));
     sks.forEach((n,i)=>{const a=2*Math.PI*i/sks.length-Math.PI/2;n.fx=R*Math.cos(a);n.fy=R*Math.sin(a);if(!old[n.id]){n.x=n.fx;n.y=n.fy}});
     {const a=nodes.filter(n=>n.sk).length,b=nodes.filter(n=>!n.sk).length;$('#ginfo').textContent=T(`${a} skills · ${b} documents · ${links.length} edges`,`${a} skilli · ${b} dokumentów · ${links.length} krawędzi`)}
     alpha=1}
@@ -1547,18 +1860,20 @@ GRAPH_JS = r"""function initGraf(){
     for(const l of links){const a=l.s,b=l.d;let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.01;
       const want=l.t==='ss'?260:120,k=(l.t==='ss'?.004:.012)*Math.min(3,1+Math.log(l.n));const f=(d-want)*k;a.vx+=f*dx/d;a.vy+=f*dy/d;b.vx-=f*dx/d;b.vy-=f*dy/d}
     for(const n of nodes){if(n===drag)continue;if(n.sk){n.x+=(n.fx-n.x)*.2;n.y+=(n.fy-n.y)*.2;n.vx=n.vy=0;continue}
-      n.vx-=n.x*.002;n.vy-=n.y*.002;n.x+=n.vx*alpha;n.y+=n.vy*alpha;n.vx*=.6;n.vy*=.6}
+      n.vx-=n.x*.002;n.vy-=n.y*.002;n.x+=n.vx*alpha;n.y+=n.vy*alpha;n.vx*=.6;n.vy*=.6;
+      const dd=Math.hypot(n.x,n.y),lim=R+40;if(dd>lim){n.x*=lim/dd;n.y*=lim/dd}}   // dokument nie ucieka poza okrąg skilli
     alpha=Math.max(.02,alpha*.985)}
   function draw(){
     const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.translate(w/2+view.x,h/2+view.y);ctx.scale(view.k,view.k);
     const nb=new Set();if(hover){nb.add(hover);links.forEach(l=>{if(l.s===hover)nb.add(l.d);if(l.d===hover)nb.add(l.s)})}
-    for(const l of links){const on=!hover||l.s===hover||l.d===hover;ctx.globalAlpha=on?(hover?.8:.35):.06;ctx.strokeStyle=l.t==='ss'?col('--muted'):l.d.color;
+    for(const l of links){const on=!hover||l.s===hover||l.d===hover;ctx.globalAlpha=on?(hover?.8:.22):.05;ctx.strokeStyle=l.t==='ss'?col('--muted'):l.d.color;
       ctx.lineWidth=(l.t==='ss'?1:Math.min(5,.6+Math.log(1+l.n)))/view.k;ctx.setLineDash(l.t==='ss'?[6/view.k,4/view.k]:[]);ctx.beginPath();ctx.moveTo(l.s.x,l.s.y);ctx.lineTo(l.d.x,l.d.y);ctx.stroke()}
     ctx.setLineDash([]);
     for(const n of nodes){ctx.globalAlpha=!hover||nb.has(n)?1:.15;ctx.fillStyle=n.color;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();
-      if(n.sk||nb.has(n)&&hover||view.k>1.6){ctx.font=`${n.sk?'600 ':''}${(n.sk?13:11)/view.k}px system-ui`;const tw=ctx.measureText(n.label).width,left=n.sk&&n.x<0;
-        const tx=left?n.x-n.r-4/view.k-tw:n.x+n.r+4/view.k,ty=n.y+4/view.k;ctx.lineWidth=3/view.k;ctx.strokeStyle=col('--card');ctx.strokeText(n.label,tx,ty);ctx.fillStyle=col('--fg');ctx.fillText(n.label,tx,ty)}}
+      if(n.sk||nb.has(n)&&hover||view.k>1.6){ctx.font=`${n.sk?'600 ':''}${(n.sk?13:11)/view.k}px system-ui`;const tw=ctx.measureText(n.label).width,left=n.sk&&n.x<0,vert=n.sk&&Math.abs(n.fx)<R*.2;
+        const tx=vert?n.x-tw/2:left?n.x-n.r-4/view.k-tw:n.x+n.r+4/view.k,
+          ty=vert?(n.y<0?n.y-n.r-6/view.k:n.y+n.r+14/view.k):n.y+4/view.k;ctx.lineWidth=3/view.k;ctx.strokeStyle=col('--card');ctx.strokeText(n.label,tx,ty);ctx.fillStyle=col('--fg');ctx.fillText(n.label,tx,ty)}}
     ctx.globalAlpha=1;
     if(hover){const t=hover.sk?T(`${hover.key}: ${D.skills[hover.key].tags} tags`,`${hover.key}: ${D.skills[hover.key].tags} znaczników`):T(`${hover.key}: ${D.sources[hover.key].title_en} · ${D.sources[hover.key].cites.length} citations`,`${hover.key}: ${D.sources[hover.key].title} · ${D.sources[hover.key].cites.length} cytowań`);
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='12px system-ui';const tw=ctx.measureText(t).width;ctx.fillStyle=col('--bg');ctx.fillRect(8,8,Math.min(tw+12,w-16),22);ctx.fillStyle=col('--fg');ctx.fillText(t,14,23)}}
@@ -1570,55 +1885,115 @@ GRAPH_JS = r"""function initGraf(){
   cv.onpointermove=e=>{const p=pt(e);if(drag){drag.x=p.x;drag.y=p.y;moved=true;alpha=Math.max(alpha,.3)}else if(pan){view.x=e.clientX-pan.x;view.y=e.clientY-pan.y;moved=true}else{hover=at(p);cv.style.cursor=hover?'pointer':'grab'}};
   cv.onpointerup=e=>{if(drag&&drag.sk&&moved){drag.fx=drag.x;drag.fy=drag.y}if(drag&&!moved)location.hash=drag.sk?'#skill--'+drag.key:'#zrodlo--'+drag.key;drag=null;pan=null};
   cv.onwheel=e=>{e.preventDefault();const k=Math.min(6,Math.max(.2,view.k*(e.deltaY<0?1.12:1/1.12)));view.k=k};
-  view.k=Math.min(1,cv.clientHeight/(2*320+200),cv.clientWidth/(2*320+520));
+  {const W=cv.clientWidth,lw=W<600?115:230;view.k=Math.max(.15,Math.min(1,cv.clientHeight/(2*R+140),(W-2*lw)/(2*R)))}   // miejsce na etykiety po bokach
   $('#gss').onchange=build;$('#gmin').onchange=build;build();loop();G.stop=()=>{cancelAnimationFrame(raf);G.stop=null}}
 """
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EV Intelligence</title><style>__CSS__</style>
-<script>document.documentElement.classList.add('js');try{if(localStorage.getItem('ev-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script></head><body>
+<script>document.documentElement.classList.add('js');try{const t=localStorage.getItem('ev-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}catch(e){}</script></head><body>
+<a class="skip" href="#start">Skip to content</a>
 <div class="shell">
-<details class="treewrap sidebar" open><summary>Categories and skills</summary>
-<a class="brand" href="#start" title="Start"><span class="brand-mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></span>
-<span class="brand-text"><strong>EV Intelligence</strong><span>__VER__</span></span></a>
+<details class="treewrap sidebar" open><summary>Menu: categories, skills and sources</summary>
+<a class="brand" href="#start" title="Start"><span class="brand-mark" aria-hidden="true"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></span>
+<span class="brand-text"><strong>EV Intelligence</strong><span title="__VERT__">__VER__</span></span></a>
 __TREE__</details>
 <main>
 <header class="topbar"><span class="crumbs" id="crumbs"></span>
-<button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button>
 <form class="top-search js-on" role="search" onsubmit="return false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="m20 20-3.5-3.5"/></svg>
-<input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"></form></header>
+<input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"><kbd class="kbd" title="Press / or Ctrl+K to search">/</kbd></form>
+<button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button>
+<a class="sync" id="sync" href="#aktualizacje" hidden><span class="dot" aria-hidden="true"></span><span id="sync-text"></span></a></header>
+<noscript><p class="nojs warn-box">This knowledge browser needs JavaScript. Open it in a regular browser with scripts enabled.</p></noscript>
 __BODY__
 </main></div>
+__BNAV__
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent);
 const T=(en,pl)=>en;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 D.sources=Object.fromEntries(Object.entries(D.sources).map(([k,v])=>[k,Object.assign({},v,{cites:{length:v.cites}})]));
+const MAIN=document.querySelector('main');
+// Views: a static file embeds every view as <template data-view>. A page served by the server (D.server) embeds only the
+// first screen and loads the other views from /site/views/<id> when they are first opened; dynamic views (Knowledge
+// updates) are loaded again on every visit, because the server renders them from the database.
+const SRV=D.server||null,BASE=location.pathname.replace(/\/(index\.html|site\/?)?$/,'')+'/site/';
+const VIEWS=new Set(SRV?SRV.views:[]),DYN=new Set(SRV?SRV.dynamic:[]),VC=new Map();
+function tpl(id){return document.querySelector('template[data-view="'+CSS.escape(id)+'"]')}
+function known(id){return VIEWS.has(id)||!!tpl(id)}
+function get(path,as){return fetch(BASE+path,{credentials:'same-origin',headers:{accept:as==='json'?'application/json':'text/html'}})
+  .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return as==='json'?r.json():r.text()})}
+function viewSource(id){const t=tpl(id);if(t)return Promise.resolve(t.content);
+  if(!SRV||!VIEWS.has(id))return Promise.resolve(null);
+  if(VC.has(id))return VC.get(id);
+  const p=get('views/'+encodeURIComponent(id)).then(h=>{const t=document.createElement('template');t.innerHTML=h;return t.content});
+  if(!DYN.has(id)){VC.set(id,p);p.catch(()=>VC.delete(id))}
+  return p}
+function failed(id,err){const s=document.createElement('section');s.id=id;
+  s.innerHTML='<div class=crumb><span class=crumb-current></span></div><h1></h1><p class=warn-box></p><p><button type=button class=retry></button></p>';
+  s.querySelector('.crumb-current').textContent=T('Not loaded','');s.querySelector('h1').textContent=T('This view could not be loaded','');
+  s.querySelector('.warn-box').textContent=T('The server did not send this view ('+err.message+'). Check the connection or sign in again, then retry.','');
+  s.querySelector('.retry').textContent=T('Try again','');s.dataset.failed='1';return s}
+async function mount(id){let s=document.getElementById(id);if(s&&!DYN.has(id)&&!s.dataset.failed)return s;
+  let n;MAIN.setAttribute('aria-busy','true');
+  try{const c=await viewSource(id);if(!c)return null;n=document.importNode(c,true).firstElementChild}catch(e){n=failed(id,e)}
+  finally{MAIN.removeAttribute('aria-busy')}
+  s=document.getElementById(id);if(s&&!DYN.has(id)&&!s.dataset.failed&&!n.dataset.failed)return s;   // loaded meanwhile
+  n.hidden=true;if(s)s.replaceWith(n);else MAIN.appendChild(n);return n}
+function curId(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}return h&&known(h)?h:'start'}
+function CUR(){return document.getElementById(curId())}
+let NAV=0;
+async function show(id){const n=++NAV,s=await mount(id);if(n!==NAV)return null;   // a later navigation won
+  for(const x of MAIN.children)if(x.tagName==='SECTION')x.hidden=x!==s;return s}
+let SF='all',TX=null,TXP=null;
+// Text of skill files for search: from the embedded views (static file) or once from /site/api/texts (server).
+function loadTexts(){if(!TXP)TXP=get('api/texts','json').then(t=>{TX=t;return t}).catch(()=>{TXP=null;return null});return TXP}
+function ftext(f){if(f.text===undefined){if(SRV){if(!TX)return '';f.text=TX[f.skill+'--'+f.file]||''}
+  else{const t=tpl('plik--'+f.skill+'--'+f.file),a=t&&t.content.querySelector('article');f.text=a?a.textContent.replace(/\s+/g,' '):''}}
+  return f.text}
 function szukaj(q){
-  q=q.trim();const out=$('#wyniki');if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
+  q=q.trim();const out=$('#wyniki');if(!out)return;
+  if(SRV&&!TX&&q.length>=2)loadTexts().then(t=>{if(t)szukaj($('#q').value)});   // files join the results once loaded
+  if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
   const words=q.toLowerCase().split(/\s+/).filter(Boolean),all=t=>words.every(w=>t.includes(w));
   const re=new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
   const snip=(text,lo)=>{const i=lo.indexOf(words[0]);return '<br><span class="muted">…'+esc(text.slice(Math.max(0,i-90),i+200)).replace(re,'<mark>$1</mark>')+'…</span>'};
+  // fragment tylko z pól opisowych (bez list aktorów i identyfikatorów); gdy słowa tam nie ma, początek opisu
+  const psnip=x=>{const t=x.snip||'',lo=t.toLowerCase(),i=words.map(w=>lo.indexOf(w)).filter(n=>n>=0).sort((a,b)=>a-b)[0];
+    if(!t)return '';if(i===undefined)return '<br><span class="muted">'+esc(t.slice(0,200))+(t.length>200?'…':'')+'</span>';
+    return '<br><span class="muted">'+(i>90?'…':'')+esc(t.slice(Math.max(0,i-90),i+200)).replace(re,'<mark>$1</mark>')+'…</span>'};
   const KIND={proces:['Process','Proces'],akcja:['Action','Akcja'],komunikat:['Message','Komunikat'],wymagania:['Requirements','Wymagania']};
   const href=x=>x.k==='komunikat'?'#komunikat--'+x.id.replace('/','--'):'#'+x.k+'--'+x.id;
-  const kb=D.kb.map(x=>[x,(x.id+' '+x.title+' '+x.text).toLowerCase()]).filter(([x,lo])=>all(lo)),
+  const kbAll=D.kb.map(x=>[x,(x.id+' '+x.title+' '+x.text).toLowerCase()]).filter(([x,lo])=>all(lo)),
     src=Object.entries(D.sources).filter(([i,s])=>all((i+' '+s.title+' '+s.title_en).toLowerCase())),hits=[];
-  for(const f of D.files){const low=f.text.toLowerCase();if(all(low))hits.push([f,low])}
+  for(const f of D.files){const low=ftext(f).toLowerCase();if(all(low))hits.push([f,low])}
+  const cnt={all:kbAll.length+src.length+hits.length,src:src.length,files:hits.length};
+  for(const k in KIND)cnt[k]=kbAll.filter(([x])=>x.k===k).length;
+  const F=[['all','All'],['proces','Processes'],['akcja','Actions'],['komunikat','Messages'],['wymagania','Requirements'],['src','Sources'],['files','Skill files']];
+  if(!cnt[SF])SF='all';
+  const kb=SF==='all'?kbAll:KIND[SF]?kbAll.filter(([x])=>x.k===SF):[],show=k=>SF==='all'||SF===k;
   const h=(n,en,pl)=>n?`<h3>${T(en,pl)} <span class="muted">· ${n}</span></h3>`:'';
-  let html=`<p class="muted">${esc(q)}: ${kb.length+src.length+hits.length} ${T('results','wyników')}</p>`;
-  html+=h(kb.length,'Processes, actions, messages, requirements','Procesy, akcje, komunikaty, wymagania')+kb.slice(0,40).map(([x,lo])=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">— ${esc(T(...KIND[x.k]))} · ${esc(x.id)}</span>${snip(x.text,lo)}</div>`).join('');
-  html+=h(src.length,'Source documents','Dokumenty źródłowe')+src.slice(0,15).map(([i,s])=>`<div class="hit"><a href="#zrodlo--${esc(i)}">${esc(i)}</a> <span class="muted">— ${esc(T(s.title_en,s.title))}</span></div>`).join('');
-  html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
+  let html=`<p class="muted">${esc(q)}: ${cnt.all} ${T('results','wyników')}</p><div class="sfilter" role="group" aria-label="${T('Filter results','Filtruj wyniki')}">`
+    +F.filter(([k])=>k==='all'||cnt[k]).map(([k,l])=>`<button type="button" data-sf="${k}" aria-pressed="${SF===k}">${l} <span class="muted">${cnt[k]}</span></button>`).join('')+'</div>';
+  html+=h(kb.length,'Processes, actions, messages, requirements','Procesy, akcje, komunikaty, wymagania')+kb.slice(0,40).map(([x])=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">— ${esc(T(...KIND[x.k]))} · ${esc(x.id)}</span>${psnip(x)}</div>`).join('');
+  if(show('src'))html+=h(src.length,'Source documents','Dokumenty źródłowe')+src.slice(0,15).map(([i,s])=>`<div class="hit"><a href="#zrodlo--${esc(i)}">${esc(i)}</a> <span class="muted">— ${esc(T(s.title_en,s.title))}</span></div>`).join('');
+  if(show('files'))html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
+  if(SRV&&!TX)html+='<p class="muted">'+T('Searching skill files…','')+'</p>';
   out.innerHTML=html}
-let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{szukaj(e.target.value);if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
+let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj').then(()=>szukaj(e.target.value));if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
+document.addEventListener('keydown',e=>{const t=e.target,typing=t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+  if((e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();$('#q').focus();$('#q').select()}
+  else if(e.key==='Escape'&&t.id==='q')t.blur()});
+document.addEventListener('click',e=>{
+  const f=e.target.closest('[data-sf]');if(f){SF=f.dataset.sf;szukaj($('#q').value);return}
+  if(e.target.closest('.retry')){onHash();return}
+  const st=e.target.closest('a[data-step]');if(st){e.preventDefault();const sec=st.closest('section'),sm=sec&&sec.querySelector('summary[data-step="'+CSS.escape(st.dataset.step)+'"]');
+    if(sm){sm.parentElement.open=true;sm.scrollIntoView({block:'center'});sm.focus()}return}
+  const xb=e.target.closest('.xall');if(xb){const g=xb.closest('h2').nextElementSibling,open=xb.getAttribute('aria-expanded')!=='true';
+    g.querySelectorAll(':scope>details').forEach(x=>x.open=open);xb.setAttribute('aria-expanded',open);xb.textContent=open?T('Collapse all','Zwiń wszystkie'):T('Expand all','Rozwiń wszystkie')}});
 const G={};
-function xsearch(q){const out=$('#xres');if(!out)return;q=q.trim().toLowerCase();if(q.length<2){out.innerHTML='';return}
-  const w=q.split(/\s+/),hit=D.kb.filter(x=>w.every(t=>(x.id+' '+x.title+' '+x.text).toLowerCase().includes(t))).slice(0,30);
-  const href=x=>x.k==='komunikat'?'#komunikat--'+x.id.replace('/','--'):'#'+x.k+'--'+x.id;
-  out.innerHTML=hit.length?hit.map(x=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">· ${esc(x.k)} · ${esc(x.id)}</span></div>`).join(''):'<p class="muted">'+T('Nothing found.','Nic nie znaleziono.')+'</p>'}
-document.addEventListener('input',e=>{if(e.target.id==='xq')xsearch(e.target.value)});
 document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!b)return;
   const fig=b.closest('figure'),svg=fig.querySelector('svg'),dlg=document.createElement('dialog');dlg.className='seqdlg';
   dlg.innerHTML='<div class="seqdlg-bar"><b></b><button type="button" class="seqdlg-x"></button></div><div class="seqdlg-body"></div>';
@@ -1627,15 +2002,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!
   dlg.addEventListener('click',ev=>{if(ev.target===dlg||ev.target.closest('.seqdlg-x')||ev.target.closest('a'))dlg.close()});
   dlg.addEventListener('close',()=>dlg.remove());document.body.appendChild(dlg);dlg.showModal()});
 __GRAPH__
+const BN={'#proces--':'#procesy','#akcja--':'#akcje','#aktor--':'#aktorzy','#protokol--':'#start'};
+function markBnav(h){const k=Object.keys(BN).find(p=>h.startsWith(p)),t=k?BN[k]:h;
+  document.querySelectorAll('.bnav a').forEach(a=>{const on=a.getAttribute('href')===t;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+$('#bmenu').addEventListener('click',()=>{const w=$('.treewrap');w.open=!w.open;$('#bmenu').setAttribute('aria-expanded',w.open);if(w.open)window.scrollTo(0,0)});
+$('.treewrap').addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand')&&matchMedia('(max-width:860px)').matches){$('.treewrap').open=false;$('#bmenu').setAttribute('aria-expanded',false)}});
+$('.treewrap').addEventListener('toggle',()=>$('#bmenu').setAttribute('aria-expanded',$('.treewrap').open));
+$('.skip').addEventListener('click',e=>{e.preventDefault();const s=CUR(),h=s&&s.querySelector('h1');
+  if(h){h.tabIndex=-1;h.focus();h.scrollIntoView({block:'start'})}});
 function markTree(){
   document.querySelectorAll('.tree a.cur').forEach(a=>a.classList.remove('cur'));
-  const h=location.hash||'#start',a=[...document.querySelectorAll('.tree a')].find(x=>x.getAttribute('href')===decodeURIComponent(h));
+  const h=location.hash||'#start';markBnav(h);
+  const a=[...document.querySelectorAll('.tree a')].find(x=>x.getAttribute('href')===decodeURIComponent(h));
   if(a){a.classList.add('cur');let p=a.parentElement;while(p&&!p.classList.contains('tree')){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}
     const r=a.getBoundingClientRect(),w=document.querySelector('.treewrap');if(w&&(r.top<60||r.bottom>innerHeight))a.scrollIntoView({block:'center'})}}
 function labels(){const dark=document.documentElement.dataset.theme==='dark';
   document.getElementById('theme').setAttribute('aria-pressed',dark);
   document.getElementById('theme-label').textContent=dark?T('Light','Jasny'):T('Dark','Ciemny');
-  document.getElementById('theme').title=T('Light / dark theme','Motyw jasny / ciemny');
+  document.getElementById('theme').title=T('Light / dark theme','Motyw jasny / ciemny');document.getElementById('theme').setAttribute('aria-label',T('Dark theme','Ciemny motyw'));
   $('#q').placeholder=T('Search the content…','Szukaj w treści…');$('#q').setAttribute('aria-label',T('Search','Szukaj'));
   document.title=T('EV Intelligence: knowledge browser','EV Intelligence: przeglądarka wiedzy')}
 function setTheme(dark,save){const r=document.documentElement;if(dark)r.dataset.theme='dark';else delete r.dataset.theme;
@@ -1643,12 +2027,30 @@ function setTheme(dark,save){const r=document.documentElement;if(dark)r.dataset.
   if(save){try{localStorage.setItem('ev-theme',dark?'dark':'light')}catch(e){}}
   if(G.stop){G.stop();initGraf()}}   // graf czyta kolory z CSS tylko przy starcie
 document.getElementById('theme').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme!=='dark',true));
-function syncCrumbs(){const s=document.querySelector('main>section:target')||document.getElementById('start'),c=s&&s.querySelector('.crumb');
-  document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:''}
+function syncCrumbs(){const s=CUR(),c=s&&s.querySelector('.crumb');
+  document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:'';const cc=document.querySelector('#crumbs .crumb-current');if(cc)cc.title=cc.textContent}
 labels();
-function onHash(){syncCrumbs();if(location.hash==='#graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0)}
-if(matchMedia('(max-width:860px)').matches)document.querySelector('.treewrap').open=false;
-addEventListener('hashchange',onHash);onHash();
+async function onHash(){const id=curId(),s=await show(id);if(!s)return;
+  syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0);
+  if(id==='aktualizacje')syncState()}
+// "Knowledge synced" (F5-15): computed from last_successful_sync_at of the sources in the platform database, from
+// /site/api/status. A static file has no such data, so the indicator stays hidden there.
+function ago(iso){const m=Math.round((Date.now()-Date.parse(iso))/60000);
+  return m<1?T('just now',''):m<60?m+' min '+T('ago',''):m<2880?Math.round(m/60)+' h '+T('ago',''):Math.round(m/1440)+' '+T('days ago','')}
+function syncState(){if(!SRV)return;get('api/status','json').then(st=>{const el=$('#sync'),tx=$('#sync-text');let text,tip,warn=false;
+  const s=st.summary||{};
+  if(st.database==='not_configured'){text=T('Sync: no database','');tip=T('The server runs without the platform database (EV_DB_URL), so the sync state is unknown.','')}
+  else if(st.database!=='ok'){text=T('Sync state unavailable','');tip=T('The platform database did not answer.','');warn=true}
+  else if(!s.last_successful_sync_at){text=T('Never synced','');tip=T('No source has a successful sync yet.','');warn=true}
+  else{text=T('Knowledge synced','')+' '+ago(s.last_successful_sync_at);
+    tip=T('Last successful sync','')+': '+s.last_successful_sync_at.slice(0,16).replace('T',' ')+' UTC · '+s.synced+'/'+s.enabled+' '+T('fetched sources synced','')
+      +(s.failed?' · '+s.failed+' '+T('failed or waiting for a person',''):'')+(s.never_synced?' · '+s.never_synced+' '+T('never synced',''):'');
+    warn=!!(s.failed||s.never_synced)}
+  tx.textContent=text;el.title=tip;el.setAttribute('aria-label',text+'. '+tip);el.classList.toggle('warn',warn);el.hidden=false})
+  .catch(()=>{})}
+if(SRV){syncState();setInterval(()=>{if(!document.hidden)syncState()},300000)}
+const NARROW=matchMedia('(max-width:860px)').matches;if(NARROW)document.querySelector('.treewrap').open=false;
+addEventListener('hashchange',onHash);onHash();   // :target bywa gotowe dopiero po load
 </script></body></html>
 """
 

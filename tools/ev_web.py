@@ -5,21 +5,36 @@ Strona jest generowana z repozytorium (`render_site`) i odświeżana, gdy zmieni
 albo nowy obraz). Dostęp: z tokenem serwera (HTTP Basic, hasło = token, albo `Authorization: Bearer`); gdy przed aplikacją
 stoi proxy z logowaniem organizacji, `EV_KB_SITE_PUBLIC=1` wyłącza token dla strony (MCP nadal go wymaga).
 Strona tylko pokazuje wiedzę publiczną z rejestru źródeł; niczego nie zapisuje i nie czyta profili projektów.
+
+Views from the server (F5-14, F5-15): `/` serves a small shell with the first screen; the browser loads the other views
+from `/site/views/<id>`, the text of skill files for search from `/site/api/texts`, and the sync state of the sources
+from `/site/api/status`. The Knowledge updates view (`/site/views/aktualizacje`) is rendered per request from the
+platform database (EV_DB_URL, read-only); without a database it says so and the rest of the page works from files.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
+import gzip
+import hashlib
 import hmac
+import json
+import os
 import sys
 import threading
+import time
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
+from urllib.parse import unquote
 
 sys.dont_write_bytecode = True
 
 PATHS = ("/", "/index.html", "/site", "/site/")
+VIEWS_PREFIX, API_TEXTS, API_STATUS = "/site/views/", "/site/api/texts", "/site/api/status"
+CODE_ROOT = Path(__file__).resolve().parent.parent          # the evplatform package lives next to tools/
+STATUS_TTL = 30.0                                            # seconds: the sync indicator of many pages asks one query
 WATCH = (("skills", "*.md"), ("knowledge", "*.yaml"), ("sources", "*.yaml"), ("taxonomy", "taxonomy.yaml"), ("i18n", "*.yaml"))
-CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; "
+CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
@@ -30,31 +45,107 @@ def signature(root: Path) -> tuple:
     return len(stamps), max(stamps, default=0)
 
 
-def default_renderer(root: Path) -> str:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+def _render_site():
+    if str(Path(__file__).resolve().parent) not in sys.path:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
     import render_site
-    return render_site.render(render_site.build_data(root))
+    return render_site
+
+
+def default_renderer(root: Path) -> dict:
+    rs = _render_site()
+    return rs.render_parts(rs.build_data(root))
+
+
+def _parts(out: str | dict) -> dict:
+    """The renderer gives the split page (`render_site.render_parts`) or, in tests, one HTML string."""
+    if isinstance(out, str):
+        return {"shell": out.encode("utf-8"), "views": {}, "texts": b"{}"}
+    return {"shell": out["shell"].encode("utf-8"), "views": {k: v.encode("utf-8") for k, v in out["views"].items()},
+            "texts": json.dumps(out["texts"], ensure_ascii=False, separators=(",", ":")).encode("utf-8")}
 
 
 class SiteCache:
     """Wygenerowana strona w pamięci; przy zmianie plików generuje się od nowa (błąd zostawia poprzednią wersję)."""
 
-    def __init__(self, root: Path, renderer: Callable[[Path], str] | None = None):
+    def __init__(self, root: Path, renderer: Callable[[Path], str | dict] | None = None):
         self.root, self.renderer = Path(root), renderer or default_renderer
         self._sig: tuple | None = None
-        self._body: bytes | None = None
+        self._parts: dict | None = None
+        self.etag = ""
+        self._gz: dict[str, tuple[bytes, bytes]] = {}   # klucz -> (treść, jej wersja gzip): kompresja raz na wersję
         self._lock = threading.Lock()
 
-    def get(self) -> bytes | None:
+    def parts(self) -> dict | None:
+        """Shell, views and texts of the current knowledge version; rendered again when the files change."""
         with self._lock:
             sig = signature(self.root)
-            if self._body is None or sig != self._sig:
+            if self._parts is None or sig != self._sig:
                 try:
-                    self._body = self.renderer(self.root).encode("utf-8")
+                    self._parts = _parts(self.renderer(self.root))
                     self._sig = sig
+                    self.etag = '"' + hashlib.sha256(repr(sig).encode()).hexdigest()[:16] + '"'
+                    self._gz = {}
                 except Exception as exc:        # noqa: BLE001: serwer ma działać dalej ze starą stroną
                     sys.stderr.write(f"Błąd generowania strony: {type(exc).__name__}: {str(exc)[:200]}\n")
-            return self._body
+            return self._parts
+
+    def get(self) -> bytes | None:
+        p = self.parts()
+        return p["shell"] if p else None
+
+    def view(self, view_id: str) -> bytes | None:
+        p = self.parts()
+        return p["views"].get(view_id) if p else None
+
+    def view_ids(self) -> set[str]:
+        p = self.parts()
+        return set(p["views"]) if p else set()
+
+    def texts(self) -> bytes | None:
+        p = self.parts()
+        return p["texts"] if p else None
+
+    def gzipped(self, key: str, body: bytes) -> bytes:
+        with self._lock:
+            got = self._gz.get(key)
+            if got is None or got[0] is not body:
+                got = self._gz[key] = (body, gzip.compress(body, compresslevel=6, mtime=0))
+            return got[1]
+
+    def get_gzip(self) -> bytes | None:
+        body = self.get()
+        return None if body is None else self.gzipped("shell", body)
+
+
+def _db_state(fn: Callable[[Any, Any], dict]) -> dict:
+    """Runs read-only queries against the platform database (EV_DB_URL). Without a database the answer says so; it never
+    falls back to guessed values. Connection errors go to the server log, not to the browser."""
+    url = os.environ.get("EV_DB_URL")
+    if not url:
+        return {"database": "not_configured"}
+    try:
+        import psycopg
+        if str(CODE_ROOT) not in sys.path:
+            sys.path.insert(0, str(CODE_ROOT))
+        from evplatform.ingest import queries
+    except ImportError as exc:
+        sys.stderr.write(f"Knowledge updates: {exc}\n")
+        return {"database": "not_configured"}
+    try:
+        with psycopg.connect(url, autocommit=True, connect_timeout=5) as conn:
+            conn.execute("SET default_transaction_read_only = on")
+            return {"database": "ok", **fn(conn, queries)}
+    except Exception as exc:                    # noqa: BLE001: strona działa dalej, widok mówi, że bazy nie ma
+        sys.stderr.write(f"Knowledge updates: database error: {type(exc).__name__}: {str(exc).strip()[:200]}\n")
+        return {"database": "error"}
+
+
+def db_state(kind: str) -> dict:
+    """`status`: the summary for the Knowledge synced indicator; `updates`: everything the Knowledge updates view shows."""
+    if kind == "status":
+        return _db_state(lambda c, q: {"summary": q.sync_overview(c)["summary"]})
+    return _db_state(lambda c, q: {**q.sync_overview(c), "changes": q.recent_changes(c, 20)})
 
 
 def authorized(headers: dict, token: str | None) -> bool:
@@ -75,8 +166,29 @@ def authorized(headers: dict, token: str | None) -> bool:
 class WebSite:
     """ASGI: GET `/` zwraca stronę (po sprawdzeniu tokenu); wszystko inne idzie do aplikacji MCP."""
 
-    def __init__(self, app, token: str | None, cache: SiteCache, public: bool = False):
-        self.app, self.token, self.cache, self.public = app, token, cache, public
+    def __init__(self, app, token: str | None, cache: SiteCache, public: bool = False,
+                 db: Callable[[str], dict] | None = None):
+        self.app, self.token, self.cache, self.public, self.db = app, token, cache, public, db or db_state
+        self._status: tuple[float, bytes] | None = None
+
+    def _route(self, path: str) -> str | None:
+        if path in PATHS:
+            return "page"
+        if path.startswith(VIEWS_PREFIX):
+            return "view"
+        return {API_TEXTS: "texts", API_STATUS: "status"}.get(path)
+
+    async def _status_json(self) -> bytes:
+        now = time.monotonic()
+        if self._status is None or now - self._status[0] > STATUS_TTL:
+            state = await asyncio.to_thread(self.db, "status")
+            self._status = (now, json.dumps(state, separators=(",", ":")).encode())
+        return self._status[1]
+
+    async def _updates_html(self) -> bytes:
+        state = await asyncio.to_thread(self.db, "updates")
+        rs = _render_site()
+        return rs.section_html("aktualizacje", rs.view_updates(state, self.cache.view_ids())).encode("utf-8")
 
     async def _send(self, send, status: int, body: bytes, ctype: str, extra: list | None = None) -> None:
         await send({"type": "http.response.start", "status": status,
@@ -86,7 +198,8 @@ class WebSite:
         await send({"type": "http.response.body", "body": body})
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("path") not in PATHS:
+        route = self._route(scope.get("path") or "") if scope["type"] == "http" else None
+        if route is None:
             await self.app(scope, receive, send)
             return
         if scope["method"] not in ("GET", "HEAD"):
@@ -96,8 +209,34 @@ class WebSite:
             await self._send(send, 401, "Wymagane logowanie (hasło = token serwera).\n".encode(), "text/plain; charset=utf-8",
                              [(b"www-authenticate", b'Basic realm="EV Intelligence", charset="UTF-8"')])
             return
-        body = self.cache.get()
-        if body is None:
+        headers = dict(scope.get("headers") or [])
+        if self.cache.get() is None:
             await self._send(send, 503, "Strona nie została wygenerowana.\n".encode(), "text/plain; charset=utf-8")
             return
-        await self._send(send, 200, b"" if scope["method"] == "HEAD" else body, "text/html; charset=utf-8")
+        ctype, key, extra = "text/html; charset=utf-8", route, []
+        if route == "page":
+            body = self.cache.get()
+        elif route == "texts":
+            body, ctype = self.cache.texts(), "application/json"
+        elif route == "status":
+            body, ctype, key = await self._status_json(), "application/json", ""
+        else:
+            view_id = unquote(scope["path"][len(VIEWS_PREFIX):])
+            if view_id in _render_site().DYNAMIC_VIEWS:
+                body, key = await self._updates_html(), ""
+            else:
+                body, key = self.cache.view(view_id), "view:" + view_id
+                if body is None:
+                    await self._send(send, 404, b"Unknown view\n", "text/plain; charset=utf-8")
+                    return
+        if key and route != "page":                 # versioned: the browser revalidates with the knowledge version
+            etag = (self.cache.etag[:-1] + "-" + hashlib.sha256(key.encode()).hexdigest()[:8] + '"').encode()
+            if headers.get(b"if-none-match") == etag:
+                await self._send(send, 304, b"", ctype, [(b"etag", etag)])
+                return
+            extra.append((b"etag", etag))
+        gz = b"gzip" in headers.get(b"accept-encoding", b"").lower()
+        if gz:
+            body = self.cache.gzipped(key, body) if key else gzip.compress(body, compresslevel=6, mtime=0)
+        extra += [(b"vary", b"accept-encoding")] + ([(b"content-encoding", b"gzip")] if gz else [])
+        await self._send(send, 200, b"" if scope["method"] == "HEAD" else body, ctype, extra)

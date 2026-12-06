@@ -1,6 +1,7 @@
 # Rejestr źródeł: dane statystyczne instytucji UE — klasa A (Eurostat, European Alternative Fuels Observatory Komisji).
 # Zbiory się zmieniają: SHA-256 dotyczy migawki z dnia pobrania. Przy aktualizacji pobierz ponownie i dodaj nowy wpis
-# z nową datą (liczby w skillach zostają przypisane do starej migawki).
+# z nową datą (liczby w skillach zostają przypisane do starej migawki). Stary wpis dostaje `superseded_by: <nowe id>`:
+# zostaje w rejestrze (cytaty nadal działają), ale zadanie synchronizacji go nie sprawdza (python -m evplatform.ingest.sync).
 
 source_class: A
 owner: Unia Europejska (Eurostat; Komisja Europejska — EAFO)
@@ -9,11 +10,13 @@ retrieved: 2026-11-07
 
 documents:
   - id: ESTAT-EQR
+    superseded_by: ESTAT-EQR-20261206
     title: "Eurostat road_eqr_carpda — New passenger cars by type of motor energy (PL, EU27_2020; Electricity, plug-in hybrids, Total; od 2019), migawka 2026-11-07"
     url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/road_eqr_carpda?format=JSON&lang=EN&geo=PL&geo=EU27_2020&mot_nrg=ELC&mot_nrg=TOTAL&mot_nrg=ELC_PET_PI&mot_nrg=ELC_DIE_PI&sinceTimePeriod=2019"
     sha256: 7a580c36d11ae0823fb2d94b8f93ff107c5e404d088ab7eebd948bc268257912
     note: "Aktualizacja danych zbioru wg API: 2026-10-06. Flaga 'i' = value imputed by Eurostat or other receiving agencies."
   - id: ESTAT-EQS
+    superseded_by: ESTAT-EQS-20261206
     title: "Eurostat road_eqs_carpda — Passenger cars by type of motor energy (stan floty; PL, EU27_2020; od 2019), migawka 2026-11-07"
     url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/road_eqs_carpda?format=JSON&lang=EN&geo=PL&geo=EU27_2020&mot_nrg=ELC&mot_nrg=TOTAL&mot_nrg=ELC_PET_PI&mot_nrg=ELC_DIE_PI&leg_form=TOTAL&sinceTimePeriod=2019"
     sha256: a04d92e836e59277511ddc2c0bd8f7796de2e28917be15ca4a3e980cc6eb4549
@@ -24,11 +27,13 @@ documents:
     sha256_html: a97b56f178f6626b9157a709c42038fb75ab5c091191a696f7654f1b674a2189
     note: "Opisuje uzupełnianie luk danymi EAFO i ACEA (flaga 'i'). Definicji kategorii 'Electricity' (glosariusz) nie pobrano."
   - id: EAFO-PL-PKT
+    superseded_by: EAFO-PL-PKT-20261206
     title: "EAFO — Poland, Infrastructure: recharging points (AFIR), AC i DC, kwartalnie od 2020 (CSV wykresu), migawka 2026-11-07"
     url: https://alternative-fuels-observatory.ec.europa.eu/sites/default/files/csv/poland/recharging_points_afir.csv
     sha256: a0400c6bce3dc9d446b71feb35d8f0e4c7decf7f15d14cf7509d1430d492de7f
     note: "Strona: https://alternative-fuels-observatory.ec.europa.eu/transport-mode/road/poland/infrastructure (data odniesienia infrastruktury: wrzesień 2026)."
   - id: EAFO-EU-KAT
+    superseded_by: EAFO-EU-KAT-20261206
     title: "EAFO — Country comparison: publicly accessible recharging points by AFIR category per Member State (CSV wykresu), migawka 2026-11-07"
     url: https://alternative-fuels-observatory.ec.europa.eu/sites/default/files/csv/european-union-eu27/countries_overview_of_recharging_stations.csv
     sha256: e11026cf0e865dc4e2d38f3b2344d617557ba41f8259edd47189d60d9d930a25
@@ -50,3 +55,29 @@ documents:
     title: "EAFO — Average monthly eMSP subscription fee per country (CSV)"
     url: https://alternative-fuels-observatory.ec.europa.eu/sites/default/files/csv/other-graphs/recharging_prices_average_msp_subscription_fee.csv
     sha256: 32e77c259baa70fd20c5830a44dca279b47d3abc6814c1dbe44d1f1c3fe785a1
+
+  # Migawki z 2026-12-06: zadanie synchronizacji wykazało zmianę zbiorów względem migawek z 2026-11-07.
+  - id: ESTAT-EQR-20261206
+    title: "Eurostat road_eqr_carpda — New passenger cars by type of motor energy (PL, EU27_2020; Electricity, plug-in hybrids, Total; od 2019), migawka 2026-12-06"
+    url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/road_eqr_carpda?format=JSON&lang=EN&geo=PL&geo=EU27_2020&mot_nrg=ELC&mot_nrg=TOTAL&mot_nrg=ELC_PET_PI&mot_nrg=ELC_DIE_PI&sinceTimePeriod=2019"
+    sha256: 6bce30a68c53145019cf1441ffbe17a3c48399286c7b1b28779daa2b78343d93
+    date: 2026-12-06
+    note: "Aktualizacja danych zbioru wg API: 2026-12-02 (pole updated: 2026-12-02T23:00:00+0100). Flaga 'i' = value imputed by Eurostat or other receiving agencies."
+  - id: ESTAT-EQS-20261206
+    title: "Eurostat road_eqs_carpda — Passenger cars by type of motor energy (stan floty; PL, EU27_2020; od 2019), migawka 2026-12-06"
+    url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/road_eqs_carpda?format=JSON&lang=EN&geo=PL&geo=EU27_2020&mot_nrg=ELC&mot_nrg=TOTAL&mot_nrg=ELC_PET_PI&mot_nrg=ELC_DIE_PI&leg_form=TOTAL&sinceTimePeriod=2019"
+    sha256: 4cec98c4a4f39bc2e4999b0e97f798aa90d7206b8848d6bae5e51e1d3e8f77e4
+    date: 2026-12-06
+    note: "Aktualizacja danych zbioru wg API: 2026-12-02. Flagi: 'i' (imputed), 'b' (break in time series)."
+  - id: EAFO-PL-PKT-20261206
+    title: "EAFO — Poland, Infrastructure: recharging points (AFIR), AC i DC, kwartalnie od 2020 (CSV wykresu), migawka 2026-12-06"
+    url: https://alternative-fuels-observatory.ec.europa.eu/sites/default/files/csv/poland/recharging_points_afir.csv
+    sha256: 6c94fccd1cfb42d7877d1f7894e677924b911831e3446992d5e4a94b7cab6ca3
+    date: 2026-12-06
+    note: "Last-Modified pliku: 16.11.2026. Strona https://alternative-fuels-observatory.ec.europa.eu/transport-mode/road/poland/infrastructure: 'Reference dates (updated on 15 November 2026): Recharging Infrastructure: October 2026'. Ostatni wiersz CSV to '2026 Q4' przy kwartale niezakończonym; Wniosek: to stan na październik 2026, nie koniec kwartału."
+  - id: EAFO-EU-KAT-20261206
+    title: "EAFO — Country comparison: publicly accessible recharging points by AFIR category per Member State (CSV wykresu), migawka 2026-12-06"
+    url: https://alternative-fuels-observatory.ec.europa.eu/sites/default/files/csv/european-union-eu27/countries_overview_of_recharging_stations.csv
+    sha256: 41d2a03e116df880ff842ac33d252ed5fd9fb0f87509ba7413fc6c4bd561cf26
+    date: 2026-12-06
+    note: "Last-Modified pliku: 16.11.2026. Rozbieżność dat odniesienia: strona porównania (.../european-union-eu27/country-comparison, 'updated on 15 November 2026') podaje 'Recharging Infrastructure : September 2026 (next update: 15 December 2026 for November 2026)' i zarazem 'The reference date for the graphs and maps on this page is the same as for the country reports'; strona kraju (PL) podaje 'Recharging Infrastructure: October 2026'. Rozstrzygnięcie: październik 2026, bo strona porównania odsyła do dat raportów krajowych, następna aktualizacja dotyczy listopada, a wartości dla Polski różnią się od migawki 2026-11-07 (wrzesień 2026)."

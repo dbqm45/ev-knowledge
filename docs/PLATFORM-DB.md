@@ -28,9 +28,10 @@ Any PostgreSQL 14 or newer works for the required migrations. The shared databas
 python -m evplatform.db.importer --dry-run     # read Git and print the counts, no database
 python -m evplatform.db.importer               # import into EV_DB_URL (one new index build, the newest 2 are kept)
 python -m evplatform.db.importer --verify      # check the current build against Git (the "no losses" gate)
+python -m evplatform.db.inventory --base origin/main   # nothing that the base revision has may disappear (F2-10e)
 ```
 
-The importer reads `knowledge/`, `skills/`, `sources/` (also `sources/poufne/`, metadata only), `taxonomy/` and the register of unavailable documents. It writes the taxonomy, the sources with their documents and versions, the unavailable register, and one `knowledge.index_builds` row with its entities (processes, actions, messages, variables, requirements, skills and their references), the references between them, every `[doc §locator]` tag of every record and the typed requirements. Document text is never stored: sections stay empty until ingestion (plan phase 3). Git stays the source of truth: a repeated import gives the same identifiers and counts, and `verify` fails when a record, a domain, a source or an unavailable entry that Git has is missing in the database.
+The importer reads `knowledge/`, `skills/`, `sources/` (also `sources/poufne/`, metadata only), `taxonomy/` and the register of unavailable documents. It writes the taxonomy, the sources with their documents and versions, the unavailable register, and one `knowledge.index_builds` row with its entities (processes, actions, messages, variables, requirements, skills and their references, and since migration 0010 the registers as the MCP tools read them: `source_document`, `unavailable_document` and one `taxonomy` record; these are not searchable and carry no source links), the references between them, every `[doc §locator]` tag of every record and the typed requirements. Document text is never stored: sections stay empty until ingestion (plan phase 3). Git stays the source of truth: a repeated import gives the same identifiers and counts, and `verify` fails when a record, a domain, a source or an unavailable entry that Git has is missing in the database.
 
 Requirement protocol versions come from the first cited document (`201-*` is OCPP 2.0.1 Edition 4, `21-*` is OCPP 2.1 Edition 2, `16*` is OCPP 1.6 Edition 2, `OCPI230` and `OCPI221` are OCPI 2.3.0 and 2.2.1); another document gives a protocol with the version `unversioned`. The authority level of a source follows its registry file (a proposal for the owner to confirm).
 
@@ -61,6 +62,33 @@ No S3 and no network are needed: an administrator supplies the text file.
 `add` stores sections (locators, titles, hashes), never the text, and writes the report to `ops.jobs`. A version becomes
 `current` only through `verified` and a named actor; the previous current version is kept as `superseded`. The MCP tools
 `ev_compare_versions`, `ev_document_changes` and `ev_related_requirements` read the result (they need `EV_DB_URL`).
+
+### Source sync job
+
+    python -m evplatform.ingest.sync --dry-run                 # which sources are due (not checked for 24 h)
+    python -m evplatform.ingest.sync                           # check the due sources
+    python -m evplatform.ingest.sync --all                     # check every fetched source now
+    python -m evplatform.ingest.sync --source OCPI230 --source AFIR
+
+The job checks every enabled public source delivered by fetching (`delivery = 'fetched'`) with the fetcher
+(`evplatform/ingest/fetcher.py`): only registry hosts, one request at a time (`--pause`, default 1 s), blocked hosts
+and manual documents are never fetched. Each document is compared with the state accepted by an earlier run, or with
+the SHA-256 in `sources/*.yaml` (a page registered by an HTML hash gets its first state recorded and is compared by its
+normalized text from the next run). Outcome per source:
+
+| Outcome | When | `last_successful_sync_at` |
+|---|---|---|
+| `ok` | every document unchanged, or its first state recorded | set to now |
+| `needs_human` | a document changed, or the host refuses automated access | unchanged |
+| `failed` | network or HTTP error, redirect to another host | unchanged |
+
+`last_checked_at` is set in every case. A changed document needs a person: ingest the new version with `cli add`,
+then update `sources/*.yaml` (hash, date) and re-import; the next run compares with the new registry hash. Each run is
+one `ops.jobs` row (`source.sync`) and one `ops.source_sync_runs` row per source with hashes and HTTP validators only
+(no text); runs left `running` for over an hour are closed as `failed`, so every run ends in a terminal status.
+Manual sources are not checked. The page shows the result in Knowledge updates and the Knowledge synced indicator.
+Scheduling is outside the job: locally a cron entry, on AWS a scheduled ECS task (F3-09). Exit code 1 when a source
+failed.
 ## Tests
 `tests/test_db_migrations.py`:
 - always: file names and numbering, checksums, no destructive statements;
@@ -73,3 +101,13 @@ Local runs without a server skip the database checks. Docker is not needed if yo
 docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 pgvector/pgvector:pg18
 EV_DB_URL=postgresql://postgres:postgres@localhost:5432/postgres python -m unittest tests.test_db_migrations -v
 ```
+
+## "No losses" against an earlier revision (F2-10e)
+
+`--verify` compares the database with Git at the same commit. `python -m evplatform.db.inventory --base <revision>` compares
+Git with an earlier revision: it builds the importer plan for the working tree and for the files of the base revision
+(`git archive`, no database) and lists every identifier of the base that is missing now, per kind (records of the index,
+registry documents, unavailable documents, taxonomy domains, facet values, source groups). Additions pass. A removal or
+a rename fails the gate unless `docs/approved-removals.yaml` lists it with a reason, so a drop is always an explicit,
+reviewed decision. In CI, run it with the target branch of the pull request as the base. Exit codes: 0 nothing lost,
+1 a removal without approval, 2 the base revision cannot be read.

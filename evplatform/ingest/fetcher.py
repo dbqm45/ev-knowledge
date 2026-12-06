@@ -65,6 +65,7 @@ class Result:
     last_modified: str | None = None
     size: int = 0
     notes: list[str] = field(default_factory=list)
+    sha256_noscript: str | None = None     # HTML: hash of the bytes without <script> elements (a CDN can inject one)
 
     def as_dict(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if v not in (None, "", [])}
@@ -88,10 +89,8 @@ class Policy:
                     if isinstance(h, dict) and h.get("host"):
                         blocked[str(h["host"]).lower()] = str(h.get("obejscie") or "")
                 continue
-            for d in data.get("documents") or []:
-                url = d.get("url")
-                if not isinstance(url, str):
-                    continue
+            for d in _entries(data):             # documents can be nested (packages, news, whitepapers…)
+                url = d["url"]
                 if d.get("dostarczenie") == "reczne":
                     manual.add(url)
                 host = (urlparse(url).hostname or "").lower()
@@ -111,6 +110,19 @@ class Policy:
         return None
 
 
+def _entries(node):
+    """Every mapping with a `url` string anywhere in a registry file."""
+    if isinstance(node, dict):
+        if isinstance(node.get("url"), str):
+            yield node
+        for v in node.values():
+            yield from _entries(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _entries(v)
+
+
+_SCRIPT = re.compile(rb"(?is)<script\b[^>]*>.*?</script>\n?")
 _TAGS_DROPPED = re.compile(r"(?is)<(script|style|noscript|nav|footer|header)\b.*?</\1>")
 _COMMENTS = re.compile(r"(?s)<!--.*?-->")
 _TAG = re.compile(r"(?s)<[^>]+>")
@@ -168,7 +180,8 @@ def fetch(url: str, policy: Policy, transport: Transport, prior: Prior | None = 
         UNCHANGED if content == (prior.content_hash or prior.sha256) else CHANGED)
     if keep and status in (NEW, CHANGED):
         keep(sha, resp.body)
-    return Result(status, url, "", sha, content, h.get("etag"), h.get("last-modified"), len(resp.body), notes)
+    noscript = hashlib.sha256(_SCRIPT.sub(b"", resp.body)).hexdigest() if _is_html(resp) else None
+    return Result(status, url, "", sha, content, h.get("etag"), h.get("last-modified"), len(resp.body), notes, noscript)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
