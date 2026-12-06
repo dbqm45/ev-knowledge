@@ -65,6 +65,7 @@ class Result:
     last_modified: str | None = None
     size: int = 0
     notes: list[str] = field(default_factory=list)
+    sha256_noscript: str | None = None     # HTML: hash of the bytes without <script> elements (a CDN can inject one)
 
     def as_dict(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if v not in (None, "", [])}
@@ -121,6 +122,7 @@ def _entries(node):
             yield from _entries(v)
 
 
+_SCRIPT = re.compile(rb"(?is)<script\b[^>]*>.*?</script>\n?")
 _TAGS_DROPPED = re.compile(r"(?is)<(script|style|noscript|nav|footer|header)\b.*?</\1>")
 _COMMENTS = re.compile(r"(?s)<!--.*?-->")
 _TAG = re.compile(r"(?s)<[^>]+>")
@@ -178,7 +180,8 @@ def fetch(url: str, policy: Policy, transport: Transport, prior: Prior | None = 
         UNCHANGED if content == (prior.content_hash or prior.sha256) else CHANGED)
     if keep and status in (NEW, CHANGED):
         keep(sha, resp.body)
-    return Result(status, url, "", sha, content, h.get("etag"), h.get("last-modified"), len(resp.body), notes)
+    noscript = hashlib.sha256(_SCRIPT.sub(b"", resp.body)).hexdigest() if _is_html(resp) else None
+    return Result(status, url, "", sha, content, h.get("etag"), h.get("last-modified"), len(resp.body), notes, noscript)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
