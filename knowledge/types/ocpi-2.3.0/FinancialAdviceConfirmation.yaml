@@ -1,0 +1,45 @@
+name: FinancialAdviceConfirmation
+protocol: ocpi-2.3.0
+kind: class
+title: Captured payment of a terminal transaction, with the EFT data for the invoice, new in OCPI 2.3.0
+description: 'Linked to the session through the authorization_reference of StartSession, Session and CDR. Discrepancy: the
+  examples of the Payments module write total_costs with excl_vat and incl_vat [OCPI230 §16.6.2.1], the fields of Price in
+  OCPI 2.2.1, while Price in OCPI 2.3.0 has before_taxes and taxes [OCPI230 §17.8]. Resolution: the type definition applies.'
+fields:
+- name: id
+  required: true
+  type: CiString(36)
+  note: unique id
+- name: authorization_reference
+  required: true
+  type: CiString(36)
+  note: the reference the PTP gave in StartSession
+- name: total_costs
+  required: true
+  type: Price
+  note: amount actually captured at the PSP; a consumer price including VAT
+- name: currency
+  required: true
+  type: CiString(3)
+  note: ISO 4217 currency
+- name: eft_data
+  required: true
+  type: CiString[1..255] (list, at least one)
+  note: payment data required on the invoice
+- name: capture_status_code
+  required: true
+  type: CaptureStatusCode
+  note: result of the capture
+- name: capture_status_message
+  required: false
+  type: CiString[1..255]
+  note: message about an error of the capture
+- name: last_updated
+  required: true
+  type: DateTime
+  note: last change
+sources:
+- '[OCPI230 §16.6.2]'
+- '[OCPI230 §17.8]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,0 +1,20 @@
+name: PostFinancialAdviceConfirmation
+protocol: ocpi-2.3.0
+title: 'POST financial-advice-confirmations: the PTP reports the captured payment and the EFT data to the CPO'
+role: request
+sender: payment-provider
+receiver: cpo
+fields:
+- name: financial_advice_confirmation
+  required: true
+  type: FinancialAdviceConfirmation
+  note: with the authorization_reference used in StartSession, so that the CPO can map it to the session
+not_specified:
+- Needed only when the CPO issues the invoice; the CPO enriches the invoice with the EFT data [OCPI230 §16.4]. The PTP may
+  read the object back from the CPO with GET [OCPI230 §16.5.2.5].
+sources:
+- '[OCPI230 §16.5.2.2]'
+- '[OCPI230 §16.5.2.6]'
+- '[OCPI230 §16.4]'
+confidence: verified
+last_verified: '2026-12-07'

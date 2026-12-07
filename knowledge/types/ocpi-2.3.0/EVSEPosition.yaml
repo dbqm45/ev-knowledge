@@ -1,0 +1,17 @@
+name: EVSEPosition
+protocol: ocpi-2.3.0
+kind: enum
+title: Position of the EVSE relative to its parking space, new in OCPI 2.3.0
+description: For street parking the vehicle is assumed to face the direction of traffic on its side of the road; for spaces
+  off a road, to enter nose first.
+values:
+- value: LEFT
+  note: EVSE on the left of the vehicle; all street parking with left-hand traffic
+- value: RIGHT
+  note: EVSE on the right of the vehicle; all street parking with right-hand traffic
+- value: CENTER
+  note: EVSE at the middle of the closed narrow end of the space
+sources:
+- '[OCPI230 §8.4.13]'
+confidence: verified
+last_verified: '2026-12-07'

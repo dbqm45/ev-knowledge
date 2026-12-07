@@ -1,0 +1,20 @@
+name: Price
+protocol: ocpi-2.3.0
+kind: class
+title: Price or cost with its taxes
+description: 'Version difference: OCPI 2.2.1 has excl_vat (required) and incl_vat (optional) [OCPI221 §16.5]; OCPI 2.3.0 has
+  before_taxes and a list of TaxAmount [OCPI230 §17.8] (changelog: support for North American taxes [OCPI230 §18.1]).'
+fields:
+- name: before_taxes
+  required: true
+  type: number
+  note: price or cost without taxes
+- name: taxes
+  required: false
+  type: TaxAmount (list)
+  note: taxes applicable to the price and relevant to the receiver of the Session or CDR
+sources:
+- '[OCPI230 §17.8]'
+- '[OCPI221 §16.5]'
+confidence: verified
+last_verified: '2026-12-07'

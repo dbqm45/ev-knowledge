@@ -1,0 +1,56 @@
+name: Connector
+protocol: ocpi-2.3.0
+kind: class
+title: 'Connector: socket, or cable with plug, of an EVSE'
+description: 'Belongs to one EVSE; only one connector of an EVSE is in use at a time. Version difference: capabilities exists
+  only in OCPI 2.3.0.'
+fields:
+- name: id
+  required: true
+  type: CiString(36)
+  note: unique within its EVSE only
+- name: standard
+  required: true
+  type: ConnectorType
+  note: connector standard
+- name: format
+  required: true
+  type: ConnectorFormat
+  note: socket or cable
+- name: power_type
+  required: true
+  type: PowerType
+  note: AC phases or DC
+- name: max_voltage
+  required: true
+  type: int
+  note: volts; line to neutral for AC_3_PHASE
+- name: max_amperage
+  required: true
+  type: int
+  note: amperes
+- name: max_electric_power
+  required: false
+  type: int
+  note: watts; set when lower than voltage times current
+- name: tariff_ids
+  required: false
+  type: CiString(36) (list)
+  note: currently valid tariffs; one active tariff per Tariff.type; a free tariff is also referenced
+- name: terms_and_conditions
+  required: false
+  type: URL
+  note: terms of the operator
+- name: capabilities
+  required: false
+  type: ConnectorCapability (list)
+  note: 'OCPI 2.3.0 only: functions usable at this connector'
+- name: last_updated
+  required: true
+  type: DateTime
+  note: last change
+sources:
+- '[OCPI230 §8.3.3]'
+- '[OCPI221 §8.3.3]'
+confidence: verified
+last_verified: '2026-12-07'

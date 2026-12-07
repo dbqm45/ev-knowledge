@@ -1,0 +1,28 @@
+name: Role
+protocol: ocpi-2.3.0
+kind: enum
+title: Market role of a party in OCPI
+values:
+- value: CPO
+  note: charge point operator
+- value: EMSP
+  note: eMobility service provider
+- value: NAP
+  note: 'national access point: national database of location data'
+- value: NSP
+  note: navigation service provider, mostly interested in locations
+- value: OTHER
+  note: any other role
+- value: SCSP
+  note: smart charging service provider
+description: 'Version difference: OCPI 2.2.1 has the value HUB [OCPI221 §16.6]; OCPI 2.3.0 does not [OCPI230 §17.10]. Discrepancy
+  in OCPI 2.3.0: the description of market roles still says that most roaming hubs have the single role Hub [OCPI230 §2.3].
+  Resolution: the enumeration decides; a 2.3.0 hub lists the parties it gives access to in its roles and sends its own id
+  in hub_party_id [OCPI230 §7.3.1].'
+sources:
+- '[OCPI230 §17.10]'
+- '[OCPI221 §16.6]'
+- '[OCPI230 §2.3]'
+- '[OCPI230 §7.3.1]'
+confidence: verified
+last_verified: '2026-12-07'

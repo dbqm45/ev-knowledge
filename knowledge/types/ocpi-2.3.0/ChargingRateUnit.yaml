@@ -1,0 +1,18 @@
+name: ChargingRateUnit
+protocol: ocpi-2.3.0
+kind: enum
+title: Unit of a charging profile
+values:
+- value: W
+  note: total power; usually handier for DC
+- value: A
+  note: current per phase, not summed over phases; usually handier for AC
+description: 'Version difference: OCPI 2.2.1 describes W with a formula for the phase current that uses numberPhases of the
+  ChargingProfilePeriod [OCPI221 §14.6.2], a field that ChargingProfilePeriod does not have in 2.2.1 [OCPI221 §14.6.4]; OCPI
+  2.3.0 drops the formula.'
+sources:
+- '[OCPI230 §14.6.2]'
+- '[OCPI221 §14.6.2]'
+- '[OCPI221 §14.6.4]'
+confidence: verified
+last_verified: '2026-12-07'

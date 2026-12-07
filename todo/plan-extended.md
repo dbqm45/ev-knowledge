@@ -310,7 +310,7 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 - [x] G-055 smart charging K03, K04, K11 do K14; K15 do K17 jako NIEDOSTĘPNE tam, gdzie zależą od ISO 15118 (M) (2026-12-07: procesy `smart-charging-local-external` i `smart-charging-iso15118`, 28 wymagań, 8 komunikatów, 2 typy, 3 zmienne)
 - [x] G-056 firmware L03, L04, GetLog, LogStatusNotification, 1.6 UpdateFirmware (M) (2026-12-07: procesy `firmware-publish-local`, `log-upload`, `firmware-update-16`, 25 wymagań, 14 komunikatów, 6 typów)
 - [x] G-057 i G-023 kategorie akcji bez kart: `charging`, `availability`, `metering`, `certificates-security`, `connectivity`, `error-handling` (L) (2026-12-07: 9 kart, wszystkie 14 kategorii pokryte)
-- [ ] G-046, G-049 OCPI: ChargingProfiles, HubClientInfo, model Location/EVSE/Connector, Payments, porównanie Types z 2.2.1 (L)
+- [x] G-046, G-049 OCPI: ChargingProfiles, HubClientInfo, model Location/EVSE/Connector, Payments, porównanie Types z 2.2.1 (L)
 - [x] G-047 dokończyć porównanie OCPI 2.2.1 z 2.3.0 (pozostałe moduły) (M) (2026-12-07: Versions, Credentials, Locations; wymagania `ocpi-credentials.15`, `ocpi-locations.16` do `.19`)
 - [ ] G-024 procesy: DC (z luką ISO 15118 / IEC 61851), Plug & Charge (NIEDOSTĘPNE), rozliczenia, roaming end-to-end (L)
 - [ ] G-054 wymagania `design` i `story` (OCPI Tariffs i Payments, OCPP DisplayMessage; AFIR po G-004) (M)

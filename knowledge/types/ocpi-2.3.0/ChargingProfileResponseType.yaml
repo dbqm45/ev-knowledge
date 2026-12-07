@@ -1,0 +1,19 @@
+name: ChargingProfileResponseType
+protocol: ocpi-2.3.0
+kind: enum
+title: Synchronous answer of the CPO to a charging profile request
+values:
+- value: ACCEPTED
+  note: the CPO forwards the request to the station
+- value: NOT_SUPPORTED
+  note: the CPO, station or EVSE does not support charging profiles
+- value: REJECTED
+  note: refused by the CPO, for example a session of another eMSP's customer
+- value: TOO_OFTEN
+  note: refused because requests come more often than allowed
+- value: UNKNOWN_SESSION
+  note: the CPO does not know the session
+sources:
+- '[OCPI230 §14.6.5]'
+confidence: verified
+last_verified: '2026-12-07'

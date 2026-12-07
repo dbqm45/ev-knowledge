@@ -1,0 +1,75 @@
+name: Terminal
+protocol: ocpi-2.3.0
+kind: class
+title: Physical payment terminal and the charge points it serves, new in OCPI 2.3.0
+description: Maps locations and EVSEs to a payment terminal and holds payment settings such as the customer reference and
+  the invoice URL.
+fields:
+- name: terminal_id
+  required: true
+  type: CiString(36)
+  note: unique id of the terminal
+- name: customer_reference
+  required: false
+  type: CiString(36)
+  note: links the terminal to a CSMS; may come from the order
+- name: party_id
+  required: false
+  type: CiString(3)
+  note: alternative to customer_reference
+- name: country_code
+  required: false
+  type: CiString(2)
+  note: alternative to customer_reference
+- name: address
+  required: false
+  type: CiString(45)
+  note: street and number
+- name: city
+  required: false
+  type: CiString(45)
+  note: city
+- name: postal_code
+  required: false
+  type: CiString(10)
+  note: omitted only where none exists
+- name: state
+  required: false
+  type: CiString(20)
+  note: state or province where relevant
+- name: country
+  required: false
+  type: CiString(3)
+  note: ISO 3166-1 alpha-3
+- name: coordinates
+  required: false
+  type: GeoLocation
+  note: position
+- name: invoice_base_url
+  required: false
+  type: URL
+  note: base address of downloadable invoices
+- name: invoice_creator
+  required: false
+  type: InvoiceCreator
+  note: who issues the invoice to the driver
+- name: reference
+  required: false
+  type: CiString(36)
+  note: mapping value issued by the PTP, e.g. a serial number
+- name: location_ids
+  required: false
+  type: CiString(36) (list)
+  note: assigned locations
+- name: evse_uids
+  required: false
+  type: CiString(36) (list)
+  note: assigned EVSEs
+- name: last_updated
+  required: true
+  type: DateTime
+  note: last change
+sources:
+- '[OCPI230 §16.6.1]'
+confidence: verified
+last_verified: '2026-12-07'

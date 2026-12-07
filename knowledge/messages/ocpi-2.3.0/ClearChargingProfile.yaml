@@ -1,0 +1,22 @@
+name: ClearChargingProfile
+protocol: ocpi-2.3.0
+title: 'DELETE chargingprofiles: the Sender removes the charging profile it set on a session'
+role: request
+sender: emsp
+receiver: cpo
+expected_response: ocpi-2.3.0/ChargingProfileResponse
+fields:
+- name: session_id
+  required: true
+  type: CiString(36)
+  note: URL segment
+- name: response_url
+  required: true
+  type: URL
+  note: 'URL parameter: where the CPO posts the ClearProfileResult'
+not_specified:
+- All parameters are in the URL because the DELETE has no body.
+sources:
+- '[OCPI230 §14.4.1.4]'
+confidence: verified
+last_verified: '2026-12-07'

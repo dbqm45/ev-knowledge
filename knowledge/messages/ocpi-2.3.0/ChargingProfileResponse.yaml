@@ -1,0 +1,28 @@
+name: ChargingProfileResponse
+protocol: ocpi-2.3.0
+title: 'ChargingProfileResponse: synchronous answer of the CPO to a GET, PUT or DELETE on chargingprofiles'
+role: response
+sender: cpo
+receiver: emsp
+statuses:
+- ACCEPTED
+- NOT_SUPPORTED
+- REJECTED
+- TOO_OFTEN
+- UNKNOWN_SESSION
+fields:
+- name: result
+  required: true
+  type: ChargingProfileResponseType
+  note: direct answer of the Receiver (typically the CPO), not of the station; the station result follows asynchronously on
+    response_url when the answer is ACCEPTED
+- name: timeout
+  required: true
+  type: int
+  note: seconds; without a result within this time the Sender may assume it will never come, because OCPI has no retries
+sources:
+- '[OCPI230 §14.5.1]'
+- '[OCPI230 §14.6.5]'
+- '[OCPI230 §14.4.1.1]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,0 +1,17 @@
+name: ChargingProfilePeriod
+protocol: ocpi-2.3.0
+kind: class
+title: One period of a charging profile
+fields:
+- name: start_period
+  required: true
+  type: int
+  note: seconds from the start of the profile; it also ends the previous period
+- name: limit
+  required: true
+  type: number
+  note: rate limit in the unit of the profile (A or W); at most one decimal digit
+sources:
+- '[OCPI230 §14.6.4]'
+confidence: verified
+last_verified: '2026-12-07'

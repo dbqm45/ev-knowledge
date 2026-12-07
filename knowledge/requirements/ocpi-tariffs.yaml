@@ -35,3 +35,10 @@ requirements:
     artifacts: [code, story, design]
     check_hint: "Sprawdź, czy kwoty taryfu są prezentowane z właściwą informacją o podatkach dla wersji partnera."
     sources: ["[OCPI230 §11.3.1]", "[OCPI221 §11.3.1]"]
+  - id: ocpi-tariffs.07
+    text: "Znaczenie PriceComponent.price różni się między wersjami: w OCPI 2.2.1 cena jednostkowa jest zawsze bez VAT, a w OCPI 2.3.0 zawiera podatki albo nie zależnie od pola tax_included taryfy (YES, NO, N/A). Implementacja obsługująca obie wersje przelicza cenę jednostkową według wersji partnera i wartości tax_included."
+    kind: must
+    artifacts: [code]
+    check_hint: "Sprawdź, czy cena jednostkowa z taryfy 2.3.0 z tax_included równym YES nie jest traktowana jak cena netto."
+    sources: ["[OCPI230 §11.4.2]", "[OCPI230 §11.4.9]", "[OCPI221 §11.4.2]"]
+

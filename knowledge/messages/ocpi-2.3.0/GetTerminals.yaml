@@ -1,0 +1,34 @@
+name: GetTerminals
+protocol: ocpi-2.3.0
+title: 'GET terminals: the CPO fetches Terminal objects from the PTP (paginated)'
+role: request
+sender: cpo
+receiver: payment-provider
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+  note: last_updated at or after this time
+- name: date_to
+  required: false
+  type: DateTime
+  note: last_updated before this time
+- name: offset
+  required: false
+  type: int
+  note: pagination; default 0
+- name: limit
+  required: false
+  type: int
+  note: 'pagination: maximum number of objects'
+not_specified:
+- Objects missing from the answer count as no longer valid. A single terminal is fetched with GET terminals/{terminal_id},
+  for validation [OCPI230 §16.5.1.4].
+- 'Discrepancy: the parameter table says the date filters return Sessions; the surrounding text and the response say Terminal
+  objects. Resolution: the filters apply to Terminal objects (text copied from the Sessions module).'
+sources:
+- '[OCPI230 §16.5.1.1]'
+- '[OCPI230 §16.5.1.3]'
+- '[OCPI230 §16.5.1.4]'
+confidence: verified
+last_verified: '2026-12-07'
