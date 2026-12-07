@@ -9,8 +9,8 @@ w instrukcjach (`Wersja wiedzy: 0.1.0 (<commit>)`), więc odpowiedź da się prz
 ## Commity: Conventional Commits
 
 Każdy commit, który trafia na `main`, ma format [Conventional Commits 1.0.0](https://www.conventionalcommits.org/pl/v1.0.0/).
-W tym repozytorium gałąź robocza jest scalana na `main` przez fast-forward, więc liczy się **każdy commit** z gałęzi,
-a nie tylko tytuł PR. Opis trafia wprost do CHANGELOG, dlatego piszemy go po angielsku, jak w tf. Treść commita (dlaczego)
+W tym repozytorium PR jest scalany na `main` commitem scalającym (merge commit), więc liczy się **każdy commit** z
+gałęzi, a nie tylko tytuł PR. Opis trafia wprost do CHANGELOG, dlatego piszemy go po angielsku, jak w tf. Treść commita (dlaczego)
 może być po polsku.
 
 ```
@@ -39,7 +39,12 @@ nazwy i parametry narzędzi MCP, polecenia `tools/ev_kb.py`.
 Sprawdzanie:
 - **Lokalnie** (raz na klon): `git config core.hooksPath .githooks` włącza hook `commit-msg`. Pojedynczy komunikat:
   `python3 scripts/check_commit_message.py "feat(ocpi): add OICP 2.3 reference"`.
-- **CI:** workflow `checks` sprawdza wszystkie commity od ostatniego tagu, a `pr-title` tytuł PR.
+- **CI:** workflow `checks` (`.github/workflows/checks.yml`) sprawdza każdy nowy commit (w PR: od gałęzi docelowej,
+  przy pushu na `main`: commity pushu; `scripts/check_commit_message.py --range`), a `pr-title` tytuł PR. Ten sam
+  workflow uruchamia skaner sekretów, `tools/skill_check.py`, bramkę „bez ubytków” i testy na PostgreSQL.
+- **Stan 2026-12-07:** workflowu `release` jeszcze nie ma. Repozytorium na GitHubie nie ma tagów ani wydań, a `VERSION`
+  ma 0.1.35 z poprzedniego repozytorium; jak zacząć numerację, decyduje właściciel. Do tego czasu opis poniżej jest
+  docelowy.
 
 
 ## Faza 0.y.z

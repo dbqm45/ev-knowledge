@@ -95,6 +95,8 @@ def ingest(conn: Any, doc_key: str, text: str, *, source_key: str | None = None,
     source_id, source_key, storage_mode, classification = src
     if classification == "confidential":
         raise PipelineError("confidential sources are checked locally only (tools/ev_kb_poufne.py), never ingested")
+    if storage_mode == "metadata_only":                 # F3-02a: no section index, not even locators and hashes
+        raise PipelineError(f"source {source_key!r} is metadata_only: its document structure is not recorded")
     index = sec.index_text(text)
     chash = text_hash(" ".join(f"{s.locator}:{s.hash}" for s in index))          # a hash of the structure, not the text
     existing = conn.execute("SELECT id, status FROM source.source_versions WHERE source_id = %s AND hash_kind = %s "
