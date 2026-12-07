@@ -60,7 +60,7 @@ steps:
     from: evse
     to: evse
     description: "Stacja prosi licznik o podpisany odczyt i czeka na niego, co może chwilę potrwać. Gdy TxStartPoint zawiera DataSigned, transakcja startuje dopiero po jego otrzymaniu (triggerReason SignedDataReceived). Wymaga licznika podpisującego odczyty i zmiennej SampledDataSignReadings ustawionej na true."
-    variables: [TxCtrlr.TxStartPoint]
+    variables: [TxCtrlr.TxStartPoint, SampledDataCtrlr.SignReadings]
     sources: ["[201-P2 E01]"]
   - id: transaction-started
     name: Transaction started
@@ -88,8 +88,9 @@ steps:
     to: csms
     protocols: [ocpp-2.0.1]
     messages: [ocpp-2.0.1/TransactionEvent]
-    description: "W trakcie ładowania stacja wysyła kolejne TransactionEvent z eventType Updated dla powiadomień dotyczących transakcji. Zawartość pola meterValue zależy od konfiguracji (dla Updated: SampledDataTxUpdatedMeasurands)."
-    sources: ["[201-P2 E02]", "[201-P2 §1.60]"]
+    description: "W trakcie ładowania stacja wysyła kolejne TransactionEvent z eventType Updated dla powiadomień dotyczących transakcji. Zawartość pola meterValue zależy od konfiguracji (dla Updated: SampledDataTxUpdatedMeasurands, co SampledDataTxUpdatedInterval sekund)."
+    variables: [SampledDataCtrlr.TxUpdatedMeasurands, SampledDataCtrlr.TxUpdatedInterval]
+    sources: ["[201-P2 E02]", "[201-P2 §1.60]", "[201-P2 Variables §2.7.11]"]
   - id: stop
     name: Charging stopped
     boundary: evse-csms
@@ -329,13 +330,13 @@ steps:
     to: csms
     protocols: [ocpp-2.0.1]
     messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    variables: [ISO15118Ctrlr.CentralContractValidationAllowed, ISO15118Ctrlr.ContractValidationOffline]
     description: "Gdy stacja jest online, wysyła AuthorizeRequest z eMAID i danymi do zapytania OCSP o certyfikat kontraktu i łańcuch certyfikatów. Gdy nie może zweryfikować certyfikatu, bo nie ma certyfikatu głównego, a CentralContractValidationAllowed ma wartość true, przekazuje łańcuch w polu certificate. CSMS sprawdza certyfikat i łańcuch przez OCSP w czasie rzeczywistym albo z cache i odpowiada certificateStatus razem ze statusem tokenu: Accepted, CertificateExpired (token wygasły), CertificateRevoked (token nieważny), CertChainError (token nieważny) albo ContractCancelled (certyfikat ważny, ale eMAID niezaakceptowany). Ładowanie może nadal być zabronione przy statusie tokenu innym niż Accepted. Gdy stacja jest offline i ContractValidationOffline ma wartość false, nie pozwala ładować. Przy true próbuje zweryfikować certyfikat lokalnie, a przy ważnym certyfikacie i LocalAuthorizeOffline równym true szuka eMAID na liście lokalnej albo w cache (zasady C13 i C12), a gdy go nie ma i OfflineTxForUnknownIdEnabled jest true, ładowanie wolno według C15. Offline źródło zaleca pominąć opcję płatności certyfikatem kontraktu."
     sources: ["[201-P2 C07]", "[201-P2 C07.FR.01]", "[201-P2 C07.FR.02]", "[201-P2 C07.FR.05]", "[201-P2 C07.FR.07]", "[201-P2 C07.FR.08]", "[201-P2 C07.FR.09]", "[201-P2 C07.FR.13]", "[201-P2 C07.FR.17]", "[201-E §2.11]"]
     unavailable: ["ISO 15118"]
     not_specified:
       - "Errata 2026-09: diagram sekwencji w C07 (Plug and Charge wg ISO 15118-2) jest informacyjny i nie wiąże, a zaktualizowano go o zalecany przebieg [201-E §2.11]."
       - "Przebieg komunikacji pojazd–stacja (wybór usługi płatności, PaymentDetails, Authorization) opisuje ISO 15118-1, do którego odsyła C07; norma jest niedostępna. OCPP wspomina limity czasu z edycji 1 ISO 15118 (5 sekund dla PaymentDetails, do 60 sekund dla Authorization)."
-      - "Zmienne ISO15118Ctrlr CentralContractValidationAllowed i ContractValidationOffline nie mają jeszcze plików zmiennych."
   - id: authorize-eim
     name: Authorization with an external identification means (ISO 15118 EIM)
     boundary: evse-csms
@@ -419,7 +420,7 @@ variants:
   - id: data-signed
     title: Start po pierwszym podpisanym odczycie licznika
     condition: "TxStartPoint zawiera DataSigned (stacja ma licznik podpisujący odczyty, SampledDataSignReadings równe true)"
-    variables: [TxCtrlr.TxStartPoint]
+    variables: [TxCtrlr.TxStartPoint, SampledDataCtrlr.SignReadings]
     sequence: [plug-in, authorize, signed-meter-value, transaction-started]
     sources: ["[201-P2 E01]"]
   - id: power-path-closed-cable-first

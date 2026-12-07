@@ -1,0 +1,13 @@
+component: ISO15118Ctrlr
+name: ContractValidationOffline
+title: Local contract certificate validation while offline
+required: true
+mutability: readwrite
+datatype: boolean
+description: Decides what the station does with an ISO 15118 contract certificate while it has no connection to the CSMS. When true, it tries to validate the certificate locally and then looks up the eMAID in the local authorization list or the authorization cache. When false, it does not allow charging while offline.
+sources:
+- '[201-P2 Variables §2.14.3]'
+- '[201-P2 C07.FR.07]'
+- '[201-P2 C07.FR.08]'
+confidence: verified
+last_verified: 2026-12-07

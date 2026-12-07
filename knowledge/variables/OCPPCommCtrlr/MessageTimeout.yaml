@@ -1,0 +1,15 @@
+component: OCPPCommCtrlr
+name: MessageTimeout
+instance: Default
+title: Default timeout for a request message
+required: true
+mutability: readonly
+datatype: integer
+unit: s
+aliases:
+- DefaultMessageTimeout
+description: 'Time in seconds after which the station treats a request it sent as not delivered (because of a communication error or a software fault) and moves on to other work. The variable is read-only; the value itself is configured through the messageTimeout field of the NetworkConnectionProfile. Naming: the section heading writes DefaultMessageTimeout, while the definition gives variable MessageTimeout with instance Default.'
+sources:
+- '[201-P2 Variables §2.1.3]'
+confidence: verified
+last_verified: 2026-12-07

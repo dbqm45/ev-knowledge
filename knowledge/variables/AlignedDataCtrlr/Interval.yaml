@@ -1,0 +1,14 @@
+component: AlignedDataCtrlr
+name: Interval
+title: Length of the clock-aligned metering interval
+required: true
+mutability: readwrite
+datatype: integer
+unit: s
+aliases:
+- AlignedDataInterval
+description: Length in seconds of the clock-aligned intervals whose data go out in MeterValuesRequest or TransactionEventRequest. The day is split into equal intervals counted from midnight, so 900 gives 96 quarter-hour intervals. The value 0 means no clock-aligned data are sent.
+sources:
+- '[201-P2 Variables §2.7.15]'
+confidence: verified
+last_verified: 2026-12-07

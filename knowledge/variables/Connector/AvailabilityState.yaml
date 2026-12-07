@@ -1,0 +1,17 @@
+component: Connector
+name: AvailabilityState
+title: Current availability state of the station, an EVSE or a connector
+required: true
+mutability: readonly
+datatype: optionList
+values:
+- Available
+- Occupied
+- Reserved
+- Unavailable
+- Faulted
+description: 'Read-only state of availability, defined for three components: ChargingStation, EVSE and Connector (for EVSE and Connector with an evse id). For the Connector component the values repeat the connectorStatus that StatusNotification would report, so a CSMS can follow connector status from NotifyEvent messages for this variable. The file sits under Connector because process and action descriptions use it for connectors; the same definition covers the other two components.'
+sources:
+- '[201-P2 Variables §2.13.2]'
+confidence: verified
+last_verified: 2026-12-07

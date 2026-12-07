@@ -1,0 +1,12 @@
+component: ISO15118Ctrlr
+name: CentralContractValidationAllowed
+title: Contract certificate may be validated by the CSMS
+required: false
+mutability: readwrite
+datatype: boolean
+description: When present and true, a station that cannot validate an ISO 15118 contract certificate itself (for example because it lacks the root certificate) may pass the certificate to the CSMS for validation inside AuthorizeRequest.
+sources:
+- '[201-P2 Variables §2.14.2]'
+- '[201-P2 C07.FR.06]'
+confidence: verified
+last_verified: 2026-12-07
