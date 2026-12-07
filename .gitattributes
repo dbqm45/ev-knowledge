@@ -1,0 +1,9 @@
+# Line endings: LF in the repository and in the working tree on every system, so that the
+# skill fingerprints in evals/skill-gate.json and the git hooks are the same on Windows (G-034).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.docx binary
+*.pdf binary
+*.zip binary

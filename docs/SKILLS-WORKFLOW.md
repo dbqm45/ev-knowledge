@@ -29,6 +29,9 @@ python3 tools/skill_check.py --skills ev-ocpp-expert
 python3 tools/skill_check.py --strict-routing        # ostrzeżenia routingu jako błędy
 ```
 
+W Windows zamiast `python3` użyj `py -3` albo `python` (np. `py -3 tools/skill_check.py`). Końce linii nie zmieniają
+odcisków w `evals/skill-gate.json`: `.gitattributes` wymusza LF w repozytorium, a odcisk zamienia CRLF na LF (G-034).
+
 | Krok | Co sprawdza |
 |---|---|
 | taxonomy | `render_taxonomy.py --check`: pliki generowane zgodne z `taxonomy.yaml` |
