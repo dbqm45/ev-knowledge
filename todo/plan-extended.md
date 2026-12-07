@@ -314,7 +314,7 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 - [ ] G-047 dokończyć porównanie OCPI 2.2.1 z 2.3.0 (pozostałe moduły) (M)
 - [ ] G-024 procesy: DC (z luką ISO 15118 / IEC 61851), Plug & Charge (NIEDOSTĘPNE), rozliczenia, roaming end-to-end (L)
 - [ ] G-054 wymagania `design` i `story` (OCPI Tariffs i Payments, OCPP DisplayMessage; AFIR po G-004) (M)
-- [ ] G-021 przypadki testowe i profile certyfikacji (`201-P5`, `201-P6`): wyciągnąć wymagania sprawdzalne w kodzie. Wejście do audytora i do `requirement_test_links` (L)
+- [x] G-021 przypadki testowe i profile certyfikacji (`201-P5`, `201-P6`): wyciągnąć wymagania sprawdzalne w kodzie. Wejście do audytora i do `requirement_test_links` (L) (2026-12-07: `knowledge/tests/`, `tools/oca_tests.py`, `ev_tests`, `ev_requirement_tests`, migracja 0012)
 - [ ] G-030 pole odesłań do `skills/*/references/` w modelu, jeśli narzędzia MCP tego potrzebują (S)
 
 **1C. Scalanie pack-ev (fale 2 do 4 z `luki-podsumowanie.md`)**

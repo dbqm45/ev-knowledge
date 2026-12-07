@@ -18,6 +18,8 @@ MCP (`tools/ev_kb_mcp.py`, opis: `docs/EV-KB-MCP.md`) i plugin, wywołują te sa
 | `unavailable [--query Q] [--access A]` | rejestr norm i dokumentów niedostępnych (`sources/niedostepne.yaml`) |
 | `process-coverage <proces> [--variant V] [--topic T]… [--requirement ID]…` | pokrycie wymagań przez proces referencyjny według wspólnych znaczników źródeł |
 | `process-validate <proces>` | deterministyczne kontrole definicji procesu (pass, fail, unknown) |
+| `tests [id] [--requirement FR] [--use-case X00] [--profile P] [--system evse\|csms] [--query Q]` | przypadki testowe OCA z `knowledge/tests/`: podsumowanie, jeden przypadek albo strona wyników |
+| `requirement-tests [--topic T]… [--requirement ID]…` | wymagania powiązane z przypadkami testowymi OCA przez wspólny identyfikator FR (`inferred`) |
 | `index <pliki…>` | dodaje kopie dokumentów do `.cache/ev-kb/`; plik przyjmowany **tylko** przy zgodnym SHA-256 z rejestru |
 
 Porównanie profilu implementacji projektu z wymaganiami (bez `ev_kb.py`): `python3 tools/ev_profile.py [--profile PLIK] [--topic T]`; to samo robi narzędzie MCP `ev_compare` tylko przy serwerze lokalnym (docs/KNOWLEDGE-MODEL.md, „Profil implementacji”).
