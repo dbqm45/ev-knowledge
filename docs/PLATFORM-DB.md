@@ -37,6 +37,15 @@ The importer reads `knowledge/`, `skills/`, `sources/` (also `sources/poufne/`, 
 
 Requirement protocol versions come from the first cited document (`201-*` is OCPP 2.0.1 Edition 4, `21-*` is OCPP 2.1 Edition 2, `16*` is OCPP 1.6 Edition 2, `OCPI230` and `OCPI221` are OCPI 2.3.0 and 2.2.1); another document gives a protocol with the version `unversioned`. The authority level of a source follows its registry file (a proposal for the owner to confirm).
 
+## Audit findings
+
+`evplatform/audit/findings.py` holds the finding model (plan F8-01) and writes a finding with its evidence in one
+transaction (`record`). Migration 0015 enforces the same rules in the database, so a direct SQL client cannot bypass them:
+every piece of evidence has a locator; evidence from the system (code, API, configuration, log, test) has the SHA-256 of
+the excerpt that was seen (the excerpt is not stored); normative evidence names its source tag `[ID locator]`; a
+`confirmed_violation` needs supporting evidence from a standard and from the system; a finding leaves `open` only after a
+person's review, and its status follows the latest decision. The finding rules are checked at the end of the transaction.
+
 ## Comparing two versions of a document
 
 `python -m evplatform.ingest.compare OLD.txt NEW.txt --doc 201-P2 [--json]` indexes both texts into sections (locator,

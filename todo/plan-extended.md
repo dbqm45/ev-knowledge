@@ -473,7 +473,7 @@ Cel z koncepcji §4.3 do 4.5 i spec 01 §5.2, §7.
 
 Cel z koncepcji §5 i spec 03 §7. Najpierw precyzja, potem pełność.
 
-- [ ] F8-01 Model findingu: `classification` (`confirmed_violation`, `potential_issue`, `design_risk`, `missing_evidence`, `improvement_opportunity`), `severity`, `confidence`, dowody (źródło normatywne, kod, API, log, konfiguracja, test) z lokalizatorem i hashem (M)
+- [x] F8-01 Model findingu: `classification` (`confirmed_violation`, `potential_issue`, `design_risk`, `missing_evidence`, `improvement_opportunity`), `severity`, `confidence`, dowody (źródło normatywne, kod, API, log, konfiguracja, test) z lokalizatorem i hashem (M) (2026-12-07: `evplatform/audit/findings.py` and migration 0015 with the same rules: located and hashed evidence, a tag for normative evidence, `confirmed_violation` only with supporting evidence from a standard and from the system, status other than `open` only after a review whose latest decision matches; tests `tests/test_audit_findings.py`. The review workflow itself is F8-05)
 - [ ] F8-02 Reguły deterministyczne najpierw (schematy JSON OCA przez `schema_check`, sekwencje, pola wymagane); LLM tylko do wskazania miejsc i opisu, nigdy do samodzielnego stwierdzenia zgodności (L)
 - [ ] F8-03 Pierwszy obszar audytu: cykl życia transakcji (idempotencja zdarzeń, duplikaty, retry, trwałość zdarzeń, offline, synchronizacja czasu, uzgadnianie CDR). To klasy ryzyka z koncepcji, nie twierdzenie, że system je ma (L)
 - [ ] F8-04 `audit_requirement_coverage`: brak testu lub kodu to `missing_evidence`, a nie niezgodność (M)
