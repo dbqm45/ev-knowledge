@@ -1,0 +1,13 @@
+name: ConnectorFormat
+protocol: ocpi-2.3.0
+kind: enum
+title: Socket or fixed cable
+values:
+- value: SOCKET
+  note: the driver brings a fitting cable
+- value: CABLE
+  note: fixed cable; the car needs a fitting inlet
+sources:
+- '[OCPI230 §8.4.5]'
+confidence: verified
+last_verified: '2026-12-07'

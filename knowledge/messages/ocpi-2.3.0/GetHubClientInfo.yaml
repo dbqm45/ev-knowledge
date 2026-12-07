@@ -1,0 +1,35 @@
+name: GetHubClientInfo
+protocol: ocpi-2.3.0
+title: 'GET hubclientinfo: a connected party fetches the list of ClientInfo objects from the hub'
+role: request
+sender: cpo
+receiver: hub
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+  note: only objects with last_updated at or after this time
+- name: date_to
+  required: false
+  type: DateTime
+  note: only objects with last_updated before this time
+- name: offset
+  required: false
+  type: int
+  note: pagination; default 0
+- name: limit
+  required: false
+  type: int
+  note: 'pagination: maximum number of objects'
+not_specified:
+- The response is a paginated list of ClientInfo objects; anything older that the list does not contain counts as no longer
+  valid. Meant for start-up and doubt about the cache, not for the operational flow [OCPI230 §15.2.2].
+- The endpoint structure in the source is written with the placeholder {locations_endpoint_url}, a copy from the Locations
+  module; the examples use the hubclientinfo endpoint [OCPI230 §15.3.2.1].
+sources:
+- '[OCPI230 §15.3.2]'
+- '[OCPI230 §15.3.2.1]'
+- '[OCPI230 §15.3.2.2]'
+- '[OCPI230 §15.3.2.3]'
+confidence: verified
+last_verified: '2026-12-07'

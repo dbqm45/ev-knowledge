@@ -1,0 +1,23 @@
+name: StatusSchedule
+protocol: ocpi-2.3.0
+kind: class
+title: Planned status period of an EVSE
+description: Informational only, e.g. for trip planning; when the status really changes the CPO must update the status field
+  of the EVSE.
+fields:
+- name: period_begin
+  required: true
+  type: DateTime
+  note: start
+- name: period_end
+  required: false
+  type: DateTime
+  note: end, if known; a period may be open
+- name: status
+  required: true
+  type: Status
+  note: status during the period
+sources:
+- '[OCPI230 §8.4.27]'
+confidence: verified
+last_verified: '2026-12-07'

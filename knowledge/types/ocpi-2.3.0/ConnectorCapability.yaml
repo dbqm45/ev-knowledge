@@ -1,0 +1,15 @@
+name: ConnectorCapability
+protocol: ocpi-2.3.0
+kind: enum
+title: Functions usable at a connector, new in OCPI 2.3.0 (OpenEnum)
+description: Signals that a driver can really use the function at this connector; hardware support of a standard alone is
+  not enough.
+values:
+- value: ISO_15118_2_PLUG_AND_CHARGE
+  note: Plug & Charge with a contract certificate in the vehicle, ISO 15118-2
+- value: ISO_15118_20_PLUG_AND_CHARGE
+  note: Plug & Charge with a contract certificate in the vehicle, ISO 15118-20
+sources:
+- '[OCPI230 §8.4.4]'
+confidence: verified
+last_verified: '2026-12-07'

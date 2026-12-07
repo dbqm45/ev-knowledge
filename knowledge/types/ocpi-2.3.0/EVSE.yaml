@@ -1,0 +1,75 @@
+name: EVSE
+protocol: ocpi-2.3.0
+kind: class
+title: 'EVSE: the part that powers one EV in one session'
+description: 'Belongs to one location and holds only directions from the location to the EVSE; if those are not enough, the
+  EVSE belongs in another location. Its connectors cannot be used at the same time. For OCPP 1.x stations with several connectors
+  per EVSE the CPO should present each connector as a separate EVSE so that StartSession works. Version difference: parking
+  and accepted_service_providers exist only in OCPI 2.3.0.'
+fields:
+- name: uid
+  required: true
+  type: CiString(36)
+  note: technical id, unique in the CPO platform and never changed; avoid hardware ids, since a redeployed EVSE would break
+    uniqueness
+- name: evse_id
+  required: false
+  type: CiString(48)
+  note: human readable EVSE ID in the EVRF ID format; may be removed when status is REMOVED so the id can be reused
+- name: status
+  required: true
+  type: Status
+  note: current status
+- name: status_schedule
+  required: false
+  type: StatusSchedule (list)
+  note: planned status periods
+- name: capabilities
+  required: false
+  type: Capability (list)
+  note: functions of the EVSE
+- name: connectors
+  required: true
+  type: Connector (list, at least one)
+  note: connectors of the EVSE
+- name: floor_level
+  required: false
+  type: string(4)
+  note: floor in local numbering
+- name: coordinates
+  required: false
+  type: GeoLocation
+  note: position of the EVSE
+- name: physical_reference
+  required: false
+  type: string(16)
+  note: label visible on the EVSE
+- name: directions
+  required: false
+  type: DisplayText (list)
+  note: more detailed directions from the location
+- name: parking_restrictions
+  required: false
+  type: ParkingRestriction (list)
+  note: who may charge here, apart from vehicle type restrictions
+- name: parking
+  required: false
+  type: EVSEParking (list)
+  note: 'OCPI 2.3.0 only: parking spaces usable while charging here'
+- name: images
+  required: false
+  type: Image (list)
+  note: photos or logos
+- name: accepted_service_providers
+  required: false
+  type: String[50] (list)
+  note: 'OCPI 2.3.0 only: names of eMSPs whose contracts are accepted; for NAP reporting in the EU, may be left out otherwise'
+- name: last_updated
+  required: true
+  type: DateTime
+  note: last change of the EVSE or of its connectors
+sources:
+- '[OCPI230 §8.3.2]'
+- '[OCPI221 §8.3.2]'
+confidence: verified
+last_verified: '2026-12-07'

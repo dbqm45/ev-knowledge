@@ -1,0 +1,102 @@
+id: hub-client-info
+title: Connection status of parties behind a roaming hub (OCPI 2.3.0 HubClientInfo)
+summary: 'How a roaming hub tells connected CPOs, eMSPs and other parties which other parties are reachable and in what state
+  (CONNECTED, OFFLINE, PLANNED, SUSPENDED), how parties resynchronise, and how the hub checks that a party is alive. The CPO
+  stands for any connected party. Out of scope: message routing through the hub ([OCPI230 §4.1.9]), the registration with the
+  hub (process roaming-registration).'
+confidence: verified
+last_verified: '2026-12-07'
+actors:
+- hub
+- cpo
+- emsp
+steps:
+- id: hub-push
+  name: The hub pushes ClientInfo (PUT)
+  boundary: csms-hub
+  from: hub
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PutClientInfo
+  description: 'When the hub creates or changes a ClientInfo object, or invalidates it with status SUSPENDED, it sends the
+    object with PUT to every connected party (CPO, eMSP and others). The receiving party adapts its behaviour to the status:
+    CONNECTED, OFFLINE, PLANNED or SUSPENDED.'
+  sources:
+  - '[OCPI230 §15.2.1]'
+  - '[OCPI230 §15.3.1.2]'
+  - '[OCPI230 §15.1]'
+- id: hub-check
+  name: The hub reads a ClientInfo object back (GET)
+  boundary: csms-hub
+  from: hub
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/GetClientInfo
+  description: To validate, the hub may GET a ClientInfo object from the connected party; as the owner it repairs a different
+    or missing object with PUT.
+  sources:
+  - '[OCPI230 §15.3.1.1]'
+- id: party-pull
+  name: A party fetches the list from the hub (GET)
+  boundary: csms-hub
+  from: cpo
+  to: hub
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/GetHubClientInfo
+  description: At start-up, or when unsure about its cache, a connected party fetches the paginated list of ClientInfo objects
+    from the hub; objects missing from the answer are no longer valid.
+  sources:
+  - '[OCPI230 §15.2.2]'
+  - '[OCPI230 §15.3.2.1]'
+  - '[OCPI230 §15.3.2.3]'
+- id: still-alive
+  name: The hub checks that a party is alive
+  boundary: csms-hub
+  from: hub
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  description: If no message came from a party for X minutes (5 when unsure), the hub sends a GET to the versions endpoint
+    of the party; the result can change the ClientInfo status that the hub pushes to the other parties.
+  sources:
+  - '[OCPI230 §15.2.3]'
+  not_specified:
+  - 'The value of X and how many failed checks make a party OFFLINE: not defined.'
+  - 'Which message: the GET versions of the Versions module, here sent by the hub [OCPI230 §6.1].'
+variants:
+- id: push
+  title: The hub informs connected parties (normal operation)
+  condition: a ClientInfo object is created, changed or invalidated
+  sequence:
+  - hub-push
+  sources:
+  - '[OCPI230 §15.2.1]'
+  - '[OCPI230 §15.3]'
+- id: hub-validation
+  title: The hub validates the object held by a party
+  condition: the hub wants to check a party's copy
+  sequence:
+  - hub-check
+  sources:
+  - '[OCPI230 §15.3.1.1]'
+- id: pull
+  title: A party resynchronises from the hub
+  condition: start-up of the party or doubt about its cache
+  sequence:
+  - party-pull
+  sources:
+  - '[OCPI230 §15.2.2]'
+- id: still-alive-check
+  title: Liveness check and status change
+  condition: no message from a party for X minutes
+  sequence:
+  - still-alive
+  - hub-push
+  sources:
+  - '[OCPI230 §15.2.3]'

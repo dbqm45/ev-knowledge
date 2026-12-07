@@ -1,0 +1,31 @@
+name: PutClientInfo
+protocol: ocpi-2.3.0
+title: 'PUT clientinfo: the hub pushes a new or changed ClientInfo object to a connected party'
+role: request
+sender: hub
+receiver: cpo
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+  note: 'URL segment: country of the party the ClientInfo describes'
+- name: party_id
+  required: true
+  type: CiString(3)
+  note: 'URL segment: party id of the party the ClientInfo describes'
+- name: client_info
+  required: true
+  type: ClientInfo
+  note: the body
+not_specified:
+- The receiver can be any party connected to the hub (CPO, eMSP and others); the CPO is an example.
+- 'Discrepancy: the table of URL parameters describes country_code and party_id as those of the eMSP sending the PUT to the
+  CPO system [OCPI230 §15.3.1.2], while the PUT is sent by the hub and the example URL carries the country and party of the
+  ClientInfo object. Resolution: the segments identify the ClientInfo object, as in the GET of the same interface [OCPI230
+  §15.3.1.1]; the table text is a copy from another module.'
+sources:
+- '[OCPI230 §15.3.1]'
+- '[OCPI230 §15.3.1.2]'
+- '[OCPI230 §15.2.1]'
+confidence: verified
+last_verified: '2026-12-07'

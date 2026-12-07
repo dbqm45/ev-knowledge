@@ -1,0 +1,29 @@
+name: ClientInfo
+protocol: ocpi-2.3.0
+kind: class
+title: Connection status of one party reachable through a hub
+fields:
+- name: party_id
+  required: true
+  type: CiString(3)
+  note: CPO or eMSP id as used in the credentials exchange
+- name: country_code
+  required: true
+  type: CiString(2)
+  note: country as used in the credentials exchange
+- name: role
+  required: true
+  type: Role
+  note: role of the connected party
+- name: status
+  required: true
+  type: ConnectionStatus
+  note: state of the connection to the party
+- name: last_updated
+  required: true
+  type: DateTime
+  note: time of the last change
+sources:
+- '[OCPI230 §15.4.1]'
+confidence: verified
+last_verified: '2026-12-07'

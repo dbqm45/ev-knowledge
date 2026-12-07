@@ -1,0 +1,96 @@
+name: ConnectorType
+protocol: ocpi-2.3.0
+kind: enum
+title: Connector standard (OpenEnum in OCPI 2.3.0)
+description: 'Version difference: MCS and SAE_J3400 exist only in OCPI 2.3.0, where the type is an OpenEnum; in OCPI 2.2.1
+  it is a plain enumeration.'
+values:
+- value: CHADEMO
+  note: CHAdeMO, DC
+- value: CHAOJI
+  note: ChaoJi, DC, harmonized between CHAdeMO and GB/T
+- value: DOMESTIC_A
+  note: household type A (NEMA 1-15)
+- value: DOMESTIC_B
+  note: household type B (NEMA 5-15)
+- value: DOMESTIC_C
+  note: household type C (CEE 7/17)
+- value: DOMESTIC_D
+  note: household type D
+- value: DOMESTIC_E
+  note: household type E (CEE 7/5)
+- value: DOMESTIC_F
+  note: household type F (CEE 7/4, Schuko)
+- value: DOMESTIC_G
+  note: household type G (BS 1363)
+- value: DOMESTIC_H
+  note: household type H (SI-32)
+- value: DOMESTIC_I
+  note: household type I (AS 3112)
+- value: DOMESTIC_J
+  note: household type J (SEV 1011)
+- value: DOMESTIC_K
+  note: household type K (DS 60884-2-D1)
+- value: DOMESTIC_L
+  note: household type L (CEI 23-16-VII)
+- value: DOMESTIC_M
+  note: household type M (BS 546)
+- value: DOMESTIC_N
+  note: household type N (NBR 14136)
+- value: DOMESTIC_O
+  note: household type O (TIS 166-2549)
+- value: GBT_AC
+  note: GB/T 20234.2 AC
+- value: GBT_DC
+  note: GB/T 20234.3 DC
+- value: IEC_60309_2_single_16
+  note: IEC 60309-2 industrial, single phase, 16 A
+- value: IEC_60309_2_three_16
+  note: IEC 60309-2 industrial, three phases, 16 A
+- value: IEC_60309_2_three_32
+  note: IEC 60309-2 industrial, three phases, 32 A
+- value: IEC_60309_2_three_64
+  note: IEC 60309-2 industrial, three phases, 64 A
+- value: IEC_62196_T1
+  note: IEC 62196 Type 1
+- value: IEC_62196_T1_COMBO
+  note: combo based on Type 1, DC
+- value: IEC_62196_T2
+  note: IEC 62196 Type 2
+- value: IEC_62196_T2_COMBO
+  note: combo based on Type 2, DC
+- value: IEC_62196_T3A
+  note: IEC 62196 Type 3A
+- value: IEC_62196_T3C
+  note: IEC 62196 Type 3C
+- value: MCS
+  note: Megawatt Charging System (CharIN); OCPI 2.3.0 only
+- value: NEMA_5_20
+  note: NEMA 5-20
+- value: NEMA_6_30
+  note: NEMA 6-30
+- value: NEMA_6_50
+  note: NEMA 6-50
+- value: NEMA_10_30
+  note: NEMA 10-30
+- value: NEMA_10_50
+  note: NEMA 10-50
+- value: NEMA_14_30
+  note: NEMA 14-30, 30 A
+- value: NEMA_14_50
+  note: NEMA 14-50, 50 A
+- value: PANTOGRAPH_BOTTOM_UP
+  note: bottom-up pantograph on the vehicle, typically buses
+- value: PANTOGRAPH_TOP_DOWN
+  note: top-down pantograph off the vehicle, typically buses
+- value: SAE_J3400
+  note: SAE J3400 (NACS); OCPI 2.3.0 only
+- value: TESLA_R
+  note: Tesla Roadster type
+- value: TESLA_S
+  note: Tesla Model S type; mechanically compatible with SAE J3400 but communicates over CAN
+sources:
+- '[OCPI230 §8.4.6]'
+- '[OCPI221 §8.4.5]'
+confidence: verified
+last_verified: '2026-12-07'
