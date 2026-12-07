@@ -28,6 +28,7 @@ from typing import Any
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent))      # evplatform/ (the database tools)
+import ev_answer  # noqa: E402
 import ev_envelope  # noqa: E402
 import ev_kb  # noqa: E402
 import ev_limits  # noqa: E402
@@ -58,7 +59,7 @@ PLATFORM_WRITE_TOOLS: frozenset[str] = frozenset()
 
 RULES = """Zasady: (1) nic z pamięci — fakty o protokołach, normach i regulacjach bierz z tych narzędzi i podawaj ze
 znacznikiem [ID §sekcja] oraz nazwą dokumentu słowami; (2) kolejność: ev_route → ev_skill (procedura, pułapki,
-references) → ev_search / ev_cite → ev_check gotowego tekstu; dane strukturalne: ev_process (przepływ i warianty),
+references) → ev_search / ev_cite → ev_check gotowego tekstu (answer=true: reguły odpowiedzi); dane strukturalne: ev_process (przepływ i warianty),
 ev_action, ev_message (pola i statusy), ev_type (enumeracje i typy pól), ev_requirements (do przeglądów kodu, story i projektów), ev_variable; stan źródeł: ev_sources, ev_unavailable; pokrycie i kontrola procesu: ev_process_coverage, ev_process_validate; (3) rekomendacje oznaczaj „Wniosek”; (4) czego baza nie
 obejmuje, mów wprost; (5) gdy odpowiedź zależy od normy płatnej lub dokumentu niedostępnego (pole `unavailable`
 w wynikach, status UNAVAILABLE), napisz to w pierwszym zdaniu odpowiedzi: której normy nie da się sprawdzić i dlaczego;
@@ -431,6 +432,19 @@ def ev_related_requirements(document: str, locator: str, kind: str | None = "req
     return _with_db(lambda c: queries.related_requirements(c, document, locator, kind or None))
 
 
+@server.tool(title="Relations of a record", annotations=READ_ONLY)
+@_enveloped
+def ev_graph(kind: str, key: str, depth: int = 1, direction: str = "both",
+             ref_types: list[str] | None = None) -> dict[str, Any]:
+    """Records linked to one record of the current index build, by the explicit references the importer records (F4-07):
+    a process or an action uses messages and variables, a message uses data types and other messages. `kind` and `key`
+    as in the database (for example message, "ocpp-2.0.1/Reset"; process, "ac-charging-rfid"); `direction` is out (what
+    the record uses), in (what uses it) or both; `depth` 1 to 4; `ref_types` limits the edge types (message, variable,
+    data_type …). Returns nodes with their distance and the typed edges between them; at most 500 nodes."""
+    from evplatform.knowledge import graph
+    return _with_db(lambda c: graph.related(c, kind, key, depth, direction, ref_types))
+
+
 @server.tool(title="Profil implementacji a wymagania", annotations=READ_ONLY)
 @_enveloped
 def ev_compare(topics: list[str] | None = None, profile: str | None = None) -> dict[str, Any]:
@@ -476,11 +490,16 @@ def ev_confidential_check(terms: list[str], source: str = "emip") -> dict[str, A
 
 @server.tool(title="Kontrola znaczników", annotations=READ_ONLY)
 @_enveloped
-def ev_check(text: str, require_text: bool = False) -> dict[str, Any]:
+def ev_check(text: str, require_text: bool = False, answer: bool = False) -> dict[str, Any]:
     """Sprawdza wszystkie znaczniki `[ID §…]` w tekście (np. opis PR, odpowiedź, dokument): czy dokument jest w
     rejestrze i czy sekcja istnieje w jego tekście. ok=false przy nieznanym dokumencie, nieznalezionej sekcji albo
     numerze sekcji, który w części 2 OCPP 2.x powtarza się w kilku działach (AMBIGUOUS_SECTION: dodaj Messages, Datatypes,
-    Enumerations albo Variables przed §)."""
+    Enumerations albo Variables przed §).
+
+    answer=true also applies the answer rules (tools/ev_answer.py): every normative sentence carries a tag
+    (UNTAGGED_CLAIM; a sentence marked Wniosek is a recommendation), an answer that depends on an unavailable document
+    names it in the first sentence (UNAVAILABLE_NOT_FIRST), a conflict between documents shows both citations
+    (CONFLICT_ONE_SIDE), each with the authority level of its registry. Run it on a draft answer before sending it."""
     sources = _registry_sources()
     texts: dict = {}
     results = []
@@ -494,6 +513,15 @@ def ev_check(text: str, require_text: bool = False) -> dict[str, Any]:
     if missing:   # tekst powołuje się na normy niedostępne: odpowiedź musi to powiedzieć wprost
         res["unavailable"] = missing
         res["notice"] = ev_kb.unavailable_notice(missing)
+    if answer:
+
+        def authority(tag: str) -> str | None:
+            src = sources.get(ev_kb.split_tag(tag)[0])
+            return ev_kb.authority_of(src.registry) if src and src.registry else None
+        rules = ev_answer.check_answer(text, [r["tag"] for r in results], missing, lambda t: ev_kb_model.unavailable_matches(t, ROOT),
+                                       authority)
+        res["answer"] = rules
+        res["ok"] = res["ok"] and rules["ok"]
     return res
 
 
