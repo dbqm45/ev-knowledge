@@ -5,10 +5,13 @@ sender: emsp
 receiver: cpo
 not_specified:
 - 'Żądanie nie ma ciała. Odpowiedź zawiera listę obiektów Version: numer wersji i adres szczegółów (url). Struktura adresu punktu końcowego nie jest zdefiniowana.'
+- 'Różnica wersji: VersionNumber jest w OCPI 2.3.0 typem otwartym z wartością 2.3.0 [OCPI230 §6.2.5]; w OCPI 2.2.1 zwykłą enumeracją, w której najnowsza wartość to 2.2.1 [OCPI221 §6.2.5]. Moduł Versions ma poza tym w obu wersjach te same obiekty.'
 sources:
 - '[OCPI230 §6.1]'
 - '[OCPI230 §6.1.2]'
 - '[OCPI230 §6.1.3]'
+- '[OCPI230 §6.2.5]'
+- '[OCPI221 §6.2.5]'
 protocol: ocpi-2.3.0
 confidence: verified
 last_verified: '2026-12-03'
