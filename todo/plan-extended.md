@@ -481,7 +481,7 @@ Cel z koncepcji §5 i spec 03 §7. Najpierw precyzja, potem pełność.
 - [ ] F8-06 Raport (JSON, Markdown, PDF) z zakresem, SHA snapshotu, wersjami standardów, dowodami i ograniczeniami; pierwszy audyt jednego komponentu w staging (L)
 - [ ] F8-07 Generowanie testów regresyjnych dla findingów i propozycji poprawek jako propozycje; wykonanie zostaje po stronie człowieka i CI/CD (M)
 - [ ] F8-08 Metryki: precision findingów ważniejsza niż recall na starcie; mierzone fałszywe alarmy; zestaw defektów syntetycznych (M)
-- [ ] F8-09 Test bezpieczeństwa: brak ścieżki, która pozwala narzędziu zmodyfikować CPMS (M)
+- [x] F8-09 Test bezpieczeństwa: brak ścieżki, która pozwala narzędziu zmodyfikować CPMS (M) (2026-12-07: `tests/test_no_write_path.py`: every published tool is called against a real database with ordinary and hostile arguments and the whole database (rows of every table, functions) must be unchanged; a new tool must be added to the call list; the audit code writes only to `audit` and imports no network client or subprocess; the site server is inside the scanned code. With `tests/test_mcp_security.py::TestNoPathToCpms` (annotations, network clients, programs, settings) and `docs/THREAT-MODEL.md` T3. Repeat when a CPMS connector (F7) exists)
 
 ### Faza 9. Ciągła zgodność
 

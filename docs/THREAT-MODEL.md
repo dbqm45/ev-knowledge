@@ -64,6 +64,8 @@ A tool acts with the server's authority on behalf of a caller who should not hav
 | Writing tools exist only as declared platform-state writes | `tools/ev_kb_mcp.py` | `tests/test_mcp_security.py::TestNoPathToCpms::test_writing_tools_are_only_declared_platform_writes` |
 | No setting can point the server at a CPMS | `tools/ev_kb_mcp.py` | `tests/test_mcp_security.py::TestNoPathToCpms::test_no_setting_points_to_a_cpms` |
 | The circuit breaker stops database tools when the database fails | `tools/ev_limits.py` | `tests/test_ev_limits.py::TestMiddleware::test_the_breaker_short_circuits_database_tools` |
+| Every published tool, called with ordinary and hostile (SQL-like) arguments, leaves the whole database unchanged | `tools/ev_kb_mcp.py` | `tests/test_no_write_path.py::Database::test_no_tool_call_changes_the_database`, `tests/test_no_write_path.py::Coverage::test_every_tool_is_exercised` |
+| Audit code writes only to the `audit` schema and reaches no network or program | `evplatform/audit/findings.py` | `tests/test_no_write_path.py::AuditCode::test_sql_writes_only_to_the_audit_schema`, `tests/test_no_write_path.py::AuditCode::test_no_network_client_and_no_program` |
 
 Gap: the caller identity is not passed to the tools (SP-30). Today every HTTP caller with the token has the same
 rights. This is acceptable only while all tools are read-only and the server is not public. Role-based tool lists and
