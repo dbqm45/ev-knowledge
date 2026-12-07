@@ -1,0 +1,428 @@
+"""Deterministic audit rules for a recorded OCPP message trace (plan F8-02; specification 03 section 8, step 3).
+
+The rules use the knowledge base only (`knowledge/messages`, `knowledge/types`, `knowledge/processes`), which is
+checked against the official JSON schemas by `tools/schema_check.py`. No model is involved: a model may later point at
+places and describe them, never decide compliance.
+
+Rules:
+- `frame`: a frame that is not an OCPP-J CALL, CALLRESULT or CALLERROR;
+- `unknown_action`: a CALL whose action the base does not know for the protocol (the base may be incomplete, so this is
+  a potential issue);
+- `required`: a required field is missing (also in nested objects whose type the base describes);
+- `type`: a value of the wrong JSON type, an enumeration value outside the values of the base, or a string longer than
+  the limit of its type;
+- `direction`: a message sent by the party that should receive it (only when the trace gives the direction);
+- `unanswered`, `orphan_response`: a CALL without a response in the trace, or a response without its CALL;
+- `sequence`: with `process`, the order of the process messages matches no variant of the reference process (the
+  automaton of F6-03, conditions not evaluated);
+- `schema`: when the official JSON schemas of the protocol are in the local cache (`tools/schema_check.py extract`) and
+  the `jsonschema` package is installed, the payload is validated against them and this rule replaces `required` and
+  `type` for that message. Without them the result says that the schemas were not used.
+
+A violation of the message definition is `confirmed_violation` only when the message definition of the base is
+`verified` or `official` and names a section of a source; otherwise it is `potential_issue`. Pairing and sequence rules
+give `potential_issue` (a trace can be cut, and the process is a reference, not a requirement). Findings start with
+severity `informational` (a reviewer sets it) and status `open` (F8-05). Evidence is the frame index and the SHA-256 of
+the canonical frame; payload values are not copied, except a wrong enumeration value.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from evplatform.audit import findings as fm
+
+ROOT = Path(__file__).resolve().parents[2]
+RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
+         "sequence")
+PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
+SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
+MAX_FRAMES = 2000
+MAX_DEPTH = 6
+ASSUMPTIONS = [
+    "Field definitions, required flags, enumeration values and length limits are those of knowledge/; a type the base "
+    "does not describe is not checked.",
+    "In the sequence rule a message may repeat within its step; steps without messages may be skipped; messages that "
+    "the process does not use are ignored; variant conditions are not evaluated.",
+    "Findings start as potential_issue with severity informational and status open; a reviewer decides.",
+]
+
+
+def _model(root: Path) -> dict:
+    import sys
+    tools = str(root / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import ev_kb_model
+    return ev_kb_model.load_model(root)
+
+
+def _schemas(root: Path, protocol: str) -> tuple[dict, Any]:
+    """(schemas by title, validator factory) of the local official set, or ({}, None)."""
+    try:
+        import jsonschema
+    except ImportError:
+        return {}, None
+    import sys
+    tools = str(root / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import schema_check
+    return schema_check.load_sets(root).get(protocol, {}), jsonschema.validators.validator_for
+
+
+def _sha(frame: Any) -> str:
+    return hashlib.sha256(json.dumps(frame, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+def _base_type(t: str) -> tuple[str, bool, int | None]:
+    """'AdditionalInfoType (0..*)' -> ('AdditionalInfoType', True, None); 'string[0..36]' -> ('string', False, 36)."""
+    t = str(t or "").strip()
+    many = bool(re.search(r"\((?:0|1)\.\.\*\)", t))
+    limit = None
+    m = re.search(r"\[0\.\.(\d+)\]", t) or re.search(r"CiString(\d+)Type", t)
+    if m:
+        limit = int(m.group(1))
+    name = re.split(r"[\s\[(]", t, maxsplit=1)[0]
+    return name, many, limit
+
+
+class Checker:
+    def __init__(self, protocol: str, root: Path = ROOT, model: dict | None = None):
+        if protocol not in PROTOCOLS:
+            raise ValueError(f"protocol must be one of {', '.join(PROTOCOLS)}")
+        self.protocol, self.model = protocol, model or _model(root)
+        self.messages = {k.split("/", 1)[1]: v for k, v in self.model["messages"].items() if k.startswith(protocol + "/")}
+        self.types = {k.split("/", 1)[1]: v for k, v in self.model["types"].items() if k.startswith(protocol + "/")}
+        self.unchecked_types: set[str] = set()
+
+    # ---- message definitions -------------------------------------------------------------------------------------
+    def response_of(self, action: str) -> str | None:
+        m = self.messages.get(action) or {}
+        exp = m.get("expected_response")
+        if exp:
+            return str(exp).split("/", 1)[-1]
+        for name in (action + "Response", action + "Conf"):
+            if name in self.messages:
+                return name
+        return None
+
+    def tag_of(self, message: str) -> str | None:
+        m = self.messages.get(message) or {}
+        if m.get("confidence") not in ("verified", "official"):
+            return None
+        return next((t for t in m.get("sources") or [] if fm.TAG.match(str(t))), None)
+
+    # ---- payload -------------------------------------------------------------------------------------------------
+    def check_payload(self, fields: list[dict], payload: Any, path: str, statuses: list | None, out: list, depth=0):
+        if not isinstance(payload, dict):
+            out.append(("type", path or "payload", "is not a JSON object", None))
+            return
+        for f in fields or []:
+            name = f.get("name")
+            if not name:
+                continue
+            p = f"{path}.{name}" if path else name
+            if name not in payload:
+                if f.get("required"):
+                    out.append(("required", p, "is required and missing", None))
+                continue
+            base, many, limit = _base_type(f.get("type"))
+            values = payload[name] if many and isinstance(payload[name], list) else [payload[name]]
+            if many and not isinstance(payload[name], list):
+                out.append(("type", p, "must be a list", None))
+                continue
+            for i, v in enumerate(values):
+                vp = f"{p}[{i}]" if many else p
+                self.check_value(base, limit, v, vp, statuses if name == "status" else None, out, depth)
+
+    def check_value(self, base: str, limit: int | None, v: Any, p: str, statuses: list | None, out: list, depth: int):
+        t = self.types.get(base)
+        if t and t.get("kind") == "enum" or base.endswith("EnumType") or (statuses and base.endswith("Status")):
+            allowed = [str(x.get("value") if isinstance(x, dict) else x) for x in (t or {}).get("values") or []] \
+                or [str(x) for x in statuses or []]
+            if not isinstance(v, str):
+                out.append(("type", p, "must be a string (enumeration)", None))
+            elif allowed and v not in allowed:
+                out.append(("type", p, "is not a value of " + base, v[:40]))
+            elif not allowed:
+                self.unchecked_types.add(base)
+            return
+        if t and t.get("fields") is not None:
+            if depth >= MAX_DEPTH:
+                return
+            self.check_payload(t.get("fields"), v, p, None, out, depth + 1)
+            return
+        low = base.lower()
+        if low == "integer":
+            ok = isinstance(v, int) and not isinstance(v, bool)
+        elif low in ("decimal", "number"):
+            ok = isinstance(v, (int, float)) and not isinstance(v, bool)
+        elif low == "boolean":
+            ok = isinstance(v, bool)
+        elif low == "datetime":
+            ok = isinstance(v, str) and _is_datetime(v)
+        elif low in ("string", "identifierstring") or low.startswith("cistring") or low == "idtoken":
+            ok = isinstance(v, str)
+            if ok and limit is not None and len(v) > limit:
+                out.append(("type", p, f"is longer than {limit} characters", None))
+                return
+        else:
+            self.unchecked_types.add(base)
+            return
+        if not ok:
+            out.append(("type", p, f"must be {base}", None))
+
+
+def _is_datetime(v: str) -> bool:
+    try:
+        dt.datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return True
+    except ValueError:
+        return False
+
+
+def _normalise(trace: list) -> list[dict]:
+    out = []
+    for i, item in enumerate(trace):
+        if isinstance(item, dict) and "frame" in item:
+            out.append({"index": i, "frame": item["frame"], "direction": item.get("direction"),
+                        "station": item.get("station")})
+        else:
+            out.append({"index": i, "frame": item, "direction": None, "station": None})
+    return out
+
+
+DIRECTIONS = {"to_csms": ("evse", "csms"), "to_station": ("csms", "evse")}
+
+
+def sequence_match(model: dict, process: str, names: list[str]) -> dict:
+    """Does the order of the process messages in `names` match a variant? Each variant is a chain of steps; a message
+    keeps the current step (repetition) or moves to the next step that has messages of the traced protocol. All
+    possible positions are tracked, so a message listed in several steps is not a problem. A step with messages
+    cannot be skipped; a step without them can."""
+    p = model["processes"].get(process)
+    if p is None:
+        return {"error": f"unknown process {process!r}"}
+    protos = {n.split("/", 1)[0] for n in names}
+    steps = {s["id"]: s for s in p.get("steps") or []}
+
+    def is_response(m: str) -> bool:
+        return (model["messages"].get(m) or {}).get("role") == "response"
+
+    def msgs(step: dict) -> set[str]:
+        return {m for m in step.get("messages") or [] if m.split("/", 1)[0] in protos and not is_response(m)}
+    used = {m for s in steps.values() for m in msgs(s)}
+    seen = [n for n in names if n in used]
+    results = []
+    for v in p.get("variants") or []:
+        chain = [msgs(steps[s]) for s in v.get("sequence") or [] if s in steps]
+        chain = [m for m in chain if m]                     # steps without messages of the protocol may be skipped
+        states, deviation = {-1}, None
+        for k, n in enumerate(seen):
+            nxt = {i for i in states if i >= 0 and n in chain[i]} | \
+                  {i + 1 for i in states if i + 1 < len(chain) and n in chain[i + 1]}
+            if not nxt:
+                deviation = {"at": k, "message": n, "reason": "not expected after the previous messages"}
+                break
+            states = nxt
+        if deviation:
+            results.append({"variant": v["id"], "status": "deviates", "deviation": deviation})
+        else:
+            done = len(chain) - 1 in states or not chain
+            results.append({"variant": v["id"], "status": "complete" if done else "incomplete"})
+    ok = [r for r in results if r["status"] != "deviates"]
+    return {"process": process, "messages_of_the_process": len(seen), "ignored": len(names) - len(seen),
+            "matches": [r["variant"] for r in ok], "variants": results}
+
+
+def audit_trace(trace: list, protocol: str, process: str | None = None, trace_name: str = "trace",
+                root: Path = ROOT, model: dict | None = None, use_schemas: bool = True) -> dict:
+    """Findings (findings.Finding) for one trace, with counts and the sequence result; writes nothing."""
+    if not isinstance(trace, list):
+        return {"error": "the trace must be a list of frames"}
+    if len(trace) > MAX_FRAMES:
+        return {"error": f"at most {MAX_FRAMES} frames"}
+    try:
+        ck = Checker(protocol, root, model)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    if process and process not in ck.model["processes"]:
+        return {"error": f"unknown process {process!r}"}
+    schemas, validator_for = _schemas(root, protocol) if use_schemas else ({}, None)
+    import sys
+    if str(root / "tools") not in sys.path:
+        sys.path.insert(0, str(root / "tools"))
+    frames = _normalise(trace)
+    out: list[fm.Finding] = []
+    calls: dict[str, dict] = {}
+    answered: set[str] = set()
+    names: list[str] = []
+
+    def add(rule, f, message, path, what, value=None, kind=None, confidence=0.9):
+        if rule == "schema":
+            tag = f"[{SCHEMA_DOCS[protocol]} {path.split('|', 1)[0]}.json]"
+            path = path.split("|", 1)[1]
+        else:
+            tag = ck.tag_of(message) if message and rule in ("required", "type", "direction") else None
+        # a rule never confirms a violation by itself: the base may be wrong and the trace incomplete
+        classification = kind or "potential_issue"
+        evidence = [fm.Evidence("log", {"trace": trace_name, "rule": rule, "message": message, "path": path,
+                                        "station": f.get("station")},
+                                {"frame": f["index"], "message_id": f.get("id")}, "supports", _sha(f["frame"]))]
+        if tag:
+            evidence.insert(0, fm.Evidence("standard", {"tag": tag, "message": f"{protocol}/{message}", "rule": rule},
+                                           {"section": tag.strip("[]").split(" ", 1)[1]}))
+        text = f"{message or 'frame'} {path or ''} {what}".replace("  ", " ").strip()
+        if value is not None:
+            text += f" ({value!r})"
+        out.append(fm.Finding(
+            finding_key=f"{rule}:{trace_name}:{f['index']}:{path or message or ''}"[:200],
+            classification=classification, severity="informational", confidence=confidence,
+            evidence_level="observed", title=f"{rule}: {text}"[:200],
+            description=(f"Frame {f['index']} of {trace_name}: {text}. Rule {rule} of evplatform/audit/rules.py "
+                         f"against the {protocol} definitions of the knowledge base."),
+            evidence=evidence))
+
+    for f in frames:
+        fr = f["frame"]
+        if not (isinstance(fr, list) and len(fr) >= 3 and fr[0] in (2, 3, 4) and isinstance(fr[1], str)):
+            add("frame", f, None, None, "is not an OCPP-J CALL, CALLRESULT or CALLERROR", kind="potential_issue")
+            continue
+        f["id"] = fr[1]
+        if fr[0] == 2:
+            if len(fr) != 4 or not isinstance(fr[2], str):
+                add("frame", f, None, None, "is not a CALL [2, id, action, payload]", kind="potential_issue")
+                continue
+            action, payload = fr[2], fr[3]
+            calls[fr[1]] = {"action": action, "frame": f}
+            names.append(f"{protocol}/{action}")
+            m = ck.messages.get(action)
+            if m is None:
+                add("unknown_action", f, action, None, f"is not a {protocol} message in the base", kind="potential_issue",
+                    confidence=0.5)
+                continue
+            message = action
+        else:
+            call = calls.get(fr[1])
+            if call is None:
+                add("orphan_response", f, None, None, "answers no CALL of the trace", kind="potential_issue",
+                    confidence=0.5)
+                continue
+            answered.add(fr[1])
+            if fr[0] == 4:
+                continue
+            message = ck.response_of(call["action"])
+            if message is None or message not in ck.messages:
+                continue
+            names.append(f"{protocol}/{message}")
+            payload, m = fr[2], ck.messages[message]
+        if f.get("direction") in DIRECTIONS and m.get("sender"):
+            sender, _ = DIRECTIONS[f["direction"]]
+            if m["sender"] != sender:
+                add("direction", f, message, None, f"is sent by the {sender}; the base says the {m['sender']} sends it")
+        import schema_check
+        title = schema_check.schema_title(message, "request" if fr[0] == 2 else "response")
+        if title in schemas:
+            sch = schemas[title]
+            for err in sorted(validator_for(sch)(sch).iter_errors(payload), key=lambda e: list(e.absolute_path)):
+                where = ".".join(str(x) for x in err.absolute_path)
+                missing = re.match(r"'([^']+)' is a required property", err.message) if err.validator == "required" else None
+                if missing:
+                    where = f"{where}.{missing.group(1)}" if where else missing.group(1)
+                add("schema", f, message, f"{title}|{where}", f"breaks the official schema ({err.validator})")
+            continue
+        problems: list = []
+        ck.check_payload(m.get("fields"), payload, "", m.get("statuses"), problems)
+        for rule, path, what, value in problems:
+            add(rule, f, message, path, what, value)
+
+    for mid, call in calls.items():
+        if mid not in answered and call["action"] in ck.messages:
+            add("unanswered", call["frame"], call["action"], None, "has no response in the trace", kind="potential_issue",
+                confidence=0.5)
+
+    seq = None
+    if process:
+        seq = sequence_match(ck.model, process, names)
+        if not seq["matches"]:
+            first = frames[0] if frames else {"index": 0, "frame": [], "station": None}
+            dev = min((v["deviation"] for v in seq["variants"]), key=lambda d: -d["at"], default=None)
+            add("sequence", first, None, process, "the order of messages matches no variant of the reference process"
+                + (f"; furthest variant stops at message {dev['at']} ({dev['message']}: {dev['reason']})" if dev else ""),
+                kind="potential_issue", confidence=0.5)
+    counts: dict[str, int] = {}
+    for x in out:
+        rule = x.finding_key.split(":", 1)[0]
+        counts[rule] = counts.get(rule, 0) + 1
+    return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
+            "sequence": seq, "unchecked_types": sorted(ck.unchecked_types),
+            "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
+            "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
+            "assumptions": ASSUMPTIONS}
+
+
+def as_dict(result: dict) -> dict:
+    """The result with findings as plain dicts (for JSON and the MCP tool)."""
+    if "error" in result:
+        return result
+    r = dict(result)
+    r["findings"] = [{"key": f.finding_key, "classification": f.classification, "severity": f.severity,
+                      "confidence": f.confidence, "title": f.title,
+                      "evidence": [{"type": e.evidence_type, "source_ref": e.source_ref, "locator": e.locator,
+                                    "excerpt_hash": e.excerpt_hash} for e in f.evidence]} for f in result["findings"]]
+    return r
+
+
+def record(conn: Any, result: dict, process: str | None = None) -> dict:
+    """Writes the findings of `audit_trace` as one audit run of type `message_trace`, ending in `awaiting_review`."""
+    import uuid
+
+    from psycopg.types.json import Jsonb
+
+    if "error" in result:
+        return result
+    run_id = uuid.uuid4()
+    with conn.transaction():
+        conn.execute("INSERT INTO audit.audit_runs (id, audit_type, scope, status, started_at) "
+                     "VALUES (%s, 'message_trace', %s, 'running', now())",
+                     (run_id, Jsonb({"protocol": result["protocol"], "trace": result["trace"], "process": process,
+                                     "frames": result["frames"], "official_schemas": result["official_schemas"]})))
+        for f in result["findings"]:
+            fm.record(conn, run_id, f)
+        conn.execute("UPDATE audit.audit_runs SET status = 'awaiting_review', completed_at = now() WHERE id = %s",
+                     (run_id,))
+    return {"audit_run_id": str(run_id), "findings": len(result["findings"]), "by_rule": result["by_rule"]}
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import os
+    import sys
+
+    ap = argparse.ArgumentParser(description="Deterministic audit rules for an OCPP-J trace (F8-02).")
+    ap.add_argument("trace", type=Path, help="JSON file: a list of frames or of {frame, direction, station}")
+    ap.add_argument("--protocol", required=True, choices=PROTOCOLS)
+    ap.add_argument("--process")
+    ap.add_argument("--record", action="store_true", help="write an audit run to EV_DB_URL")
+    ap.add_argument("--db", default=os.environ.get("EV_DB_URL"))
+    a = ap.parse_args(argv)
+    result = audit_trace(json.loads(a.trace.read_text(encoding="utf-8")), a.protocol, a.process, a.trace.name)
+    if a.record and "error" not in result:
+        if not a.db:
+            sys.stderr.write("EV_DB_URL is not set\n")
+            return 2
+        import psycopg
+        with psycopg.connect(a.db, autocommit=True) as conn:
+            print(json.dumps(record(conn, result, a.process), ensure_ascii=False, indent=2))
+        return 0
+    print(json.dumps(as_dict(result), ensure_ascii=False, indent=2, default=str))
+    return 1 if "error" in result else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
