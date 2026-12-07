@@ -72,7 +72,7 @@ Fakty 2.0.1:
   synchronizacji zegara (G02.FR.07) `[201-P2]`.
 - Po przekroczeniu `OfflineThreshold` zaleca się wysłanie `StatusNotification` dla wszystkich złączy `[201-CSV]`.
 - Przy timeoucie żądania albo braku odpowiedzi na ping zaleca się, żeby stacja zerwała i odnowiła połączenie
-  `[201-P2 rozdz. ogólny §3.2 Message Timeouts]`.
+  `[201-P2 General §3.2 Message Timeouts]`.
 
 **Wniosek, reguła CSMS:**
 - znacznik „ostatni kontakt” aktualizujesz przy **każdej** ramce i pongu, a nie tylko przy Heartbeat;

@@ -16,7 +16,7 @@ variants:
     failure_scenarios:
       - "Cache wyłączony zmienną AuthCacheCtrlr.Enabled równą false: status Rejected."
       - "Stacja nie była w stanie wyczyścić cache: status Rejected."
-    sources: ["[201-P2 C11]", "[201-P2 C11.FR.01]", "[201-P2 C11.FR.02]", "[201-P2 C11.FR.03]", "[201-P2 C11.FR.04]", "[201-P2 C11.FR.05]", "[201-P2 §1.6]", "[201-P2 §3.17]"]
+    sources: ["[201-P2 C11]", "[201-P2 C11.FR.01]", "[201-P2 C11.FR.02]", "[201-P2 C11.FR.03]", "[201-P2 C11.FR.04]", "[201-P2 C11.FR.05]", "[201-P2 Messages §1.6]", "[201-P2 §3.17]"]
   - protocol: ocpp-1.6
     version: Edition 2
     messages: [ocpp-1.6/ClearCache, ocpp-1.6/ClearCacheConf]

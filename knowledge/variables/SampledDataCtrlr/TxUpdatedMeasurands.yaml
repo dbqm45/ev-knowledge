@@ -1,0 +1,13 @@
+component: SampledDataCtrlr
+name: TxUpdatedMeasurands
+title: Measurands in periodic transaction updates
+required: true
+mutability: readwrite
+datatype: MemberList
+aliases:
+- SampledDataTxUpdatedMeasurands
+description: Comma separated list of measurands that the station reports in the meterValues of each TransactionEventRequest with eventType Updated, sent every SampledDataTxUpdatedInterval seconds counted from the transaction start. The station lists the measurands it supports in the valuesList of this variable, so the CSMS knows what it may set; the maximum string length is left to the implementer. For a station with a meter the source recommends Energy.Active.Import.Register as default.
+sources:
+- '[201-P2 Variables §2.7.10]'
+confidence: verified
+last_verified: 2026-12-07

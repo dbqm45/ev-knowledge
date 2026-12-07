@@ -1,0 +1,14 @@
+component: AlignedDataCtrlr
+name: TxEndedInterval
+title: Clock-aligned interval for the transaction end message
+required: true
+mutability: readwrite
+datatype: integer
+unit: s
+aliases:
+- AlignedDataTxEndedInterval
+description: Length in seconds of the clock-aligned intervals (counted from midnight, e.g. 900 gives 96 per day) whose values the station collects for the TransactionEventRequest with eventType Ended. All intervals of the transaction travel together in that single message at the end, which the source does not recommend because the message can grow very large.
+sources:
+- '[201-P2 Variables §2.7.20]'
+confidence: verified
+last_verified: 2026-12-07

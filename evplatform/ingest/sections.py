@@ -10,6 +10,11 @@ Locators use the syntax of the source tags used in the knowledge base:
   requirement        B11.FR.06    (OCPP 2.x requirement tables)
 A section spans from its anchor to the next anchor of any kind (flat spans), so the hash of a heading covers only its
 own text and a change below it is reported at the lower locator.
+
+OCPP 2.x part 2 restarts its chapter numbers in every functional block and in the areas after the blocks, so there a
+numbered heading also gets a scoped locator, as in the source tags: "E §1.3" (block E), "Messages §1.6",
+"Datatypes §2.10", "Enumerations §3.3", "Variables §2.7.4" and "General §2.1.2" (introduction before block A). The bare
+"§1.3" stays as well for the first occurrence of the number, so older tags keep resolving.
 """
 from __future__ import annotations
 
@@ -104,24 +109,63 @@ def _anchor(line: str) -> tuple[str, str | None, int] | None:
     return None
 
 
+AREA_MESSAGES = "Messages, Datatypes & Enumerations"
+AREA_VARIABLES = "Referenced Components and Variables"
+BLOCK = re.compile(r"^([A-Z])\.\s+[A-Z][\w &,/()-]*$")          # "E. Transactions" (not the table of contents)
+
+
+def _is_area(line: str, title: str) -> bool:
+    return line.strip() == title                                  # alone on its line; page headers carry more text
+
+
+def _scoped(scope: str | None, locator: str) -> str | None:
+    """Scoped locator of a numbered heading in OCPP 2.x part 2 ("E §1.3", "Enumerations §3.3"), or None."""
+    if scope is None or not locator.startswith("§"):
+        return None
+    if scope == AREA_MESSAGES:
+        scope = {"1": "Messages", "2": "Datatypes", "3": "Enumerations"}.get(locator[1:].split(".")[0])
+        if scope is None:
+            return None
+    return f"{scope} {locator}"
+
+
 def index_text(text: str) -> list[Section]:
     """Sections of a document text. A locator that appears again later (a scenario list "1. ...", a table row) is
-    ignored: the first occurrence outside the table of contents is the heading."""
+    ignored: the first occurrence outside the table of contents is the heading. In OCPP 2.x part 2 a heading also
+    gets its scoped locator (module docstring)."""
     lines = text.splitlines()
-    anchors: list[tuple[int, str, str | None, int]] = []
+    scoped_doc = any(_is_area(ln, AREA_VARIABLES) for ln in lines)
+    scope: str | None = "General" if scoped_doc else None
+    anchors: list[tuple[int, list[str], str | None, int]] = []
     seen: set[str] = set()
     for i, ln in enumerate(lines):
+        if scoped_doc and not DOT_LEADERS.search(ln):
+            if _is_area(ln, AREA_MESSAGES):
+                scope = AREA_MESSAGES
+                continue
+            if _is_area(ln, AREA_VARIABLES):
+                scope = "Variables"
+                continue
+            m = BLOCK.match(ln)
+            if m and scope not in (AREA_MESSAGES, "Variables"):
+                scope = m.group(1)
+                continue
         a = _anchor(ln)
-        if a and a[0] not in seen:
-            seen.add(a[0])
-            anchors.append((i, a[0], a[1], a[2]))
+        if not a:
+            continue
+        locs = [x for x in (a[0], _scoped(scope, a[0])) if x and x not in seen]
+        if locs:
+            seen.update(locs)
+            anchors.append((i, locs, a[1], a[2]))
     out = []
-    for n, (i, loc, title, level) in enumerate(anchors):
+    for n, (i, locs, title, level) in enumerate(anchors):
         end = anchors[n + 1][0] if n + 1 < len(anchors) else len(lines)
         # the number of the heading is not part of the hash, so a renumbered section keeps its hash
-        first = re.sub(r"^\s*(\d{1,3}(?:\.\d{1,3})*)\.?\s+", "", lines[i], count=1) if loc.startswith("§") else lines[i]
+        first = re.sub(r"^\s*(\d{1,3}(?:\.\d{1,3})*)\.?\s+", "", lines[i], count=1) if locs[0].startswith("§") or \
+            " §" in locs[0] else lines[i]
         body = normalize([first] + lines[i + 1:end])
-        out.append(Section(loc, title, level, i + 1, hashlib.sha256(body.encode("utf-8")).hexdigest(), len(body)))
+        h = hashlib.sha256(body.encode("utf-8")).hexdigest()
+        out.extend(Section(loc, title, level, i + 1, h, len(body)) for loc in locs)
     return out
 
 
@@ -196,12 +240,13 @@ def parts_of(locator: str) -> list[str]:
             continue
         ends = [e.strip() for e in re.split(r"\s*[–-]\s*(?=[§A-Z\d])", raw) if e.strip()]
         for i, e in enumerate(ends):
-            m = re.match(r"^(§?\d+(?:\.\d+)*|[A-Z]\d{2}(?:\.FR\.\d{2,3})?)", e)
+            m = re.match(r"^((?:(?:[A-Z]|Messages|Datatypes|Enumerations|Variables|General)\s+)?§\d+(?:\.\d+)*|\d+(?:\.\d+)*"
+                         r"|[A-Z]\d{2}(?:\.FR\.\d{2,3})?)", e)
             if not m:
                 continue
-            loc = m.group(1)
-            if i > 0 and not loc.startswith(("§",)) and loc[0].isdigit() and ends[0].startswith("§"):
-                loc = "§" + loc                              # "§6.49–6.50": the second end shares the prefix
+            loc = re.sub(r"\s+§", " §", m.group(1))
+            if i > 0 and loc[0].isdigit() and "§" in ends[0]:
+                loc = ends[0].split("§")[0] + "§" + loc      # "§6.49–6.50", "E §1.3–1.4": the second end shares the prefix
             if i > 0 and re.fullmatch(r"\d{2,3}", loc) and "." in ends[0]:
                 loc = ends[0].rsplit(".", 1)[0] + "." + loc          # "B03.FR.07–08"
             out.append(loc)

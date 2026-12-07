@@ -11,6 +11,6 @@ fields:
   - {name: status, required: true, type: RegistrationStatusEnumType}
   - {name: statusInfo, required: false, type: StatusInfoType}
 schema_file: BootNotificationResponse.json
-sources: ["[201-P2 §1.2]", "[201-P2 §3.69]", "[201-P2 B01]", "[201-P2 B02]", "[201-P2 B03]", "[201-P3]"]
+sources: ["[201-P2 Messages §1.2]", "[201-P2 §3.69]", "[201-P2 B01]", "[201-P2 B02]", "[201-P2 B03]", "[201-P3]"]
 confidence: verified
 last_verified: 2026-12-04

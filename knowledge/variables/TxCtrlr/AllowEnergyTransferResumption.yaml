@@ -7,6 +7,6 @@ datatype: boolean
 aliases: [TxAllowEnergyTransferResumption]
 protocol: ocpp-2.1
 description: "New in OCPP 2.1. Decides whether a transaction resumed after a reset or a power outage may transfer energy again, returning to the state from before the interruption; a missing variable means false. After a reset with type ImmediateAndResume: with true the station allows energy transfer in the resumed transaction, with false a transaction that was Charging comes back with chargingState SuspendedEVSE. Naming: the section heading, the requirements and the use case B13 write TxAllowEnergyTransferResumption, while the variable definition (component TxCtrlr) and the list of standardized variables in the appendices name it AllowEnergyTransferResumption."
-sources: ["[21-P2 §2.7.10]", "[21-APP]", "[21-P2 B13]", "[21-P2 B13.FR.13]", "[21-P2 B13.FR.14]", "[21-P2 B13.FR.24]", "[21-P2 B13.FR.25]"]
+sources: ["[21-P2 Variables §2.7.10]", "[21-APP]", "[21-P2 B13]", "[21-P2 B13.FR.13]", "[21-P2 B13.FR.14]", "[21-P2 B13.FR.24]", "[21-P2 B13.FR.25]"]
 confidence: verified
 last_verified: 2026-12-06

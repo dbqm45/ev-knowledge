@@ -1,0 +1,14 @@
+component: SampledDataCtrlr
+name: TxUpdatedInterval
+title: Sampling interval for periodic transaction updates
+required: true
+mutability: readwrite
+datatype: integer
+unit: s
+aliases:
+- SampledDataTxUpdatedInterval
+description: Time in seconds between samples of metering (or other) data that the station sends in TransactionEventRequest with eventType Updated; for a transaction on an EVSE the samples are taken and sent at this period from the start of charging. The value 0 means no sampled data during the transaction.
+sources:
+- '[201-P2 Variables §2.7.11]'
+confidence: verified
+last_verified: 2026-12-07

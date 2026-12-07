@@ -44,7 +44,7 @@ values:
 - value: Timeout
   note: the EV was not connected within the timeout
 sources:
-- '[201-P2 §3.67]'
+- '[201-P2 Enumerations §3.67]'
 - '[201-P2 E §1.5]'
 - '[201-E §2.12]'
 - '[201-P3]'

@@ -6,6 +6,6 @@ required: false
 mutability: readwrite
 datatype: boolean
 description: "Określa, czy rezerwacje są włączone."
-sources: ["[201-P2 §2.8.1]"]
+sources: ["[201-P2 Variables §2.8.1]"]
 confidence: verified
 last_verified: 2026-12-03

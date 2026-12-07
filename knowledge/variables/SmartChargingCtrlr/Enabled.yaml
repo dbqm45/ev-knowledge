@@ -1,0 +1,13 @@
+component: SmartChargingCtrlr
+name: Enabled
+title: Smart Charging switched on
+required: false
+mutability: readwrite
+datatype: boolean
+aliases:
+- SmartChargingEnabled
+description: Switch that says whether the Smart Charging functional block is turned on in the station.
+sources:
+- '[201-P2 Variables §2.9.1]'
+confidence: verified
+last_verified: 2026-12-07

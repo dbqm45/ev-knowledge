@@ -54,9 +54,10 @@ steps:
     from: evse
     to: evse
     description: "Stacja pobiera plik z podanego adresu; przy niepowodzeniu ponawia próby (liczba ponowień i odstęp z żądania). Nie jest zdefiniowane, jakie protokoły przesyłu obsługuje konkretna stacja: raportuje je wymagana zmienna FileTransferProtocols."
+    variables: [OCPPCommCtrlr.FileTransferProtocols]
     sources: ["[201-P2 L01]", "[201-P2 L02]"]
     not_specified:
-      - "Szczegóły protokołów transferu plików (HTTP, HTTPS, FTP i inne) wybiera konfiguracja stacji; ta baza nie ma jeszcze pliku zmiennej FileTransferProtocols. Dla FTP źródło wymaga trybu pasywnego."
+      - "Który protokół transferu plików (FTP, FTPS, HTTP, HTTPS, SFTP) użyć, wynika z adresu w żądaniu i z listy w zmiennej FileTransferProtocols. Dla FTP źródło wymaga trybu pasywnego."
   - id: status-downloaded
     name: Status Downloaded
     boundary: evse-csms
@@ -106,9 +107,10 @@ steps:
     from: evse
     to: evse
     description: "Gdy instalacja nie może ruszyć w trakcie transakcji, stacja czeka do końca wszystkich transakcji. Przy zmiennej AllowNewSessionsPendingFirmwareUpdate równej false albo nieistniejącej wolne EVSE są niedostępne, a każde EVSE, które stanie się dostępne, także, aż do instalacji. Gdy aktywacja wymaga restartu, stacja czeka z nią do końca transakcji."
+    variables: [ChargingStation.AllowNewSessionsPendingFirmwareUpdate]
     sources: ["[201-P2 L01.FR.06]", "[201-P2 L01.FR.07]", "[201-P2 L01.FR.33]", "[201-P2 L02.FR.03]", "[201-P2 L02.FR.04]"]
     not_specified:
-      - "Ta baza nie ma jeszcze pliku zmiennej AllowNewSessionsPendingFirmwareUpdate, więc jej typu i wartości domyślnej nie opisujemy."
+      - "Źródło nie podaje wartości domyślnej zmiennej AllowNewSessionsPendingFirmwareUpdate; brak zmiennej działa jak false."
   - id: status-install-scheduled
     name: Status InstallScheduled
     boundary: evse-csms

@@ -1,0 +1,13 @@
+component: SampledDataCtrlr
+name: TxEndedMeasurands
+title: Sampled measurands in the transaction end message
+required: true
+mutability: readwrite
+datatype: MemberList
+aliases:
+- SampledDataTxEndedMeasurands
+description: Comma separated list of sampled measurands that the station collects every SampledDataTxEndedInterval seconds from the transaction start, including the final values at its end, and sends in the meterValues of TransactionEventRequest with eventType Ended. The station lists the supported measurands in the valuesList of this variable; the maximum string length is left to the implementer. An empty list means the Ended message carries no sampled values.
+sources:
+- '[201-P2 Variables §2.7.7]'
+confidence: verified
+last_verified: 2026-12-07

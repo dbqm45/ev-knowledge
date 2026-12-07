@@ -6,6 +6,6 @@ mutability: either
 datatype: MemberList
 values: [ParkingBayOccupancy, EVConnected, Authorized, PowerPathClosed, EnergyTransfer, DataSigned]
 description: "Lista zdarzeń, z których pierwsze, które nastąpi, powoduje start transakcji, czyli pierwsze TransactionEvent z eventType Started. Stacja wysyła Started tylko raz na transakcję. Źródło radzi wpisać wszystkie zdarzenia, które mogą rozpocząć transakcję, bo kolejność zdarzeń bywa różna. Stacja nie musi obsługiwać wszystkich wartości. ParkingBayOccupancy: wykryto obiekt (zwykle pojazd) na miejscu postojowym. EVConnected: oba końce kabla połączone (a przy ładowaniu bezprzewodowym nawiązano wstępną komunikację). Authorized: kierowca albo pojazd autoryzowany, także przyciskiem start. PowerPathClosed: spełnione wszystkie warunki ładowania, czyli EVConnected i Authorized razem; nazwa nie dotyczy stanu przekaźnika. EnergyTransfer: energia zaczęła płynąć, co przesuwa start o ułamek sekundy i może zniekształcić odczyt licznika na starcie. DataSigned: stacja dostała pierwszy podpisany odczyt licznika, co ma sens tam, gdzie prawo dopuszcza start rozliczanej transakcji dopiero po takim odczycie."
-sources: ["[201-P2 §2.6.4]", "[201-P2 §2.6.6]", "[201-P2 E01]"]
+sources: ["[201-P2 Variables §2.6.4]", "[201-P2 Variables §2.6.6]", "[201-P2 E01]"]
 confidence: verified
 last_verified: 2026-12-03

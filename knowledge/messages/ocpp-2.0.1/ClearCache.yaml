@@ -6,6 +6,6 @@ sender: csms
 receiver: evse
 expected_response: ocpp-2.0.1/ClearCacheResponse
 not_specified: [Pola żądania. Źródło podaje, że nie ma żadnych.]
-sources: ["[201-P2 §1.6]", "[201-P2 C11]"]
+sources: ["[201-P2 Messages §1.6]", "[201-P2 C11]"]
 confidence: verified
 last_verified: 2026-12-03

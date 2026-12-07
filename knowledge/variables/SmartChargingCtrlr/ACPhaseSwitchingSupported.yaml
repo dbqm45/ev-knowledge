@@ -1,0 +1,12 @@
+component: SmartChargingCtrlr
+name: ACPhaseSwitchingSupported
+title: EVSE can choose the phase for single-phase AC charging
+required: false
+mutability: readonly
+datatype: boolean
+description: 'Reports an on-load capability of the EVSE: when present and true, the EVSE can select which phase is used for single-phase AC charging, also during a transaction. The CSMS must not set phaseToUse in a charging profile for an EVSE where this variable is absent or not true.'
+sources:
+- '[201-P2 Variables §2.9.3]'
+- '[201-P2 K01.FR.20]'
+confidence: verified
+last_verified: 2026-12-07

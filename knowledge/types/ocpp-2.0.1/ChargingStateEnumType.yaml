@@ -16,7 +16,7 @@ values:
 - value: Idle
   note: EV and EVSE are not connected
 sources:
-- '[201-P2 §3.16]'
+- '[201-P2 Enumerations §3.16]'
 - '[201-P3]'
 confidence: verified
 last_verified: 2026-12-07

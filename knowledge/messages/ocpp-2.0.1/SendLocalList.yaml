@@ -10,6 +10,6 @@ fields:
   - {name: updateType, required: true, type: UpdateEnumType, note: "Full (zastąp listę) albo Differential (zastosuj zmiany)"}
   - {name: localAuthorizationList, required: false, type: "AuthorizationData (0..*)", note: "wpisy listy; tokeny muszą być unikalne; przy Differential wpis z idTokenInfo jest dodawany lub aktualizowany, a wpis bez idTokenInfo jest usuwany"}
 schema_file: SendLocalListRequest.json
-sources: ["[201-P2 §1.50]", "[201-P2 §2.4]", "[201-P2 D01]", "[201-P3]"]
+sources: ["[201-P2 §1.50]", "[201-P2 Datatypes §2.4]", "[201-P2 D01]", "[201-P3]"]
 confidence: verified
 last_verified: 2026-12-03
