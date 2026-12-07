@@ -346,7 +346,12 @@ def _plan_test_cases(plan: Plan) -> None:
     the index file and its errata tags; and the inferred links from the requirements that share a requirement id with a test case."""
     for proto, data in ev_test_links.load_tests(plan.root).items():
         rel = f"knowledge/tests/{proto}.yaml"
-        for pos, c in enumerate(data.get("test_cases") or []):
+        cases = data.get("test_cases") or []
+        index = {k: v for k, v in data.items() if k != "test_cases"}     # the file-level fields (mapping gap 4)
+        plan.entities.append(Entity(new_id(), "test_index", proto, proto, None, data.get("title") or proto,
+                                    data.get("confidence") if data.get("confidence") in CONFIDENCE else None,
+                                    to_date(data.get("last_verified")), dict(index, test_cases=len(cases)), rel, ""))
+        for pos, c in enumerate(cases):
             body = dict(c, sources=list(data.get("sources") or []), position=pos)     # the tags of the file, no new ones
             plan.entities.append(Entity(new_id(), "test_case", c["id"], proto, None, c.get("name") or c["id"],
                                         data.get("confidence") if data.get("confidence") in CONFIDENCE else None,
