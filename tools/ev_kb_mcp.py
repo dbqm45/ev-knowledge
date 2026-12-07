@@ -157,6 +157,10 @@ def _clip(text: str | None, limit: int = 200) -> str | None:
     return None if text is None else text.strip()[:limit]
 
 
+def _clip_list(items: list[str] | None, limit: int = 200, count: int = 60) -> list[str] | None:
+    return None if items is None else [str(x).strip()[:limit] for x in items[:count]]
+
+
 @functools.lru_cache(maxsize=1)
 def _file_sources() -> dict:
     """Source registry from the files, loaded once per process (it only changes with a new release of the knowledge base)."""
@@ -486,6 +490,19 @@ def ev_related_requirements(document: str, locator: str, kind: str | None = "req
     message, variable, skill, or empty for all."""
     from evplatform.ingest import queries
     return _with_db(lambda c: queries.related_requirements(c, document, locator, kind or None))
+
+
+@server.tool(title="Impact of a change of a standard", annotations=READ_ONLY)
+@_enveloped
+def ev_impact(document: str, locators: list[str] | None = None, job_id: str | None = None,
+              depth: int = 2) -> dict[str, Any]:
+    """What to re-check after a change of a document (F9-01): the records that cite the changed sections (direct), the
+    records that use them through explicit references (derived, up to `depth` 0 to 3), the affected processes, the OCA
+    test cases linked to affected requirements, and linked components. The change is the latest ingest comparison of
+    `document` (or `job_id`), or the `locators` a person gives (for example ["B01.FR.01", "Datatypes §2.28"]). Every
+    item is a candidate for a re-check, not a proof that it changed."""
+    from evplatform.knowledge import impact
+    return _with_db(lambda c: impact.analyse(c, document, _clip_list(locators), job_id, depth))
 
 
 @server.tool(title="Relations of a record", annotations=READ_ONLY)
