@@ -35,6 +35,7 @@ import ev_limits  # noqa: E402
 import ev_kb_model  # noqa: E402
 import ev_kb_poufne  # noqa: E402
 import ev_process_check
+import ev_process_fsm  # noqa: E402
 import ev_test_links  # noqa: E402
 import ev_trace as ev_trace_questions  # noqa: E402
 import ev_profile  # noqa: E402
@@ -350,6 +351,17 @@ def ev_process_coverage(process: str, variant: str | None = None, topics: list[s
     steps to one variant. This is not a statement about an implementation. Steps that depend on unavailable documents are
     listed separately."""
     return ev_process_check.cmd_process_coverage(process, variant, topics, requirement_ids, ROOT)
+
+
+@server.tool(title="Process automaton and trace simulation", annotations=READ_ONLY)
+@_enveloped
+def ev_process_automaton(process: str, trace: list[str] | None = None) -> dict[str, Any]:
+    """Finite automaton of a reference process (F6-03), derived only from its variants: states (a step has happened),
+    transitions labelled with variants, branch points with the variant conditions quoted from the file, accepting
+    states, and a Mermaid stateDiagram. The assumptions are listed in the result. With `trace` (step ids in order) it
+    also simulates the trace against every variant: complete, incomplete (a prefix of some variant) or
+    no_variant_matches, with the first deviation per variant. Describes the reference model, not an implementation."""
+    return ev_process_fsm.cmd_process_automaton(process, trace, ROOT)
 
 
 @server.tool(title="Validation of a process definition", annotations=READ_ONLY)
