@@ -1,0 +1,25 @@
+id: install-ca-certificate
+title: Install a root certificate in the station
+category: certificates-security
+summary: The CSMS sends a root certificate (CSMS, eMobility operator, manufacturer or V2G) for the trust store of the station; replacing the CSMS root can be protected by a signature check with fallback.
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/InstallCertificate, ocpp-2.0.1/InstallCertificateResponse]
+    trigger: "The CSMS sends InstallCertificateRequest with certificateType and a PEM encoded certificate."
+    expected_behaviour: "The station tries to install the certificate and answers InstallCertificateResponse: Accepted after success, Failed when the installation failed, Rejected when the certificate is invalid or when installing it would exceed CertificateEntries.maxLimit. Several certificates of the same type may be installed; a certificate that is already in the trust store is replaced and the answer is Accepted (unless the CSMS root check below applies)."
+    preconditions:
+      - "InstallCertificateRequest installs root certificates only. The station certificate and the V2G station certificate are sent with CertificateSignedRequest (A02, A03); the V2G root should be installed with this use case, not as part of the V2G chain."
+    impact_on_session: "None defined by the use case."
+    failure_scenarios:
+      - "AdditionalRootCertificateCheck is true and the new CSMS root is not signed by the old one: the station does not install it and answers Rejected."
+      - "AdditionalRootCertificateCheck is true and the new CSMS root is signed by the old one: the station installs it, keeps the old root temporarily as fallback and answers Accepted. It removes the fallback after it has connected to the CSMS with the new root. When the server certificate fails with the new root on a reconnect to the same CSMS, it tries the fallback; when migrating to another CSMS (B10) it uses the connection attempts mechanism of B10 and, if it goes back to the old network profile, verifies with the fallback."
+    dependencies:
+      - "With AdditionalRootCertificateCheck true, only one CSMSRootCertificate (plus a temporary fallback) may be installed at a time."
+      - "The limit of installed certificates comes from CertificateEntries.maxLimit."
+    not_specified:
+      - "OCPP 1.6: the core specification has no such message; the 1.6 security extension (SWP4) is not covered by this card."
+      - "The variables AdditionalRootCertificateCheck and CertificateEntries have no files in this base yet."
+    sources: ["[201-P2 M05]", "[201-P2 M05.FR.01]", "[201-P2 M05.FR.02]", "[201-P2 M05.FR.03]", "[201-P2 M05.FR.06]", "[201-P2 M05.FR.07]", "[201-P2 M05.FR.09]", "[201-P2 M05.FR.10]", "[201-P2 M05.FR.11]", "[201-P2 M05.FR.12]", "[201-P2 M05.FR.13]", "[201-P2 M05.FR.14]", "[201-P2 M05.FR.15]", "[201-P2 M05.FR.16]", "[201-P2 M05.FR.17]", "[201-P2 Messages §1.30]", "[201-P2 Variables §2.2.6]", "[201-P3]"]

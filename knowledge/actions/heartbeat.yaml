@@ -1,0 +1,33 @@
+id: heartbeat
+title: Heartbeat and time synchronisation
+category: connectivity
+summary: After a configurable period without traffic the station sends a heartbeat; the answer carries the CSMS time, which the station can use to set its clock.
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/Heartbeat, ocpp-2.0.1/HeartbeatResponse]
+    trigger: "No OCPP traffic to the CSMS for the heartbeat interval."
+    preconditions:
+      - "The heartbeat interval is set: by the interval in an accepted BootNotificationResponse or by the variable OCPPCommCtrlr.HeartbeatInterval."
+    expected_behaviour: "The station sends HeartbeatRequest after the configured interval; the CSMS answers HeartbeatResponse with its current time. The station may use that time to set its internal clock, which is recommended. It is also recommended that the station restart its heartbeat timer whenever it sends another message to the CSMS. The CSMS treats any message from a station as a sign that the station is available."
+    impact_on_session: "None on a running transaction."
+    failure_scenarios:
+      - "No heartbeat and no other message within the interval: the CSMS concludes that the station is offline."
+    dependencies:
+      - "With JSON over WebSocket, WebSocket ping and pong can replace most heartbeats, but a ping only checks the link to the next node, not the path through a local controller to the CSMS, and it carries no time. Wniosek: a station that relies on heartbeats for its clock keeps sending at least one per day."
+      - "When the timer is reset all the time by other messages and heartbeats are used for time synchronisation, the station is recommended to send a heartbeat at least once every 24 hours."
+    variables: [OCPPCommCtrlr.HeartbeatInterval]
+    sources: ["[201-P2 G02]", "[201-P2 G02.FR.01]", "[201-P2 G02.FR.02]", "[201-P2 G02.FR.03]", "[201-P2 G02.FR.04]", "[201-P2 G02.FR.05]", "[201-P2 G02.FR.06]", "[201-P2 G02.FR.07]", "[201-P2 Variables §2.1.5]", "[201-P4 §5.3]", "[201-P3]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/Heartbeat, ocpp-1.6/HeartbeatConf]
+    trigger: "The configured heartbeat interval passes."
+    expected_behaviour: "The Charge Point sends Heartbeat.req; the Central System answers Heartbeat.conf with its current time, which the Charge Point is recommended to use to set its clock. The Charge Point may skip a heartbeat when it has sent another message within the interval, so the Central System should treat any received message as proof that the Charge Point is available."
+    impact_on_session: "None on a running transaction."
+    dependencies:
+      - "Configuration key HeartbeatInterval; the interval from an accepted BootNotification.conf also sets it."
+      - "With JSON over WebSocket heartbeats are not mandatory, but at least one per 24 hours is advised for time synchronisation."
+    variables: [OCPP16.HeartbeatInterval]
+    sources: ["[16 §4.6]", "[16 §4.2]", "[16 §6.29]", "[16 §6.30]", "[J16 §5.3]"]

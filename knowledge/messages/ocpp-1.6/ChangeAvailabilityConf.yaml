@@ -1,0 +1,21 @@
+name: ChangeAvailabilityConf
+protocol: ocpp-1.6
+title: ChangeAvailability.conf, whether the Charge Point can make the availability change
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- Scheduled
+fields:
+- name: status
+  required: true
+  type: AvailabilityStatus
+  note: Scheduled when a transaction runs; Accepted when the connector is already in the requested state [16 §5.2]
+sources:
+- '[16 §6.8]'
+- '[16 §7.3]'
+- '[16 §5.2]'
+confidence: verified
+last_verified: '2026-12-07'

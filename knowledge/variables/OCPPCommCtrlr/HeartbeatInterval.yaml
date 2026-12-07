@@ -1,0 +1,14 @@
+component: OCPPCommCtrlr
+name: HeartbeatInterval
+title: Interval of inactivity before a heartbeat
+required: false
+mutability: readwrite
+datatype: integer
+unit: s
+description: Seconds without OCPP traffic to the CSMS after which the station should send HeartbeatRequest; the value must be greater than 0. The interval returned in an accepted BootNotificationResponse sets the heartbeat interval of the station [201-P2 B01.FR.04] [201-P2 G02.FR.01].
+sources:
+- '[201-P2 Variables §2.1.5]'
+- '[201-P2 G02.FR.01]'
+- '[201-P2 B01.FR.04]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,6 +1,6 @@
 id: firmware-update-16
 title: "Firmware update of a Charge Point (OCPP 1.6: UpdateFirmware and FirmwareStatusNotification)"
-summary: "The Central System sends UpdateFirmware.req with the location of the firmware and the time after which it may be downloaded. The Charge Point acknowledges, downloads the file, waits for transactions to end if it cannot charge while installing, installs the firmware and reports each stage with FirmwareStatusNotification.req. After the installation the Charge Point reboots on its own or the Central System resets it. OCPP 1.6 has no signature check here and no request id. Out of scope: the signed firmware update of the 1.6 security whitepaper and the OCPP 2.0.1 update (process firmware-update)."
+summary: "The Central System sends UpdateFirmware.req with the location of the firmware and the time after which it may be downloaded. The Charge Point acknowledges, downloads the file, waits for transactions to end if it cannot charge while installing, installs the firmware and reports each stage with FirmwareStatusNotification.req. After the installation the Charge Point reboots on its own or the Central System resets it. OCPP 1.6 has no signature check here and no request id. Out of scope: firmware update in the 1.6 security extension (SWP4, not checked) and the OCPP 2.0.1 update (process firmware-update)."
 confidence: verified
 last_verified: 2026-12-07
 actors: [csms, evse]

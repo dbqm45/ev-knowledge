@@ -23,7 +23,7 @@ fields:
   type: integer
   note: seconds to wait before a retry; absent means the Charge Point decides
 not_specified:
-- 'Signature or certificate checks: OCPP 1.6 edition 2 has none in UpdateFirmware.req. Secure firmware update for 1.6 is defined in the security whitepaper (SignedUpdateFirmware), which this file does not cover.'
+- 'Signature or certificate checks: OCPP 1.6 edition 2 has none in UpdateFirmware.req. The 1.6 security extension (SWP4) is not covered by this file.'
 sources:
 - '[16 §6.55]'
 - '[16 §5.19]'
