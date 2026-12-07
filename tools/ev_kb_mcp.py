@@ -432,6 +432,19 @@ def ev_related_requirements(document: str, locator: str, kind: str | None = "req
     return _with_db(lambda c: queries.related_requirements(c, document, locator, kind or None))
 
 
+@server.tool(title="Relations of a record", annotations=READ_ONLY)
+@_enveloped
+def ev_graph(kind: str, key: str, depth: int = 1, direction: str = "both",
+             ref_types: list[str] | None = None) -> dict[str, Any]:
+    """Records linked to one record of the current index build, by the explicit references the importer records (F4-07):
+    a process or an action uses messages and variables, a message uses data types and other messages. `kind` and `key`
+    as in the database (for example message, "ocpp-2.0.1/Reset"; process, "ac-charging-rfid"); `direction` is out (what
+    the record uses), in (what uses it) or both; `depth` 1 to 4; `ref_types` limits the edge types (message, variable,
+    data_type …). Returns nodes with their distance and the typed edges between them; at most 500 nodes."""
+    from evplatform.knowledge import graph
+    return _with_db(lambda c: graph.related(c, kind, key, depth, direction, ref_types))
+
+
 @server.tool(title="Profil implementacji a wymagania", annotations=READ_ONLY)
 @_enveloped
 def ev_compare(topics: list[str] | None = None, profile: str | None = None) -> dict[str, Any]:
