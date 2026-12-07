@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--actor", required=True)
     v = sub.add_parser("versions")
     v.add_argument("--doc", required=True)
+    sub.add_parser("metrics", help="job status and changes waiting for a person (F3-10)")
     args = ap.parse_args(argv)
     if not args.url:
         print("No database URL: set EV_DB_URL or pass --url.", file=sys.stderr)
@@ -47,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
                                       version_label=args.label)
             elif args.cmd == "promote":
                 out = pipeline.promote(conn, args.version_id, args.to, args.actor)
+            elif args.cmd == "metrics":
+                out = queries.job_metrics(conn)
             else:
                 out = {"document": args.doc, "versions": queries.versions_of(conn, args.doc)}
         except pipeline.PipelineError as exc:

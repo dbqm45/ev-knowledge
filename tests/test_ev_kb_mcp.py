@@ -35,7 +35,7 @@ class TestServer(unittest.TestCase):
         instructions, tools = run(go())
         self.assertIn("nic z pamięci", instructions)
         self.assertEqual(sorted(t.name for t in tools), ["ev_action", "ev_check", "ev_cite", "ev_compare", "ev_compare_versions", "ev_confidential_check", "ev_document_changes", "ev_graph", "ev_message",
-                                                         "ev_process", "ev_process_automaton", "ev_process_coverage", "ev_process_validate", "ev_related_requirements", "ev_requirement_tests", "ev_requirements", "ev_route", "ev_search", "ev_skill",
+                                                         "ev_process", "ev_process_automaton", "ev_process_coverage", "ev_process_test_cases", "ev_process_validate", "ev_related_requirements", "ev_requirement_tests", "ev_requirements", "ev_route", "ev_search", "ev_skill",
                                                          "ev_sources", "ev_tests", "ev_trace", "ev_type", "ev_unavailable", "ev_variable"])
         for t in tools:
             self.assertTrue(t.annotations.read_only_hint, t.name)
@@ -82,6 +82,15 @@ class TestServer(unittest.TestCase):
         r = self.call("ev_check", {"text": "x `[NOPE §1]` y `[OCPI230]`"})
         self.assertFalse(r.structured_content["ok"])
         self.assertEqual([x["status"] for x in r.structured_content["results"]], ["UNKNOWN_DOCUMENT", "OK"])
+
+    def test_file_backend_says_it_does_not_filter_versions(self):
+        import os
+        if os.environ.get("EV_KB_BACKEND", "files").lower() == "db":
+            self.skipTest("file backend only")
+        r = self.call("ev_search", {"query": "Reset", "version": "2.0.1", "errata": "ignored"}).structured_content
+        self.assertTrue(any("file backend" in w for w in r["warnings"]))
+        r = self.call("ev_search", {"query": "Reset"}).structured_content
+        self.assertFalse(any("file backend" in w for w in r["warnings"]))
 
     def test_unavailable_norm_is_flagged_in_search_cite_check(self):
         r = self.call("ev_search", {"query": "parametry styków według EN IEC 62196-2"})

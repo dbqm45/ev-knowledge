@@ -108,46 +108,55 @@ def ingest(conn: Any, doc_key: str, text: str, *, source_key: str | None = None,
     job_id = new_id()
     conn.execute("INSERT INTO ops.jobs (id, job_type, status, payload, started_at) VALUES (%s, 'ingest.compare', 'running', %s, now())",
                  (job_id, json.dumps({"source": source_key, "doc": doc_key})))
-    vid = new_id()
-    conn.execute("INSERT INTO source.source_versions (id, source_id, version_label, fetched_at, hash_kind, content_hash, status, parser_version) "
-                 "VALUES (%s, %s, %s, COALESCE(%s, now()), %s, %s, 'candidate', %s)",
-                 (vid, source_id, version_label, fetched_at, hash_kind, chash, PARSER_VERSION))
-    did = None
-    if prev:
-        for d_key, d_title, d_type, d_url in conn.execute(
-                "SELECT doc_key, title, document_type, canonical_url FROM source.documents WHERE source_version_id = %s",
-                (prev[0],)).fetchall():
-            nid = new_id()
-            conn.execute("INSERT INTO source.documents (id, source_version_id, doc_key, title, document_type, canonical_url) "
-                         "VALUES (%s, %s, %s, %s, %s, %s)", (nid, vid, d_key, d_title, d_type, d_url))
-            if d_key == doc_key:
-                did = nid
-    if did is None:
-        did = new_id()
-        conn.execute("INSERT INTO source.documents (id, source_version_id, doc_key, title, document_type) "
-                     "VALUES (%s, %s, %s, %s, 'document')", (did, vid, doc_key, doc_key))
-    have = {s.locator for s in index}
-    ids = {s.locator: new_id() for s in index}
-    for s in index:                                   # parents first: the index is in document order
-        conn.execute("INSERT INTO source.document_sections (id, document_id, parent_id, locator, title, section_hash) "
-                     "VALUES (%s, %s, %s, %s, %s, %s)",
-                     (ids[s.locator], did, ids.get(parent_locator(s.locator, have) or ""), s.locator, s.title, s.hash))
-    report: dict[str, Any] = {"version_id": vid, "sections": len(index), "previous_version_id": str(prev[0]) if prev else None}
-    old_rows = []
-    if prev:
-        old_rows = conn.execute("SELECT s.locator, s.title, s.section_hash FROM source.document_sections s "
-                                "JOIN source.documents d ON d.id = s.document_id WHERE d.source_version_id = %s AND d.doc_key = %s",
-                                (prev[0], doc_key)).fetchall()
-        if not old_rows:
-            report["note"] = "the current version has no sections for this document: nothing to compare"
-    if old_rows:
-        d = sec.diff(_rows_to_sections(old_rows), _rows_to_sections([(s.locator, s.title, s.hash) for s in index]))
-        hits = sec.impact(d, doc_key, _cited(conn, doc_key))
-        report.update({"diff": d.as_dict(), "impact": hits,
-                       "records_to_recheck": sorted({f"{h['kind']}:{h['key']}" for h in hits})})
-    report["storage_mode"] = storage_mode
-    conn.execute("UPDATE ops.jobs SET status = 'succeeded', result = %s, finished_at = now() WHERE id = %s",
-                 (json.dumps(report), job_id))
+    try:                                      # F3-10: a job row always ends in a terminal status
+        with conn.transaction():              # a failure leaves no partial version behind
+            vid = new_id()
+            conn.execute("INSERT INTO source.source_versions (id, source_id, version_label, fetched_at, hash_kind, content_hash, status, parser_version) "
+                         "VALUES (%s, %s, %s, COALESCE(%s, now()), %s, %s, 'candidate', %s)",
+                         (vid, source_id, version_label, fetched_at, hash_kind, chash, PARSER_VERSION))
+            did = None
+            if prev:
+                for d_key, d_title, d_type, d_url in conn.execute(
+                        "SELECT doc_key, title, document_type, canonical_url FROM source.documents WHERE source_version_id = %s",
+                        (prev[0],)).fetchall():
+                    nid = new_id()
+                    conn.execute("INSERT INTO source.documents (id, source_version_id, doc_key, title, document_type, canonical_url) "
+                                 "VALUES (%s, %s, %s, %s, %s, %s)", (nid, vid, d_key, d_title, d_type, d_url))
+                    if d_key == doc_key:
+                        did = nid
+            if did is None:
+                did = new_id()
+                conn.execute("INSERT INTO source.documents (id, source_version_id, doc_key, title, document_type) "
+                             "VALUES (%s, %s, %s, %s, 'document')", (did, vid, doc_key, doc_key))
+            have = {s.locator for s in index}
+            ids = {s.locator: new_id() for s in index}
+            for s in index:                                   # parents first: the index is in document order
+                conn.execute("INSERT INTO source.document_sections (id, document_id, parent_id, locator, title, section_hash) "
+                             "VALUES (%s, %s, %s, %s, %s, %s)",
+                             (ids[s.locator], did, ids.get(parent_locator(s.locator, have) or ""), s.locator, s.title, s.hash))
+            report: dict[str, Any] = {"version_id": vid, "sections": len(index), "previous_version_id": str(prev[0]) if prev else None}
+            old_rows = []
+            if prev:
+                old_rows = conn.execute("SELECT s.locator, s.title, s.section_hash FROM source.document_sections s "
+                                        "JOIN source.documents d ON d.id = s.document_id WHERE d.source_version_id = %s AND d.doc_key = %s",
+                                        (prev[0], doc_key)).fetchall()
+                if not old_rows:
+                    report["note"] = "the current version has no sections for this document: nothing to compare"
+            if old_rows:
+                d = sec.diff(_rows_to_sections(old_rows), _rows_to_sections([(s.locator, s.title, s.hash) for s in index]))
+                hits = sec.impact(d, doc_key, _cited(conn, doc_key))
+                report.update({"diff": d.as_dict(), "impact": hits,
+                               "records_to_recheck": sorted({f"{h['kind']}:{h['key']}" for h in hits})})
+            report["storage_mode"] = storage_mode
+            conn.execute("UPDATE ops.jobs SET status = 'succeeded', result = %s, finished_at = now() WHERE id = %s",
+                         (json.dumps(report), job_id))
+    except Exception as exc:
+        try:
+            conn.execute("UPDATE ops.jobs SET status = 'failed', finished_at = now(), error = %s WHERE id = %s",
+                         (f"{type(exc).__name__}: {exc}"[:500], job_id))
+        except Exception:                     # the connection itself failed: close_interrupted ends the row later
+            pass
+        raise
     return {"status": "CANDIDATE", "version_id": vid, "job_id": job_id, **{k: report[k] for k in ("sections",) if k in report},
             "records_to_recheck": report.get("records_to_recheck", [])}
 
