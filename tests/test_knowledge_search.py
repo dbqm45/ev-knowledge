@@ -83,6 +83,35 @@ class TestDatabase(unittest.TestCase):
         self.assertEqual(r["hits"], [])
         self.assertIn("memory", r["note"])
 
+    def test_applied_filters_and_editions_are_stated(self):
+        """SP-23, F5-01: the result says which protocol, version, edition and errata it applied."""
+        with self.conn() as c:
+            r = ks.search(c, "Reset", 30, protocol="OCPP", version="2.0.1")
+        self.assertEqual(r["applied"]["errata"], "applied")
+        self.assertEqual(r["applied"]["editions"], {"OCPP 2.0.1": "Edition 4"})
+        self.assertEqual(r["applied"]["errata_documents"], ["201-E"])
+        self.assertTrue(all(h["edition"] == "Edition 4" for h in r["hits"]))
+
+    def test_an_edition_the_base_does_not_hold_returns_nothing_and_says_so(self):
+        with self.conn() as c:
+            held = ks.search(c, "Reset", 30, protocol="OCPP", version="2.0.1", edition="Edition 4")
+            other = ks.search(c, "Reset", 30, protocol="OCPP", version="2.0.1", edition="Edition 3")
+            self.assertIn("error", ks.search(c, "Reset", 5, edition="Edition 4"))
+            self.assertIn("error", ks.search(c, "Reset", 5, errata="maybe"))
+        self.assertTrue(held["hits"])
+        self.assertEqual(other["hits"], [])
+        self.assertIn("Edition 4 only", other["note"])
+
+    def test_records_changed_by_errata_are_marked_and_ignored_errata_is_explained(self):
+        with self.conn() as c:
+            applied = ks.search(c, "retry attempts message", 30, protocol="OCPP", version="2.0.1")
+            ignored = ks.search(c, "retry attempts message", 30, protocol="OCPP", version="2.0.1", errata="ignored")
+        amended = [h for h in applied["hits"] if h.get("errata")]
+        self.assertTrue(amended)
+        self.assertTrue(all(t.startswith("201-E") for h in amended for t in h["errata"]))
+        self.assertEqual(ignored["applied"]["errata"], "ignored")
+        self.assertTrue(any("errata=ignored" in w for w in ignored["warnings"]))
+
     def test_requirements_rank_before_skills(self):
         with self.conn() as c:
             r = ks.search(c, "Reset", 30)

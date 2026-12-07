@@ -245,18 +245,26 @@ def ev_skill(name: str | None = None, file: str | None = None) -> dict[str, Any]
 
 @server.tool(title="Szukaj w wiedzy", annotations=READ_ONLY)
 @_enveloped
-def ev_search(query: str, limit: int = 5, protocol: str | None = None, version: str | None = None) -> dict[str, Any]:
+def ev_search(query: str, limit: int = 5, protocol: str | None = None, version: str | None = None,
+              edition: str | None = None, errata: str = "applied") -> dict[str, Any]:
     """Fragmenty skilli i knowledge/ pasujące do pytania, każdy z plikiem, linią i znacznikami źródeł.
     Pusta lista oznacza, że baza tego nie obejmuje. Z `EV_KB_BACKEND=db` szuka w bazie platformy (PostgreSQL FTS): trafienia
     mają protokół i wersję, a `protocol` ("OCPP", "OCPI") i `version` ("1.6", "2.0.1", "2.1", "2.2.1", "2.3.0") zawężają
-    wynik; bez nich wynik mieszający wersje jednego protokołu dostaje ostrzeżenie."""
+    wynik; bez nich wynik mieszający wersje jednego protokołu dostaje ostrzeżenie.
+
+    `edition` (with protocol and version, e.g. "Edition 4") and `errata` ("applied", default, or "ignored") follow SP-23:
+    the base holds one edition per version and its records already include the errata they cite; `applied` in the
+    result says what was applied. The file backend has no version filters and says so in `warnings`."""
     if os.environ.get("EV_KB_BACKEND", "files").lower() == "db":
         from evplatform.knowledge import search as dbsearch
-        res = _with_db(lambda c: dbsearch.search(c, _clip(query, 200) or "", limit, protocol, version))
+        res = _with_db(lambda c: dbsearch.search(c, _clip(query, 200) or "", limit, protocol, version, edition, errata))
     else:
         sources = ev_kb.load_sources(ROOT)
         hits = ev_kb.cmd_search(query, max(1, min(limit, 20)), sources, ROOT)
         res = {"hits": hits, "note": "" if hits else "Brak trafień: baza tego nie obejmuje. Nie uzupełniaj z pamięci."}
+        if protocol or version or edition or errata != "applied":
+            res["warnings"] = ["The file backend does not filter by protocol, version, edition or errata; every hit names "
+                               "its tags. Check the version of each hit in the answer, or use EV_KB_BACKEND=db."]
     missing = ev_kb_model.unavailable_matches(query, ROOT)
     if missing:
         res["unavailable"] = missing

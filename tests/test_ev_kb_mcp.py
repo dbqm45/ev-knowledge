@@ -83,6 +83,15 @@ class TestServer(unittest.TestCase):
         self.assertFalse(r.structured_content["ok"])
         self.assertEqual([x["status"] for x in r.structured_content["results"]], ["UNKNOWN_DOCUMENT", "OK"])
 
+    def test_file_backend_says_it_does_not_filter_versions(self):
+        import os
+        if os.environ.get("EV_KB_BACKEND", "files").lower() == "db":
+            self.skipTest("file backend only")
+        r = self.call("ev_search", {"query": "Reset", "version": "2.0.1", "errata": "ignored"}).structured_content
+        self.assertTrue(any("file backend" in w for w in r["warnings"]))
+        r = self.call("ev_search", {"query": "Reset"}).structured_content
+        self.assertFalse(any("file backend" in w for w in r["warnings"]))
+
     def test_unavailable_norm_is_flagged_in_search_cite_check(self):
         r = self.call("ev_search", {"query": "parametry styków według EN IEC 62196-2"})
         self.assertIn("unavailable", r.structured_content)
