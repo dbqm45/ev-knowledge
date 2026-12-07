@@ -1,0 +1,13 @@
+name: GetCertificateStatus
+protocol: ocpp-2.0.1
+title: GetCertificateStatusRequest, the station asks the CSMS for the OCSP status of one of its V2G certificates
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/GetCertificateStatusResponse
+fields:
+  - {name: ocspRequestData, required: true, type: OCSPRequestDataType, note: "the certificate whose status is requested: hashAlgorithm, issuerNameHash, issuerKeyHash, serialNumber and responderURL, all required. One certificate per request, so one request per SubCA"}
+schema_file: GetCertificateStatusRequest.json
+sources: ["[201-P2 Messages §1.18]", "[201-P2 M06]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07

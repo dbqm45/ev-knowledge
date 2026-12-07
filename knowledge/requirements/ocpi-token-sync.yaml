@@ -1,0 +1,46 @@
+topic: ocpi-token-sync
+title: "Token exchange between eMSP and CPO (OCPI 2.3.0 Tokens: push, pull and checks)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: ocpi-token-sync.01
+    text: "The eMSP pushes every new token to the CPO with PUT and sends later changes with PUT or PATCH. The CPO uses its cache of tokens to authorize and to know which eMSP gets the CDR."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[OCPI230 §12]", "[OCPI230 §12.1.1]"]
+  - id: ocpi-token-sync.02
+    text: "Tokens cannot be deleted. The eMSP invalidates a token by sending it with valid set to false, by PUT or PATCH."
+    kind: must
+    artifacts: [code, story, design]
+    check_hint: "A screen or story that 'deletes' a card in roaming must result in valid false towards the CPO."
+    sources: ["[OCPI230 §12.1.1]", "[OCPI230 §12.2.1]"]
+  - id: ocpi-token-sync.03
+    text: "country_code and party_id in the URL of a PUT are those of the eMSP and equal the values in the pushed Token. The token type defaults to RFID when the URL parameter is omitted; uid and type together identify a token."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §12.2.1.2]", "[OCPI230 §12.3.2]"]
+  - id: ocpi-token-sync.04
+    text: "Every PATCH request contains last_updated; fields that are not sent stay unchanged."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §12.2.1.3]"]
+  - id: ocpi-token-sync.05
+    text: "When the eMSP is not sure about the state of a token in the CPO system, it may GET the token from the CPO to validate it."
+    kind: may
+    artifacts: [code]
+    sources: ["[OCPI230 §12.1.1]", "[OCPI230 §12.2.1.1]"]
+  - id: ocpi-token-sync.06
+    text: "The CPO pulls the token list from the eMSP to get in sync, at start-up or every few hours from a server without push, not for each authorization. The list can be limited by date_from and date_to and is paginated; tokens missing from the response are treated as no longer valid."
+    kind: must
+    artifacts: [code]
+    sources: ["[OCPI230 §12.1.2]", "[OCPI230 §12.2.2.1]"]
+  - id: ocpi-token-sync.07
+    text: "Push from the eMSP is the advised direction in normal operation; the sender interface is for a receiver that is not sure its cache is correct."
+    kind: should
+    artifacts: [code]
+    sources: ["[OCPI230 §12.2]"]
+  - id: ocpi-token-sync.08
+    text: "The eMSP is recommended to push APP_USER and AD_HOC_USER tokens with whitelist NEVER, because they start sessions from an app and whitelisting brings no advantage."
+    kind: should
+    artifacts: [code]
+    sources: ["[OCPI230 §12.4.4]"]
