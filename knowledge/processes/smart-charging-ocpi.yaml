@@ -1,0 +1,246 @@
+id: smart-charging-ocpi
+title: 'Charging profiles over OCPI: an eMSP or SCSP limits an ongoing session (OCPI 2.3.0)'
+summary: 'How a party outside the CPO (the eMSP of the driver, or a smart charging service provider acting through the eMSP
+  or for the CPO) sets, removes and reads charging profiles of an ongoing session with the OCPI ChargingProfiles module, and
+  how the CPO reports changes. The module is asynchronous like Commands: a synchronous answer from the CPO, then the result
+  from the station on a response_url. The step between the CPO and the station uses OCPP 2.0.1 as an example; OCPI does not
+  define this mapping. Out of scope: how the Sender calculates profiles, contracts and consent of the driver, smart charging
+  inside OCPP (processes smart-charging-central and smart-charging-local-external).'
+confidence: verified
+last_verified: '2026-12-07'
+actors:
+- emsp
+- cpo
+- csms
+- evse
+- aggregator
+steps:
+- id: session-shared
+  name: The CPO shares the session with the Sender
+  boundary: cpo-emsp
+  from: cpo
+  to: emsp
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PutSession
+  description: When a session starts or changes, the CPO sends the Session object to the eMSP; an SCSP gets it from the eMSP
+    or from the CPO, depending on the topology. The Sender needs the session id to influence the session.
+  sources:
+  - '[OCPI230 §14]'
+  - '[OCPI230 §14.3.1]'
+  - '[OCPI230 §14.1.2]'
+  - '[OCPI230 §14.1.3]'
+- id: set-profile-request
+  name: The Sender sets a charging profile (PUT)
+  boundary: cpo-emsp
+  from: emsp
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/SetChargingProfile
+  - ocpi-2.3.0/ChargingProfileResponse
+  description: 'The Sender (eMSP, or SCSP acting through the eMSP or directly with the CPO) calculates a profile and sends
+    SetChargingProfile with a response_url. The CPO answers at once with a ChargingProfileResponse: ACCEPTED means it can
+    pass the request to the station; NOT_SUPPORTED, REJECTED, TOO_OFTEN or UNKNOWN_SESSION end the attempt. The response also
+    gives a timeout for the asynchronous result.'
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.3.1]'
+  - '[OCPI230 §14.4.1.2]'
+  - '[OCPI230 §14.5.1]'
+  - '[OCPI230 §14.6.5]'
+- id: station-set
+  name: The CPO sets the profile on the station
+  boundary: evse-csms
+  from: csms
+  to: evse
+  protocols:
+  - ocpp-2.0.1
+  messages:
+  - ocpp-2.0.1/SetChargingProfile
+  - ocpp-2.0.1/SetChargingProfileResponse
+  description: The CPO sends the profile to the station and receives its answer. The example of the OCPI document shows an
+    OCPP SetChargingProfile exchange.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.3.1]'
+  not_specified:
+  - The CPO passes the request to the station over another protocol, for example OCPP; OCPI does not define the mapping to
+    OCPP charging profiles [OCPI230 §14.3].
+  - 'Which purpose, stack level and EVSE id the CPO uses in OCPP: not defined by OCPI; a design decision of the CPO.'
+- id: set-profile-result
+  name: The CPO posts the ChargingProfileResult
+  boundary: cpo-emsp
+  from: cpo
+  to: emsp
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/ChargingProfileResult
+  description: The CPO posts the result of the station (ACCEPTED, REJECTED or UNKNOWN) to the response_url of the request.
+    Without a result within the timeout the Sender may assume it will never come.
+  sources:
+  - '[OCPI230 §14.3.1]'
+  - '[OCPI230 §14.4.2.1]'
+  - '[OCPI230 §14.5.3]'
+  - '[OCPI230 §14.5.1]'
+- id: clear-profile-request
+  name: The Sender removes its profile (DELETE)
+  boundary: cpo-emsp
+  from: emsp
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/ClearChargingProfile
+  - ocpi-2.3.0/ChargingProfileResponse
+  description: The Sender calls DELETE with the session id and a response_url; the CPO answers at once with a ChargingProfileResponse.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.3.3]'
+  - '[OCPI230 §14.4.1.4]'
+- id: station-clear
+  name: The CPO removes the profile on the station
+  boundary: evse-csms
+  from: csms
+  to: evse
+  protocols:
+  - ocpp-2.0.1
+  messages:
+  - ocpp-2.0.1/ClearChargingProfile
+  - ocpp-2.0.1/ClearChargingProfileResponse
+  description: The CPO asks the station to remove the profile and receives its answer.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.3.3]'
+  not_specified:
+  - The CPO passes the request to the station over another protocol, for example OCPP; OCPI does not define the mapping to
+    OCPP charging profiles [OCPI230 §14.3].
+- id: clear-profile-result
+  name: The CPO posts the ClearProfileResult
+  boundary: cpo-emsp
+  from: cpo
+  to: emsp
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/ClearProfileResult
+  description: The CPO posts the result of the station to the response_url of the DELETE.
+  sources:
+  - '[OCPI230 §14.3.3]'
+  - '[OCPI230 §14.5.4]'
+- id: get-active-request
+  name: The Sender asks for the ActiveChargingProfile (GET)
+  boundary: cpo-emsp
+  from: emsp
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/GetActiveChargingProfile
+  - ocpi-2.3.0/ChargingProfileResponse
+  description: To calculate better profiles the Sender may ask for the profile the station plans for the session, with a duration
+    in seconds and a response_url. The CPO answers at once with a ChargingProfileResponse.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.3.5]'
+  - '[OCPI230 §14.4.1.1]'
+- id: station-get
+  name: The CPO asks the station for the planned profile
+  boundary: evse-csms
+  from: csms
+  to: evse
+  description: The CPO asks the station for the profile it has planned for the session.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.3.5]'
+  not_specified:
+  - The CPO passes the request to the station over another protocol, for example OCPP; OCPI does not define the mapping to
+    OCPP charging profiles [OCPI230 §14.3].
+  - 'Which OCPP message the CPO uses for this: not named by OCPI.'
+- id: get-active-result
+  name: The CPO posts the ActiveChargingProfileResult
+  boundary: cpo-emsp
+  from: cpo
+  to: emsp
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/ActiveChargingProfileResult
+  description: The CPO posts the result and, when it is ACCEPTED, the ActiveChargingProfile to the response_url of the GET.
+    The ActiveChargingProfile can differ from the requested profile because of other limits.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.5.2]'
+  - '[OCPI230 §14.6.1]'
+- id: station-change
+  name: The station profile changes
+  boundary: evse-csms
+  from: evse
+  to: csms
+  description: The planned profile of the station changes because of other profiles sent by the CPO or local limits, and the
+    station informs the CPO.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.4.2.4]'
+  not_specified:
+  - If the station does not report the change, the CPO does not know it and is not required to send an update [OCPI230 §14.4.2.4].
+  - The CPO passes the request to the station over another protocol, for example OCPP; OCPI does not define the mapping to
+    OCPP charging profiles [OCPI230 §14.3].
+- id: put-active-profile
+  name: The CPO sends the changed ActiveChargingProfile (PUT)
+  boundary: cpo-emsp
+  from: cpo
+  to: emsp
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PutActiveChargingProfile
+  description: If the Sender has set a profile on this session successfully at least once, the CPO sends the changed ActiveChargingProfile
+    with a useful duration (as a guide 5 to 60 minutes); an eMSP acting for an SCSP forwards it with a PUT on the Sender interface
+    of the SCSP. The CPO also uses this PUT to inform the Sender when it cancels a profile.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.3.7]'
+  - '[OCPI230 §14.3.8]'
+  - '[OCPI230 §14.4.2.4]'
+variants:
+- id: set-profile
+  title: The Sender sets or replaces a profile on an ongoing session
+  condition: ChargingProfileResponse ACCEPTED
+  sequence:
+  - session-shared
+  - set-profile-request
+  - station-set
+  - set-profile-result
+  sources:
+  - '[OCPI230 §14.3.1]'
+- id: clear-profile
+  title: The Sender removes its profile
+  condition: ChargingProfileResponse ACCEPTED
+  sequence:
+  - clear-profile-request
+  - station-clear
+  - clear-profile-result
+  sources:
+  - '[OCPI230 §14.3.3]'
+- id: get-active-profile
+  title: The Sender asks for the ActiveChargingProfile
+  condition: ChargingProfileResponse ACCEPTED
+  sequence:
+  - get-active-request
+  - station-get
+  - get-active-result
+  sources:
+  - '[OCPI230 §14.3.5]'
+- id: cpo-update
+  title: The CPO reports a changed ActiveChargingProfile
+  condition: the Sender has set a profile on the session successfully at least once and the CPO learns of a change
+  sequence:
+  - station-change
+  - put-active-profile
+  sources:
+  - '[OCPI230 §14.3.7]'
+  - '[OCPI230 §14.4.2.4]'

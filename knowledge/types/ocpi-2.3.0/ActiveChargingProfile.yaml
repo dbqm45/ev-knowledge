@@ -1,0 +1,20 @@
+name: ActiveChargingProfile
+protocol: ocpi-2.3.0
+kind: class
+title: Charging profile as calculated by the station for a session
+fields:
+- name: start_date_time
+  required: true
+  type: DateTime
+  note: when the station calculated it; times in the profile are relative to this moment
+- name: charging_profile
+  required: true
+  type: ChargingProfile
+  note: the periods
+description: Result of all smart charging inputs in the station, local limits included; it can differ from the profile requested
+  over OCPI [OCPI230 §14.3].
+sources:
+- '[OCPI230 §14.6.1]'
+- '[OCPI230 §14]'
+confidence: verified
+last_verified: '2026-12-07'

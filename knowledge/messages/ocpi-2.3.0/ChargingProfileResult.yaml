@@ -1,0 +1,23 @@
+name: ChargingProfileResult
+protocol: ocpi-2.3.0
+title: 'POST on response_url: result of setting a charging profile, from the station via the CPO'
+role: request
+sender: cpo
+receiver: emsp
+statuses:
+- ACCEPTED
+- REJECTED
+- UNKNOWN
+fields:
+- name: result
+  required: true
+  type: ChargingProfileResultType
+  note: whether the station could process the new or changed profile
+not_specified:
+- The answer of the Sender to this POST is the OCPI response format without the data field [OCPI230 §14.4.2.3].
+sources:
+- '[OCPI230 §14.5.3]'
+- '[OCPI230 §14.4.2.1]'
+- '[OCPI230 §14.4.2.2]'
+confidence: verified
+last_verified: '2026-12-07'

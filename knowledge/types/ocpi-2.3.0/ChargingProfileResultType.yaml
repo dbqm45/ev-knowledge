@@ -1,0 +1,15 @@
+name: ChargingProfileResultType
+protocol: ocpi-2.3.0
+kind: enum
+title: Result from the station, sent by the CPO to the Sender
+values:
+- value: ACCEPTED
+  note: the station accepted the request
+- value: REJECTED
+  note: the station refused the request
+- value: UNKNOWN
+  note: the station found no matching profile
+sources:
+- '[OCPI230 §14.6.6]'
+confidence: verified
+last_verified: '2026-12-07'
