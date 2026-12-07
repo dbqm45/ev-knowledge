@@ -37,6 +37,20 @@ The importer reads `knowledge/`, `skills/`, `sources/` (also `sources/poufne/`, 
 
 Requirement protocol versions come from the first cited document (`201-*` is OCPP 2.0.1 Edition 4, `21-*` is OCPP 2.1 Edition 2, `16*` is OCPP 1.6 Edition 2, `OCPI230` and `OCPI221` are OCPI 2.3.0 and 2.2.1); another document gives a protocol with the version `unversioned`. The authority level of a source follows its registry file (a proposal for the owner to confirm).
 
+## Impact of a change of a standard
+
+`python -m evplatform.knowledge.impact 201-P2 [--locator B01.FR.01] [--depth 2]` and the MCP tool `ev_impact` (plan F9-01)
+list what to re-check after a change. The change is the latest `ingest.compare` run of the document, or the locators a
+person gives. The result lists:
+
+- records that cite the changed sections (exact, parent or child section);
+- records that use them through `knowledge.entity_refs`;
+- the affected processes;
+- OCA test cases linked to affected requirements (`process.requirement_test_links`, rejected links left out);
+- linked components. There are none until the architecture is indexed (phase 7), and the result says so.
+
+Every item is a candidate for a re-check, not a proof of a change.
+
 ## Audit findings
 
 `evplatform/audit/findings.py` holds the finding model (plan F8-01) and writes a finding with its evidence in one
@@ -45,6 +59,21 @@ every piece of evidence has a locator; evidence from the system (code, API, conf
 the excerpt that was seen (the excerpt is not stored); normative evidence names its source tag `[ID locator]`; a
 `confirmed_violation` needs supporting evidence from a standard and from the system; a finding leaves `open` only after a
 person's review, and its status follows the latest decision. The finding rules are checked at the end of the transaction.
+
+`python -m evplatform.audit.coverage --topic cold-boot --evidence evidence.yaml` (F8-04) creates an audit run, gives
+every requirement in scope a coverage status from the evidence given and records the findings:
+
+- `source_unavailable`: the requirement depends on an unavailable document;
+- `missing`: no evidence from the system; this records a `missing_evidence` finding, never a violation;
+- `covered`: implementation and verification evidence;
+- `partial`: one of the two;
+- `unknown`: refuting evidence; this records a `potential_issue` finding for a person.
+
+The run ends in `awaiting_review`.
+
+`python -m evplatform.audit.review FINDING_ID --reviewer ID --decision approve --rationale "..."` (F8-05) records the
+decision of a user with the role `reviewer` and sets the status (`approve` → `confirmed`, `reject` → `rejected`,
+`needs_more_evidence` → `open`). There is no MCP tool for it until callers have an identity (D-07).
 
 ## Comparing two versions of a document
 
