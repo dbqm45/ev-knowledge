@@ -51,8 +51,11 @@ Content leaves the system through a tool result, a network call or an oversized 
 | The fetcher talks only to registered hosts and refuses redirects to other hosts | `evplatform/ingest/fetcher.py` | `tests/test_ingest_fetcher.py::TestPolicy::test_unregistered_host_is_denied`, `tests/test_ingest_fetcher.py::TestFetch::test_redirect_to_another_host_is_refused` |
 | Skill files are read only from inside their `references/` folder | `tools/ev_kb_mcp.py` | `tests/test_ev_kb_mcp.py::TestServer::test_skill_rejects_paths_outside_references` |
 
-Residual risk: masking of personal data, RFID tokens and payment data (spec 03 §9) has no code yet because no CPMS
-data enters the system; it is a precondition for `ev-system` (F7-08).
+| Personal data, id tokens, payment data and secrets are masked before indexing or sending to a model; tokens get a keyed pseudonym per environment; the token fields come from the knowledge base | `evplatform/privacy/masking.py` | `tests/test_masking.py::Masking::test_no_secret_survives_in_the_corpus`, `tests/test_masking.py::Fields::test_every_id_token_field_is_masked`, `tests/test_masking.py::Masking::test_there_is_no_default_key` |
+
+Residual risk: masking is tested on synthetic data only and is not wired to any input, because no CPMS data enters the
+system. Detection by field name and pattern misses a token in free text without either; reversal for the auditor role
+and the key store (Vault or SSM) are not built (D-06).
 
 ### T3. Confused deputy
 
@@ -114,7 +117,7 @@ Gap: actions are referenced by major version (`@v4`, `@v5`), not pinned to a com
 | Caller identity passed to every tool, role-based tool lists (SP-30) | D-07 | F2-11 |
 | Token in URL path removed | D-07 | F2-11, F5-03 |
 | Tenant isolation | D-08 | F2-11 |
-| Masking and pseudonyms for CPMS data | D-06 | F7-08 |
+| Masking wired to CPMS inputs, key per environment in Vault or SSM, reversal for the auditor role | D-06 | F7-08, F7-05, F7-07 |
 | Call log with caller, tool, redacted parameters, decision, trace id | D-07 | F2-11, F2-12 |
 | Chat with fixed system prompt and tool list (optional) | D-14 | F5-17, F5-18 |
 | Actions pinned to commits | owner | F2-13a |
