@@ -1,0 +1,17 @@
+component: OCPPCommCtrlr
+name: FileTransferProtocols
+title: File transfer protocols the station supports
+required: true
+mutability: readonly
+datatype: MemberList
+values:
+- FTP
+- FTPS
+- HTTP
+- HTTPS
+- SFTP
+description: Read-only list in which the station reports which protocols it can use for file transfers (for example firmware downloads and log uploads). Every station must report it.
+sources:
+- '[201-P2 Variables §2.1.4]'
+confidence: verified
+last_verified: 2026-12-07

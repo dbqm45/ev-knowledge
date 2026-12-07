@@ -8,6 +8,7 @@ variants:
   - protocol: ocpp-2.0.1
     version: Edition 4
     messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    variables: [SmartChargingCtrlr.RateUnit, SmartChargingCtrlr.ACPhaseSwitchingSupported, SmartChargingCtrlr.LimitChangeSignificance]
     trigger: "CSMS wysyła SetChargingProfileRequest z evseId i chargingProfile (może to zrobić m.in. w odpowiedzi na TransactionEvent albo na zdarzenie z zewnętrznego systemu)."
     preconditions:
       - "Blok funkcjonalny Smart Charging jest zainstalowany."
@@ -20,5 +21,5 @@ variants:
     dependencies:
       - "Wymagania w ev_requirements, temat smart-charging-central."
     not_specified:
-      - "Zmienne konfiguracji bloku Smart Charging (m.in. SmartChargingCtrlr.Enabled i ChargingScheduleChargingRateUnit) są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
+      - "Pozostałe zmienne bloku Smart Charging (poza Enabled, RateUnit, ACPhaseSwitchingSupported i LimitChangeSignificance) są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
     sources: ["[201-P2 K01]", "[201-P2 K02]", "[201-P2 §1.51]", "[201-P2 §3.14]", "[201-P2 K01.FR.05]", "[201-P2 K01.FR.09]", "[201-P2 K01.FR.14]", "[201-P2 K01.FR.17]", "[201-P2 K01.FR.27]", "[201-P2 K01.FR.29]"]

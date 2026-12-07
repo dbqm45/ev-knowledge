@@ -1,0 +1,12 @@
+component: SmartChargingCtrlr
+name: LimitChangeSignificance
+title: Threshold for reporting a changed charging limit
+required: true
+mutability: readwrite
+datatype: decimal
+description: 'Percentage threshold for changes of the limit in a charging profile made on the station side: for a change below it the station may leave out the NotifyChargingLimitRequest or TransactionEventRequest it would otherwise send to the CSMS. The source recommends a low value. During a transaction, a change of the charging rate above the threshold allows a TransactionEventRequest with triggerReason ChargingRateChanged.'
+sources:
+- '[201-P2 Variables §2.9.11]'
+- '[201-P2 K01.FR.61]'
+confidence: verified
+last_verified: 2026-12-07

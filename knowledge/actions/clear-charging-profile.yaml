@@ -16,5 +16,5 @@ variants:
     failure_scenarios:
       - "Unknown, gdy brak pasującego profilu albo pasują tylko profile ChargingStationExternalConstraints."
     not_specified:
-      - "Zmienne konfiguracji bloku Smart Charging (m.in. SmartChargingCtrlr.Enabled i ChargingScheduleChargingRateUnit) są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
+      - "Pozostałe zmienne bloku Smart Charging (poza Enabled, RateUnit, ACPhaseSwitchingSupported i LimitChangeSignificance) są wymienione w źródle po nazwie, ale ta baza nie ma jeszcze ich plików zmiennych."
     sources: ["[201-P2 K10]", "[201-P2 §1.7]", "[201-P2 §3.18]", "[201-P2 K10.FR.01]", "[201-P2 K10.FR.05]", "[201-P2 K10.FR.07]", "[201-P2 K10.FR.08]"]

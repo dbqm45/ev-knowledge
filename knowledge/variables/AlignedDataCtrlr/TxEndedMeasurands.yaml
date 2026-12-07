@@ -1,0 +1,13 @@
+component: AlignedDataCtrlr
+name: TxEndedMeasurands
+title: Clock-aligned measurands in the transaction end message
+required: true
+mutability: readwrite
+datatype: MemberList
+aliases:
+- AlignedDataTxEndedMeasurands
+description: Comma separated list of clock-aligned measurands that the station puts in the meterValues of TransactionEventRequest with eventType Ended, one set for each AlignedDataTxEndedInterval of the transaction. The station lists the supported measurands in the valuesList of this variable. An empty list means the Ended message carries no clock-aligned values.
+sources:
+- '[201-P2 Variables §2.7.19]'
+confidence: verified
+last_verified: 2026-12-07

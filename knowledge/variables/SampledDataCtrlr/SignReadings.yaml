@@ -1,0 +1,14 @@
+component: SampledDataCtrlr
+name: SignReadings
+title: Signed meter values in the transaction end message
+required: false
+mutability: readwrite
+datatype: boolean
+aliases:
+- SampledDataSignReadings
+description: 'When true, the meter values that the station puts in TransactionEventRequest with eventType Ended (the measurands from SampledDataTxEndedMeasurands) carry signatures: the station takes signed readings from components that can sign data and fills the signedMeterValue field. Some stations can sign only the readings at transaction begin and end. A station without support for signed meter values must not report this variable at all.'
+sources:
+- '[201-P2 Variables §2.7.4]'
+- '[201-P2 J02.FR.21]'
+confidence: verified
+last_verified: 2026-12-07

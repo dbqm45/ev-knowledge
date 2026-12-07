@@ -1,0 +1,13 @@
+component: ChargingStation
+name: AllowNewSessionsPendingFirmwareUpdate
+title: New sessions allowed while a firmware update waits
+required: false
+mutability: readwrite
+datatype: boolean
+description: Controls what the station does with free EVSEs while a downloaded firmware update waits for all EVSEs to become free. With the variable present and true, free EVSEs stay usable for new sessions instead of being switched to Unavailable, so the moment when every EVSE is free (and the update can be installed) may come later. With the variable false or absent, the station makes every EVSE that is not in use Unavailable until the ongoing transactions end and the firmware is installed.
+sources:
+- '[201-P2 Variables §2.1.2]'
+- '[201-P2 L01.FR.07]'
+- '[201-P2 L02.FR.04]'
+confidence: verified
+last_verified: 2026-12-07
