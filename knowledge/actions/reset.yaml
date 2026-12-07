@@ -3,7 +3,7 @@ title: Reset stacji lub EVSE
 category: device-management
 summary: CSMS prosi stację o restart całej stacji albo (OCPP 2.0.1) jednego EVSE.
 confidence: verified
-last_verified: 2026-12-03
+last_verified: 2026-12-06
 variants:
   - protocol: ocpp-2.0.1
     version: Edition 4
@@ -28,15 +28,18 @@ variants:
     trigger: "CSMS wysyła ResetRequest. Pola żądania są takie same jak w 2.0.1 (type, evseId), a type ma dodatkową wartość ImmediateAndResume: reset przy trwających transakcjach, które mają zostać wznowione po resecie (przypadek użycia B13)."
     preconditions:
       - "Dla ImmediateAndResume trwa co najmniej jedna transakcja (B13). Bez trwających transakcji stacja postępuje jak w przypadku B11."
-    expected_behaviour: "Stacja odpowiada ResetResponse (statusy Accepted, Rejected, Scheduled jak w 2.0.1). Dla ImmediateAndResume odpowiada Rejected, gdy nie obsługuje wznawiania transakcji (TxResumptionTimeout równe 0 albo nieistniejące). Przy Accepted wysyła dla każdej trwającej transakcji TransactionEvent z eventType Updated i triggerReason ResetCommand, zapamiętuje stan ładowania, wstrzymuje transfer energii, odblokowuje złącza (kable odłączalne) i resetuje stację albo wskazane EVSE. Reset całej stacji kończy się procedurą B01. Po resecie stacja blokuje złącza, wznawia transakcje w poprzednim stanie i wysyła TransactionEvent z eventType Updated i triggerReason TxResumed. Zmienna TxAllowEnergyTransferResumption rozstrzyga, czy energia płynie dalej: przy true tak, przy false transakcja wraca w stanie SuspendedEVSE."
+    expected_behaviour: "Stacja odpowiada ResetResponse (statusy Accepted, Rejected, Scheduled jak w 2.0.1). Dla ImmediateAndResume odpowiada Rejected, gdy nie obsługuje wznawiania transakcji (TxResumptionTimeout równe 0 albo nieistniejące). Przy Accepted wysyła dla każdej trwającej transakcji TransactionEvent z eventType Updated i triggerReason ResetCommand, zapamiętuje stan ładowania, wstrzymuje transfer energii, odblokowuje złącza (kable odłączalne) i resetuje stację albo wskazane EVSE. Reset całej stacji kończy się procedurą B01. Po resecie stacja blokuje złącza, wznawia transakcje w poprzednim stanie i wysyła TransactionEvent z eventType Updated i triggerReason TxResumed. Zmienna TxAllowEnergyTransferResumption rozstrzyga, czy energia płynie dalej: przy true tak, przy false transakcja, która była w stanie Charging, wraca w stanie SuspendedEVSE. Przy resecie całej stacji stacja wstrzymuje transfer energii we wszystkich transakcjach, odblokowuje złącza, restartuje się, po restarcie blokuje złącza z trwającymi transakcjami i wznawia każdą transakcję w poprzednim stanie (B13.FR.20 do FR.25). Dla każdej wznowionej transakcji stacja wysyła TransactionEvent z triggerReason TxResumed, a CSMS, który miał dla niej profil TxProfile, wysyła go ponownie, gdy ChargingProfilePersistence dla instancji TxProfile jest false albo nie istnieje (B13.FR.30, B13.FR.31). Wartości OnIdle i Immediate działają jak w 2.0.1: porównanie tekstów obu wydań daje w B11 i B12 te same identyfikatory i tę samą treść wymagań. Errata 2.1 z 2026-04 zmienia B12 tak samo jak errata 2.0.1: stacja może po zakończeniu transakcji poczekać z restartem albo resetem EVSE na odłączenie kabla (B12.FR.11 do FR.14), a warunki wymagań B12.FR.01 do FR.08 przeredagowano dla jasności."
     impact_on_session: "Transakcje nie kończą się w trakcie resetu: są wznawiane po resecie, także gdy reset pojedynczego EVSE trwał dłużej niż TxResumptionTimeout. Pozostałe wartości type działają jak w 2.0.1 (B11, B12)."
     failure_scenarios:
       - "ImmediateAndResume do stacji bez obsługi wznawiania transakcji: status Rejected."
     dependencies:
       - "Po resecie całej stacji obowiązuje przypadek użycia B01 (zimny start stacji; proces cold-boot)."
+      - "Zmienne TxCtrlr.ResumptionTimeout (w wymaganiach TxResumptionTimeout) i TxCtrlr.AllowEnergyTransferResumption (w wymaganiach TxAllowEnergyTransferResumption), obie nowe w 2.1."
+      - "Wsparcie resetu pojedynczego EVSE stacja zgłasza zmienną AllowReset, jak w 2.0.1."
+    variables: [TxCtrlr.ResumptionTimeout, TxCtrlr.AllowEnergyTransferResumption]
     not_specified:
-      - "Ta baza nie opisuje jeszcze wymagań B13 poza FR.01 do FR.04 i FR.10 do FR.14 ani zmiennych TxResumptionTimeout i TxAllowEnergyTransferResumption (brak plików zmiennych 2.1). Różnic 2.1 względem 2.0.1 w wymaganiach B11 i B12 nie porównano."
-    sources: ["[21-P2 §1.70]", "[21-P2 §3.90]", "[21-P2 B13]", "[21-P2 B13.FR.01]", "[21-P2 B13.FR.03]", "[21-P2 B13.FR.04]", "[21-P2 B13.FR.13]", "[21-P2 B13.FR.14]", "[21-P3]"]
+      - "Źródło nie opisuje, jak EVSE wznawia sesję ładowania od strony pojazdu (Mode 3, ISO 15118, CHAdeMO): zależy to od złącza i protokołu. Ta baza nie opisuje też zmiennej EnergyTransferResumptionRandomRange (losowe opóźnienie wznowienia energii po nieoczekiwanym wyłączeniu, przypadek użycia E17)."
+    sources: ["[21-P2 §1.70]", "[21-P2 §3.90]", "[21-P2 B11]", "[21-P2 B12]", "[21-P2 B13]", "[21-P2 B13.FR.01]", "[21-P2 B13.FR.03]", "[21-P2 B13.FR.04]", "[21-P2 B13.FR.13]", "[21-P2 B13.FR.14]", "[21-P2 B13.FR.20]", "[21-P2 B13.FR.25]", "[21-P2 B13.FR.30]", "[21-P2 B13.FR.31]", "[21-P2 §2.7.9]", "[21-P2 §2.7.10]", "[21-P2 §2.7.11]", "[21-E §2.5]", "[21-P3]"]
   - protocol: ocpp-1.6
     version: Edition 2
     messages: [ocpp-1.6/Reset, ocpp-1.6/ResetConf]

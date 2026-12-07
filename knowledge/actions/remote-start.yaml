@@ -3,7 +3,7 @@ title: Zdalny start transakcji
 category: remote-control
 summary: CSMS prosi stację o rozpoczęcie transakcji, np. na polecenie operatora albo z aplikacji kierowcy.
 confidence: verified
-last_verified: 2026-12-03
+last_verified: 2026-12-06
 variants:
   - protocol: ocpp-2.0.1
     version: Edition 4
@@ -32,15 +32,16 @@ variants:
     trigger: "Jak w 2.0.1: zewnętrzny wyzwalacz (operator stacji albo aplikacja kierowcy) prosi CSMS o zdalny start, a CSMS wysyła RequestStartTransactionRequest."
     preconditions:
       - "Przypadki użycia F01 (kabel wpięty najpierw) i F02 (zdalny start przed wpięciem kabla) mają w 2.1 te same identyfikatory wymagań co w 2.0.1."
-    expected_behaviour: "Zachowanie opisane w wariancie 2.0.1 obowiązuje także w 2.1: te same pola żądania i odpowiedzi (remoteStartId, idToken, evseId, chargingProfile, groupIdToken; statusy Accepted i Rejected) i te same wymagania. Porównanie tekstów obu wydań: F01 ma 26 wymagań, a F02 27, z identycznymi identyfikatorami i treścią. Różnice 2.1 dotyczą typów zagnieżdżonych: typ tokena jest otwartym tekstem (wartości standardowe w dodatku, a nie zamknięta enumeracja), a profil ładowania ma rozszerzone enumeracje (rodzaj Dynamic, cele PriorityCharging i LocalGeneration, nowe tryby pracy). Errata 2026-06 i 2026-09 wprowadzają do 2.1 te same zmiany co do 2.0.1: wymagania F01.FR.27 i F02.FR.28 (CSMS umie podać evseId), zmienną RemoteStartWithoutEvseId i zmienną DisabledIdTokenTypes."
+    expected_behaviour: "Zachowanie opisane w wariancie 2.0.1 obowiązuje także w 2.1: te same pola żądania i odpowiedzi (remoteStartId, idToken, evseId, chargingProfile, groupIdToken; statusy Accepted i Rejected) i te same wymagania. Porównanie tekstów obu wydań: F01 ma 26 wymagań, a F02 27, z identycznymi identyfikatorami i treścią. Różnice 2.1 dotyczą typów zagnieżdżonych: typ tokena jest otwartym tekstem (wartości standardowe w dodatku, a nie zamknięta enumeracja), a profil ładowania ma rozszerzone enumeracje (rodzaj Dynamic, cele PriorityCharging i LocalGeneration, nowe tryby pracy). Errata 2026-06 i 2026-09 wprowadzają do 2.1 te same zmiany co do 2.0.1: wymagania F01.FR.27 i F02.FR.28 (CSMS umie podać evseId), zmienną RemoteStartWithoutEvseId i zmienną DisabledIdTokenTypes. Wymagania E01 i E02, do których odwołują się F01 i F02, mają w obu wydaniach te same identyfikatory; treść różni się tylko w E02.FR.05 (oznaczonym w 2.1 jako zmienione): po wpięciu kabla stacja SHALL wysłać NotifyEventRequest dla komponentu Connector ze zmienną AvailabilityState równą Occupied, a StatusNotificationRequest ze statusem Occupied jest dopuszczoną alternatywą. W 2.0.1 było odwrotnie: wymagany StatusNotificationRequest, a NotifyEventRequest jako alternatywa. Opisy przypadków użycia E02 w 2.1 pokazują NotifyEventRequest zamiast StatusNotificationRequest."
     impact_on_session: "Jak w 2.0.1: transakcja startuje po wpięciu kabla (F01) albo po autoryzacji, gdy kabel nie jest wpięty (F02)."
     failure_scenarios:
       - "Jak w 2.0.1: status Rejected, brak wymaganej autoryzacji tokenu, ostrzeżenie o tokenie NoAuthorization."
     dependencies:
       - "Zmienne AuthorizeRemoteStart, TxStartPoint, TxStopPoint i EVConnectionTimeOut zmieniają moment startu, jak w 2.0.1."
+      - "Status złącza: w 2.1 komunikat StatusNotificationRequest jest nadal dostępny, ale wycofywany (deprecated) i ma zostać usunięty w przyszłym wydaniu; preferowany jest NotifyEventRequest."
     not_specified:
-      - "Nie sprawdzono, czy w 2.1 zmieniła się treść wymagań E01 i E02, do których F01 i F02 się odwołują, ani czy dochodzą wymagania dotyczące trybów pracy z 2.1 w kontekście zdalnego startu. Zmienne konfiguracji 2.1 nie mają tu jeszcze plików."
-    sources: ["[21-P2 F01]", "[21-P2 F02]", "[21-P2 §1.66]", "[21-E §2.13]", "[21-E §2.31]", "[21-E §2.32]", "[21-P3]"]
+      - "Nie sprawdzono, czy dochodzą wymagania dotyczące trybów pracy z 2.1 (rozdział Q) w kontekście zdalnego startu."
+    sources: ["[21-P2 F01]", "[21-P2 F02]", "[21-P2 §1.66]", "[21-P2 E01]", "[21-P2 E02]", "[21-P2 E02.FR.05]", "[201-P2 E02.FR.05]", "[21-P2 G01]", "[21-E §2.13]", "[21-E §2.31]", "[21-E §2.32]", "[21-P3]"]
   - protocol: ocpp-1.6
     version: Edition 2
     messages: [ocpp-1.6/RemoteStartTransaction, ocpp-1.6/RemoteStartTransactionConf]
