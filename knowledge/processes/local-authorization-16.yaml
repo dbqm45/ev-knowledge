@@ -1,0 +1,149 @@
+id: local-authorization-16
+title: "Local authorization and offline behaviour (OCPP 1.6: Local Authorization List, Authorization Cache, Unknown Offline Authorization)"
+summary: "How an OCPP 1.6 Charge Point authorizes identifiers without asking the Central System: the Central System keeps the Local Authorization List in sync (GetLocalListVersion, SendLocalList), the station keeps an Authorization Cache from every IdTagInfo it receives, checks the list before the cache, may authorize unknown identifiers while offline and reports offline transactions after the connection returns. Normal online authorization is in `ac-charging-16`; the requirements are in `local-authorization-16`."
+confidence: verified
+last_verified: 2026-12-07
+actors: [driver, evse, csms]
+steps:
+  - id: check-list-version
+    name: The Central System asks for the list version
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/GetLocalListVersion, ocpp-1.6/GetLocalListVersionConf]
+    description: "To synchronise the list, the Central System sends GetLocalListVersion.req and the Charge Point answers with the version of its Local Authorization List. Version 0 means the list is empty; version -1 means the Charge Point does not support Local Authorization Lists."
+    variables: [OCPP16.LocalAuthListEnabled, OCPP16.SupportedFeatureProfiles]
+    sources: ["[16 §5.10]", "[16 §3.5.2]"]
+  - id: send-full-list
+    name: SendLocalList with a full list
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/SendLocalList, ocpp-1.6/SendLocalListConf]
+    description: "The Central System replaces the whole list with updateType Full and the version number the station must associate with the list. A full update without entries empties the list. The station answers whether it accepted the update. It changes the list in no other way."
+    variables: [OCPP16.SendLocalListMaxLength, OCPP16.LocalAuthListMaxLength]
+    sources: ["[16 §5.15]", "[16 §3.5.2]", "[16 §6.41]"]
+  - id: send-differential-list
+    name: SendLocalList with changes
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/SendLocalList, ocpp-1.6/SendLocalListConf]
+    description: "The Central System sends only additions, updates and deletions with updateType Differential and the version the list will have after the update. A version not higher than the current one gives VersionMismatch. On Failed or VersionMismatch the Central System should resend the whole list with updateType Full."
+    variables: [OCPP16.SendLocalListMaxLength]
+    sources: ["[16 §5.15]", "[16 §3.5.2]", "[16 §7.47]"]
+  - id: identifier-presented
+    name: The driver presents an identifier
+    boundary: ev-evse
+    from: driver
+    to: evse
+    description: "The driver presents an idTag at the Charge Point."
+    sources: ["[16 §4.1]"]
+    unavailable: ["ISO/IEC 14443"]
+  - id: local-check
+    name: The station checks the list and the cache
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "The station looks the identifier up in the Local Authorization List first, because list entries take priority over cache entries. Online, it may start from a valid local entry without waiting for the Central System when LocalPreAuthorize is true. Offline, it authorizes from the list and cache when LocalAuthorizeOffline is true. An identifier stored in the cache as not valid should be checked with Authorize.req while online."
+    variables: [OCPP16.LocalPreAuthorize, OCPP16.LocalAuthorizeOffline, OCPP16.LocalAuthListEnabled, OCPP16.AuthorizationCacheEnabled]
+    sources: ["[16 §3.5]", "[16 §3.5.1]", "[16 §3.5.3]"]
+  - id: authorize-online
+    name: Authorize.req to the Central System
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/Authorize, ocpp-1.6/AuthorizeConf]
+    description: "When the identifier is in neither the list nor the cache, the station must ask the Central System; it may also ask when the identifier is known locally."
+    sources: ["[16 §4.1]", "[16 §3.5.1]"]
+  - id: cache-update
+    name: The station updates the cache
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "If the station has an Authorization Cache, it stores the IdTagInfo from Authorize.conf, StartTransaction.conf and StopTransaction.conf, valid or not, unless the identifier is in the Local Authorization List. Expired entries are marked expired; a full cache drops entries that are not valid first and then the oldest valid ones."
+    variables: [OCPP16.AuthorizationCacheEnabled]
+    sources: ["[16 §3.5.1]", "[16 §3.5.3]"]
+  - id: offline-start
+    name: The station starts a transaction offline
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "Offline, the station starts a transaction for an identifier authorized from the list or cache, or for an unknown identifier when AllowOfflineTxForUnknownId allows it. Identifiers whose list status is not Accepted, and identifiers that have expired with time, are rejected."
+    variables: [OCPP16.AllowOfflineTxForUnknownId, OCPP16.LocalAuthorizeOffline]
+    sources: ["[16 §3.5.4]"]
+  - id: reconnect-start-transaction
+    name: StartTransaction after the connection returns
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StartTransaction, ocpp-1.6/StartTransactionConf]
+    description: "When the connection to the Central System returns, the station sends StartTransaction.req for every transaction it authorized offline. The Central System checks the identifier again and returns its authorization status."
+    sources: ["[16 §3.5.4]", "[16 §4.8]"]
+  - id: deauthorize
+    name: The station reacts to a status other than Accepted
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StopTransaction, ocpp-1.6/StopTransactionConf]
+    description: "If the status in StartTransaction.conf is not Accepted and the transaction is still running, the station should stop it with reason DeAuthorized when StopTransactionOnInvalidId is true, keeping the cable locked where possible until the owner presents the identifier. When the key is false it only stops the energy delivery."
+    variables: [OCPP16.StopTransactionOnInvalidId, OCPP16.MaxEnergyOnInvalidId]
+    sources: ["[16 §3.5.4]"]
+  - id: list-conflict
+    name: StatusNotification LocalListConflict
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    description: "When the validity reported by the Central System, for example in StartTransaction.conf, conflicts with the Local Authorization List, the station sends StatusNotification with connectorId 0 and errorCode LocalListConflict."
+    sources: ["[16 §3.5.2]", "[16 §7.6]"]
+    not_specified:
+      - "How the conflict is then resolved: the source only requires the notification."
+  - id: clear-cache
+    name: ClearCache
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/ClearCache, ocpp-1.6/ClearCacheConf]
+    description: "The Central System asks the station to clear its Authorization Cache. A station without a cache answers Rejected."
+    variables: [OCPP16.AuthorizationCacheEnabled]
+    sources: ["[16 §5.4]", "[16E §3.23]"]
+variants:
+  - id: list-sync-full
+    title: Full list update
+    condition: "The Central System replaces the Local Authorization List"
+    sequence: [check-list-version, send-full-list]
+    sources: ["[16 §3.5.2]", "[16 §5.15]"]
+  - id: list-sync-differential
+    title: Differential list update
+    condition: "The Central System sends changes after checking the version; on Failed or VersionMismatch it falls back to a full list"
+    sequence: [check-list-version, send-differential-list, send-full-list]
+    sources: ["[16 §3.5.2]", "[16 §5.15]"]
+  - id: online-with-cache
+    title: Online authorization that fills the cache
+    condition: "The station is online and the identifier is unknown locally or stored as not valid in the cache"
+    sequence: [identifier-presented, local-check, authorize-online, cache-update]
+    sources: ["[16 §3.5.1]", "[16 §4.1]"]
+  - id: offline-authorization
+    title: Offline transaction, rejected after reconnect
+    condition: "The station is offline, authorizes locally or as unknown identifier, and the Central System later returns a status other than Accepted"
+    sequence: [identifier-presented, local-check, offline-start, reconnect-start-transaction, deauthorize]
+    sources: ["[16 §3.5.4]"]
+  - id: list-conflict
+    title: Conflict with the Local Authorization List
+    condition: "The status from the Central System differs from the list entry"
+    sequence: [reconnect-start-transaction, list-conflict]
+    sources: ["[16 §3.5.2]"]
+  - id: clear-cache
+    title: Clearing the cache
+    condition: "The Central System clears the Authorization Cache"
+    sequence: [clear-cache]
+    sources: ["[16 §5.4]", "[16E §3.23]"]

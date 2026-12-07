@@ -22,7 +22,9 @@ variants:
     messages: [ocpp-1.6/ClearCache, ocpp-1.6/ClearCacheConf]
     variables: [OCPP16.AuthorizationCacheEnabled]
     trigger: "Central System wysyła ClearCache.req (bez pól), gdy ma wyczyścić Authorization Cache stacji."
-    expected_behaviour: "Stacja odpowiada ClearCache.conf ze statusem Accepted (polecenie zostało wykonane) albo Rejected."
+    expected_behaviour: "Stacja odpowiada ClearCache.conf ze statusem Accepted (polecenie zostało wykonane) albo Rejected. Komunikat ClearCache.req jest obowiązkowy także dla stacji bez cache; taka stacja odpowiada Rejected (errata)."
+    failure_scenarios:
+      - "Stacja nie ma Authorization Cache: status Rejected."
     not_specified:
-      - "Kiedy stacja odpowiada Rejected: użyty fragment źródła tego nie opisuje; klucz AuthorizationCacheEnabled mówi tylko, czy stacja obsługuje cache i czy jest włączony."
-    sources: ["[16 §5.4]", "[16 §6.11]", "[16 §6.12]", "[16 §7.20]"]
+      - "Inne przyczyny odpowiedzi Rejected (np. nieudane czyszczenie przy obsługiwanym cache) nie są opisane w tekście 1.6 ani w errata."
+    sources: ["[16 §5.4]", "[16 §6.11]", "[16 §6.12]", "[16 §7.20]", "[16E §3.23]"]
