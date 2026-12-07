@@ -1,54 +1,58 @@
 {
  "ev-billing-tariff-expert": {
-  "fingerprint": "9b53190bc6006f76",
-  "offline": "2026-12-02"
+  "fingerprint": "c8f1b7a5c70e7225",
+  "offline": "2026-12-07"
  },
  "ev-charging-operations-expert": {
-  "fingerprint": "ebe8edfbd044a90b",
-  "offline": "2026-12-02"
+  "fingerprint": "91e85a918a678dbf",
+  "offline": "2026-12-07"
  },
  "ev-compliance-expert": {
-  "fingerprint": "1ea0ec42c3acb45e",
-  "offline": "2026-12-02"
+  "fingerprint": "ef89c00a2fb1c51c",
+  "offline": "2026-12-07"
  },
  "ev-cpms-architect": {
-  "fingerprint": "cc42d88f15210519",
-  "offline": "2026-12-02"
+  "fingerprint": "11a9e2b87e326ed8",
+  "offline": "2026-12-07"
+ },
+ "ev-design-review": {
+  "fingerprint": "16fa6ca65d1971e8",
+  "offline": "2026-12-07"
  },
  "ev-domain-expert": {
-  "fingerprint": "b1ce3132549959ce",
-  "offline": "2026-12-02"
+  "fingerprint": "2de994c48b69c10e",
+  "offline": "2026-12-07"
  },
  "ev-energy-smart-charging-expert": {
-  "fingerprint": "36715fbe21a0f129",
-  "offline": "2026-12-02"
+  "fingerprint": "aab6fc7724987034",
+  "offline": "2026-12-07"
  },
  "ev-evse-diagnostics-expert": {
-  "fingerprint": "9ba0130c88f72f2a",
-  "offline": "2026-12-02"
+  "fingerprint": "053ffb9ac6e4a041",
+  "offline": "2026-12-07"
  },
  "ev-evse-hardware-expert": {
-  "fingerprint": "3e42afd56e4c6cf8",
-  "offline": "2026-12-02"
+  "fingerprint": "926e138243668e98",
+  "offline": "2026-12-07"
  },
  "ev-integration-architect": {
-  "fingerprint": "c8a2c6a5457089d7",
-  "offline": "2026-12-02"
+  "fingerprint": "a4c35ea8de7e1895",
+  "offline": "2026-12-07"
  },
  "ev-iso15118-pki-expert": {
-  "fingerprint": "0ecb03fb503e92e0",
-  "offline": "2026-12-02"
+  "fingerprint": "b4b3f85386658f32",
+  "offline": "2026-12-07"
  },
  "ev-ocpi-roaming-expert": {
-  "fingerprint": "bf133e3fe2e3e6b9",
-  "offline": "2026-12-02"
+  "fingerprint": "d8ba2035935c910e",
+  "offline": "2026-12-07"
  },
  "ev-ocpp-expert": {
-  "fingerprint": "99a89192b7ce9f3b",
-  "offline": "2026-12-02"
+  "fingerprint": "736d8bec8741ade4",
+  "offline": "2026-12-07"
  },
  "ev-product-designer": {
-  "fingerprint": "7871a4e6146bdbb1",
-  "offline": "2026-12-02"
+  "fingerprint": "c6c79582c7322b9b",
+  "offline": "2026-12-07"
  }
 }

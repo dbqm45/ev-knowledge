@@ -26,6 +26,27 @@ class TestSkillCheck(unittest.TestCase):
     def test_fingerprint_is_stable(self):
         self.assertEqual(sc.fingerprint("ev-ocpp-expert"), sc.fingerprint("ev-ocpp-expert"))
 
+    def test_fingerprint_ignores_crlf(self):
+        # Windows checkout with core.autocrlf=true must give the same fingerprint (G-034).
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            skills, evals = Path(tmp) / "skills", Path(tmp) / "evals"
+            (skills / "ev-x").mkdir(parents=True)
+            evals.mkdir()
+            old = sc.SKILLS, sc.EVALS
+            sc.SKILLS, sc.EVALS = skills, evals
+            try:
+                (skills / "ev-x" / "SKILL.md").write_bytes(b"---\nname: ev-x\n---\n# T\n")
+                (evals / "ev-x.json").write_bytes(b'{\n "skill": "ev-x"\n}\n')
+                lf = sc.fingerprint("ev-x")
+                (skills / "ev-x" / "SKILL.md").write_bytes(b"---\r\nname: ev-x\r\n---\r\n# T\r\n")
+                (evals / "ev-x.json").write_bytes(b'{\r\n "skill": "ev-x"\r\n}\r\n')
+                self.assertEqual(sc.fingerprint("ev-x"), lf)
+                (skills / "ev-x" / "SKILL.md").write_bytes(b"---\nname: ev-x\n---\n# U\n")
+                self.assertNotEqual(sc.fingerprint("ev-x"), lf)
+            finally:
+                sc.SKILLS, sc.EVALS = old
+
 
 if __name__ == "__main__":
     unittest.main()
