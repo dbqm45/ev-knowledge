@@ -36,6 +36,7 @@ import ev_kb_model  # noqa: E402
 import ev_kb_poufne  # noqa: E402
 import ev_process_check
 import ev_process_fsm  # noqa: E402
+import ev_process_tests as ev_process_test_gen  # noqa: E402
 import ev_test_links  # noqa: E402
 import ev_trace as ev_trace_questions  # noqa: E402
 import ev_profile  # noqa: E402
@@ -245,18 +246,26 @@ def ev_skill(name: str | None = None, file: str | None = None) -> dict[str, Any]
 
 @server.tool(title="Szukaj w wiedzy", annotations=READ_ONLY)
 @_enveloped
-def ev_search(query: str, limit: int = 5, protocol: str | None = None, version: str | None = None) -> dict[str, Any]:
+def ev_search(query: str, limit: int = 5, protocol: str | None = None, version: str | None = None,
+              edition: str | None = None, errata: str = "applied") -> dict[str, Any]:
     """Fragmenty skilli i knowledge/ pasujące do pytania, każdy z plikiem, linią i znacznikami źródeł.
     Pusta lista oznacza, że baza tego nie obejmuje. Z `EV_KB_BACKEND=db` szuka w bazie platformy (PostgreSQL FTS): trafienia
     mają protokół i wersję, a `protocol` ("OCPP", "OCPI") i `version` ("1.6", "2.0.1", "2.1", "2.2.1", "2.3.0") zawężają
-    wynik; bez nich wynik mieszający wersje jednego protokołu dostaje ostrzeżenie."""
+    wynik; bez nich wynik mieszający wersje jednego protokołu dostaje ostrzeżenie.
+
+    `edition` (with protocol and version, e.g. "Edition 4") and `errata` ("applied", default, or "ignored") follow SP-23:
+    the base holds one edition per version and its records already include the errata they cite; `applied` in the
+    result says what was applied. The file backend has no version filters and says so in `warnings`."""
     if os.environ.get("EV_KB_BACKEND", "files").lower() == "db":
         from evplatform.knowledge import search as dbsearch
-        res = _with_db(lambda c: dbsearch.search(c, _clip(query, 200) or "", limit, protocol, version))
+        res = _with_db(lambda c: dbsearch.search(c, _clip(query, 200) or "", limit, protocol, version, edition, errata))
     else:
         sources = ev_kb.load_sources(ROOT)
         hits = ev_kb.cmd_search(query, max(1, min(limit, 20)), sources, ROOT)
         res = {"hits": hits, "note": "" if hits else "Brak trafień: baza tego nie obejmuje. Nie uzupełniaj z pamięci."}
+        if protocol or version or edition or errata != "applied":
+            res["warnings"] = ["The file backend does not filter by protocol, version, edition or errata; every hit names "
+                               "its tags. Check the version of each hit in the answer, or use EV_KB_BACKEND=db."]
     missing = ev_kb_model.unavailable_matches(query, ROOT)
     if missing:
         res["unavailable"] = missing
@@ -362,6 +371,17 @@ def ev_process_automaton(process: str, trace: list[str] | None = None) -> dict[s
     also simulates the trace against every variant: complete, incomplete (a prefix of some variant) or
     no_variant_matches, with the first deviation per variant. Describes the reference model, not an implementation."""
     return ev_process_fsm.cmd_process_automaton(process, trace, ROOT)
+
+
+@server.tool(title="Test cases generated from a process", annotations=READ_ONLY)
+@_enveloped
+def ev_process_test_cases(process: str, variant: str | None = None) -> dict[str, Any]:
+    """Test cases of a reference process (F6-06), one per variant: precondition (the variant condition quoted from the
+    file), steps with messages and sources, expected end state, related OCA test cases found through the requirement ids
+    the steps cite, and dependencies on unavailable documents. It also lists keyword candidates for the scenarios of the
+    plan (offline charger, hub unavailable, duplicate event, delayed CDR, invalid token, missing final meter value,
+    restart during a transaction); no_candidate_found means no variant matched, and nothing is invented for it."""
+    return ev_process_test_gen.cmd_process_test_cases(process, variant, ROOT)
 
 
 @server.tool(title="Validation of a process definition", annotations=READ_ONLY)
