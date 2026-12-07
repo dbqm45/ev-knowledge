@@ -53,6 +53,7 @@ CALLS = {
     "ev_unavailable": [{}],
     "ev_process_coverage": [{"process": "cold-boot"}],
     "ev_process_automaton": [{"process": "cold-boot", "trace": ["power-up"]}],
+    "ev_process_compare": [{"process": "cold-boot", "definition": "stateDiagram-v2\n[*] --> power_up\npower_up --> [*]"}],
     "ev_process_test_cases": [{"process": "cold-boot"}],
     "ev_process_validate": [{"process": "cold-boot"}],
     "ev_tests": [{}, {"query": HOSTILE}],

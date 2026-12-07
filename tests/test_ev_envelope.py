@@ -109,6 +109,7 @@ class TestServerTools(unittest.TestCase):
                  ("ev_graph", {"kind": "message", "key": "ocpp-2.0.1/Reset"}),
                  ("ev_trace", {"question": "requirements_with_errata"}),
                  ("ev_process_automaton", {"process": "cold-boot", "trace": ["power-up"]}),
+                 ("ev_process_compare", {"process": "cold-boot", "definition": "stateDiagram-v2\n[*] --> power_up\npower_up --> [*]"}),
                  ("ev_process_test_cases", {"process": "cold-boot"}),
                  ("ev_impact", {"document": "201-P2", "locators": ["B01.FR.01"]}),
                  ("ev_check_trace", {"frames": [[2, "1", "Heartbeat", {}], [3, "1", {"currentTime": "2026-12-07T10:00:00Z"}]], "protocol": "ocpp-2.0.1"})]
@@ -136,6 +137,7 @@ class TestServerTools(unittest.TestCase):
                    "ev_graph": {"kind": "message", "key": "ocpp-2.0.1/Reset"},
                    "ev_trace": {"question": "requirements_with_errata"},
                    "ev_process_automaton": {"process": "cold-boot", "trace": ["power-up"]},
+                   "ev_process_compare": {"process": "cold-boot", "definition": "stateDiagram-v2\n[*] --> power_up\npower_up --> [*]"},
                    "ev_process_test_cases": {"process": "cold-boot"},
                    "ev_impact": {"document": "201-P2", "locators": ["B01.FR.01"]},
                    "ev_check_trace": {"frames": [[2, "1", "Heartbeat", {}], [3, "1", {"currentTime": "2026-12-07T10:00:00Z"}]], "protocol": "ocpp-2.0.1"}}
