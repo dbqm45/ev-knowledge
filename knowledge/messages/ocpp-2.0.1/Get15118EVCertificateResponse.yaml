@@ -1,0 +1,18 @@
+name: Get15118EVCertificateResponse
+protocol: ocpp-2.0.1
+title: Get15118EVCertificateResponse, the CSMS returns the response for the EV
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Failed]
+fields:
+  - {name: status, required: true, type: Iso15118EVCertificateStatusEnumType, note: "whether the message was processed properly"}
+  - {name: exiResponse, required: true, type: "string[0..5600]", note: "raw response for the EV, Base64 encoded. The station can report a larger supported size in OCPPCommCtrlr.FieldLength for this field"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+not_specified:
+  - "Where the CSMS gets the certificate: the CSMS forwards the request to a secondary actor, for example a contract certificate pool as in VDE-AR-E 2802-100-1, which is not available in this base."
+schema_file: Get15118EVCertificateResponse.json
+sources: ["[201-P2 Messages §1.16]", "[201-P2 M01.FR.01]", "[201-P3]"]
+unavailable: ["VDE-AR-E 2802-100-1"]
+confidence: verified
+last_verified: 2026-12-07

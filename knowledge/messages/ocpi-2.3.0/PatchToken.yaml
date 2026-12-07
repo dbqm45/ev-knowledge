@@ -1,0 +1,14 @@
+name: PatchToken
+protocol: ocpi-2.3.0
+title: PATCH Tokens, the eMSP sends partial changes of a Token object to the CPO
+role: request
+sender: emsp
+receiver: cpo
+fields:
+  - {name: last_updated, required: true, type: DateTime, note: "every PATCH request contains this field"}
+  - {name: valid, required: false, type: boolean, note: "the example invalidates a token with valid false"}
+not_specified:
+  - "Any other field of Token may be present; fields that are not sent stay unchanged."
+sources: ["[OCPI230 §12.2.1.3]", "[OCPI230 §12.1.1]"]
+confidence: verified
+last_verified: 2026-12-07

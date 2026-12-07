@@ -1,0 +1,19 @@
+name: Get15118EVCertificate
+protocol: ocpp-2.0.1
+title: Get15118EVCertificateRequest, the station forwards an ISO 15118 contract certificate installation or update request of the EV to the CSMS
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/Get15118EVCertificateResponse
+fields:
+  - {name: iso15118SchemaVersion, required: true, type: "string[0..50]", note: "schema version of the ISO 15118 session between EV and station, needed by the CSMS to parse the EXI stream"}
+  - {name: action, required: true, type: CertificateActionEnumType, note: "Install (M01) or Update (M02)"}
+  - {name: exiRequest, required: true, type: "string[0..5600]", note: "raw request of the EV, Base64 encoded"}
+not_specified:
+  - "The content of the EXI request and response: they are ISO 15118 messages (CertificateInstallationReq and CertificateUpdateReq), and ISO 15118 is not available in this base."
+  - "The field description speaks only of CertificateInstallationReq, while the same message with action Update carries the update request of M02 [201-P2 M02.FR.01]."
+schema_file: Get15118EVCertificateRequest.json
+sources: ["[201-P2 Messages §1.16]", "[201-P2 M01.FR.01]", "[201-P2 M02.FR.01]", "[201-P3]"]
+unavailable: ["ISO 15118"]
+confidence: verified
+last_verified: 2026-12-07

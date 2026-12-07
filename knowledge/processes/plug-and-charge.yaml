@@ -1,0 +1,133 @@
+id: plug-and-charge
+title: "Plug and Charge: station certificates, contract certificates and authorization (OCPP 2.0.1 with ISO 15118, OCPI 2.3.0)"
+summary: "What OCPP 2.0.1 and OCPI 2.3.0 define around Plug and Charge: the station keeps a V2G certificate signed by the CSO hierarchy and caches its OCSP status, forwards contract certificate installation and update requests of the EV to the CSMS, and authorizes the eMAID with the CSMS, which may ask the eMSP in real time. The communication between EV and station is ISO 15118 and is not available in this base, so those steps carry only what OCPP says about them. Authorization rules (C07) are also in `ac-charging-rfid` (variant contract-certificate); requirements are in `plug-and-charge` and `authorization-alternatives`."
+confidence: verified
+last_verified: 2026-12-07
+actors: [ev, evse, csms, cpo, emsp]
+steps:
+  - id: v2g-certificate-request
+    name: The station requests a new V2G certificate
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/SignCertificate, ocpp-2.0.1/SignCertificateResponse]
+    description: "About a month before the V2G certificate expires, the station generates a new key pair and sends the CSR with certificateType V2GCertificate. The CSMS answers whether it can process the request and forwards the CSR to a certificate authority instead of signing it itself."
+    sources: ["[201-P2 A03]", "[201-P2 A03.FR.02]", "[201-P2 A03.FR.03]", "[201-P2 A03.FR.04]", "[201-P2 A03.FR.13]"]
+  - id: v2g-certificate-signed
+    name: The CSMS delivers the signed certificate
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/CertificateSigned, ocpp-2.0.1/CertificateSignedResponse]
+    description: "The CSMS sends the signed chain, normally with the same certificateType. The station checks it and answers Accepted or Rejected; a rejected certificate is discarded with a security event."
+    sources: ["[201-P2 A03]", "[201-P2 A03.FR.06]", "[201-P2 A03.FR.07]", "[201-P2 A03.FR.14]"]
+  - id: ocsp-status-cache
+    name: The station caches the OCSP status of its V2G certificates
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/GetCertificateStatus, ocpp-2.0.1/GetCertificateStatusResponse]
+    description: "One request per SubCA, at least weekly and after every certificate update. The CSMS retrieves the OCSP response and returns it; the station caches it for the TLS handshake with the EV."
+    sources: ["[201-P2 M06]", "[201-P2 M06.FR.06]", "[201-P2 M06.FR.07]", "[201-P2 M06.FR.10]"]
+  - id: ev-session-setup
+    name: The EV connects with ISO 15118
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "When an ISO 15118 EV is plugged in, it asks the station to prove the validity of the SubCA certificates with an OCSP response, which the station takes from its cache. The rest of the exchange is defined by ISO 15118."
+    sources: ["[201-P2 M06]"]
+    unavailable: ["ISO 15118"]
+  - id: contract-install-request
+    name: The EV asks for a contract certificate
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "The EV starts the installation (CertificateInstallationReq) or the update (CertificateUpdateReq) of its contract certificate."
+    sources: ["[201-P2 M01]", "[201-P2 M02]"]
+    unavailable: ["ISO 15118"]
+  - id: contract-install-forward
+    name: The station forwards the installation request
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/Get15118EVCertificate, ocpp-2.0.1/Get15118EVCertificateResponse]
+    description: "The station sends Get15118EVCertificateRequest with action Install and the raw EXI request. The CSMS passes it to a secondary actor such as a contract certificate pool and returns the EXI response, which the station hands to the EV. Without a timely answer the station reports a failure to the EV."
+    sources: ["[201-P2 M01]", "[201-P2 M01.FR.01]"]
+    unavailable: ["VDE-AR-E 2802-100-1"]
+  - id: contract-update-forward
+    name: The station forwards the update request
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/Get15118EVCertificate, ocpp-2.0.1/Get15118EVCertificateResponse]
+    description: "Same as the installation, with action Update."
+    sources: ["[201-P2 M02]", "[201-P2 M02.FR.01]"]
+  - id: contract-authorize
+    name: Authorization of the eMAID with the contract certificate
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    variables: [ISO15118Ctrlr.CentralContractValidationAllowed]
+    description: "Online, the station sends AuthorizeRequest with the eMAID and the OCSP data of the contract certificate chain, or the chain itself in PEM when it cannot validate it and central validation is allowed. The CSMS checks the chain by real-time or cached OCSP and returns the token status with certificateStatus."
+    sources: ["[201-P2 C07]", "[201-P2 C07.FR.01]", "[201-P2 C07.FR.02]", "[201-P2 C07.FR.05]", "[201-P2 C07.FR.06]", "[201-P2 C07.FR.13]", "[201-P2 C07.FR.14]"]
+  - id: emsp-realtime-authorization
+    name: The CPO asks the eMSP about the eMAID
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/AuthorizeToken, ocpi-2.3.0/AuthorizationInfo]
+    description: "EMAID tokens are normally not pushed to the CPO; the CPO learns the issuer from the station and asks it for real-time authorization of the token of type EMAID."
+    sources: ["[OCPI230 §12.4.4]", "[OCPI230 §12.2.2.2]"]
+    not_specified:
+      - "How the CSMS combines the certificate check with the answer of the eMSP: OCPP and OCPI each describe only their own side."
+  - id: offline-contract-validation
+    name: Offline validation of the contract certificate
+    boundary: evse-local
+    from: evse
+    to: evse
+    variables: [ISO15118Ctrlr.ContractValidationOffline]
+    description: "Offline, the station does not allow charging when ContractValidationOffline is false. When it is true, it validates the certificate locally and looks the eMAID up in the local list or cache, or, when OfflineTxForUnknownIdEnabled is true and the eMAID is not found, allows charging as for an unknown id. OCPP recommends offering external identification instead of the contract option while offline."
+    sources: ["[201-P2 C07]", "[201-P2 C07.FR.07]", "[201-P2 C07.FR.08]", "[201-P2 C07.FR.09]", "[201-P2 C07.FR.12]"]
+  - id: transaction-started
+    name: The transaction starts
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    description: "Service starts after a successful authorization; the transaction then runs as in `ac-charging-rfid`."
+    sources: ["[201-P2 C07]"]
+variants:
+  - id: station-certificate
+    title: V2G certificate of the station and its OCSP status
+    condition: "The V2G certificate is about to expire"
+    sequence: [v2g-certificate-request, v2g-certificate-signed, ocsp-status-cache]
+    sources: ["[201-P2 A03]", "[201-P2 M06.FR.07]"]
+  - id: contract-installation
+    title: Installing a contract certificate in the EV
+    condition: "The EV has no contract certificate yet"
+    sequence: [ev-session-setup, contract-install-request, contract-install-forward]
+    sources: ["[201-P2 M01]"]
+  - id: contract-update
+    title: Updating the contract certificate in the EV
+    condition: "The EV updates its contract certificate"
+    sequence: [ev-session-setup, contract-install-request, contract-update-forward]
+    sources: ["[201-P2 M02]"]
+  - id: online-authorization
+    title: Plug and Charge online
+    condition: "The station is online and the EV offers its contract certificate"
+    sequence: [ev-session-setup, contract-authorize, emsp-realtime-authorization, transaction-started]
+    sources: ["[201-P2 C07]", "[OCPI230 §12.4.4]"]
+  - id: offline-authorization
+    title: Plug and Charge offline
+    condition: "The station is offline"
+    sequence: [ev-session-setup, offline-contract-validation, transaction-started]
+    sources: ["[201-P2 C07.FR.07]", "[201-P2 C07.FR.08]"]

@@ -1,0 +1,14 @@
+name: SignCertificateResponse
+protocol: ocpp-2.0.1
+title: SignCertificateResponse, whether the CSMS can process the signing request
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: GenericStatusEnumType, note: "Accepted when the CSMS can process the request, Rejected when it cannot. Accepted does not mean the certificate authority will sign"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: SignCertificateResponse.json
+sources: ["[201-P2 Messages §1.58]", "[201-P2 A03.FR.11]", "[201-P2 A03.FR.12]", "[201-P2 A03]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07
