@@ -158,7 +158,7 @@ Conventions: RFC 9457 errors, cursor pagination, idempotency keys for operations
 
 ## 8. Security and reliability
 
-Threat model: prompt injection in documents, code and logs; data exfiltration; confused deputy in MCP (the caller identity is passed to the tool and checked per tool and resource); credential leakage; cross-tenant access (only if D-08 introduces tenants).
+Threat model: prompt injection in documents, code and logs; data exfiltration; confused deputy in MCP (the caller identity is passed to the tool and checked per tool and resource); credential leakage; cross-tenant access (only if D-08 introduces tenants). Threats mapped to controls, tests and gaps: `docs/THREAT-MODEL.md`.
 
 Controls:
 - Tool allowlist per role, schema validation, size and time limits, rate limits, circuit breakers.
