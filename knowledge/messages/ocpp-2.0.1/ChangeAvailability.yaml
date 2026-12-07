@@ -1,0 +1,26 @@
+name: ChangeAvailability
+protocol: ocpp-2.0.1
+title: ChangeAvailabilityRequest, the CSMS sets the station, an EVSE or a connector operative or inoperative
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/ChangeAvailabilityResponse
+fields:
+- name: operationalStatus
+  required: true
+  type: OperationalStatusEnumType
+  note: Operative or Inoperative
+- name: evse
+  required: false
+  type: EVSEType
+  note: EVSE and optionally connector; without it the request covers the whole station [201-P2 G04.FR.01]
+schema_file: ChangeAvailabilityRequest.json
+sources:
+- '[201-P2 Messages §1.5]'
+- '[201-P2 Enumerations §3.63]'
+- '[201-P2 G03]'
+- '[201-P2 G04]'
+- '[201-P2 G04.FR.01]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,0 +1,22 @@
+id: security-event-notification
+title: Notify the CSMS of a security event
+category: certificates-security
+summary: The station logs every security event and immediately notifies the CSMS of the critical ones, queueing the notification while offline.
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse]
+    trigger: "A security event happens in the station; the appendix lists the security events and which of them are critical."
+    expected_behaviour: "For a critical security event the station sends SecurityEventNotificationRequest, and the CSMS confirms receipt with SecurityEventNotificationResponse. Every security event, critical or not, is written to the security log of the station; a rolling log is recommended."
+    impact_on_session: "None defined by the use case."
+    failure_scenarios:
+      - "The station is disconnected: the notification is queued and its delivery to the CSMS is guaranteed."
+    dependencies:
+      - "Other use cases name the events to report, for example InvalidFirmwareSigningCertificate and InvalidFirmwareSignature in the firmware update (process firmware-update)."
+      - "The CSMS can fetch the security log with GetLogRequest and logType SecurityLog (process log-upload)."
+    not_specified:
+      - "The list of security events and their criticality is in the appendices of the specification, which this card does not reproduce (gap G-056)."
+      - "OCPP 1.6: the core specification has no such message; the 1.6 security extension (SWP4) is not covered by this card."
+    sources: ["[201-P2 A04]", "[201-P2 A04.FR.01]", "[201-P2 A04.FR.02]", "[201-P2 A04.FR.03]", "[201-P2 A04.FR.04]", "[201-P2 N01.FR.03]", "[201-P3]"]

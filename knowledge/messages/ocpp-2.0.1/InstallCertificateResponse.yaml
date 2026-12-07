@@ -1,0 +1,29 @@
+name: InstallCertificateResponse
+protocol: ocpp-2.0.1
+title: InstallCertificateResponse, result of installing a root certificate
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- Failed
+fields:
+- name: status
+  required: true
+  type: InstallCertificateStatusEnumType
+  note: Accepted after success, Rejected for an invalid certificate or when the limit of certificates would be exceeded, Failed for any other failure [201-P2 M05.FR.02] [201-P2 M05.FR.03] [201-P2 M05.FR.06] [201-P2 M05.FR.07]
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: InstallCertificateResponse.json
+sources:
+- '[201-P2 Messages §1.30]'
+- '[201-P2 Enumerations §3.44]'
+- '[201-P2 M05.FR.02]'
+- '[201-P2 M05.FR.03]'
+- '[201-P2 M05.FR.06]'
+- '[201-P2 M05.FR.07]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

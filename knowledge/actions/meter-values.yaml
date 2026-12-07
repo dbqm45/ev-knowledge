@@ -1,0 +1,38 @@
+id: meter-values
+title: Send meter values
+category: metering
+summary: The station samples its meters and sends the values, outside transactions with MeterValues and during transactions in TransactionEvent (OCPP 2.0.1) or MeterValues with a transaction id (OCPP 1.6).
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/MeterValues, ocpp-2.0.1/MeterValuesResponse, ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    trigger: "A configured sampling interval passes: clock-aligned (AlignedDataCtrlr.Interval) or periodic during a transaction (SampledDataCtrlr.TxUpdatedInterval). The station also decides itself when to sample; the CSMS can configure intervals and measurands with SetVariablesRequest."
+    expected_behaviour: "Outside a transaction (J01) the station sends MeterValuesRequest with the evseId the samples come from; evseId 0 means the whole station, and energy values then come from the main meter. With AlignedDataCtrlr.Interval above 0 it sends the measurands of AlignedDataCtrlr.Measurands at every interval for every EVSE, location and phase that supports them, possibly split over several messages. During a transaction (J02) the station sends TransactionEventRequest with eventType Updated, triggerReason MeterValuePeriodic and the measurands of SampledDataCtrlr.TxUpdatedMeasurands at every TxUpdatedInterval; clock-aligned values for an EVSE in a transaction go in MeterValuesRequest or in TransactionEventRequest (clock-aligned trigger, see the note on J01.FR.22). Each meterValue has a timestamp that applies to all its sampledValue elements; measurand, context, location and phase describe each value; phase-dependent values are reported from the point of view of the meter (or the grid connection). Meter values in a TransactionEventRequest all belong to the EVSE of the transaction. The CSMS answers MeterValuesResponse or TransactionEventResponse; without an answer the station may send the same message again."
+    impact_on_session: "Register values of one transaction always increase, except after a meter replacement. For auditability, register values should be read as they are in the meter and not reset to zero at the start of a transaction, so that energy missing between transactions can be found. When offline the station queues transaction meter values; short of memory it may drop Updated messages, starting with the intermediate ones (2nd, 4th, 6th...). When the Ended message cannot hold all meter data, intermediate samples should be removed first, in a way that does not affect billing."
+    failure_scenarios:
+      - "The CSMS does not answer: the station may retry the message."
+    dependencies:
+      - "With SignReadings set, the station puts signed values from meters that support signing in signedMeterValue (SampledDataCtrlr.SignReadings during transactions; the aligned-data equivalent outside them)."
+      - "With AlignedDataSendDuringIdle true, the station stops clock-aligned values for an EVSE (or the whole station) while it has a transaction."
+      - "Meter values at start and end of a transaction (Transaction.Begin, Transaction.End): action transaction-event."
+    variables: [AlignedDataCtrlr.Interval, SampledDataCtrlr.TxUpdatedInterval, SampledDataCtrlr.TxUpdatedMeasurands, SampledDataCtrlr.SignReadings]
+    not_specified:
+      - "J01.FR.21 and J02.FR.21 name the variables AlignedDataSignReadings and SampledDataSignReadings, J02.FR.11 SampledDataTxUpdatedInterval, and J01.FR.19 AlignedDataSendDuringIdle, in a short form without the component; the referenced variables list them as SignReadings and TxUpdatedInterval of SampledDataCtrlr (and of AlignedDataCtrlr). Wniosek: the short names mean the controller variables."
+      - "For clock-aligned values in TransactionEventRequest, J01.FR.22 names Sample.Clock as the trigger reason, but Sample.Clock is a value of ReadingContextEnumType (field context); TriggerReasonEnumType has MeterValueClock instead. Resolution: the enumeration prevails, so triggerReason is MeterValueClock and Sample.Clock goes in the context of the sampled values."
+      - "J02.FR.11 refers to Ee06 for TxEndedMeasurands; the use case is E06."
+      - "Which measurands a station supports and when it samples without a configured interval: left to the station."
+    sources: ["[201-P2 J01]", "[201-P2 J02]", "[201-P2 J01.FR.01]", "[201-P2 J01.FR.02]", "[201-P2 J01.FR.03]", "[201-P2 J01.FR.04]", "[201-P2 J01.FR.11]", "[201-P2 J01.FR.14]", "[201-P2 J01.FR.15]", "[201-P2 J01.FR.17]", "[201-P2 J01.FR.18]", "[201-P2 J01.FR.19]", "[201-P2 J01.FR.20]", "[201-P2 J01.FR.21]", "[201-P2 J01.FR.22]", "[201-P2 J02.FR.11]", "[201-P2 J02.FR.12]", "[201-P2 J02.FR.13]", "[201-P2 J02.FR.16]", "[201-P2 J02.FR.17]", "[201-P2 J02.FR.18]", "[201-P2 J02.FR.19]", "[201-P2 J02.FR.20]", "[201-P2 J02.FR.21]", "[201-P2 J02.FR.22]", "[201-P2 Enumerations §3.82]", "[201-P2 Enumerations §3.66]", "[201-P3]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/MeterValues, ocpp-1.6/MeterValuesConf]
+    trigger: "The Charge Point decides when to sample; the Central System can set intervals and measurands with ChangeConfiguration.req (sampled during transactions, clock-aligned in general)."
+    expected_behaviour: "The Charge Point sends MeterValues.req with the connectorId the samples come from (0 means the whole Charge Point; energy values then should come from the main meter), the transactionId when the values belong to a transaction, and one or more meterValue elements, each with a timestamp and one or more sampledValue elements captured at the same time. A sampledValue without optional fields is a register reading of active import energy in Wh. Phase-dependent values are reported from the point of view of the meter. The Central System answers MeterValues.conf and should never withhold it because of its own sanity checks."
+    impact_on_session: "Current.Offered and Power.Offered are not measured values: they show the maximum current or power offered to the EV, for smart charging. Meter values at the end of a transaction can go in transactionData of StopTransaction.req."
+    failure_scenarios:
+      - "No MeterValues.conf: the Charge Point retries as for other transaction-related messages."
+    dependencies:
+      - "The format field (Raw or SignedData) is experimental and may be removed in later versions."
+    variables: [OCPP16.MeterValueSampleInterval, OCPP16.MeterValuesSampledData, OCPP16.ClockAlignedDataInterval, OCPP16.MeterValuesAlignedData]
+    sources: ["[16 §4.7]", "[16 §4.10]"]

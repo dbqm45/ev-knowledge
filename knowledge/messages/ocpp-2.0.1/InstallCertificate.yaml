@@ -1,0 +1,26 @@
+name: InstallCertificate
+protocol: ocpp-2.0.1
+title: InstallCertificateRequest, the CSMS asks the station to install a root certificate
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/InstallCertificateResponse
+fields:
+- name: certificateType
+  required: true
+  type: InstallCertificateUseEnumType
+  note: V2GRootCertificate, MORootCertificate, CSMSRootCertificate or ManufacturerRootCertificate
+- name: certificate
+  required: true
+  type: string[0..5500]
+  note: X.509 certificate in PEM encoding
+not_specified:
+- 'Installing the TLS client certificate of the station: the message is not meant for it; that certificate comes with CertificateSignedRequest (A02, A03).'
+schema_file: InstallCertificateRequest.json
+sources:
+- '[201-P2 Messages §1.30]'
+- '[201-P2 Enumerations §3.45]'
+- '[201-P2 M05]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

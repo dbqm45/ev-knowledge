@@ -1,0 +1,22 @@
+name: ChangeAvailability
+protocol: ocpp-1.6
+title: ChangeAvailability.req, the Central System sets a connector or the whole Charge Point operative or inoperative
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/ChangeAvailabilityConf
+fields:
+- name: connectorId
+  required: true
+  type: integer
+  note: 0 means the Charge Point and all its connectors
+- name: type
+  required: true
+  type: AvailabilityType
+  note: Inoperative or Operative
+sources:
+- '[16 §6.7]'
+- '[16 §7.4]'
+- '[16 §5.2]'
+confidence: verified
+last_verified: '2026-12-07'

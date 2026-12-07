@@ -1,0 +1,35 @@
+id: status-notification
+title: Report the status of a connector
+category: availability
+summary: The station tells the CSMS about each change of a connector status (available, occupied, reserved, unavailable, faulted).
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse, ocpp-2.0.1/NotifyEvent, ocpp-2.0.1/NotifyEventResponse]
+    trigger: "The status of a connector changes, for example when a cable is plugged in or removed, after ChangeAvailabilityRequest, or after an accepted BootNotificationResponse."
+    expected_behaviour: "The station sends StatusNotificationRequest with evseId, connectorId and the new connectorStatus, and the CSMS answers StatusNotificationResponse. Instead, the station may send NotifyEventRequest with trigger Delta for component Connector (EVSE and connector numbers in evse) and variable AvailabilityState, optionally with the state of the station and of the EVSE; the CSMS answers NotifyEventResponse. Every connector has one valid status from the connector status enumeration. Plugging in on an Available connector gives Occupied; unplugging gives Available, or Unavailable when the connector is scheduled to become unavailable. After an accepted BootNotificationResponse the station reports the current state of every connector."
+    impact_on_session: "On a Reserved connector the status stays Reserved when an EV connects until the driver presents the IdToken of the reservation; then it becomes Occupied. When a cable is plugged into one connector of an EVSE with several connectors, the station should not report the other connectors, although they can no longer be used."
+    failure_scenarios:
+      - "No failure handling is defined for the use case."
+    dependencies:
+      - "The CSMS knows which connectors belong to the same EVSE and must take the status of the other connectors into account when it shows availability to other systems or users."
+      - "Unavailable set by ChangeAvailabilityRequest persists across reboots (action change-availability)."
+    variables: [Connector.AvailabilityState]
+    not_specified:
+      - "The source says connector status reporting will move to device management monitoring, but that this mechanism has not been proven in the field, so StatusNotificationRequest stays available for now; it gives no date."
+      - "The station may also use Unavailable internally, for example during a firmware update or while it waits for its first accepted registration."
+    sources: ["[201-P2 G01]", "[201-P2 G01.FR.01]", "[201-P2 G01.FR.02]", "[201-P2 G01.FR.03]", "[201-P2 G01.FR.04]", "[201-P2 G01.FR.05]", "[201-P2 G01.FR.06]", "[201-P2 G01.FR.07]", "[201-P2 G01.FR.08]", "[201-P2 G01.FR.09]", "[201-P2 B01.FR.05]", "[201-P3]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    trigger: "A status change or an error in the Charge Point."
+    expected_behaviour: "The Charge Point may send StatusNotification.req for the status transitions listed in the source (for example A2: usage is initiated, Available to Preparing). Connectors use nine statuses: Available, Preparing, Charging, SuspendedEV, SuspendedEVSE, Finishing, Reserved, Unavailable and Faulted; connectorId 0 uses only Available, Unavailable and Faulted, and its status is not linked to the status of the individual connectors. When the EV and the EVSE both suspend charging, SuspendedEVSE takes precedence over SuspendedEV."
+    impact_on_session: "The statuses Preparing, Charging, SuspendedEV, SuspendedEVSE and Finishing replace the earlier Occupied status, so more notifications are sent during a session."
+    dependencies:
+      - "Configuration key MinimumStatusDuration: a status that lasted less than this time may be left out (see process ac-charging-16)."
+    variables: [OCPP16.MinimumStatusDuration]
+    not_specified:
+      - "The source permits rather than requires a notification for most transitions (the table lists changes upon which the Charge Point MAY send StatusNotification.req)."
+    sources: ["[16 §4.9]", "[16 §6.47]"]

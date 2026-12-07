@@ -1,0 +1,27 @@
+name: ChangeAvailabilityResponse
+protocol: ocpp-2.0.1
+title: ChangeAvailabilityResponse, whether the station can make the availability change
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- Scheduled
+fields:
+- name: status
+  required: true
+  type: ChangeAvailabilityStatusEnumType
+  note: Accepted also when the target is already in the requested state; Scheduled when a transaction runs and the change waits for its end [201-P2 G03.FR.03] [201-P2 G03.FR.05]
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: ChangeAvailabilityResponse.json
+sources:
+- '[201-P2 Messages §1.5]'
+- '[201-P2 Enumerations §3.10]'
+- '[201-P2 G03.FR.03]'
+- '[201-P2 G03.FR.05]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'
