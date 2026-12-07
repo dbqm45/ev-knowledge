@@ -1,0 +1,13 @@
+name: InvoiceCreator
+protocol: ocpi-2.3.0
+kind: enum
+title: Who issues the invoice for a terminal payment
+values:
+- value: CPO
+  note: the CPO; the invoice is available under invoice_base_url plus authorization_reference
+- value: PTP
+  note: the PTP; the invoice is shown or handed to the driver at the terminal
+sources:
+- '[OCPI230 §16.7.1]'
+confidence: verified
+last_verified: '2026-12-07'

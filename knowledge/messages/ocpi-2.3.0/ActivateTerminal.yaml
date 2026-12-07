@@ -1,0 +1,20 @@
+name: ActivateTerminal
+protocol: ocpi-2.3.0
+title: 'POST terminals/activate: the CPO asks the PTP to activate a terminal built into a station'
+role: request
+sender: cpo
+receiver: payment-provider
+fields:
+- name: terminal
+  required: true
+  type: Terminal
+  note: without terminal_id, which the PTP sets; reference (e.g. serial number from the station maker) links the terminal
+    to the location or EVSE
+not_specified:
+- After the activation the PTP creates the Terminal object in the CPO system with POST terminals [OCPI230 §16.5.1.7]. Activation
+  is needed because the PTP has to configure the installation first [OCPI230 §16.3].
+sources:
+- '[OCPI230 §16.5.1.7]'
+- '[OCPI230 §16.3]'
+confidence: verified
+last_verified: '2026-12-07'

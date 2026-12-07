@@ -1,0 +1,20 @@
+name: PostTerminal
+protocol: ocpi-2.3.0
+title: 'POST terminals: the PTP creates a Terminal object in the CPO system'
+role: request
+sender: payment-provider
+receiver: cpo
+fields:
+- name: terminal
+  required: true
+  type: Terminal
+  note: the new terminal; may hold only terminal_id, or more data known from the order or the activation
+not_specified:
+- Without an earlier activation the object carries no location ids, because the CPO assigns them [OCPI230 §16.5.2.4].
+- The PTP may read the object back from the CPO with GET terminals/{terminal_id} to validate it [OCPI230 §16.5.2.3].
+sources:
+- '[OCPI230 §16.5.2.1]'
+- '[OCPI230 §16.5.2.4]'
+- '[OCPI230 §16.2]'
+confidence: verified
+last_verified: '2026-12-07'
