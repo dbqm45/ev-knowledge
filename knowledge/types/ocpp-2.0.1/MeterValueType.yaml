@@ -1,0 +1,19 @@
+name: MeterValueType
+protocol: ocpp-2.0.1
+kind: class
+title: Set of readings taken at one moment (meterValue)
+description: Used in MeterValuesRequest and TransactionEventRequest.
+fields:
+- name: timestamp
+  required: true
+  type: dateTime
+  note: moment of the readings
+- name: sampledValue
+  required: true
+  type: SampledValueType (1..*)
+  note: the readings; all of them share the timestamp
+sources:
+- '[201-P2 Datatypes §2.32]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

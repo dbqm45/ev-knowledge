@@ -1,0 +1,28 @@
+name: ChargingSchedulePeriodType
+protocol: ocpp-2.0.1
+kind: class
+title: One period of a charging schedule (chargingSchedulePeriod)
+description: Used in ChargingScheduleType and CompositeScheduleType.
+fields:
+- name: startPeriod
+  required: true
+  type: integer
+  note: offset of the period from the schedule start, in seconds; it also marks the end of the previous period
+- name: limit
+  required: true
+  type: decimal
+  note: limit of the charging rate in the period, in the chargingRateUnit (e.g. A or W); at most one decimal place
+- name: numberPhases
+  required: false
+  type: integer
+  note: number of phases usable for charging; leave out for a DC EVSE; for an AC EVSE a missing value means 3
+- name: phaseToUse
+  required: false
+  type: integer
+  note: phase to use, 1 to 3; allowed only with numberPhases 1 on an EVSE where ACPhaseSwitchingSupported exists and is true;
+    when allowed but missing, the station or EVSE picks the phase itself
+sources:
+- '[201-P2 Datatypes §2.11]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07
