@@ -1,0 +1,254 @@
+"""Synthetic traces and defects for measuring the audit rules (plan F8-08).
+
+A clean trace is built from a variant of a reference process: every OCPP message of its steps becomes a frame whose
+payload holds the required fields of the knowledge base with a valid value (the first enumeration value, a sample of
+the type). Defects are injected one at a time into a clean trace, each with the rules expected to report it. The values
+are placeholders; nothing here is data of a person or a station.
+
+Precision matters more than recall at the start (specification 03 section 8): `evaluate` counts every finding on a clean
+trace as a false alarm and every finding of an unexpected rule on a defective trace as a false positive.
+
+    python -m evplatform.audit.synthetic [--protocol ocpp-2.0.1] [--json]
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+from evplatform.audit import rules
+
+SAMPLES = {"integer": 1, "decimal": 1.5, "number": 1.5, "boolean": True, "datetime": "2026-01-01T00:00:00Z"}
+DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction")
+# rules a defect may legitimately trigger; the first is the one it must trigger
+EXPECTED = {
+    "drop_required": ("required",),
+    "bad_enum": ("type",),
+    "wrong_type": ("type",),
+    "unanswered": ("unanswered", "sequence"),
+    "orphan_response": ("orphan_response", "unanswered", "sequence"),
+    "reversed": ("sequence",),
+    "direction": ("direction",),
+}
+
+
+class Builder:
+    def __init__(self, ck: rules.Checker):
+        self.ck = ck
+
+    def value(self, ftype: str, depth: int = 0) -> Any:
+        base, many, limit = rules._base_type(ftype)
+        t = self.ck.types.get(base)
+        if base.lower().startswith("cistring"):
+            v: Any = "x"
+        elif t and t.get("values"):
+            first = t["values"][0]
+            v = str(first.get("value") if isinstance(first, dict) else first)
+        elif t and t.get("fields") is not None and depth < rules.MAX_DEPTH:
+            v = self.payload(t.get("fields"), None, depth + 1)
+        elif base.lower() in SAMPLES:
+            v = SAMPLES[base.lower()]
+        elif base.endswith("Type") or base.endswith("Status"):
+            v = {} if not base.endswith("EnumType") else "Unknown"
+        else:
+            v = "x" if limit is None else "x"[:limit]
+        return [v] if many else v
+
+    def payload(self, fields: list[dict] | None, statuses: list | None, depth: int = 0) -> dict:
+        out = {}
+        for f in fields or []:
+            if not f.get("required"):
+                continue
+            if f.get("name") == "status" and statuses:
+                out["status"] = str(statuses[0])
+            else:
+                out[f["name"]] = self.value(f.get("type"), depth)
+        return out
+
+
+def clean_trace(ck: rules.Checker, process: dict, variant: dict) -> list[dict]:
+    b = Builder(ck)
+    steps = {s["id"]: s for s in process.get("steps") or []}
+    frames: list[dict] = []
+    pending: dict[str, list[str]] = {}    # response message name -> message ids of the open calls, oldest first
+    n = 0
+    for sid in variant.get("sequence") or []:
+        for full in steps.get(sid, {}).get("messages") or []:
+            proto, _, name = full.partition("/")
+            if proto != ck.protocol or name not in ck.messages:
+                continue
+            m = ck.messages[name]
+            to = "to_csms" if m.get("sender") == "evse" else "to_station"
+            if m.get("role") == "response":
+                mid = pending[name].pop(0) if pending.get(name) else None
+                if mid is not None:
+                    frames.append({"frame": [3, mid, b.payload(m.get("fields"), m.get("statuses"))], "direction": to})
+                continue
+            n += 1
+            mid = f"m{n}"
+            frames.append({"frame": [2, mid, name, b.payload(m.get("fields"), m.get("statuses"))], "direction": to})
+            resp = ck.response_of(name)
+            if resp:
+                # answer at once unless the same step or a later step lists the response
+                later = [x for x in (variant.get("sequence") or [])[(variant.get("sequence") or []).index(sid):]]
+                if any(f"{ck.protocol}/{resp}" in (steps.get(x, {}).get("messages") or []) for x in later):
+                    pending.setdefault(resp, []).append(mid)
+                else:
+                    rm = ck.messages.get(resp) or {}
+                    frames.append({"frame": [3, mid, b.payload(rm.get("fields"), rm.get("statuses"))],
+                                   "direction": "to_station" if to == "to_csms" else "to_csms"})
+    for resp, mids in pending.items():                 # close calls whose response step the variant does not reach
+        rm = ck.messages.get(resp) or {}
+        for mid in mids:
+            frames.append({"frame": [3, mid, b.payload(rm.get("fields"), rm.get("statuses"))], "direction": None})
+    return frames
+
+
+def _calls(trace: list[dict]) -> list[int]:
+    return [i for i, f in enumerate(trace) if f["frame"][0] == 2]
+
+
+def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | None:
+    """A copy of `trace` with one defect, or None when the trace has no place for it."""
+    t = copy.deepcopy(trace)
+    if defect in ("drop_required", "bad_enum", "wrong_type"):
+        for i, f in enumerate(t):
+            fr = f["frame"]
+            if fr[0] == 3:
+                call = next((x["frame"] for x in t if x["frame"][0] == 2 and x["frame"][1] == fr[1]), None)
+                name = ck.response_of(call[2]) if call else None
+            else:
+                name = fr[2]
+            m = ck.messages.get(name or "") or {}
+            payload = fr[3] if fr[0] == 2 else fr[2]
+            for fd in m.get("fields") or []:
+                key = fd.get("name")
+                if not fd.get("required") or key not in payload:
+                    continue
+                base, many, _ = rules._base_type(fd.get("type"))
+                ty = ck.types.get(base) or {}
+                if defect == "drop_required":
+                    del payload[key]
+                    return t
+                if defect == "bad_enum" and not many and (ty.get("values") or (key == "status" and m.get("statuses"))):
+                    payload[key] = "NotAValueOfTheEnumeration"
+                    return t
+                if defect == "wrong_type" and not many and base.lower() in ("integer", "boolean", "datetime"):
+                    payload[key] = [] if base.lower() != "integer" else "one"
+                    return t
+        return None
+    if defect == "unanswered":
+        idx = next((i for i, f in enumerate(t) if f["frame"][0] == 3), None)
+        if idx is None:
+            return None
+        del t[idx]
+        return t
+    if defect == "orphan_response":
+        idx = next((i for i, f in enumerate(t) if f["frame"][0] == 3), None)
+        if idx is None:
+            return None
+        t[idx]["frame"][1] = "no-such-call"
+        return t
+    if defect == "reversed":
+        # reverse the order of the exchanges (a call with its response stays together)
+        exchanges: list[list[dict]] = []
+        for f in t:
+            if f["frame"][0] == 2:
+                exchanges.append([f])
+            else:
+                owner = next((e for e in exchanges if e[0]["frame"][1] == f["frame"][1]), None)
+                (owner if owner is not None else exchanges[-1]).append(f)
+        names = [e[0]["frame"][2] for e in exchanges]
+        if names == names[::-1]:                       # the reversed order of calls is the same order
+            return None
+        return [f for e in reversed(exchanges) for f in e]
+    if defect == "direction":
+        for f in t:
+            if f["frame"][0] == 2 and f.get("direction"):
+                f["direction"] = "to_station" if f["direction"] == "to_csms" else "to_csms"
+                return t
+        return None
+    raise ValueError(f"unknown defect {defect}")
+
+
+def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
+    """Runs the rules (definitions of the base only, so the result does not depend on a local schema copy) over the
+    clean and defective traces of every process variant that has messages of `protocol`."""
+    ck = rules.Checker(protocol, root)
+    model = ck.model
+    clean = defective = false_alarms = 0
+    tp = fp = 0
+    detected = {d: [0, 0] for d in DEFECTS}           # defect -> [detected, injected]
+    alarms: list[dict] = []
+    misses: list[dict] = []
+    for pid, p in sorted(model["processes"].items()):
+        for v in p.get("variants") or []:
+            trace = clean_trace(ck, p, v)
+            if not _calls(trace):
+                continue
+            clean += 1
+            res = rules.audit_trace(trace, protocol, pid, f"{pid}.{v['id']}", root, model, use_schemas=False)
+            for f in res["findings"]:
+                false_alarms += 1
+                fp += 1
+                alarms.append({"case": f"{pid}.{v['id']}", "finding": f.title})
+            steps = {s["id"]: s for s in p.get("steps") or []}
+            ordered = sum(1 for sid in v.get("sequence") or []
+                          if any(x.startswith(protocol + "/") and (ck.messages.get(x.split("/", 1)[1]) or {}).get("role")
+                                 != "response" for x in steps.get(sid, {}).get("messages") or []))
+            for d in DEFECTS:
+                if d == "reversed" and ordered < 2:     # messages of one step have no order in the base
+                    continue
+                bad = inject(ck, trace, d)
+                if bad is None:
+                    continue
+                defective += 1
+                detected[d][1] += 1
+                res = rules.audit_trace(bad, protocol, pid, f"{pid}.{v['id']}.{d}", root, model, use_schemas=False)
+                found = {f.finding_key.split(":", 1)[0] for f in res["findings"]}
+                for f in res["findings"]:
+                    if f.finding_key.split(":", 1)[0] in EXPECTED[d]:
+                        tp += 1
+                    else:
+                        fp += 1
+                        alarms.append({"case": f"{pid}.{v['id']}.{d}", "finding": f.title})
+                # a reversed trace may still be a valid order of another variant; the rules then report that the
+                # trace no longer matches the variant it was built from, which counts as detection
+                lost = d == "reversed" and v["id"] not in (res["sequence"] or {}).get("matches", [v["id"]])
+                if EXPECTED[d][0] in found or lost:
+                    detected[d][0] += 1
+                else:
+                    misses.append({"case": f"{pid}.{v['id']}", "defect": d})
+    total = tp + fp
+    injected = sum(x[1] for x in detected.values())
+    return {"protocol": protocol, "clean_traces": clean, "defective_traces": defective,
+            "false_alarms_on_clean_traces": false_alarms,
+            "precision": round(tp / total, 4) if total else None,
+            "recall": round(sum(x[0] for x in detected.values()) / injected, 4) if injected else None,
+            "by_defect": {d: {"detected": a, "injected": b} for d, (a, b) in detected.items()},
+            "false_positives": alarms[:50], "misses": misses[:50],
+            "note": ("Synthetic traces built from the knowledge base: they measure the rules against the base, not the "
+                     "base against the standard; values are placeholders.")}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--protocol", default="ocpp-2.0.1", choices=rules.PROTOCOLS)
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    r = evaluate(a.protocol)
+    if a.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+    else:
+        print(f"{r['protocol']}: {r['clean_traces']} clean and {r['defective_traces']} defective traces; "
+              f"precision {r['precision']}, recall {r['recall']}, false alarms on clean traces "
+              f"{r['false_alarms_on_clean_traces']}")
+        for d, x in r["by_defect"].items():
+            print(f"  {d}: {x['detected']}/{x['injected']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

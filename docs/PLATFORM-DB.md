@@ -75,6 +75,25 @@ The run ends in `awaiting_review`.
 decision of a user with the role `reviewer` and sets the status (`approve` → `confirmed`, `reject` → `rejected`,
 `needs_more_evidence` → `open`). There is no MCP tool for it until callers have an identity (D-07).
 
+`python -m evplatform.audit.rules trace.json --protocol ocpp-2.0.1 --process cold-boot [--record]` (F8-02) checks an
+OCPP-J trace with deterministic rules: frame shape, unknown action, required fields, types and enumeration values,
+direction, unanswered calls, responses without a call and the order of the process messages against the variants of the
+reference process. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
+`informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
+audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
+writes nothing.
+
+`python -m evplatform.audit.regression AUDIT_RUN_ID` (F8-07) writes one regression test proposal per finding of a run
+to `audit.audit_test_cases` with status `proposed`: what to assert, where the problem was observed, the test cases of the
+reference process that carry the message (F6-06) and the OCA test cases they link to. Nothing is run; a person and the
+CI/CD of the system under audit decide.
+
+`python -m evplatform.audit.synthetic --protocol ocpp-2.0.1` (F8-08) measures the rules on synthetic traces: a clean
+trace per process variant built from the base and seven injected defects. It reports false alarms on clean traces,
+precision and recall per defect, and `tests/test_audit_rules.py` requires zero false alarms. The traces come from the
+base itself, so the result measures the rules against the base, not the base against the standard or real stations.
+
 ## Comparing two versions of a document
 
 `python -m evplatform.ingest.compare OLD.txt NEW.txt --doc 201-P2 [--json]` indexes both texts into sections (locator,
