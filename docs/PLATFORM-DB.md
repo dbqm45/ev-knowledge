@@ -95,6 +95,11 @@ CI/CD of the system under audit decide.
 snapshots with commit SHA, protocol versions, coverage, findings with evidence references (never excerpts), the review
 history, proposed tests, documents the base cannot check and the limitations. It writes nothing; PDF is not produced.
 
+`python -m evplatform.audit.compare EARLIER_RUN LATER_RUN` (F9-02, local part) compares two runs: findings are matched by
+signature (rule, message and field path for a trace; the finding key otherwise), so the same problem in another trace
+counts as staying. It lists new, gone and staying signatures with the earlier review decisions (a problem rejected before
+is marked) and the requirements whose coverage status changed. Scheduling and notification are not part of it.
+
 `python -m evplatform.audit.synthetic --protocol ocpp-2.0.1` (F8-08) measures the rules on synthetic traces: a clean
 trace per process variant built from the base and nine injected defects. It reports false alarms on clean traces,
 precision and recall per defect, and `tests/test_audit_rules.py` requires zero false alarms. The traces come from the

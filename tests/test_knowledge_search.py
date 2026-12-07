@@ -30,6 +30,14 @@ class TestPure(unittest.TestCase):
     def test_terms_are_bounded(self):
         self.assertEqual(len(ks.terms(" ".join(f"word{i}" for i in range(40)))), ks.MAX_TERMS)
 
+    def test_sections_follow_markdown_headings(self):
+        text = "---\nname: x\n---\n# Title\nintro\n## Alpha\nseqNo here\n```\n# not a heading\n```\n### Beta\nother\n"
+        secs = ks.sections(text)
+        self.assertEqual([(x["line"], x["heading"]) for x in secs],
+                         [(4, "Title"), (6, "Title > Alpha"), (11, "Title > Alpha > Beta")])
+        self.assertEqual(ks.best_section(text, ["seqno"]), {"heading": "Title > Alpha", "line": 6})
+        self.assertIsNone(ks.best_section(text, ["absent"]))
+
     def test_version_of(self):
         self.assertEqual(ks.version_of("ocpp-2.0.1", None, []), ("OCPP", "2.0.1"))
         self.assertEqual(ks.version_of(None, None, ["16"]), ("OCPP", "1.6"))
@@ -111,6 +119,19 @@ class TestDatabase(unittest.TestCase):
         self.assertTrue(all(t.startswith("201-E") for h in amended for t in h["errata"]))
         self.assertEqual(ignored["applied"]["errata"], "ignored")
         self.assertTrue(any("errata=ignored" in w for w in ignored["warnings"]))
+
+    def test_skill_hits_point_at_a_section_of_the_file(self):
+        with self.conn() as c:
+            r = ks.search(c, "seqNo licznik", 30)
+        skill_hits = [h for h in r["hits"] if h["kind"] in ("skill", "skill_reference")]
+        self.assertTrue(any("section" in h for h in skill_hits))
+        for h in skill_hits:                               # a match in the description only has no section
+            if "section" not in h:
+                continue
+            line = (ROOT / h["file"]).read_text(encoding="utf-8").splitlines()[h["section"]["line"] - 1]
+            self.assertTrue(line.startswith("#"), (h["file"], line))
+            self.assertTrue(line.rstrip("# ").endswith(h["section"]["heading"].split(" > ")[-1]), (h["file"], line))
+        self.assertTrue(all("section" not in h for h in r["hits"] if not h["kind"].startswith("skill")))
 
     def test_requirements_rank_before_skills(self):
         with self.conn() as c:
