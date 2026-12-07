@@ -24,6 +24,10 @@ With `EV_KB_BACKEND=db` the model tools, the registers (`ev_sources`, `ev_unavai
 `EV_KB_BACKEND` they read the files (the default and the fallback). If the database cannot be reached, a tool answers
 `NOT_CONFIGURED`; it never answers from memory. Client configuration: `docs/MCP-CLIENTS.md`.
 
+On the database, `ev_search` results are cached in the server process (`evplatform/knowledge/cache.py`). An entry is used
+only while the current index build and every source version and its status are unchanged; the result's `cache` field says
+`hit` or `miss`. `EV_SEARCH_CACHE=0` turns the cache off.
+
 ## 3. Check it
 
     python -m evplatform.knowledge.benchmark       # recall and MRR of the search arms (uses EV_DB_URL)
@@ -31,7 +35,14 @@ With `EV_KB_BACKEND=db` the model tools, the registers (`ev_sources`, `ev_unavai
 
 These tests create and drop their own databases on the server in `EV_DB_URL`; use the local container, never a shared one.
 
-## 4. Adding a new version of a document by hand
+## 4. Monthly freshness review
+
+    python tools/freshness_review.py               # knowledge files and sources not checked for 12 months (--months, --json)
+
+It lists files whose `last_verified` and sources whose `retrieved` date are older than the threshold, or missing. A listed
+entry is due for a check against its source, not wrong. `--fail-on-stale` exits with 1 when anything is due.
+
+## 5. Adding a new version of a document by hand
 
 See "Adding and approving a version by hand" in `docs/PLATFORM-DB.md`.
 
