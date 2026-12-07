@@ -138,8 +138,37 @@ class Transactions(unittest.TestCase):
         two = [tx("1", "Started", 0, "a"), ok("1"), tx("2", "Started", 0, "b"), ok("2")]
         self.assertEqual(tx_keys(two), [])
 
-    def test_only_ocpp_201(self):
-        self.assertIsNone(run([{"frame": [2, "1", "Heartbeat", {}]}], protocol="ocpp-1.6")["transactions"])
+    def test_not_for_ocpp_21(self):
+        self.assertIsNone(run([{"frame": [2, "1", "Heartbeat", {}]}], protocol="ocpp-2.1")["transactions"])
+
+
+def start16(mid, tid):
+    return [{"frame": [2, mid, "StartTransaction", {"connectorId": 1, "idTag": "T", "meterStart": 0,
+                                                    "timestamp": "2026-01-01T00:00:00Z"}], "direction": "to_csms"},
+            {"frame": [3, mid, {"idTagInfo": {"status": "Accepted"}, "transactionId": tid}], "direction": "to_station"}]
+
+
+def stop16(mid, tid):
+    return [{"frame": [2, mid, "StopTransaction", {"meterStop": 10, "timestamp": "2026-01-01T01:00:00Z",
+                                                   "transactionId": tid}], "direction": "to_csms"},
+            {"frame": [3, mid, {}], "direction": "to_station"}]
+
+
+class Transactions16(unittest.TestCase):
+    def k(self, trace):
+        return sorted(k for k in keys(run(trace, protocol="ocpp-1.6")) if k.startswith("tx"))
+
+    def test_stop_with_the_given_id_is_clean(self):
+        self.assertEqual(self.k(start16("1", 7) + stop16("2", 7)), [])
+        r = run(start16("1", 7) + stop16("2", 7), protocol="ocpp-1.6")["transactions"]
+        self.assertEqual(r, {"transactions_started": 1, "stops": 1, "open_at_end": 0})
+
+    def test_stop_with_another_id_while_one_is_open(self):
+        self.assertEqual(self.k(start16("1", 7) + stop16("2", 8)), ["tx16_stop_id"])
+
+    def test_stop_of_a_transaction_started_before_the_trace_is_not_a_finding(self):
+        self.assertEqual(self.k(stop16("1", 3)), [])
+        self.assertEqual(self.k(start16("1", 7) + stop16("2", 7) + stop16("3", 3)), [])
 
 
 class Synthetic(unittest.TestCase):

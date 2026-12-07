@@ -71,8 +71,10 @@ class TestArms(unittest.TestCase):
         qs = bm.load_questions()
         simple = bm.config_arm(self.url, "simple")
         db = bm.database_arm(self.url)
-        for q in qs:                                       # the simple arm reproduces the search of the platform
-            self.assertEqual(simple(q["q"], 5), db(q["q"], 5), q["id"])
+        base = bm.evaluate(simple, qs, 5)                  # text search only, without the name ranking of F4-06
+        full = bm.evaluate(db, qs, 5)
+        print("BENCHMARK fts:simple", base["all"])
+        self.assertGreaterEqual(full["all"]["recall@5"], base["all"]["recall@5"])
         for c in ("english", "simple+english"):
             res = bm.evaluate(bm.config_arm(self.url, c), qs, 5)
             print(f"BENCHMARK fts:{c}", res["all"])

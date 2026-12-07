@@ -69,6 +69,7 @@ CONFIGS = {"simple": ("simple",), "english": ("english",), "simple+english": ("s
 
 def config_arm(url: str, config: str) -> Callable[[str, int], list[str]]:
     """Full-text search over the same entity text as the importer, with another text search configuration (F4-03).
+    Text rank and kind order only, without the name ranking of the platform search (F4-06).
     Builds a temporary table in its own session; the database is not changed. `simple+english` keeps both vectors and
     matches either. PostgreSQL has no Polish configuration, so Polish text is only lower-cased and split."""
     import psycopg

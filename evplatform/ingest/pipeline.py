@@ -161,8 +161,23 @@ def ingest(conn: Any, doc_key: str, text: str, *, source_key: str | None = None,
             "records_to_recheck": report.get("records_to_recheck", [])}
 
 
+def recheck_count(conn: Any, version_id: str) -> int:
+    """Number of records of the base the comparison of this version marked for a new check (its ingest job report)."""
+    row = conn.execute("SELECT result FROM ops.jobs WHERE job_type = 'ingest.compare' AND status = 'succeeded' "
+                       "AND result->>'version_id' = %s ORDER BY finished_at DESC LIMIT 1", (str(version_id),)).fetchone()
+    return len((row[0] or {}).get("records_to_recheck") or []) if row else 0
+
+
+def is_reviewer(conn: Any, actor: str) -> bool:
+    return conn.execute("SELECT 1 FROM iam.users u JOIN iam.user_roles ur ON ur.user_id = u.id JOIN iam.roles r "
+                        "ON r.id = ur.role_id WHERE u.external_id = %s AND r.name = 'reviewer'",
+                        (actor.strip(),)).fetchone() is not None
+
+
 def promote(conn: Any, version_id: str, to: str, actor: str) -> dict:
-    """Moves a version along TRANSITIONS. `current` supersedes the previous current version of the same source."""
+    """Moves a version along TRANSITIONS. `current` supersedes the previous current version of the same source. A
+    version whose comparison marked records of the base for a new check becomes current only by a user with the role
+    reviewer (a change of high impact, F3-06); other promotions need a named actor."""
     if not actor or not actor.strip():
         raise PipelineError("a promotion needs a named actor")
     row = conn.execute("SELECT source_id, status FROM source.source_versions WHERE id = %s", (version_id,)).fetchone()
@@ -171,6 +186,11 @@ def promote(conn: Any, version_id: str, to: str, actor: str) -> dict:
     source_id, status = row
     if not allowed(status, to):
         raise PipelineError(f"{status} -> {to} is not allowed")
+    if to == "current":
+        affected = recheck_count(conn, version_id)
+        if affected and not is_reviewer(conn, actor):
+            raise PipelineError(f"this version changes sections that {affected} records of the base cite; making it "
+                                "current needs a user with the role reviewer (F3-06)")
     if to == "current":
         conn.execute("UPDATE source.source_versions SET status = 'superseded' WHERE source_id = %s AND status = 'current' AND id <> %s",
                      (source_id, version_id))
