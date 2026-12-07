@@ -1,0 +1,20 @@
+name: ChargingLimitSourceEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Source of a charging limit (chargingLimitSource)
+description: Used in NotifyChargingLimitRequest (through ChargingLimitType), ClearedChargingLimitRequest, GetChargingProfilesRequest
+  and ReportChargingProfilesRequest. In OCPP 2.1 the field becomes text with standard values in the appendix.
+values:
+- value: EMS
+  note: an energy management system set the limit
+- value: Other
+  note: some other external source, neither an energy management system nor a system operator
+- value: SO
+  note: a system operator (DSO or TSO) set the limit
+- value: CSO
+  note: the charging station operator set this charging profile
+sources:
+- '[201-P2 Enumerations §3.11]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

@@ -1,0 +1,11 @@
+component: SmartChargingCtrlr
+name: NotifyChargingLimitWithSchedules
+title: External schedules included in NotifyChargingLimitRequest
+required: false
+mutability: readwrite
+datatype: boolean
+aliases: [EnableNotifyChargingLimitWithSchedules]
+description: "When true, the station adds the limit or schedule set by the external system to each NotifyChargingLimitRequest. False when the variable is missing. The source warns that this can raise data usage a lot when the external system sends new limits often. Naming: the variable definition and the appendix write NotifyChargingLimitWithSchedules, while the preconditions of K11.FR.03 and K12.FR.03 write EnableNotifyChargingLimitWithSchedules. Resolution: the definition (component SmartChargingCtrlr) gives the name to use; the alias keeps the form from the requirements."
+sources: ["[201-P2 Variables §2.9.8]", "[201-APP]", "[201-P2 K11.FR.03]", "[201-P2 K12.FR.03]"]
+confidence: verified
+last_verified: 2026-12-07

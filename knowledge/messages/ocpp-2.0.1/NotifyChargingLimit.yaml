@@ -1,0 +1,15 @@
+name: NotifyChargingLimit
+protocol: ocpp-2.0.1
+title: NotifyChargingLimitRequest, the station reports a charging limit set by an external system (not by the CSO through SetChargingProfileRequest)
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/NotifyChargingLimitResponse
+fields:
+  - {name: evseId, required: false, type: integer, note: "EVSE the reported schedule applies to; when given it must be above 0"}
+  - {name: chargingLimit, required: true, type: ChargingLimitType, note: "source of the limit and whether it is critical for the grid; the station never reports the source CSO here [201-P2 K11.FR.05]"}
+  - {name: chargingSchedule, required: false, type: ChargingScheduleType (0..*), note: "the limits over time as the external source set them; included when SmartChargingCtrlr.NotifyChargingLimitWithSchedules is true [201-P2 K11.FR.03]"}
+schema_file: NotifyChargingLimitRequest.json
+sources: ["[201-P2 Messages §1.33]", "[201-P2 K11]", "[201-P2 K12]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07
