@@ -114,6 +114,17 @@ level, hash of the normalized text), lists added, removed, changed and renumbere
 knowledge base that cite them (exact, cite a parent, cite a child). It reads text files only, calls no model and prints
 locators and hashes, never source text (decision D-03). The module is `evplatform/ingest/sections.py`.
 
+## Documents into the pipeline
+
+`evplatform/ingest/documents.py` (plan F3-04) extracts the text of a PDF, HTML or text file with `ev_kb.to_text`, the
+same function `ev_kb.py index` uses (`pdftotext -layout` for PDF), and passes it to `pipeline.ingest`. On the four OCPP 1.6
+documents of the registry the text equals the cached text of `ev_kb.py index` byte for byte, so the sections are the
+ones `ev_kb.py cite` reads (`tests/test_ingest_documents.py`, with `EV_KB_PDF_DIR` naming the folder of the files). Every
+attempt is an `ops.jobs` row `ingest.extract` with the file name, its SHA-256 and counts, never the text. A missing
+`pdftotext`, a damaged or encrypted PDF, or a PDF without a text layer (fewer than 200 characters; OCR is not used) ends
+the job as `failed` with the reason. `failed_jobs` lists them until a retry succeeds; `retry` checks that the file is
+the same (SHA-256).
+
 ## Schema packages in ZIP archives
 
 `evplatform/ingest/schema_zip.py` reads the JSON schema packages (plan F3-04). `parse` walks every `.json` member, also
@@ -141,6 +152,18 @@ SHA-256 must match) under a new job that names the failed one in `retry_of`. Con
 - `config.parse(text, fmt, masker)` / `config.parse_file(path, masker)`: JSON, YAML, TOML, `.env`, `.properties` and INI
   into flat keys with redacted values. It needs a `Masker` (no default key, F7-08); a key ending with a secret word
   (`password`, `secret`, `token`, `api_key`, ...) loses its value, and so does the password of a URL or connection string.
+
+## A common event model for logs
+
+`evplatform/events/model.py` (plan F7-06) gives every log source the same event: time (UTC, or none when the source has
+no zone), source, type, station, direction, frame type, level, a masked message, the SHA-256 of the original line, and the
+keys `charge_point_id`, `evse_id`, `connector_id`, `transaction_id`, `correlation_id`, `message_id`, `session_id` and
+`cdr_id`. Adapters read OCPP-J frames (the transaction id of 1.6 and 2.x, `evse.id`, the 1.6 `connectorId`, a response
+named after its request), JSON log records (known field names at any depth, a frame inside a field) and text lines
+(a pattern with named groups). Transaction, correlation, session and CDR ids become keyed pseudonyms of the masker
+(F7-08) before an event exists, so they still correlate within one environment. An input that is not an event is listed
+with the reason, not guessed. `correlate` joins events that share one of those ids, and a response with its request by
+station and message id; a station id alone never joins. `reference_row` gives the columns of `runtime.event_references`.
 
 ## Fetching sources
 

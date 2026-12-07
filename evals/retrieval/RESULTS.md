@@ -69,3 +69,17 @@ requirements of the same topic rank first), h17, h19, h22, h24 (Polish).
 **Wniosek:** the name ranking carries over to questions it was not tuned on (recall@5 0.500 → 0.708, MRR 0.431 →
 0.660); the gain is again English only. Polish questions remain the weak side. Both sets are drafts until an expert
 approves a reference set (F4-08).
+
+## Regression gate (plan F9-05)
+
+`evals/retrieval/baseline.json` holds recall@5, MRR, nDCG@5 and the missed questions of the `files` and `database` arms
+on both question sets (tuning and held-out). `tests/test_retrieval_benchmark.py::TestArms::test_no_regression_against_the_baseline`
+runs in CI on a database built from Git and fails when a metric falls more than 0.02 below the baseline (less than one
+question) or when a question found before is missed now. An intended change of the questions, the ranking or the parser
+rewrites the baseline on purpose and the diff is reviewed in the pull request:
+
+    python -m evplatform.knowledge.benchmark --check-baseline
+    python -m evplatform.knowledge.benchmark --write-baseline
+
+A change of model, prompt or embedding (also named in F9-05) is not covered: the platform calls no model in retrieval
+today, and answer metrics need one (D-10).
