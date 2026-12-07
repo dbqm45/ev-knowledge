@@ -33,7 +33,8 @@ import ev_kb  # noqa: E402
 import ev_limits  # noqa: E402
 import ev_kb_model  # noqa: E402
 import ev_kb_poufne  # noqa: E402
-import ev_process_check  # noqa: E402
+import ev_process_check
+import ev_test_links  # noqa: E402
 import ev_profile  # noqa: E402
 
 try:
@@ -357,6 +358,28 @@ def ev_process_validate(process: str) -> dict[str, Any]:
     direction differs from their messages or that depend on unavailable documents are reported as unknown. Each check is
     pass, fail or unknown with evidence. It never approves anything."""
     return ev_process_check.cmd_process_validate(process, ROOT)
+
+@server.tool(title="OCA test cases", annotations=READ_ONLY)
+@_enveloped
+def ev_tests(test_id: str | None = None, requirement: str | None = None, use_case: str | None = None,
+             profile: str | None = None, system_under_test: str | None = None, query: str | None = None,
+             limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """OCA test cases of OCPP 2.0.1 (index generated from the test case headers of 201-P6 and the certification profile
+    tables of 201-P5). `test_id` (e.g. TC_B_01_CS) returns one test case. The filters `requirement` (X00.FR.NN),
+    `use_case` (X00), `profile` (Core, Advanced Security, Smart Charging, ISO 15118 Support), `system_under_test`
+    (evse or csms) and `query` (id or name) return a page of test cases. Without arguments: a summary. Test cases
+    removed by an errata are marked `removed`."""
+    return ev_test_links.cmd_tests(test_id, requirement, use_case, profile, system_under_test, query, limit, offset, ROOT)
+
+
+@server.tool(title="Requirements and OCA test cases", annotations=READ_ONLY)
+@_enveloped
+def ev_requirement_tests(topics: list[str] | None = None, requirement_ids: list[str] | None = None) -> dict[str, Any]:
+    """Links requirements of this base to OCA test cases by shared requirement ids: the requirement cites
+    [201-P2 X00.FR.NN] and OCA lists X00.FR.NN in the test case header. Status per requirement: tested, use_case_only,
+    no_test, not_applicable. Links are inferred, not confirmed. A missing test case is missing evidence, not a finding
+    against an implementation."""
+    return ev_test_links.cmd_requirement_tests(topics, requirement_ids, ROOT)
 
 def _with_db(fn):
     """Runs `fn(conn)` against the platform database (EV_DB_URL). Without a database the tool says so; it never falls back

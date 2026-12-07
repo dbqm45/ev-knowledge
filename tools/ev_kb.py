@@ -328,6 +328,12 @@ def locate(rest: str, text: str) -> list[PartResult]:
             if m:
                 checked = True
                 found = _find_line(lines, re.compile(r"^\s*" + re.escape(m.group(1)) + r"\.(\s|$)"))
+        # OCA test case: TC_B_01_CS (part 6 heading „TC_B_01_CS: …”), TC_B_01 (row of the profile tables in part 5)
+        if not checked:
+            m = re.match(r"^(TC_[A-Z]_\d+(?:_(?:CS|CSMS))?)$", part)
+            if m:
+                checked = True
+                found = _find_line(lines, re.compile(r"^\s*" + re.escape(m.group(1)) + r"(?::|\s|$)"))
         # Wymaganie OCPP 2.x: I03.FR.04, F02.FR.07; przypadek użycia: E13, F02
         if not checked:
             m = re.search(r"\b([A-Z]\d{2}\.FR\.\d{2,3})\b", part) or \
@@ -700,6 +706,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("sources", help="registered sources (sources/*.yaml): summary, one source, or a filtered list"); p.add_argument("source", nargs="?"); p.add_argument("--registry"); p.add_argument("--query"); p.add_argument("--limit", type=int, default=50); p.add_argument("--offset", type=int, default=0)
     p = sub.add_parser("process-coverage", help="requirement coverage of a reference process by shared source tags"); p.add_argument("process"); p.add_argument("--variant"); p.add_argument("--topic", action="append"); p.add_argument("--requirement", action="append")
     p = sub.add_parser("process-validate", help="deterministic checks of a reference process definition"); p.add_argument("process")
+    p = sub.add_parser("tests", help="OCA test cases (knowledge/tests/): summary, one test case or a filtered list")
+    p.add_argument("id", nargs="?"); p.add_argument("--requirement"); p.add_argument("--use-case"); p.add_argument("--profile")
+    p.add_argument("--system", choices=("evse", "csms")); p.add_argument("--query"); p.add_argument("--limit", type=int, default=50); p.add_argument("--offset", type=int, default=0)
+    p = sub.add_parser("requirement-tests", help="OCA test cases linked to requirements by shared requirement ids")
+    p.add_argument("--topic", action="append"); p.add_argument("--requirement", action="append")
     p = sub.add_parser("unavailable", help="register of unavailable standards and documents (sources/niedostepne.yaml)"); p.add_argument("--query"); p.add_argument("--access")
     args = ap.parse_args(argv)
 
@@ -819,6 +830,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{r['status']:15} {r.get('id', '—'):10} {r['file']}" + (f"  {r['detail']}" if r.get("detail") else ""))
             print(f"Katalog: {ddir}")
         return 0 if all(r["status"] == "OK" for r in res) else 1
+
+    if args.cmd in ("tests", "requirement-tests"):          # OCA test cases (G-021)
+        import ev_test_links
+        res = (ev_test_links.cmd_tests(args.id, args.requirement, args.use_case, args.profile, args.system, args.query,
+                                       args.limit, args.offset) if args.cmd == "tests"
+               else ev_test_links.cmd_requirement_tests(args.topic, args.requirement))
+        out(res)
+        return 1 if "error" in res else 0
 
     if args.cmd in ("process", "action", "message", "requirements", "variable", "type", "sources", "unavailable", "process-coverage", "process-validate"):   # wiedza ustrukturyzowana (docs/KNOWLEDGE-MODEL.md)
         import ev_kb_model

@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import ev_kb  # noqa: E402
 import ev_kb_model  # noqa: E402
+import ev_test_links  # noqa: E402
 
 KINDS_WITH_FILES = ("processes", "actions", "messages", "requirements", "variables", "types")
 REGISTER_KINDS = ("source_document", "unavailable_document", "taxonomy")   # registers as records of the build (0010)
@@ -166,6 +167,7 @@ class Plan:
     refs: list[tuple[str, str, str]] = field(default_factory=list)                  # from id, to id, ref type
     entity_sources: list[dict] = field(default_factory=list)
     requirements: list[dict] = field(default_factory=list)
+    test_links: list[dict] = field(default_factory=list)          # requirement entity id, test_ref, evidence
 
     def counts(self) -> dict[str, int]:
         c: dict[str, int] = {}
@@ -173,7 +175,7 @@ class Plan:
             c[e.kind] = c.get(e.kind, 0) + 1
         c.update({"facets": len(self.facets), "domains": len(self.domains), "domain_skills": len(self.domain_skills),
                   "sources": len(self.sources), "documents": sum(len(s["documents"]) for s in self.sources),
-                  "unavailable": len(self.unavailable)})
+                  "unavailable": len(self.unavailable), "test_links": len(self.test_links)})
         return c
 
     def keys(self) -> dict[str, set[str]]:
@@ -279,6 +281,7 @@ def _plan_entities(plan: Plan) -> None:
             rb = {"skill": name, "file": ref, "content": s["files"][ref]}
             plan.entities.append(Entity(new_id(), "skill_reference", f"{name}/{ref}", None, None, ref, None, None, rb,
                                         f"skills/{s['dir']}/references/{ref}", search_text(rb)))
+    _plan_test_cases(plan)
     content_entities = list(plan.entities)
     # registers: not searchable, no source links (they describe the sources, they do not cite them)
     for pos, src in enumerate(registers["sources"]):
@@ -337,6 +340,25 @@ def _plan_entities(plan: Plan) -> None:
                 "paraphrase": e.body.get("text") or "", "kind": e.body.get("kind") or "undefined",
                 "artifacts": [a for a in e.body.get("artifacts") or [] if a in ("code", "story", "design")],
                 "check_hint": e.body.get("check_hint"), "status": "verified" if e.confidence == "verified" else "candidate"})
+
+
+def _plan_test_cases(plan: Plan) -> None:
+    """OCA test cases (G-021): one record per test case, not searchable (ev_tests reads them), with the source tags of
+    the index file and its errata tags; and the inferred links from the requirements that share a requirement id with a test case."""
+    for proto, data in ev_test_links.load_tests(plan.root).items():
+        rel = f"knowledge/tests/{proto}.yaml"
+        for pos, c in enumerate(data.get("test_cases") or []):
+            body = dict(c, sources=list(data.get("sources") or []), position=pos)     # the tags of the file, no new ones
+            plan.entities.append(Entity(new_id(), "test_case", c["id"], proto, None, c.get("name") or c["id"],
+                                        data.get("confidence") if data.get("confidence") in CONFIDENCE else None,
+                                        to_date(data.get("last_verified")), body, rel, ""))
+    res = ev_test_links.cmd_requirement_tests(root=plan.root)
+    req_entity = {e.key: e.id for e in plan.entities if e.kind == "requirement"}
+    for row in res.get("matrix") or []:
+        for c in row.get("test_cases") or []:
+            plan.test_links.append({"entity": req_entity[row["requirement"]], "test_ref": f"oca:ocpp-2.0.1:{c['id']}",
+                                    "evidence": {"basis": "shared requirement id", "requirement_ids": c["via"],
+                                                 "test_case": c["id"], "source": f"[201-P6 {c['id']}]"}})
 
 
 def _nodes_with(node: Any, field_name: str):
@@ -442,6 +464,7 @@ def apply(conn, plan: Plan) -> dict[str, int]:
             conn.execute("INSERT INTO knowledge.entity_sources (entity_id, doc_key, locator, tag, unavailable_id) VALUES (%s, %s, %s, %s, %s)",
                          (es["entity"], es["doc"], es["locator"], es["tag"], unav_ids.get(es["unavailable"]) if es["unavailable"] else None))
         pv_cache: dict[tuple, str] = {}
+        req_ids: dict[str, Any] = {}
         for r in plan.requirements:
             pkey = (r["protocol"], r["version"], r["edition"])
             if pkey not in pv_cache:
@@ -452,13 +475,27 @@ def apply(conn, plan: Plan) -> dict[str, int]:
                 pv_cache[pkey] = row[0] if row else conn.execute(
                     "INSERT INTO knowledge.protocol_versions (id, protocol_id, version_label, edition, status) VALUES (%s, %s, %s, %s, 'current') RETURNING id",
                     (new_id(), pid, r["version"], r["edition"])).fetchone()[0]
-            conn.execute("INSERT INTO knowledge.requirements (id, entity_id, topic, req_key, scope, protocol_version_id, paraphrase, kind, "
+            req_ids[r["entity"]] = conn.execute("INSERT INTO knowledge.requirements (id, entity_id, topic, req_key, scope, protocol_version_id, paraphrase, kind, "
                          "artifacts, check_hint, status) VALUES (%s, %s, %s, %s, 'standard', %s, %s, %s, %s, %s, %s) "
                          "ON CONFLICT (protocol_version_id, req_key) WHERE scope = 'standard' DO UPDATE SET "
                          "entity_id = EXCLUDED.entity_id, topic = EXCLUDED.topic, paraphrase = EXCLUDED.paraphrase, kind = EXCLUDED.kind, "
-                         "artifacts = EXCLUDED.artifacts, check_hint = EXCLUDED.check_hint, status = EXCLUDED.status",
+                         "artifacts = EXCLUDED.artifacts, check_hint = EXCLUDED.check_hint, status = EXCLUDED.status RETURNING id",
                          (new_id(), r["entity"], r["topic"], r["key"], pv_cache[pkey], r["paraphrase"], r["kind"], r["artifacts"],
-                          r["check_hint"], r["status"]))
+                          r["check_hint"], r["status"])).fetchone()[0]
+        # Inferred links to OCA test cases (G-021). A link a person reviewed (confirmed, rejected) or proposed is kept as
+        # it is; inferred links that the current files no longer give are removed.
+        wanted = set()
+        for t in plan.test_links:
+            rid = req_ids[t["entity"]]
+            wanted.add((rid, t["test_ref"]))
+            conn.execute("INSERT INTO process.requirement_test_links (requirement_id, test_ref, link_status, evidence) "
+                         "VALUES (%s, %s, 'inferred', %s) ON CONFLICT (requirement_id, test_ref) DO UPDATE SET "
+                         "evidence = EXCLUDED.evidence WHERE process.requirement_test_links.link_status = 'inferred'",
+                         (rid, t["test_ref"], Jsonb(t["evidence"])))
+        for rid, ref in conn.execute("SELECT requirement_id, test_ref FROM process.requirement_test_links "
+                                     "WHERE link_status = 'inferred' AND test_ref LIKE 'oca:%'").fetchall():
+            if (rid, ref) not in wanted:
+                conn.execute("DELETE FROM process.requirement_test_links WHERE requirement_id = %s AND test_ref = %s", (rid, ref))
         conn.execute("UPDATE knowledge.index_builds SET status = 'current' WHERE id = %s", (build,))
     return counts
 
