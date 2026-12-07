@@ -405,7 +405,8 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None) -> d
     [3, id, payload], [4, id, code, description, details]) or of objects {"frame": …, "direction": "to_csms" |
     "to_station", "station": …}; `protocol` is ocpp-1.6, ocpp-2.0.1 or ocpp-2.1; with `process` (e.g. cold-boot) the
     order of messages is checked against the variants of the reference process. Rules: frame, unknown_action,
-    required, type, schema (official schemas when cached locally), direction, unanswered, orphan_response, sequence.
+    required, type, schema (official schemas when cached locally), direction, unanswered, orphan_response, sequence,
+    and the transaction rules tx_* (2.0.1 and 2.1: event type, transactionId reuse, seqNo; 1.6: StopTransaction id).
     Returns findings with classification and evidence (frame index and SHA-256, source tag); payload values are not
     returned. Nothing is written and no model is used."""
     from evplatform.audit import rules

@@ -168,9 +168,10 @@ One entity per file (migration 0011). Key: `<protocol directory>/<file name>`.
 | `not_specified` | `body` |
 | `confidence`, `last_verified` | columns |
 
-### `test_case`: `knowledge/tests/<protocol>.yaml`
+### `test_case` and `test_index`: `knowledge/tests/<protocol>.yaml`
 
-One entity **per test case** (migration 0012). Key: `test_cases.id`, e.g. `TC_B_01_CS`. Test cases are not searchable.
+One entity **per test case** (migration 0012), and one `test_index` per file (migration 0016, key = protocol) whose
+`body` holds the file-level fields and the number of test cases; it is not searchable. Key: `test_cases.id`, e.g. `TC_B_01_CS`. Test cases are not searchable.
 The importer copies the file's `sources` and adds `position` to each `body`.
 
 | Field | Lands in |
@@ -178,7 +179,7 @@ The importer copies the file's `sources` and adds `position` to each `body`.
 | `protocol` | column `protocol` of every test case of the file |
 | `sources` | copied into each `body.sources` and `entity_sources` |
 | `confidence`, `last_verified` | columns of every test case of the file |
-| `title`, `note`, `generated_by` | **not stored** (gap 4) |
+| `title`, `note`, `generated_by` | `body` of the `test_index` record (gap 4, closed); `title` is also its title |
 | `test_cases` | one entity each, in file order |
 | `test_cases.id` | `key` |
 | `test_cases.name` | `title` |
@@ -219,8 +220,6 @@ Not imported: `knowledge/implementation-intelligence/` holds only a template (`_
 | `process_step` | allowed by the schema, **not written** (gap 2) |
 | `action` | allowed by the schema, **not written** (gap 2) |
 | `skill` | allowed by the schema, **not written** (gap 2) |
-| `boundary` | allowed by the schema, **not written** (gap 2) |
-| `actor` | allowed by the schema, **not written** (gap 2) |
 
 ## Gaps between the specification and the import
 
@@ -236,7 +235,9 @@ requirement–test links. `importer --verify` passes.
    `knowledge_check.py` against `taxonomy.yaml`. Then the importer writes one process with version 1 per Git build,
    with `definition` = the file. A schema change to a nullable `domain` would hide the gap instead. This is an owner
    decision on the model (F2-03).
-2. **Six reference types are allowed but never written.** `boundary` and `actor` are taxonomy facet values and
+2. **Six reference types were allowed but never written.** *Partly closed (migration 0016, 2026-12-07):* `boundary` and
+   `actor` are no longer allowed; the four others stay until the model names their targets.
+   Before: `boundary` and `actor` are taxonomy facet values and
    process-local names, not entities, so an entity reference cannot express them. `requirement`, `process_step`,
    `action` and `skill` have no field in the YAML that names such a record.
    **Wniosek:** in F2-03, remove `boundary` and `actor` from the `CHECK` and filter by facets in `body` instead.
@@ -246,7 +247,8 @@ requirement–test links. `importer --verify` passes.
    requirement through shared source tags, but the database stores no such link. Once gap 1 is closed, the
    importer can write them as `process.process_requirement_links` with `link_status = 'inferred'` and the shared
    tags as evidence, in the same way as the requirement–test links.
-4. **File-level fields of the test case index are lost.** `title`, `note` and `generated_by` of
+4. **File-level fields of the test case index were lost.** *Closed (migration 0016, 2026-12-07):* they are the `body`
+   of one `test_index` record per file. Before: `title`, `note` and `generated_by` of
    `knowledge/tests/<protocol>.yaml` are not stored. The tools do not read them from the database today.
    **Wniosek:** store them in the `body` of a register-like record, or accept the loss and say so in
    `docs/KNOWLEDGE-MODEL.md`.
