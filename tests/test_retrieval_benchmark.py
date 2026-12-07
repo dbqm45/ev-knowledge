@@ -34,6 +34,19 @@ class TestMetrics(unittest.TestCase):
         self.assertEqual(res["all"]["mrr"], 0.25)
         self.assertEqual(res["misses"], ["2"])
 
+    def test_ndcg(self):
+        self.assertEqual(bm.ndcg(["a.yaml", "b.yaml"], ["a.yaml", "b.yaml"], 5), 1.0)
+        self.assertEqual(bm.ndcg(["x.yaml"], ["a.yaml"], 5), 0.0)
+        self.assertEqual(bm.ndcg(["a.yaml", "a.yaml"], ["a.yaml", "b.yaml"], 5),
+                         bm.ndcg(["a.yaml", "z.yaml"], ["a.yaml", "b.yaml"], 5))   # one file counts once
+
+    def test_held_out_questions_point_at_existing_files(self):
+        qs = bm.load_questions(bm.HELD_OUT)
+        self.assertGreaterEqual(len(qs), 20)
+        self.assertFalse({q["id"] for q in qs} & {q["id"] for q in bm.load_questions()})
+        for q in qs:
+            self.assertTrue(all((ROOT / e).is_file() for e in q["expect"]), q["id"])
+
     def test_questions_point_at_existing_files(self):
         qs = bm.load_questions()
         self.assertGreaterEqual(len(qs), 20)

@@ -1,0 +1,30 @@
+# Held-out retrieval questions (plan F4-08), written on 2026-12-07 AFTER the name ranking of F4-06 was tuned on
+# questions.yaml and BEFORE any search was run on them, to check that the tuning carries over.
+# DRAFT, written by the agent and NOT yet approved by an expert (F4-08). The expected files are records of this base
+# (knowledge/), chosen by looking at the records, not at the standards; they test the search, not the facts.
+# Do not tune the search on these questions; replace them when an expert set exists.
+questions:
+  - {id: h01, lang: en, q: "change availability of a connector to inoperative", expect: [knowledge/actions/change-availability.yaml, knowledge/messages/ocpp-2.0.1/ChangeAvailability.yaml]}
+  - {id: h02, lang: en, q: "get composite schedule", expect: [knowledge/actions/get-composite-schedule.yaml, knowledge/messages/ocpp-2.0.1/GetCompositeSchedule.yaml]}
+  - {id: h03, lang: en, q: "security event notification", expect: [knowledge/actions/security-event-notification.yaml, knowledge/messages/ocpp-2.0.1/SecurityEventNotification.yaml]}
+  - {id: h04, lang: en, q: "install a CA certificate on the station", expect: [knowledge/actions/install-ca-certificate.yaml, knowledge/messages/ocpp-2.0.1/InstallCertificate.yaml]}
+  - {id: h05, lang: en, q: "upload diagnostics log from the charging station", expect: [knowledge/processes/log-upload.yaml, knowledge/requirements/log-upload.yaml, knowledge/messages/ocpp-2.0.1/GetLog.yaml]}
+  - {id: h06, lang: en, q: "what happens when the EV cable is unplugged at the car side", expect: [knowledge/requirements/ev-side-disconnect.yaml]}
+  - {id: h07, lang: en, q: "transactions while the station is offline", expect: [knowledge/requirements/offline-transactions.yaml]}
+  - {id: h08, lang: en, q: "ISO 15118 plug and charge contract certificate", expect: [knowledge/processes/plug-and-charge.yaml, knowledge/requirements/plug-and-charge.yaml]}
+  - {id: h09, lang: en, q: "CDR exchange between CPO and eMSP in OCPI", expect: [knowledge/requirements/ocpi-cdr-exchange.yaml, knowledge/requirements/ocpi-cdr.yaml, knowledge/actions/send-cdr.yaml, knowledge/processes/cdr-settlement.yaml]}
+  - {id: h10, lang: en, q: "OCPI locations synchronisation", expect: [knowledge/processes/locations-sync.yaml, knowledge/requirements/ocpi-locations.yaml, knowledge/actions/sync-locations.yaml]}
+  - {id: h11, lang: en, q: "status of a transaction requested by the CSMS", expect: [knowledge/requirements/transaction-status.yaml, knowledge/messages/ocpp-2.0.1/GetTransactionStatus.yaml]}
+  - {id: h12, lang: en, q: "authorization cache lifetime variable", expect: [knowledge/variables/AuthCacheCtrlr/LifeTime.yaml]}
+  - {id: h13, lang: en, q: "allow offline transaction for unknown id in OCPP 1.6", expect: [knowledge/variables/OCPP16/AllowOfflineTxForUnknownId.yaml]}
+  - {id: h14, lang: en, q: "DC fast charging session", expect: [knowledge/processes/dc-charging.yaml, knowledge/requirements/dc-charging.yaml]}
+  - {id: h15, lang: en, q: "display a message on the charging station screen", expect: [knowledge/requirements/display-message.yaml]}
+  - {id: h16, lang: en, q: "payment terminal at the charger", expect: [knowledge/processes/payment-terminal.yaml, knowledge/requirements/ocpi-payments.yaml]}
+  - {id: h17, lang: pl, q: "zmiana dostępności złącza", expect: [knowledge/actions/change-availability.yaml, knowledge/messages/ocpp-2.0.1/ChangeAvailability.yaml]}
+  - {id: h18, lang: pl, q: "transakcje gdy stacja jest offline", expect: [knowledge/requirements/offline-transactions.yaml]}
+  - {id: h19, lang: pl, q: "pobranie logów diagnostycznych ze stacji", expect: [knowledge/processes/log-upload.yaml, knowledge/requirements/log-upload.yaml]}
+  - {id: h20, lang: pl, q: "rozliczenie sesji i CDR w roamingu", expect: [knowledge/processes/cdr-settlement.yaml, knowledge/requirements/ocpi-cdr.yaml, knowledge/requirements/ocpi-cdr-exchange.yaml]}
+  - {id: h21, lang: pl, q: "zdalne zatrzymanie ładowania", expect: [knowledge/actions/remote-stop.yaml, knowledge/requirements/remote-stop.yaml]}
+  - {id: h22, lang: pl, q: "wyświetlanie ceny kierowcy", expect: [knowledge/requirements/tariff-cost-display.yaml, knowledge/requirements/ocpi-tariff-display.yaml]}
+  - {id: h23, lang: pl, q: "grupy autoryzacji i token nadrzędny", expect: [knowledge/requirements/authorization-groups.yaml]}
+  - {id: h24, lang: pl, q: "ładowanie prądem stałym", expect: [knowledge/processes/dc-charging.yaml, knowledge/requirements/dc-charging.yaml]}

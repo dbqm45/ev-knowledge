@@ -19,6 +19,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 QUESTIONS = ROOT / "evals" / "retrieval" / "questions.yaml"
+HELD_OUT = ROOT / "evals" / "retrieval" / "questions-heldout.yaml"
 
 
 def load_questions(path: Path = QUESTIONS) -> list[dict]:
@@ -34,17 +35,33 @@ def rank_of(files: list[str], expect: list[str]) -> int | None:
     return None
 
 
+def ndcg(files: list[str], expect: list[str], k: int) -> float:
+    """nDCG@k with binary relevance; each expected file counts once (several records of one file are one hit)."""
+    import math
+    seen: set[str] = set()
+    dcg = 0.0
+    for i, f in enumerate(files[:k], 1):
+        e = next((x for x in expect if f.replace("\\", "/").endswith(x)), None)
+        if e and e not in seen:
+            seen.add(e)
+            dcg += 1 / math.log2(i + 1)
+    ideal = sum(1 / math.log2(i + 1) for i in range(1, min(len(expect), k) + 1))
+    return dcg / ideal if ideal else 0.0
+
+
 def evaluate(search: Callable[[str, int], list[str]], questions: list[dict], k: int = 5) -> dict:
     """`search(question, k)` returns the files of the hits in rank order."""
     rows = []
     for q in questions:
-        r = rank_of(search(q["q"], k)[:k], q["expect"])
-        rows.append({"id": q["id"], "lang": q["lang"], "rank": r})
+        files = search(q["q"], k)[:k]
+        rows.append({"id": q["id"], "lang": q["lang"], "rank": rank_of(files, q["expect"]),
+                     "ndcg": ndcg(files, q["expect"], k)})
 
     def agg(sel: list[dict]) -> dict:
         n = len(sel) or 1
         return {"questions": len(sel), f"recall@{k}": round(sum(1 for r in sel if r["rank"]) / n, 3),
-                "mrr": round(sum(1 / r["rank"] for r in sel if r["rank"]) / n, 3)}
+                "mrr": round(sum(1 / r["rank"] for r in sel if r["rank"]) / n, 3),
+                f"ndcg@{k}": round(sum(r["ndcg"] for r in sel) / n, 3)}
 
     return {"all": agg(rows), **{lang: agg([r for r in rows if r["lang"] == lang]) for lang in sorted({r["lang"] for r in rows})},
             "misses": [r["id"] for r in rows if not r["rank"]]}
@@ -116,8 +133,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--configs", action="store_true", help="also compare text search configurations (F4-03)")
+    ap.add_argument("--held-out", action="store_true", help="the held-out questions instead (F4-08)")
     args = ap.parse_args(argv)
-    qs = load_questions()
+    qs = load_questions(HELD_OUT if args.held_out else QUESTIONS)
     arms = {"files": files_arm()}
     if args.url:
         arms["database"] = database_arm(args.url)
@@ -129,7 +147,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(out, indent=2))
     else:
         for name, res in out.items():
-            print(f"{name}: " + "; ".join(f"{k} {v['questions']}q recall {v[f'recall@{args.k}']} mrr {v['mrr']}"
+            print(f"{name}: " + "; ".join(f"{k} {v['questions']}q recall {v[f'recall@{args.k}']} mrr {v['mrr']} "
+                                          f"ndcg {v[f'ndcg@{args.k}']}"
                                           for k, v in res.items() if k != "misses") + f"; misses {res['misses']}")
     return 0
 
