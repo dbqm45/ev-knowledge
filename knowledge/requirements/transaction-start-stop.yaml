@@ -1,7 +1,7 @@
 topic: transaction-start-stop
 title: Start i zakończenie transakcji (OCPP 2.0.1)
 confidence: verified
-last_verified: 2026-12-03
+last_verified: 2026-12-07
 requirements:
   - id: transaction-start-stop.01
     text: "Gdy TxStartPoint zawiera ParkingBayOccupancy, detektor wykrywa pojazd i transakcja jeszcze nie ruszyła, stacja startuje transakcję i wysyła TransactionEvent Started."
@@ -73,7 +73,8 @@ requirements:
     text: "Gdy TxStopPoint zawiera Authorized, a kierowca jest uprawniony do zatrzymania transakcji, stacja kończy transakcję i wysyła Ended."
     kind: must
     artifacts: [code, story]
-    sources: ["[201-P2 E06.FR.03]"]
+    check_hint: "Przypadek testowy OCA TC_E_39_CS (zakończenie transakcji po deautoryzacji, gdy kabel nie został wpięty przed upływem EVConnectionTimeOut) jest od errata 2026-06 warunkowy dla stacji: obowiązuje tylko przy obsłudze punktu zakończenia Authorized (opcja C-10.2). Upływ EVConnectionTimeOut sprawdzają też TC_E_05_CS (start lokalny) i TC_F_04_CS (start zdalny)."
+    sources: ["[201-P2 E06.FR.03]", "[201-P2 E06.FR.04]", "[201-E §5.1]", "[201-P5 §3.1]"]
   - id: transaction-start-stop.15
     text: "Gdy TxStopPoint zawiera PowerPathClosed, a połączenie z pojazdem zostaje utracone albo autoryzacja się kończy lub token zostaje zdeautoryzowany, stacja kończy transakcję i wysyła Ended."
     kind: must

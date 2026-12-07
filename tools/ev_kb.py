@@ -648,6 +648,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("message", help="komunikat protokołu z knowledge/messages/"); p.add_argument("name", nargs="?"); p.add_argument("--protocol"); p.add_argument("--version")
     p = sub.add_parser("requirements", help="wymagania z knowledge/requirements/"); p.add_argument("--topic"); p.add_argument("--artifact"); p.add_argument("--kind"); p.add_argument("--query")
     p = sub.add_parser("variable", help="zmienna konfiguracji z knowledge/variables/"); p.add_argument("id", nargs="?"); p.add_argument("--query")
+    p = sub.add_parser("type", help="data type of message fields from knowledge/types/ (enumeration or class)")
+    p.add_argument("name", nargs="?"); p.add_argument("--protocol"); p.add_argument("--query")
     p = sub.add_parser("sources", help="registered sources (sources/*.yaml): summary, one source, or a filtered list"); p.add_argument("source", nargs="?"); p.add_argument("--registry"); p.add_argument("--query"); p.add_argument("--limit", type=int, default=50); p.add_argument("--offset", type=int, default=0)
     p = sub.add_parser("process-coverage", help="requirement coverage of a reference process by shared source tags"); p.add_argument("process"); p.add_argument("--variant"); p.add_argument("--topic", action="append"); p.add_argument("--requirement", action="append")
     p = sub.add_parser("process-validate", help="deterministic checks of a reference process definition"); p.add_argument("process")
@@ -771,7 +773,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Katalog: {ddir}")
         return 0 if all(r["status"] == "OK" for r in res) else 1
 
-    if args.cmd in ("process", "action", "message", "requirements", "variable", "sources", "unavailable", "process-coverage", "process-validate"):   # wiedza ustrukturyzowana (docs/KNOWLEDGE-MODEL.md)
+    if args.cmd in ("process", "action", "message", "requirements", "variable", "type", "sources", "unavailable", "process-coverage", "process-validate"):   # wiedza ustrukturyzowana (docs/KNOWLEDGE-MODEL.md)
         import ev_kb_model
         if args.cmd in ("process-coverage", "process-validate"):
             import ev_process_check
@@ -789,6 +791,8 @@ def main(argv: list[str] | None = None) -> int:
             res = ev_kb_model.cmd_message(args.protocol, args.name, args.version)
         elif args.cmd == "requirements":
             res = ev_kb_model.cmd_requirements(args.topic, args.artifact, args.kind, args.query)
+        elif args.cmd == "type":
+            res = ev_kb_model.cmd_type(args.name, args.protocol, args.query)
         else:
             res = ev_kb_model.cmd_variable(args.id, args.query)
         out(res)

@@ -19,7 +19,8 @@ MAX_TERMS = 12
 CANDIDATES = 100
 STOP = {"the", "and", "for", "with", "what", "how", "does", "are", "is", "of", "to", "in", "a", "an", "on", "do", "can"}
 # Authority order of the result (F4-06): official requirements and messages first, then processes, then our skills.
-KIND_RANK = {"requirement": 0, "message": 1, "variable": 2, "action": 3, "process": 4, "skill_reference": 5, "skill": 6}
+KIND_RANK = {"requirement": 0, "message": 1, "data_type": 2, "variable": 3, "action": 4, "process": 5, "skill_reference": 6,
+             "skill": 7}
 
 
 def terms(query: str) -> list[str]:

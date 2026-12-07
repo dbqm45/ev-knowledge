@@ -1,0 +1,52 @@
+name: TriggerReasonEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Reason that triggered a TransactionEventRequest
+values:
+- value: Authorized
+  note: the driver became authorized, by RFID or any other means
+- value: CablePluggedIn
+  note: the cable was plugged in and the EV detected
+- value: ChargingRateChanged
+  note: the charging rate changed by more than LimitChangeSignificance
+- value: ChargingStateChanged
+  note: chargingState changed
+- value: Deauthorized
+  note: the transaction stopped because of the authorization status returned in a TransactionEventResponse
+- value: EnergyLimitReached
+  note: the maximum energy of the session was reached, e.g. with pre-paid charging
+- value: EVCommunicationLost
+  note: communication with the EV was lost, e.g. the cable was disconnected
+- value: EVConnectTimeout
+  note: the EV was not connected before the connection timeout ran out
+- value: MeterValueClock
+  note: a clock-aligned meter value is due
+- value: MeterValuePeriodic
+  note: a periodic meter value is due
+- value: TimeLimitReached
+  note: the maximum charging time was reached, e.g. with pre-paid charging
+- value: Trigger
+  note: the CSMS asked for the message with TriggerMessageRequest
+- value: UnlockCommand
+  note: the CSMS sent an unlock connector command
+- value: StopAuthorized
+  note: a driver was authorized to stop charging, e.g. by presenting an RFID card
+- value: EVDeparted
+  note: the EV left, e.g. detected by a parking bay sensor
+- value: EVDetected
+  note: an arriving EV was detected, e.g. by a parking bay sensor
+- value: RemoteStop
+  note: a RequestStopTransactionRequest was sent
+- value: RemoteStart
+  note: a RequestStartTransactionRequest was sent
+- value: AbnormalCondition
+  note: an abnormal error or fault condition occurred
+- value: SignedDataReceived
+  note: signed data arrived from the energy meter
+- value: ResetCommand
+  note: the CSMS sent a reset command
+sources:
+- '[201-P2 §3.82]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07
