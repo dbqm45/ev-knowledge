@@ -1,0 +1,32 @@
+name: PublishFirmwareStatusEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Progress of publishing firmware on a local controller (status)
+description: Used in PublishFirmwareStatusNotificationRequest. Some descriptions in the source speak of the Charging Station although the sender is the local controller.
+values:
+- value: Idle
+  note: no description in the source
+- value: DownloadScheduled
+  note: 'intermediate: the download is planned'
+- value: Downloading
+  note: 'intermediate: the download is running'
+- value: Downloaded
+  note: 'intermediate: the file has been downloaded'
+- value: Published
+  note: the file is published and can be fetched by stations
+- value: DownloadFailed
+  note: 'end state after failure: the download did not succeed'
+- value: DownloadPaused
+  note: 'intermediate: the download is on hold'
+- value: InvalidChecksum
+  note: 'end state after failure: the MD5 checksum does not match'
+- value: ChecksumVerified
+  note: 'intermediate: the MD5 checksum matches'
+- value: PublishFailed
+  note: publishing the file did not succeed
+sources:
+- '[201-P2 Enumerations §3.65]'
+- '[201-P2 L03]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

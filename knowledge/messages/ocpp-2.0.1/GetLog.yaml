@@ -1,0 +1,36 @@
+name: GetLog
+protocol: ocpp-2.0.1
+title: GetLogRequest, the CSMS asks the station to upload a log file
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/GetLogResponse
+fields:
+- name: logType
+  required: true
+  type: LogEnumType
+  note: DiagnosticsLog or SecurityLog [201-P2 N01.FR.03] [201-P2 N01.FR.04]
+- name: requestId
+  required: true
+  type: integer
+  note: repeated in every LogStatusNotificationRequest of this upload [201-P2 N01.FR.07]
+- name: retries
+  required: false
+  type: integer
+  note: number of upload retries; absent means the station decides, 0 means no retries
+- name: retryInterval
+  required: false
+  type: integer
+  note: seconds to wait before a retry; absent means the station decides
+- name: log
+  required: true
+  type: LogParametersType
+  note: upload URL (remoteLocation) and optional time window of the log entries
+schema_file: GetLogRequest.json
+sources:
+- '[201-P2 Messages §1.24]'
+- '[201-P2 N01]'
+- '[201-P2 N01.FR.07]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

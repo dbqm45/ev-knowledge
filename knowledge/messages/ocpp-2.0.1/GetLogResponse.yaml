@@ -1,0 +1,32 @@
+name: GetLogResponse
+protocol: ocpp-2.0.1
+title: GetLogResponse, whether the station will upload the requested log
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- AcceptedCanceled
+fields:
+- name: status
+  required: true
+  type: LogStatusEnumType
+  note: Accepted when the log is available, Rejected when it is not, AcceptedCanceled when an ongoing upload was cancelled for this request [201-P2 N01.FR.01] [201-P2 N01.FR.05] [201-P2 N01.FR.12]
+- name: filename
+  required: false
+  type: string[0..255]
+  note: name of the file to be uploaded; absent when no log information is available
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: GetLogResponse.json
+sources:
+- '[201-P2 Messages §1.24]'
+- '[201-P2 Enumerations §3.49]'
+- '[201-P2 N01.FR.01]'
+- '[201-P2 N01.FR.05]'
+- '[201-P2 N01.FR.12]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

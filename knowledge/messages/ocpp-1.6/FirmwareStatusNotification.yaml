@@ -1,0 +1,28 @@
+name: FirmwareStatusNotification
+protocol: ocpp-1.6
+title: FirmwareStatusNotification.req, the Charge Point reports progress of a firmware update
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-1.6/FirmwareStatusNotificationConf
+statuses:
+- Downloaded
+- DownloadFailed
+- Downloading
+- Idle
+- InstallationFailed
+- Installing
+- Installed
+fields:
+- name: status
+  required: true
+  type: FirmwareStatus
+  note: Idle only in answer to a TriggerMessage when no firmware update is in progress [16 §4.5]
+not_specified:
+- 'A request id linking the notification to UpdateFirmware.req: the 1.6 message has none.'
+sources:
+- '[16 §6.19]'
+- '[16 §7.25]'
+- '[16 §4.5]'
+confidence: verified
+last_verified: '2026-12-07'

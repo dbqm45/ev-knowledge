@@ -1,0 +1,14 @@
+name: NotifyEVChargingScheduleResponse
+protocol: ocpp-2.0.1
+title: NotifyEVChargingScheduleResponse, whether the schedule of the EV fits the limits of the CSMS
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: GenericStatusEnumType, note: "the CSMS checks the schedule itself, although the station already did: Accepted when it fits within the schedule the CSMS sent, Rejected otherwise, after which the CSMS starts a renegotiation (K16)"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: NotifyEVChargingScheduleResponse.json
+sources: ["[201-P2 Messages §1.37]", "[201-P2 K15.FR.11]", "[201-P2 K15.FR.12]", "[201-P2 K15.FR.13]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07

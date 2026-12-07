@@ -1,0 +1,17 @@
+name: LogStatusEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Answer to a log upload request (status)
+description: Used in GetLogResponse.
+values:
+- value: Accepted
+  note: the station takes the request and starts the upload; the upload itself may still fail
+- value: Rejected
+  note: the station refuses the request
+- value: AcceptedCanceled
+  note: the station takes the request and stops an upload that was still running
+sources:
+- '[201-P2 Enumerations §3.49]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

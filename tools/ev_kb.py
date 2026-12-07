@@ -168,6 +168,11 @@ def load_text(doc_id: str, ddir: Path) -> str | None:
 TAG_BACKTICK = re.compile(r"`\[([^\]`\n]+)\]`")
 TAG_BARE = re.compile(r"(?<![`\w])\[([^\]\[\n]+)\](?!\()")
 ID_LIKE = re.compile(r"^[A-Z0-9][A-Z0-9-]+$")
+# Start of a locator after the document id: a bare [XYZ §1.2] with an unknown XYZ is a tag too (UNKNOWN_DOCUMENT),
+# while brackets without a locator ([RFC6455], [A-Z]) stay plain text. "ID" is the placeholder of the docs ([ID §…]).
+LOCATOR_START = re.compile(r"^(§|art\.|Annex\b|aneks\b|rozdz\.|cz\.|#\S|[A-Z]\d{2}(\.FR\.\d{2,3})?\b|[A-Z]\s+§|"
+                           r"(Messages|Datatypes|Enumerations|Variables|General)\s+§)")
+PLACEHOLDER_IDS = {"ID"}
 ROMAN = r"[IVXLC]+"
 
 
@@ -496,8 +501,8 @@ def extract_tags(text: str, sources: dict[str, Source]) -> list[tuple[int, str]]
         for m in TAG_BARE.finditer(line):
             if any(a <= m.start() < b for a, b in spans):
                 continue
-            head, _ = split_tag(m.group(1))
-            if head in sources:
+            head, rest = split_tag(m.group(1))
+            if head in sources or (ID_LIKE.match(head) and head not in PLACEHOLDER_IDS and LOCATOR_START.match(rest or "")):
                 found.append((n, m.group(1).strip()))
     return found
 
