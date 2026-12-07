@@ -255,10 +255,20 @@ def ev_search(query: str, limit: int = 5, protocol: str | None = None, version: 
 
     `edition` (with protocol and version, e.g. "Edition 4") and `errata` ("applied", default, or "ignored") follow SP-23:
     the base holds one edition per version and its records already include the errata they cite; `applied` in the
-    result says what was applied. The file backend has no version filters and says so in `warnings`."""
+    result says what was applied. The file backend has no version filters and says so in `warnings`.
+    With the database the result is cached until the index build or a source version changes (`cache` says hit or miss)."""
     if os.environ.get("EV_KB_BACKEND", "files").lower() == "db":
-        from evplatform.knowledge import search as dbsearch
-        res = _with_db(lambda c: dbsearch.search(c, _clip(query, 200) or "", limit, protocol, version, edition, errata))
+        from evplatform.knowledge import cache as dbcache, search as dbsearch
+        q = _clip(query, 200) or ""
+
+        def run(c):
+            if not dbcache.enabled():
+                return dbsearch.search(c, q, limit, protocol, version, edition, errata)
+            args = {"terms": dbsearch.terms(q), "limit": limit, "protocol": protocol, "version": version,
+                    "edition": edition, "errata": errata}
+            return dbcache.SEARCH_CACHE.get_or_compute(
+                c, "ev_search", args, lambda: dbsearch.search(c, q, limit, protocol, version, edition, errata))
+        res = _with_db(run)
     else:
         sources = ev_kb.load_sources(ROOT)
         hits = ev_kb.cmd_search(query, max(1, min(limit, 20)), sources, ROOT)
