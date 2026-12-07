@@ -42,10 +42,7 @@ CONFIDENCE = {"official", "verified", "observed", "hypothesis"}
 MAX_SEARCH_TEXT = 100_000
 TAG_FIELDS = ("sources",)
 
-# Authority of a registry file. The mapping is by file name and is a proposal for the owner to confirm.
-AUTHORITY = {"oca-ocpp": "official_standard", "evrf-ocpi": "official_standard", "hubject-oicp": "official_standard",
-             "eclearing-ochp": "official_standard", "oasis-mqtt": "official_standard", "modbus": "official_standard",
-             "sunspec": "official_standard", "safe-ocmf": "official_standard", "urzadzenia-polowe": "vendor_official"}
+AUTHORITY = ev_kb.AUTHORITY                # the mapping lives in tools/ev_kb.py (also used by ev_check)
 ACCESS_EN = {"platna": "paid", "niezarejestrowana": "unregistered", "zablokowany": "blocked",
              "licencja_poufna": "confidential_license"}
 
@@ -66,12 +63,7 @@ def new_id() -> str:
 
 
 def authority_of(registry: str) -> str:
-    stem = registry.rsplit(".", 1)[0]
-    if stem in AUTHORITY:
-        return AUTHORITY[stem]
-    if stem.startswith(("eu-", "de-", "pl-", "us-")):
-        return "regulator"
-    return "official_standard"
+    return ev_kb.authority_of(registry)
 
 
 def protocol_version_of(tags: list[str]) -> tuple[str, str, str | None]:
