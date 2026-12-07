@@ -94,7 +94,7 @@ class TestDatabase(unittest.TestCase):
             c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
 
     def test_records_are_identical_to_the_files(self):
-        for kind in ("processes", "actions", "messages", "variables"):
+        for kind in ("processes", "actions", "messages", "variables", "types"):
             self.assertEqual(set(self.db[kind]), set(self.files[kind]), kind)
             for key, data in self.files[kind].items():
                 self.assertEqual(self.db[kind][key], data, f"{kind}/{key}")
@@ -112,11 +112,26 @@ class TestDatabase(unittest.TestCase):
                  lambda: ev_kb_model.cmd_requirements(None, None, None, None, ROOT),
                  lambda: ev_kb_model.cmd_requirements("cold-boot", None, "must", None, ROOT),
                  lambda: ev_kb_model.cmd_process(None, None, None, ROOT),
-                 lambda: ev_kb_model.cmd_variable(None, "Heartbeat", ROOT)]
+                 lambda: ev_kb_model.cmd_variable(None, "Heartbeat", ROOT),
+                 lambda: ev_kb_model.cmd_message("ocpp-2.1", "TransactionEvent", None, ROOT),
+                 lambda: ev_kb_model.cmd_type(None, None, None, ROOT),
+                 lambda: ev_kb_model.cmd_type("ReasonEnumType", "ocpp-2.1", None, ROOT),
+                 lambda: ev_kb_model.cmd_type(None, None, "stoppedReason", ROOT)]
         ev_kb_model.set_model_provider(None)
         expected = [c() for c in calls]
         ev_kb_model.set_model_provider(dbmodel.provider(self.url))
         self.assertEqual([c() for c in calls], expected)
+
+    def test_field_types_link_to_data_types(self):
+        """G-015: a message and a class type link to the described types of their fields."""
+        with psycopg.connect(self.url, autocommit=True) as c:
+            rows = c.execute("SELECT f.key, t.key FROM knowledge.entity_refs r "
+                             "JOIN knowledge.entities f ON f.id = r.from_entity JOIN knowledge.entities t ON t.id = r.to_entity "
+                             "WHERE r.ref_type = 'data_type' AND f.build_id = (SELECT id FROM knowledge.index_builds "
+                             "WHERE status = 'current')").fetchall()
+        self.assertIn(("ocpp-2.0.1/TransactionEvent", "ocpp-2.0.1/TransactionType"), rows)
+        self.assertIn(("ocpp-2.1/TransactionType", "ocpp-2.1/ReasonEnumType"), rows)
+        self.assertNotIn(("ocpp-2.1/TransactionEvent", "ocpp-2.0.1/TransactionType"), rows)
 
     def test_registers_are_identical_to_the_files(self):
         """F2-10d: YAML -> database -> the structure the tools read, without differences."""

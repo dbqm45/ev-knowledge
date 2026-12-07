@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ev_kb  # noqa: E402
 
 ROOT = ev_kb.ROOT
-KINDS = ("processes", "actions", "messages", "requirements", "variables")
+KINDS = ("processes", "actions", "messages", "requirements", "variables", "types")
 _CACHE: dict[str, tuple[tuple, dict]] = {}
 
 
@@ -61,8 +61,8 @@ def set_model_provider(fn) -> None:
 
 
 def load_model(root: Path = ROOT) -> dict[str, dict[str, dict]]:
-    """{rodzaj: {identyfikator: dane}}; identyfikatory: id pliku, `protokół/Nazwa` (komunikaty), `temat` (wymagania),
-    `Komponent.Zmienna` (zmienne). Wynik jest w pamięci podręcznej do zmiany plików (serwer długo działa)."""
+    """{rodzaj: {identyfikator: dane}}; identyfikatory: id pliku, `protokół/Nazwa` (komunikaty i typy danych), `temat`
+    (wymagania), `Komponent.Zmienna` (zmienne). Wynik jest w pamięci podręcznej do zmiany plików (serwer długo działa)."""
     if _PROVIDER is not None:
         return _PROVIDER()
     root = Path(root).resolve()
@@ -76,7 +76,7 @@ def load_model(root: Path = ROOT) -> dict[str, dict[str, dict]]:
             data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
             if not isinstance(data, dict):
                 continue
-            if kind == "messages":
+            if kind in ("messages", "types"):
                 ident = f"{p.parent.name}/{p.stem}"
             elif kind == "variables":
                 ident = f"{p.parent.name}.{p.stem}"
@@ -315,6 +315,9 @@ def cmd_message(protocol: str | None = None, name: str | None = None, version: s
         m = dict(model[i])
         exp = m.get("expected_response")
         item = {"id": i, **_annotate(m, root, collected)}
+        types = field_types(m, i.split("/", 1)[0], root)
+        if types:
+            item["types"] = types
         if exp and exp in model:
             item["expected_response_message"] = {"id": exp, **_annotate(model[exp], root, collected)}
         out.append(item)
@@ -377,6 +380,67 @@ def cmd_variable(id: str | None = None, query: str | None = None, root: Path = R
         return {"variables": [{"id": i, "title": d.get("title"), "datatype": d.get("datatype"), "score": sc}
                               for sc, i, d in scored if sc][:8]}
     return {"variables": [{"id": i, "title": d.get("title"), "datatype": d.get("datatype")} for i, d in model.items()]}
+
+
+# ───────────────────────────── data types (G-015) ─────────────────────────────
+
+_TYPE_NAME = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)")
+
+
+def base_type(field_type: Any) -> str | None:
+    """`MeterValueType (0..*)` → `MeterValueType`; `string[0..20]` → `string`."""
+    m = _TYPE_NAME.match(field_type) if isinstance(field_type, str) else None
+    return m.group(1) if m else None
+
+
+def field_types(node: dict, protocol: str, root: Path = ROOT) -> list[str]:
+    """Ids of the described data types (`protocol/Name`) used by the `fields` of a message or a class type."""
+    known = load_model(root)["types"]
+    out: list[str] = []
+    for f in node.get("fields") or []:
+        tid = f"{protocol}/{base_type(f.get('type'))}" if isinstance(f, dict) else None
+        if tid in known and tid not in out:
+            out.append(tid)
+    return out
+
+
+def type_users(type_id: str, root: Path = ROOT) -> dict[str, list[str]]:
+    """Messages and class types whose fields use the type, in the same protocol."""
+    model = load_model(root)
+    proto = type_id.split("/", 1)[0]
+    msgs = [i for i, m in model["messages"].items() if i.split("/", 1)[0] == proto and type_id in field_types(m, proto, root)]
+    types = [i for i, t in model["types"].items() if i.split("/", 1)[0] == proto and type_id in field_types(t, proto, root)]
+    return {"messages": msgs, "types": types}
+
+
+def cmd_type(name: str | None = None, protocol: str | None = None, query: str | None = None, root: Path = ROOT) -> dict:
+    """A data type of message fields (enumeration with values or class with fields), with the messages and types using it."""
+    model = load_model(root)["types"]
+    rows = [(i, t) for i, t in model.items()
+            if not protocol or i.split("/", 1)[0].lower() == protocol.lower() or i.split("/", 1)[0].lower().endswith(protocol.lower())]
+    if name:
+        hits = [(i, t) for i, t in rows if i.rsplit("/", 1)[-1].lower() == name.lower() or i.lower() == name.lower()]
+        if not hits:
+            similar = sorted(i for i in model if name.lower() in i.lower())[:8]
+            return {"error": f"unknown data type {name!r}", "similar": similar,
+                    "note": "Not described in this base: do not fill it in from memory."}
+        collected: list[dict] = []
+        out = []
+        for i, t in hits:
+            proto = i.split("/", 1)[0]
+            item = {"id": i, **_annotate(t, root, collected), "used_by": type_users(i, root)}
+            nested = field_types(t, proto, root)
+            if nested:
+                item["types"] = nested
+            out.append(item)
+        return _finish({"types": out}, root, collected)
+    if query:
+        scored = sorted(((_score(query, i, str(t.get("title")), str(t.get("description") or ""),
+                                 " ".join(str(v.get("value")) for v in t.get("values") or [] if isinstance(v, dict)),
+                                 " ".join(str(f.get("name")) for f in t.get("fields") or [] if isinstance(f, dict))), i, t)
+                         for i, t in rows), key=lambda x: -x[0])
+        return {"types": [{"id": i, "kind": t.get("kind"), "title": t.get("title"), "score": sc} for sc, i, t in scored if sc][:10]}
+    return {"types": [{"id": i, "kind": t.get("kind"), "title": t.get("title")} for i, t in rows]}
 
 
 # ───────────────────────────── source register tools ─────────────────────────────

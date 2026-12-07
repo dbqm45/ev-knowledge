@@ -33,9 +33,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 import ev_kb  # noqa: E402
 import ev_kb_model  # noqa: E402
 
-KINDS_WITH_FILES = ("processes", "actions", "messages", "requirements", "variables")
+KINDS_WITH_FILES = ("processes", "actions", "messages", "requirements", "variables", "types")
 REGISTER_KINDS = ("source_document", "unavailable_document", "taxonomy")   # registers as records of the build (0010)
-ENTITY_KIND = {"processes": "process", "actions": "action", "messages": "message", "variables": "variable"}
+ENTITY_KIND = {"processes": "process", "actions": "action", "messages": "message", "variables": "variable",
+               "types": "data_type"}
 CONFIDENCE = {"official", "verified", "observed", "hypothesis"}
 MAX_SEARCH_TEXT = 100_000
 TAG_FIELDS = ("sources",)
@@ -127,7 +128,7 @@ def sha256_text(text: str) -> str:
 
 def ident_for(kind: str, path: Path, data: dict) -> str:
     """The identifier of a file record; the same rule as ev_kb_model.load_model (a test compares them)."""
-    if kind == "messages":
+    if kind in ("messages", "types"):
         return f"{path.parent.name}/{path.stem}"
     if kind == "variables":
         return f"{path.parent.name}.{path.stem}"
@@ -302,6 +303,14 @@ def _plan_entities(plan: Plan) -> None:
                 other = by_key.get((ref_kind, t))
                 if other and other.id != e.id:
                     plan.refs.append((e.id, other.id, ref_kind))
+        if e.kind in ("message", "data_type") and e.protocol:       # field types → described data types (G-015)
+            linked: set[str] = set()
+            for f in e.body.get("fields") or []:
+                name = ev_kb_model.base_type(f.get("type")) if isinstance(f, dict) else None
+                other = by_key.get(("data_type", f"{e.protocol}/{name}"))
+                if other and other.id != e.id and other.id not in linked:
+                    linked.add(other.id)
+                    plan.refs.append((e.id, other.id, "data_type"))
         seen: set[str] = set()
         for text in strings(e.body):
             if "[" not in text:

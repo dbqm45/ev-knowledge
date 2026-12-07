@@ -1,0 +1,44 @@
+name: IdTokenInfoType
+protocol: ocpp-2.0.1
+kind: class
+title: Status information about an identifier (idTokenInfo)
+description: The expiry date serves only caching, so the source advises not to stop charging when a token expires during a
+  session; without an expiry date the status has no end. Also used in the AuthorizationData of a local authorization list.
+fields:
+- name: status
+  required: true
+  type: AuthorizationStatusEnumType
+  note: current status of the token
+- name: cacheExpiryDateTime
+  required: false
+  type: dateTime
+  note: moment after which the token must be treated as invalid
+- name: chargingPriority
+  required: false
+  type: integer
+  note: business priority from -9 to 9, default 0, higher is more important; the value in TransactionEventResponse takes precedence
+- name: language1
+  required: false
+  type: string[0..8]
+  note: preferred user interface language of the token user, RFC 5646 code
+- name: evseId
+  required: false
+  type: integer (0..*)
+  note: only when the token is valid for specific EVSEs and not for the whole station
+- name: language2
+  required: false
+  type: string[0..8]
+  note: second preferred language, RFC 5646 code; only together with language1 and different from it
+- name: groupIdToken
+  required: false
+  type: IdTokenType
+  note: group identifier
+- name: personalMessage
+  required: false
+  type: MessageContentType
+  note: personal message for the driver, e.g. tariff information or a greeting
+sources:
+- '[201-P2 §2.27]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

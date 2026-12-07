@@ -1,0 +1,16 @@
+name: TransactionEventEnumType
+protocol: ocpp-2.1
+kind: enum
+title: Kind of transaction event (eventType)
+values:
+- value: Ended
+  note: the last event of a transaction
+- value: Started
+  note: the first event of a transaction
+- value: Updated
+  note: any event between Started and Ended
+sources:
+- '[21-P2 §3.102]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07
