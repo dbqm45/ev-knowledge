@@ -1,0 +1,25 @@
+name: PublishFirmwareResponse
+protocol: ocpp-2.0.1
+title: PublishFirmwareResponse, whether the local controller accepted the publish request
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+fields:
+- name: status
+  required: true
+  type: GenericStatusEnumType
+  note: the answer to the request [201-P2 L03.FR.05]
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: PublishFirmwareResponse.json
+sources:
+- '[201-P2 Messages §1.41]'
+- '[201-P2 Enumerations §3.35]'
+- '[201-P2 L03.FR.05]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

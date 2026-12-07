@@ -1,0 +1,13 @@
+name: UpdateFirmwareConf
+protocol: ocpp-1.6
+title: UpdateFirmware.conf, acknowledgement without fields
+role: response
+sender: evse
+receiver: csms
+not_specified:
+- Response fields and a status. The source defines no fields, so the Charge Point cannot reject the request in this message.
+sources:
+- '[16 §6.56]'
+- '[16 §5.19]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,0 +1,17 @@
+name: LogEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Kind of log requested (logType)
+description: Used in GetLogRequest.
+values:
+- value: DiagnosticsLog
+  note: diagnostics information of the station
+- value: SecurityLog
+  note: the security log of the station
+sources:
+- '[201-P2 Enumerations §3.48]'
+- '[201-P2 N01.FR.03]'
+- '[201-P2 N01.FR.04]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

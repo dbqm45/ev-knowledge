@@ -1,0 +1,149 @@
+id: firmware-update-16
+title: "Firmware update of a Charge Point (OCPP 1.6: UpdateFirmware and FirmwareStatusNotification)"
+summary: "The Central System sends UpdateFirmware.req with the location of the firmware and the time after which it may be downloaded. The Charge Point acknowledges, downloads the file, waits for transactions to end if it cannot charge while installing, installs the firmware and reports each stage with FirmwareStatusNotification.req. After the installation the Charge Point reboots on its own or the Central System resets it. OCPP 1.6 has no signature check here and no request id. Out of scope: the signed firmware update of the 1.6 security whitepaper and the OCPP 2.0.1 update (process firmware-update)."
+confidence: verified
+last_verified: 2026-12-07
+actors: [csms, evse]
+steps:
+  - id: update-firmware
+    name: UpdateFirmware from the Central System
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/UpdateFirmware, ocpp-1.6/UpdateFirmwareConf]
+    description: "The Central System sends UpdateFirmware.req with the location of the firmware and retrieveDate, the time after which the Charge Point may download it, optionally with retries and retryInterval. The Charge Point answers UpdateFirmware.conf, which has no fields."
+    sources: ["[16 §5.19]", "[16 §6.55]", "[16 §6.56]"]
+  - id: status-downloading
+    name: Status Downloading
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/FirmwareStatusNotification, ocpp-1.6/FirmwareStatusNotificationConf]
+    description: "The Charge Point should start downloading as soon as possible after retrieveDate and reports Downloading. During download and installation it keeps the Central System informed with FirmwareStatusNotification.req, and the Central System answers each one with FirmwareStatusNotification.conf."
+    sources: ["[16 §5.19]", "[16 §4.5]"]
+    not_specified:
+      - "Section 4.5 (text added by the errata [16E §3.12]) says the update is started with FirmwareUpdate.req, while section 5.19 and the message definition use UpdateFirmware.req. Resolution: UpdateFirmware.req is the name of the message (section 6.55 and the JSON schema UpdateFirmware.json); FirmwareUpdate.req is a slip in the text."
+  - id: download-firmware
+    name: The Charge Point downloads the firmware
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "The Charge Point fetches the file from the location in the request, retrying as set by retries and retryInterval or, when they are absent, as it decides."
+    sources: ["[16 §5.19]", "[16 §6.55]"]
+    not_specified:
+      - "Which transfer protocols the Charge Point must support for the location: the source does not list them."
+  - id: status-downloaded
+    name: Status Downloaded
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/FirmwareStatusNotification, ocpp-1.6/FirmwareStatusNotificationConf]
+    description: "After a successful download the Charge Point reports Downloaded."
+    sources: ["[16 §5.19]", "[16 §7.25]"]
+  - id: status-download-failed
+    name: Status DownloadFailed
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/FirmwareStatusNotification, ocpp-1.6/FirmwareStatusNotificationConf]
+    description: "When the download does not succeed, the Charge Point reports DownloadFailed."
+    sources: ["[16 §7.25]", "[16 §4.5]"]
+    not_specified:
+      - "Whether DownloadFailed is sent after each failed attempt or after the last retry: the source does not say."
+  - id: wait-for-transactions
+    name: Waiting for the charging session to end
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "The Charge Point installs a valid firmware as soon as it can. If it cannot keep charging during the installation, it is recommended to wait until the session has ended, and to set the connectors that are not in use to Unavailable while it waits."
+    sources: ["[16 §5.19]"]
+    not_specified:
+      - "What makes a firmware image valid: the source puts the word in quotes and does not define a check."
+  - id: status-installing
+    name: Status Installing
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/FirmwareStatusNotification, ocpp-1.6/FirmwareStatusNotificationConf]
+    description: "When the installation starts, the Charge Point reports Installing."
+    sources: ["[16 §5.19]"]
+  - id: reboot-boot-notification
+    name: Reboot and BootNotification
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/BootNotification, ocpp-1.6/BootNotificationConf]
+    description: "In the variant with an automatic reboot the Charge Point restarts after the installation and sends BootNotification.req before it reports Installed. The source calls it good practice, not a requirement, to reboot first and check that the new firmware starts and connects to the Central System before sending Installed."
+    sources: ["[16 §5.19]"]
+  - id: status-installed
+    name: Status Installed
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/FirmwareStatusNotification, ocpp-1.6/FirmwareStatusNotificationConf]
+    description: "After a successful installation the Charge Point reports Installed."
+    sources: ["[16 §5.19]", "[16 §7.25]"]
+  - id: manual-reset
+    name: The Central System resets the Charge Point
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/Reset, ocpp-1.6/ResetConf, ocpp-1.6/BootNotification, ocpp-1.6/BootNotificationConf]
+    description: "In the variant with a manual reboot the Charge Point reports Installed first; the Central System then sends Reset.req of type Hard, and after the reboot the Charge Point sends BootNotification.req."
+    sources: ["[16 §5.19]"]
+    not_specified:
+      - "How the Central System knows that a manual reset is needed: the sequence diagram shows the two variants only as an example."
+  - id: status-installation-failed
+    name: Status InstallationFailed
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/FirmwareStatusNotification, ocpp-1.6/FirmwareStatusNotificationConf]
+    description: "When the installation does not succeed, the Charge Point reports InstallationFailed."
+    sources: ["[16 §7.25]", "[16 §4.5]"]
+  - id: status-idle-on-trigger
+    name: Status Idle on request
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-1.6]
+    messages: [ocpp-1.6/FirmwareStatusNotification, ocpp-1.6/FirmwareStatusNotificationConf]
+    description: "The Charge Point sends status Idle only after a TriggerMessage for FirmwareStatusNotification and only when it is not downloading or installing firmware."
+    sources: ["[16 §4.5]", "[16 §7.25]"]
+    not_specified:
+      - "What a triggered notification carries while an update is running: the source only restricts Idle."
+variants:
+  - id: automatic-reboot
+    title: Installation with an automatic reboot
+    condition: "The Charge Point reboots on its own after installing"
+    sequence: [update-firmware, status-downloading, download-firmware, status-downloaded, wait-for-transactions, status-installing, reboot-boot-notification, status-installed]
+    sources: ["[16 §5.19]"]
+  - id: manual-reboot
+    title: Installation followed by a reset from the Central System
+    condition: "The new firmware needs a reboot that the Charge Point does not start itself"
+    sequence: [update-firmware, status-downloading, download-firmware, status-downloaded, wait-for-transactions, status-installing, status-installed, manual-reset]
+    sources: ["[16 §5.19]"]
+  - id: download-failed
+    title: Download failed
+    condition: "The firmware cannot be downloaded"
+    sequence: [update-firmware, status-downloading, download-firmware, status-download-failed]
+    sources: ["[16 §7.25]"]
+  - id: installation-failed
+    title: Installation failed
+    condition: "The installation of the downloaded firmware does not succeed"
+    sequence: [update-firmware, status-downloading, download-firmware, status-downloaded, wait-for-transactions, status-installing, status-installation-failed]
+    sources: ["[16 §7.25]"]
+  - id: idle-on-trigger
+    title: Status Idle on request
+    condition: "The Central System triggers FirmwareStatusNotification while no update is running"
+    sequence: [status-idle-on-trigger]
+    sources: ["[16 §4.5]"]

@@ -1,0 +1,46 @@
+topic: firmware-publish-local
+title: "Publishing a firmware file on a local controller and removing it (OCPP 2.0.1: L03, L04)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: firmware-publish-local.01
+    text: "The local controller answers every PublishFirmwareRequest with PublishFirmwareResponse saying whether it accepts the request."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L03.FR.05]"]
+  - id: firmware-publish-local.02
+    text: "Each time the publishing process reaches a new status, the local controller sends PublishFirmwareStatusNotificationRequest to the CSMS."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 L03.FR.01]"]
+  - id: firmware-publish-local.03
+    text: "The local controller computes the MD5 checksum over the entire firmware file and compares it with the checksum from the request; when it cannot verify the checksum it reports InvalidChecksum."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L03.FR.02]", "[201-P2 L03.FR.07]"]
+  - id: firmware-publish-local.04
+    text: "When the file cannot be downloaded the local controller reports DownloadFailed; when it cannot be published, PublishFailed."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L03.FR.06]", "[201-P2 L03.FR.08]"]
+  - id: firmware-publish-local.05
+    text: "The local controller publishes the file with all transfer protocols it supports and, after success, reports Published with one URI per supported protocol in location."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Does the CSMS use one of the URIs from location in the UpdateFirmwareRequest it sends to the stations behind the controller?"
+    sources: ["[201-P2 L03.FR.03]", "[201-P2 L03.FR.04]", "[201-P2 L03.FR.09]"]
+  - id: firmware-publish-local.06
+    text: "Asked by TriggerMessageRequest for PublishFirmwareStatusNotification, the sender returns Idle when the last status sent was Published, and otherwise the last status sent."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L03.FR.10]", "[201-P2 L03.FR.11]"]
+  - id: firmware-publish-local.07
+    text: "On UnpublishFirmwareRequest with no download running the local controller stops serving the file and answers Unpublished; with no published file it answers NoFirmware."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L04.FR.01]", "[201-P2 L04.FR.02]", "[201-P2 L04.FR.03]"]
+  - id: firmware-publish-local.08
+    text: "While a station is downloading the file, the local controller keeps the file published and answers UnpublishFirmwareRequest with DownloadOngoing (the requirement text says Downloading, the enumeration has DownloadOngoing)."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 L04.FR.04]", "[201-P2 Enumerations §3.84]"]

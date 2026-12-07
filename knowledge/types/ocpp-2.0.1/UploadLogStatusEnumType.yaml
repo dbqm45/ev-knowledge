@@ -1,0 +1,29 @@
+name: UploadLogStatusEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Progress of a log upload (status)
+description: Used in LogStatusNotificationRequest. BadMessage, NotSupportedOperation, PermissionDenied and UploadFailure are the failure values of N01.FR.10.
+values:
+- value: BadMessage
+  note: malformed packet or a protocol mismatch during the upload
+- value: Idle
+  note: no upload in progress; allowed only in a message sent because of TriggerMessageRequest
+- value: NotSupportedOperation
+  note: the receiving server does not support the operation
+- value: PermissionDenied
+  note: the upload was refused for lack of permissions
+- value: Uploaded
+  note: upload finished with success
+- value: UploadFailure
+  note: upload failed
+- value: Uploading
+  note: upload in progress
+- value: AcceptedCanceled
+  note: a running upload was stopped because a new request was accepted
+sources:
+- '[201-P2 Enumerations §3.87]'
+- '[201-P2 N01.FR.10]'
+- '[201-P2 N01.FR.20]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

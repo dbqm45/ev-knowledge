@@ -1,0 +1,31 @@
+name: UpdateFirmware
+protocol: ocpp-1.6
+title: UpdateFirmware.req, the Central System asks the Charge Point to download and install new firmware
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/UpdateFirmwareConf
+fields:
+- name: location
+  required: true
+  type: anyURI
+  note: URI from which the firmware is downloaded
+- name: retries
+  required: false
+  type: integer
+  note: number of download attempts; absent means the Charge Point decides
+- name: retrieveDate
+  required: true
+  type: dateTime
+  note: the Charge Point may download the firmware only after this time
+- name: retryInterval
+  required: false
+  type: integer
+  note: seconds to wait before a retry; absent means the Charge Point decides
+not_specified:
+- 'Signature or certificate checks: OCPP 1.6 edition 2 has none in UpdateFirmware.req. Secure firmware update for 1.6 is defined in the security whitepaper (SignedUpdateFirmware), which this file does not cover.'
+sources:
+- '[16 §6.55]'
+- '[16 §5.19]'
+confidence: verified
+last_verified: '2026-12-07'
