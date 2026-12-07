@@ -1,0 +1,28 @@
+name: IdTokenType
+protocol: ocpp-2.1
+kind: class
+title: Identifier used for authorization (idToken)
+description: 'In 2.1 the type is no longer a closed enumeration: the appendix gives the standard strings Central, DirectPayment,
+  eMAID, EVCCID, ISO14443, ISO15693, KeyCode, Local, MacAddress, NoAuthorization and VIN. Compared with the 2.0.1 enumeration,
+  DirectPayment (reference of a card payment at a payment terminal), EVCCID (identifier of the vehicle communication controller;
+  the MAC address for ISO 15118-2) and VIN (vehicle identification number) are new.'
+fields:
+- name: idToken
+  required: true
+  type: identifierString[0..255]
+  note: the identifier, compared without regard to case; longer than in 2.0.1 (255 instead of 36 characters)
+- name: type
+  required: true
+  type: string[0..20]
+  note: kind of identifier as free text; the standard values are in the appendix list IdTokenEnumStringType
+- name: additionalInfo
+  required: false
+  type: AdditionalInfoType (0..*)
+  note: optional extra identifiers checked by the CSMS on top of the normal authorization; the types must be agreed between
+    the parties, and an unsupported or unimplemented type may be ignored
+sources:
+- '[21-P2 Datatypes §2.61]'
+- '[21-APP §7.1]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

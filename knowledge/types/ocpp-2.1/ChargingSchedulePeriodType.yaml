@@ -1,0 +1,107 @@
+name: ChargingSchedulePeriodType
+protocol: ocpp-2.1
+kind: class
+title: One period of a charging schedule (chargingSchedulePeriod)
+description: Used in ChargingScheduleType and CompositeScheduleType. In NotifyEVChargingScheduleRequest only startPeriod,
+  limit, limit_L2 and limit_L3 matter.
+fields:
+- name: startPeriod
+  required: true
+  type: integer
+  note: offset of the period from the schedule start, in seconds; it also marks the end of the previous period
+- name: limit
+  required: false
+  type: decimal
+  note: limit of the charging rate in the chargingRateUnit; optional in 2.1 only for operation modes that do not need it (CentralSetpoint,
+    ExternalSetpoint, ExternalLimits, LocalFrequency, LocalLoadBalancing); should not be negative, a negative value is kept
+    only as an old way to give a discharge limit; with unit W; it is the total of all phases unless the L2 and L3 values are
+    given, then it applies to L1
+- name: limit_L2
+  required: false
+  type: decimal
+  note: 'new in 2.1: limit on phase L2'
+- name: limit_L3
+  required: false
+  type: decimal
+  note: 'new in 2.1: limit on phase L3'
+- name: numberPhases
+  required: false
+  type: integer (0..3)
+  note: number of phases usable for charging; leave out for a DC EVSE; for an AC EVSE a missing value means 3
+- name: phaseToUse
+  required: false
+  type: integer (0..3)
+  note: phase to use, 1 to 3; allowed only with numberPhases 1 on an EVSE where ACPhaseSwitchingSupported exists and is true;
+    when allowed but missing, the station or EVSE picks the phase itself
+- name: dischargeLimit
+  required: false
+  type: decimal (<= 0)
+  note: 'new in 2.1: discharge limit for the EV, written as a negative number like a setpoint; for AC; it is the total of
+    all phases unless the L2 and L3 values are given, then it applies to L1'
+- name: dischargeLimit_L2
+  required: false
+  type: decimal (<= 0)
+  note: 'new in 2.1: discharge limit on phase L2'
+- name: dischargeLimit_L3
+  required: false
+  type: decimal (<= 0)
+  note: 'new in 2.1: discharge limit on phase L3'
+- name: setpoint
+  required: false
+  type: decimal
+  note: 'new in 2.1: value the EV should follow as closely as it can, negative for discharging; any overshoot must stay within
+    limit and dischargeLimit; it is the total of all phases unless the L2 and L3 values are given, then it applies to L1'
+- name: setpoint_L2
+  required: false
+  type: decimal
+  note: 'new in 2.1: setpoint on phase L2'
+- name: setpoint_L3
+  required: false
+  type: decimal
+  note: 'new in 2.1: setpoint on phase L3'
+- name: setpointReactive
+  required: false
+  type: decimal
+  note: 'new in 2.1: reactive power or current to follow, with positive values inductive and negative values capacitive; it
+    is the total of all phases unless the L2 and L3 values are given, then it applies to L1'
+- name: setpointReactive_L2
+  required: false
+  type: decimal
+  note: 'new in 2.1: reactive setpoint on phase L2'
+- name: setpointReactive_L3
+  required: false
+  type: decimal
+  note: 'new in 2.1: reactive setpoint on phase L3'
+- name: preconditioningRequest
+  required: false
+  type: boolean
+  note: 'new in 2.1: when true the EV should try to keep its battery management system preconditioned during the period'
+- name: evseSleep
+  required: false
+  type: boolean
+  note: 'new in 2.1: when true the EVSE switches off the power electronics serving this transaction; false when missing'
+- name: v2xBaseline
+  required: false
+  type: decimal
+  note: 'new in 2.1: base power to which the values from v2xFreqWattCurve and v2xSignalWattCurve are added'
+- name: operationMode
+  required: false
+  type: OperationModeEnumType
+  note: 'new in 2.1: operation mode for the period; ChargingOnly when missing'
+- name: v2xFreqWattCurve
+  required: false
+  type: V2XFreqWattPointType (0..20)
+  note: 'new in 2.1: needed only for operation mode LocalFrequency; at least two points of a table from grid frequency to
+    power setpoint; the unit must then be W'
+- name: v2xSignalWattCurve
+  required: false
+  type: V2XSignalWattPointType (0..20)
+  note: 'new in 2.1: may be used (not required) with LocalFrequency; at least two points of a curve from a signal to power
+    setpoint; the unit must then be W'
+not_specified:
+- This base does not describe V2XFreqWattPointType and V2XSignalWattPointType as files.
+sources:
+- '[21-P2 Datatypes §2.18]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

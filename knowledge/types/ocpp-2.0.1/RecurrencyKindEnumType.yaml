@@ -1,0 +1,14 @@
+name: RecurrencyKindEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Recurrence of a recurring charging profile (recurrencyKind)
+values:
+- value: Daily
+  note: the schedule starts again every 24 hours, at the time of day of startSchedule
+- value: Weekly
+  note: the schedule starts again every 7 days, on the weekday and at the time of startSchedule
+sources:
+- '[201-P2 Enumerations §3.68]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

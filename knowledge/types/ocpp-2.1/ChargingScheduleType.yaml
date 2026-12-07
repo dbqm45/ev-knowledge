@@ -1,0 +1,84 @@
+name: ChargingScheduleType
+protocol: ocpp-2.1
+kind: class
+title: 'Charging schedule: list of periods with limits (chargingSchedule)'
+description: Used in ChargingProfileType, NotifyChargingLimitRequest and NotifyEVChargingScheduleRequest; in NotifyEVChargingScheduleRequest
+  only duration and chargingSchedulePeriod matter and the unit must be W. A session under ISO 15118-20 can give either absolutePriceSchedule
+  or priceLevelSchedule, one under ISO 15118-2 only salesTariff; digestValue is used when a price schedule or sales tariff
+  is signed.
+fields:
+- name: id
+  required: true
+  type: integer
+  note: id of the schedule
+- name: startSchedule
+  required: false
+  type: dateTime
+  note: start of an absolute or recurring schedule
+- name: duration
+  required: false
+  type: integer
+  note: length of the schedule in seconds; without it the last period goes on without end, or until the transaction ends when
+    startSchedule is missing
+- name: chargingRateUnit
+  required: true
+  type: ChargingRateUnitEnumType
+  note: unit of the limits and setpoints
+- name: minChargingRate
+  required: false
+  type: decimal
+  note: lowest charging rate the EV supports, in the chargingRateUnit; meant for a local smart charging algorithm, because
+    charging at low rates can be inefficient
+- name: powerTolerance
+  required: false
+  type: decimal
+  note: 'new in 2.1: tolerance of power when following the EV power profile'
+- name: signatureId
+  required: false
+  type: integer (>= 0)
+  note: 'new in 2.1: id of this element, so a signature can refer to it'
+- name: digestValue
+  required: false
+  type: string[0..88]
+  note: 'new in 2.1: Base64 hash, taken over the EXI form of the price schedule, that the signature covers (SHA256 under ISO
+    15118-2, SHA512 under ISO 15118-20)'
+- name: useLocalTime
+  required: false
+  type: boolean
+  note: 'new in 2.1: when true the times in the schedule ignore their time zone offset and are read as local time of the station,
+    so one absolute or recurring profile works in summer and winter time; false by default'
+- name: randomizedDelay
+  required: false
+  type: integer (>= 0)
+  note: 'new in 2.1: when above 0, each period starts later by a random number of seconds from 0 up to this value; only for
+    TxProfile and TxDefaultProfile; 0 by default'
+- name: salesTariff
+  required: false
+  type: SalesTariffType
+  note: sales tariff that goes with the schedule
+- name: chargingSchedulePeriod
+  required: true
+  type: ChargingSchedulePeriodType (1..1024)
+  note: periods with the highest power or current over time; when the station supports fewer than 1024 periods, SmartChargingCtrlr.PeriodsPerSchedule
+    gives its maximum
+- name: absolutePriceSchedule
+  required: false
+  type: AbsolutePriceScheduleType
+  note: 'new in 2.1: absolute price schedule of ISO 15118-20'
+- name: priceLevelSchedule
+  required: false
+  type: PriceLevelScheduleType
+  note: 'new in 2.1: price level schedule of ISO 15118-20'
+- name: limitAtSoC
+  required: false
+  type: LimitAtSoCType
+  note: 'new in 2.1: once the state of charge of the EV reaches the given soc, the limit or setpoint is capped at the given
+    limit'
+not_specified:
+- This base does not describe ChargingRateUnitEnumType, SalesTariffType, AbsolutePriceScheduleType, PriceLevelScheduleType
+  and LimitAtSoCType as files.
+sources:
+- '[21-P2 Datatypes §2.19]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

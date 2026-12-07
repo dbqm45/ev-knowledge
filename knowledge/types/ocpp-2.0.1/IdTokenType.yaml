@@ -1,0 +1,23 @@
+name: IdTokenType
+protocol: ocpp-2.0.1
+kind: class
+title: Identifier used for authorization (idToken)
+fields:
+- name: idToken
+  required: true
+  type: identifierString[0..36]
+  note: the identifier, compared without regard to case; e.g. the hidden id of an RFID tag or a UUID
+- name: type
+  required: true
+  type: IdTokenEnumType
+  note: kind of identifier
+- name: additionalInfo
+  required: false
+  type: AdditionalInfoType (0..*)
+  note: optional extra identifiers checked by the CSMS on top of the normal authorization; the types must be agreed between
+    the parties, and an unsupported or unimplemented type may be ignored
+sources:
+- '[201-P2 Datatypes §2.28]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

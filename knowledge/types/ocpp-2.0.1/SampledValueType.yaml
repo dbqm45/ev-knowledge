@@ -1,0 +1,44 @@
+name: SampledValueType
+protocol: ocpp-2.0.1
+kind: class
+title: One reading in a meter value (sampledValue)
+description: 'The defaults of the optional fields are chosen to save data: a bare value means an active import energy register
+  reading in Wh.'
+fields:
+- name: value
+  required: true
+  type: decimal
+  note: the reading
+- name: context
+  required: false
+  type: ReadingContextEnumType
+  note: why the value was taken (start, end, periodic sample and so on); default Sample.Periodic
+- name: measurand
+  required: false
+  type: MeasurandEnumType
+  note: what was measured; default Energy.Active.Import.Register
+- name: phase
+  required: false
+  type: PhaseEnumType
+  note: phase or pair of phases the value applies to, e.g. L1-N; not every phase fits every measurand; without it the value
+    is a total
+- name: location
+  required: false
+  type: LocationEnumType
+  note: where the value was measured; default Outlet
+- name: signedMeterValue
+  required: false
+  type: SignedMeterValueType
+  note: signed form of the reading with the signing and encoding method
+- name: unitOfMeasure
+  required: false
+  type: UnitOfMeasureType
+  note: unit with a multiplier
+not_specified:
+- This base does not describe ReadingContextEnumType, MeasurandEnumType, PhaseEnumType, LocationEnumType, SignedMeterValueType
+  and UnitOfMeasureType as files.
+sources:
+- '[201-P2 Datatypes §2.41]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

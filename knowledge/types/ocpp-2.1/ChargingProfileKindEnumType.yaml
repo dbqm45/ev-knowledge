@@ -1,0 +1,19 @@
+name: ChargingProfileKindEnumType
+protocol: ocpp-2.1
+kind: enum
+title: Kind of charging profile (chargingProfileKind)
+values:
+- value: Absolute
+  note: periods count from a fixed moment given in the schedule, so startSchedule must be set
+- value: Recurring
+  note: the schedule starts again from its first period at regular intervals; startSchedule should be set to be useful
+- value: Relative
+  note: periods begin once the EVSE can deliver energy, i.e. the driver is authorized and the EV connected; for a transaction
+    that already charges they stay relative to the PowerPathClosed moment; startSchedule is not given
+- value: Dynamic
+  note: 'new in 2.1: the schedule has a single period that the CSMS updates dynamically'
+sources:
+- '[21-P2 Enumerations §3.14]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07
