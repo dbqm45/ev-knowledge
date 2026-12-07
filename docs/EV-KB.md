@@ -27,6 +27,8 @@ Wszystkie polecenia mają `--json`. Katalog kopii: `--docs`, `EV_KB_DOCS` albo `
 ## Statusy `check`
 - `OK`: dokument w rejestrze, a każda sprawdzalna część lokalizatora jest w tekście (poza spisem treści).
 - `UNKNOWN_DOCUMENT`: identyfikatora nie ma w `sources/*.yaml`. **Błąd.**
+  Dotyczy też znacznika w samych nawiasach kwadratowych (np. w YAML), jeśli po identyfikatorze stoi lokalizator
+  (`[XYZ §1.2]`, `[XYZ E01.FR.02]`); nawias bez lokalizatora (`[RFC6455]`) i wzorzec `[ID §…]` nie są znacznikami.
 - `UNAVAILABLE`: znacznik wskazuje normę albo dokument z `sources/niedostepne.yaml` (np. ISO 15118). **Błąd.**
   `search`, `cite` i `check` (także w MCP) zwracają wtedy pole `unavailable` z komunikatem, który odpowiedź ma podać
   w pierwszym zdaniu.

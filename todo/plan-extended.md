@@ -328,7 +328,7 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 **1D. Jakość i narzędzia**
 - [ ] G-032 przegląd wyrywkowy treści względem źródła przy każdym PR z `knowledge/` (proces, nie kod) (S)
 - [ ] G-034 `.gitattributes` i odciski w `evals/skill-gate.json` na Windows (S)
-- [ ] G-035 ujednolicić kontrolę znaczników w nawiasach kwadratowych (S)
+- [x] G-035 ujednolicić kontrolę znaczników w nawiasach kwadratowych (S) (2026-12-07: goły znacznik z lokalizatorem sprawdzany jak w apostrofach, nieznany dokument = `UNKNOWN_DOCUMENT`)
 - [ ] G-033 podniesienie wersji taksonomii przy następnej zmianie skilla (S)
 - [ ] Bramka `skill_check.py` i testy zielone po każdej paczce; commity `feat(knowledge): …` (ciągle)
 
