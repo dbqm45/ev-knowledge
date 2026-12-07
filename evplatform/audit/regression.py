@@ -28,6 +28,10 @@ EXPECTATIONS = {
     "unanswered": "every {message} call gets a response (CallResult or CallError) with the same message id",
     "orphan_response": "no response is sent without an earlier call with the same message id",
     "sequence": "the messages of process {process} follow one of its variants",
+    "tx_event_type": "the first TransactionEvent of a transaction is Started, the last Ended, all others Updated",
+    "tx_id_reuse": "a transactionId is never used again, also after a reboot, repair or firmware update",
+    "tx_seqno": "every seqNo between Started and Ended of a transaction is sent, and Ended has the greater seqNo",
+    "tx_seqno_duplicate": "seqNo grows by 1 after each TransactionEvent; a retry repeats the same message",
 }
 NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
         "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "

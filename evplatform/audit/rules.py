@@ -15,14 +15,21 @@ Rules:
 - `unanswered`, `orphan_response`: a CALL without a response in the trace, or a response without its CALL;
 - `sequence`: with `process`, the order of the process messages matches no variant of the reference process (the
   automaton of F6-03, conditions not evaluated);
+- transaction lifecycle (F8-03, OCPP 2.0.1 only, from the TransactionEvent calls of the trace, per station and
+  transactionId): `tx_event_type`, a Started after other events of the transaction or an event after its Ended
+  [201-P2 Messages §1.60.1]; `tx_id_reuse`, a Started for a transactionId that already ended [201-P2 E01.FR.08];
+  `tx_seqno`, for a transaction with Started (seqNo a) and Ended (seqNo o) in the trace, o not greater than a or a seqNo
+  between them missing [201-P2 E §1.3.2]; `tx_seqno_duplicate`, two different messages with one seqNo
+  [201-P2 E §1.3.2.1]. The same message repeated with the same seqNo is counted as a retry, not a finding. A transaction
+  whose Started or Ended is not in the trace is reported as partial and its numbering is not checked;
 - `schema`: when the official JSON schemas of the protocol are in the local cache (`tools/schema_check.py extract`) and
   the `jsonschema` package is installed, the payload is validated against them and this rule replaces `required` and
   `type` for that message. Without them the result says that the schemas were not used.
 
-A violation of the message definition is `confirmed_violation` only when the message definition of the base is
-`verified` or `official` and names a section of a source; otherwise it is `potential_issue`. Pairing and sequence rules
-give `potential_issue` (a trace can be cut, and the process is a reference, not a requirement). Findings start with
-severity `informational` (a reviewer sets it) and status `open` (F8-05). Evidence is the frame index and the SHA-256 of
+Every finding is a `potential_issue`: the base may be wrong and a trace may be cut, so a reviewer decides (F8-05). A
+finding cites the section of the source when the message definition of the base is `verified` or `official` and names
+one, and the transaction rules cite the sections above. Findings start with severity `informational` (a reviewer sets
+it) and status `open`. Evidence is the frame index and the SHA-256 of
 the canonical frame; payload values are not copied, except a wrong enumeration value.
 """
 from __future__ import annotations
@@ -38,7 +45,11 @@ from evplatform.audit import findings as fm
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
-         "sequence")
+         "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate")
+# sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
+TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
+           "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]"}
+TX_PROTOCOLS = ("ocpp-2.0.1",)
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
 SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
 MAX_FRAMES = 2000
@@ -48,6 +59,8 @@ ASSUMPTIONS = [
     "does not describe is not checked.",
     "In the sequence rule a message may repeat within its step; steps without messages may be skipped; messages that "
     "the process does not use are ignored; variant conditions are not evaluated.",
+    "Transaction rules (OCPP 2.0.1) follow the trace order for event types and check seqNo only for a transaction "
+    "whose Started and Ended are both in the trace; a repeated identical message is a retry.",
     "Findings start as potential_issue with severity informational and status open; a reviewer decides.",
 ]
 
@@ -240,6 +253,64 @@ def sequence_match(model: dict, process: str, names: list[str]) -> dict:
             "matches": [r["variant"] for r in ok], "variants": results}
 
 
+def _transactions(events: list[tuple[dict, dict]], add: Any) -> dict:
+    """Transaction lifecycle rules over the TransactionEvent calls, in trace order (see the module docstring)."""
+    by_tx: dict[tuple, dict] = {}
+    for f, p in events:
+        tid = (p.get("transactionInfo") or {}).get("transactionId") if isinstance(p.get("transactionInfo"), dict) \
+            else None
+        et, sq = p.get("eventType"), p.get("seqNo")
+        if not isinstance(tid, str) or et not in ("Started", "Updated", "Ended"):
+            continue                                   # the required and type rules report such a message
+        t = by_tx.setdefault((f.get("station"), tid), {"n": len(by_tx) + 1, "events": [], "started": None,
+                                                        "ended": None, "seq": {}, "retries": 0})
+        label = f"transaction {t['n']}"
+        if et == "Started" and t["ended"] is not None:
+            add("tx_id_reuse", f, "TransactionEvent", label, "starts again with the transactionId of a transaction "
+                "that already ended", tag=TX_TAGS["tx_id_reuse"])
+        elif et == "Started" and t["events"]:
+            add("tx_event_type", f, "TransactionEvent", label, "is Started after other events of the transaction",
+                tag=TX_TAGS["tx_event_type"])
+        elif t["ended"] is not None:
+            add("tx_event_type", f, "TransactionEvent", label, f"is {et} after the Ended event of the transaction",
+                tag=TX_TAGS["tx_event_type"])
+        if et == "Started" and t["started"] is None:
+            t["started"] = (f, sq)
+        if et == "Ended" and t["ended"] is None:
+            t["ended"] = (f, sq)
+        t["events"].append(f)
+        if isinstance(sq, int) and not isinstance(sq, bool):
+            body = _sha(p)
+            if sq in t["seq"]:
+                if t["seq"][sq] == body:
+                    t["retries"] += 1
+                else:
+                    add("tx_seqno_duplicate", f, "TransactionEvent", label, f"repeats seqNo {sq} with a different "
+                        "message", tag=TX_TAGS["tx_seqno_duplicate"])
+            else:
+                t["seq"][sq] = body
+    complete = 0
+    for t in by_tx.values():
+        if not (t["started"] and t["ended"]):
+            continue
+        complete += 1
+        (_, a), (fe, o) = t["started"], t["ended"]
+        if not all(isinstance(x, int) and not isinstance(x, bool) for x in (a, o)):
+            continue
+        label = f"transaction {t['n']}"
+        if o <= a:
+            add("tx_seqno", fe, "TransactionEvent", label, f"ends with seqNo {o}, not greater than the seqNo {a} of "
+                "Started", tag=TX_TAGS["tx_seqno"])
+            continue
+        missing = [n for n in range(a + 1, o) if n not in t["seq"]]
+        if missing:
+            shown = ", ".join(str(n) for n in missing[:10]) + (" ..." if len(missing) > 10 else "")
+            add("tx_seqno", fe, "TransactionEvent", label, f"misses seqNo {shown} between Started ({a}) and Ended "
+                f"({o}): not sent by the station or not in the trace", tag=TX_TAGS["tx_seqno"], confidence=0.7)
+    return {"transactions": len(by_tx), "complete_in_trace": complete, "partial": len(by_tx) - complete,
+            "retries": sum(t["retries"] for t in by_tx.values())}
+
+
 def audit_trace(trace: list, protocol: str, process: str | None = None, trace_name: str = "trace",
                 root: Path = ROOT, model: dict | None = None, use_schemas: bool = True) -> dict:
     """Findings (findings.Finding) for one trace, with counts and the sequence result; writes nothing."""
@@ -263,11 +334,13 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     answered: set[str] = set()
     names: list[str] = []
 
-    def add(rule, f, message, path, what, value=None, kind=None, confidence=0.9):
+    tx_events: list[tuple[dict, dict]] = []
+
+    def add(rule, f, message, path, what, value=None, kind=None, confidence=0.9, tag=None):
         if rule == "schema":
             tag = f"[{SCHEMA_DOCS[protocol]} {path.split('|', 1)[0]}.json]"
             path = path.split("|", 1)[1]
-        else:
+        elif not tag:
             tag = ck.tag_of(message) if message and rule in ("required", "type", "direction") else None
         # a rule never confirms a violation by itself: the base may be wrong and the trace incomplete
         classification = kind or "potential_issue"
@@ -300,6 +373,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
                 continue
             action, payload = fr[2], fr[3]
             calls[fr[1]] = {"action": action, "frame": f}
+            if action == "TransactionEvent" and isinstance(payload, dict):
+                tx_events.append((f, payload))
             names.append(f"{protocol}/{action}")
             m = ck.messages.get(action)
             if m is None:
@@ -346,6 +421,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
             add("unanswered", call["frame"], call["action"], None, "has no response in the trace", kind="potential_issue",
                 confidence=0.5)
 
+    transactions = _transactions(tx_events, add) if protocol in TX_PROTOCOLS else None
+
     seq = None
     if process:
         seq = sequence_match(ck.model, process, names)
@@ -360,7 +437,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         rule = x.finding_key.split(":", 1)[0]
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
-            "sequence": seq, "unchecked_types": sorted(ck.unchecked_types),
+            "sequence": seq, "transactions": transactions, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}

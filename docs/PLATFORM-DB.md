@@ -78,7 +78,9 @@ decision of a user with the role `reviewer` and sets the status (`approve` → `
 `python -m evplatform.audit.rules trace.json --protocol ocpp-2.0.1 --process cold-boot [--record]` (F8-02) checks an
 OCPP-J trace with deterministic rules: frame shape, unknown action, required fields, types and enumeration values,
 direction, unanswered calls, responses without a call and the order of the process messages against the variants of the
-reference process. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+reference process. For OCPP 2.0.1 it also checks the transaction lifecycle (F8-03): event types in order
+(`tx_event_type`), a transactionId used again (`tx_id_reuse`), missing or repeated seqNo (`tx_seqno`,
+`tx_seqno_duplicate`), each citing the section of 201-P2 it follows. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
@@ -89,8 +91,12 @@ to `audit.audit_test_cases` with status `proposed`: what to assert, where the pr
 reference process that carry the message (F6-06) and the OCA test cases they link to. Nothing is run; a person and the
 CI/CD of the system under audit decide.
 
+`python -m evplatform.audit.report AUDIT_RUN_ID --format markdown` (F8-06) prints the report of a run: scope, code
+snapshots with commit SHA, protocol versions, coverage, findings with evidence references (never excerpts), the review
+history, proposed tests, documents the base cannot check and the limitations. It writes nothing; PDF is not produced.
+
 `python -m evplatform.audit.synthetic --protocol ocpp-2.0.1` (F8-08) measures the rules on synthetic traces: a clean
-trace per process variant built from the base and seven injected defects. It reports false alarms on clean traces,
+trace per process variant built from the base and nine injected defects. It reports false alarms on clean traces,
 precision and recall per defect, and `tests/test_audit_rules.py` requires zero false alarms. The traces come from the
 base itself, so the result measures the rules against the base, not the base against the standard or real stations.
 
