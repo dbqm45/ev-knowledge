@@ -401,7 +401,7 @@ Cel z koncepcji §3. Kryterium: odpowiedzi z cytowaniem do źródła, wersji i l
 - [x] F4-07 (2026-12-07: `evplatform/knowledge/graph.py`, zapytanie rekurencyjne po `knowledge.entity_refs` bieżącego buildu, kierunek out/in/both, głębokość 1–4, filtr typów krawędzi, najwyżej 500 węzłów; narzędzie `ev_graph`; testy `tests/test_knowledge_graph.py`. Głębokość 4 od TransactionEvent: 274 węzły w ok. 0,02 s, więc Neo4j niepotrzebny. Wymagania nie mają jeszcze krawędzi do komunikatów (łączą się przez sekcje źródeł)) Graf relacji w PostgreSQL (rekurencyjne zapytania) z jawnymi typami relacji; Neo4j dopiero przy zmierzonej potrzebie (M)
 - [ ] F4-08 Zestaw 100 do 200 pytań referencyjnych zatwierdzonych przez eksperta (start: 104 pytania z pack-ev po weryfikacji faktów i `evals/`) z metrykami: poprawność, wersja, cytowanie, recall@k, MRR, nDCG (L)
 - [~] F4-09 Test pomyłki wersji (OCPP 1.6 / 2.0.1 / 2.1) i test „nie zmyślaj parametrów” (S)
-- [ ] F4-10 Cache zapytań z unieważnianiem po zmianie wersji źródła (S)
+- [x] F4-10 Cache zapytań z unieważnianiem po zmianie wersji źródła (S) (2026-12-07: `evplatform/knowledge/cache.py`, used by `ev_search` on the database: key = fingerprint of the current index build and of every source version with its status, plus the search arguments; any change gives a miss; `EV_SEARCH_CACHE=0` turns it off; tests `tests/test_query_cache.py`)
 
 ### Faza 5. Serwery MCP, orkiestrator, API i interfejs (po D-01, D-02)
 
@@ -488,7 +488,7 @@ Cel z koncepcji §5 i spec 03 §7. Najpierw precyzja, potem pełność.
 - [ ] F9-01 Automatyczny impact analysis od zmiany standardu do procesów, komponentów i testów (M)
 - [ ] F9-02 Okresowe audyty zaplanowanych komponentów, analiza regresji, powiadomienia o nowych ryzykach (M)
 - [ ] F9-03 Integracja z Jirą i procesem developmentu; komentarze w Jirze tylko za zgodą (domyślnie wyłączone, `plan.md`) (M)
-- [ ] F9-04 Comiesięczny przegląd źródeł i `last_verified` starszych niż 12 miesięcy (S)
+- [x] F9-04 Comiesięczny przegląd źródeł i `last_verified` starszych niż 12 miesięcy (S) (2026-12-07: `tools/freshness_review.py`: `last_verified` in `knowledge/` and `retrieved` of every registered source, stale or missing; Markdown or JSON, `--fail-on-stale`; tests `tests/test_freshness_review.py`. Scheduling it monthly (CI or a reminder) stays open)
 - [ ] F9-05 Regresja po zmianie modelu, promptu, parsera lub embeddingu (zestaw z F4-08) (S)
 
 ### Faza 10. Wdrożenie na infrastrukturę EVNM (na końcu, po lokalnym MVP)
