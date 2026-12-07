@@ -1,7 +1,7 @@
 """The knowledge model read from the derived index (MVP-1).
 
 `build_model(conn)` returns the same structure as `tools/ev_kb_model.load_model` (processes, actions, messages,
-requirements by topic, variables), built from the records of the current index build. The MCP tools then answer from the
+requirements by topic, variables, data types), built from the records of the current index build. The MCP tools then answer from the
 database with the same code as from the files, so both backends give the same answers (the test compares them).
 
 `provider(url)` is what `ev_kb_model.set_model_provider` takes: it reloads only when a new build becomes current.
@@ -13,7 +13,8 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any, Callable
 
-KIND_TO_MODEL = {"process": "processes", "action": "actions", "message": "messages", "variable": "variables"}
+KIND_TO_MODEL = {"process": "processes", "action": "actions", "message": "messages", "variable": "variables",
+                 "data_type": "types"}
 
 
 class ModelUnavailable(RuntimeError):
@@ -24,9 +25,9 @@ def build_model(conn: Any) -> dict[str, dict[str, dict]]:
     build = conn.execute("SELECT id FROM knowledge.index_builds WHERE status = 'current'").fetchone()
     if build is None:
         raise ModelUnavailable("the database has no current index build; run python -m evplatform.db.importer")
-    model: dict[str, dict[str, dict]] = {k: {} for k in ("processes", "actions", "messages", "requirements", "variables")}
+    model: dict[str, dict[str, dict]] = {k: {} for k in ("processes", "actions", "messages", "requirements", "variables", "types")}
     rows = conn.execute("SELECT kind, key, body, confidence, last_verified FROM knowledge.entities "
-                        "WHERE build_id = %s AND kind IN ('process','action','message','variable','requirement') "
+                        "WHERE build_id = %s AND kind IN ('process','action','message','variable','requirement','data_type') "
                         "ORDER BY path, key", (build[0],)).fetchall()
     topics: dict[str, dict] = {}
     for kind, key, body, confidence, verified in rows:

@@ -101,7 +101,7 @@ class TestServerTools(unittest.TestCase):
     def test_every_tool_returns_the_envelope(self):
         calls = [("ev_route", {"task": "remote start"}), ("ev_skill", {}), ("ev_search", {"query": "Reset ocpp"}),
                  ("ev_process", {}), ("ev_action", {}), ("ev_message", {"name": "Reset", "protocol": "ocpp-2.0.1"}),
-                 ("ev_requirements", {}), ("ev_variable", {}), ("ev_compare", {}), ("ev_sources", {}), ("ev_unavailable", {}), ("ev_process_coverage", {"process": "cold-boot"}), ("ev_process_validate", {"process": "cold-boot"}),
+                 ("ev_requirements", {}), ("ev_variable", {}), ("ev_type", {"name": "ReasonEnumType"}), ("ev_compare", {}), ("ev_sources", {}), ("ev_unavailable", {}), ("ev_process_coverage", {"process": "cold-boot"}), ("ev_process_validate", {"process": "cold-boot"}),
                  ("ev_cite", {"tag": "[201-P2 §1.48]"}), ("ev_check", {"text": "see [201-P2 B11.FR.06]"}),
                  ("ev_compare_versions", {"document": "201-P2"}), ("ev_document_changes", {"document": "201-P2"}),
                  ("ev_related_requirements", {"document": "201-P2", "locator": "§1.48"})]
@@ -122,7 +122,7 @@ class TestServerTools(unittest.TestCase):
         """The envelope owns `status`; a tool result must never carry its own (it would be overwritten)."""
         samples = {"ev_route": {"task": "remote start"}, "ev_skill": {}, "ev_search": {"query": "Reset"}, "ev_process": {},
                    "ev_action": {}, "ev_message": {"name": "Reset", "protocol": "ocpp-2.0.1"}, "ev_requirements": {},
-                   "ev_variable": {}, "ev_compare": {}, "ev_sources": {}, "ev_unavailable": {}, "ev_process_coverage": {"process": "cold-boot"}, "ev_process_validate": {"process": "cold-boot"}, "ev_cite": {"tag": "[201-P2 §1.48]"},
+                   "ev_variable": {}, "ev_type": {"name": "ReasonEnumType"}, "ev_compare": {}, "ev_sources": {}, "ev_unavailable": {}, "ev_process_coverage": {"process": "cold-boot"}, "ev_process_validate": {"process": "cold-boot"}, "ev_cite": {"tag": "[201-P2 §1.48]"},
                    "ev_cite_unknown": {"tag": "[NOPE §1]"}, "ev_check": {"text": "see [201-P2 B11.FR.06]"},
                    "ev_compare_versions": {"document": "201-P2"}, "ev_document_changes": {"document": "201-P2"},
                    "ev_related_requirements": {"document": "201-P2", "locator": "§1.48"}}

@@ -1,7 +1,7 @@
 topic: message-retry
 title: Ponawianie komunikatów transakcji niezaakceptowanych przez CSMS (OCPP 2.0.1)
 confidence: verified
-last_verified: 2026-12-03
+last_verified: 2026-12-07
 requirements:
   - id: message-retry.01
     text: "Liczbę prób i odstęp ponawiania komunikatów transakcji można skonfigurować zmiennymi MessageAttempts i MessageAttemptInterval dla TransactionEvent."
@@ -12,8 +12,8 @@ requirements:
     text: "Po pierwszej nieudanej dostawie komunikatu transakcji stacja wysyła go ponownie, dopóki liczba nieudanych prób nie osiągnie wartości MessageAttempts."
     kind: must
     artifacts: [code]
-    check_hint: "Sprawdź, czy limit prób dotyczy pojedynczego komunikatu, a nie całej kolejki."
-    sources: ["[201-P2 E13.FR.02]"]
+    check_hint: "Sprawdź, czy limit prób dotyczy pojedynczego komunikatu, a nie całej kolejki. Przypadki testowe OCA TC_E_41_CS i TC_E_50_CS (limit prób osiągnięty: CSMS nie odpowiada albo odpowiada CallError InternalError) oraz TC_E_42_CS i TC_E_51_CS (sukces przy drugiej próbie) sprawdzają od errata 2026-06 ponawianie na TransactionEventRequest wysłanym po wstrzymaniu transferu energii przez pojazd. Narzędzie testowe oczekuje odstępu równego MessageAttemptIntervalTransactionEvent razy liczba poprzednich wysłań tego komunikatu plus OCPPCommCtrlr.MessageTimeout i czeka jeszcze jedną iterację, żeby sprawdzić, czy stacja przestała ponawiać."
+    sources: ["[201-P2 E13.FR.02]", "[201-E §6.2.12]"]
   - id: message-retry.03
     text: "Przed kolejną próbą stacja czeka tyle sekund, ile wynosi MessageAttemptInterval pomnożone przez liczbę dotychczasowych prób wysłania tego samego komunikatu."
     kind: must

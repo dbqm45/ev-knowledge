@@ -1,0 +1,32 @@
+name: AuthorizationStatusEnumType
+protocol: ocpp-2.1
+kind: enum
+title: Status of an identifier in an authorization response
+description: Used in IdTokenInfoType.status.
+values:
+- value: Accepted
+  note: the identifier may charge
+- value: Blocked
+  note: the identifier is blocked and may not charge
+- value: ConcurrentTx
+  note: the identifier is already used in another transaction and parallel transactions are not allowed; relevant only in
+    the response to a TransactionEventRequest with eventType Started
+- value: Expired
+  note: the identifier has expired and may not charge
+- value: Invalid
+  note: the identifier is invalid and may not charge
+- value: NoCredit
+  note: the identifier is valid, but the driver lacks the credit to start charging
+- value: NotAllowedTypeEVSE
+  note: the identifier is valid, but may not charge at this type of EVSE
+- value: NotAtThisLocation
+  note: the identifier is valid, but may not charge at this location
+- value: NotAtThisTime
+  note: the identifier is valid, but may not charge at this location at this time
+- value: Unknown
+  note: the identifier is unknown and may not charge
+sources:
+- '[21-P2 §3.3]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

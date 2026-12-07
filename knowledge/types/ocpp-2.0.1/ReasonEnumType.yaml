@@ -1,0 +1,52 @@
+name: ReasonEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Reason for stopping a transaction (stoppedReason)
+description: Used in TransactionType.stoppedReason. The value must be sent in TransactionEventRequest with eventType Ended
+  unless it is Local, and a transaction stopped by RequestStopTransactionRequest uses Remote.
+values:
+- value: DeAuthorized
+  note: stopped because of the authorization status returned in a TransactionEventResponse
+- value: EmergencyStop
+  note: the emergency stop button was used
+- value: EnergyLimitReached
+  note: a maximum energy limit enforced locally was reached
+- value: EVDisconnected
+  note: the cable was disconnected or the vehicle moved away from an inductive charging unit
+- value: GroundFault
+  note: a ground fault occurred
+- value: ImmediateReset
+  note: a Reset with type Immediate was received
+- value: Local
+  note: regular stop requested by the driver at the station, e.g. presenting an IdToken or pressing a stop button
+- value: LocalOutOfCredit
+  note: a credit limit enforced by the station was exceeded
+- value: MasterPass
+  note: stopped with a token of the MasterPassGroupId
+- value: Other
+  note: any other reason
+- value: OvercurrentFault
+  note: the current was higher than intended
+- value: PowerLoss
+  note: power was lost completely
+- value: PowerQuality
+  note: power quality too low, e.g. voltage out of range or phase imbalance
+- value: Reboot
+  note: a reset or reboot started locally, e.g. by a watchdog
+- value: Remote
+  note: regular stop requested by the CSMS, e.g. from a smartphone app or when a central prepaid credit is used up
+- value: SOCLimitReached
+  note: the EV reported reaching a maximum battery state of charge enforced locally
+- value: StoppedByEV
+  note: the EV stopped the transaction
+- value: TimeLimitReached
+  note: a time limit enforced locally was reached
+- value: Timeout
+  note: the EV was not connected within the timeout
+sources:
+- '[201-P2 §3.67]'
+- '[201-P2 E §1.5]'
+- '[201-E §2.12]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

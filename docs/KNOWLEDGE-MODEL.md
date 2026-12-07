@@ -17,6 +17,7 @@ pliki `.yaml`). Puste katalogi są poprawne. Pliki zaczynające się od `_` (sza
 | `knowledge/messages/<protokół>/<Nazwa>.yaml` | komunikat protokołu | `<protokół>/<Nazwa>`, np. `ocpp-2.0.1/Reset` |
 | `knowledge/requirements/<temat>.yaml` | sprawdzalne wymagania dla przeglądów | `<temat>.NN`, np. `authorization.01` |
 | `knowledge/variables/<Komponent>/<Zmienna>.yaml` | zmienna konfiguracji z modelu urządzenia (np. `TxCtrlr.TxStartPoint`) | `<Komponent>.<Zmienna>` |
+| `knowledge/types/<protokół>/<Nazwa>.yaml` | typ danych pól komunikatów: enumeracja albo klasa (np. `ReasonEnumType`) | `<protokół>/<Nazwa>`, np. `ocpp-2.1/ReasonEnumType` |
 
 Odwołania między plikami (`messages` w kroku i w akcji, `expected_response`) wskazują identyfikator komunikatu, a `variables`
 (w kroku, wariancie procesu i wariancie akcji) identyfikator zmiennej. Nieistniejący komunikat albo zmienna to błąd bramki.
@@ -127,6 +128,22 @@ Zmienna wyjaśnia, dlaczego proces ma warianty: kolejność komunikatów zależy
 `TxStopPoint`), więc wariant procesu wskazuje w `variables` zmienne, od których zależy.
 
 **Klucze konfiguracji OCPP 1.6.** OCPP 1.6 nie ma komponentów, tylko płaskie klucze (rozdział 9 specyfikacji, plus klucze dodane errata). Mają pseudo-komponent `OCPP16`, więc plik `knowledge/variables/OCPP16/<Klucz>.yaml` i identyfikator `OCPP16.<Klucz>`, a pola `protocol: ocpp-1.6` i `profile` (Core, LocalAuthListManagement, Reservation, SmartCharging) wskazują pochodzenie. `mutability: either` oznacza „R lub RW, wybór należy do implementacji”. Zmiany z errata (np. klucz nieobowiązkowy) są już w polach, a ich znaczniki w `sources`; klucze istniejące tylko dzięki errata mają wyłącznie znaczniki `16E`. Opis jest parafrazą (test pilnuje, że nie powtarza 8 kolejnych słów ze źródła).
+
+
+## Typ danych (`types/<protokół>/<Nazwa>.yaml`)
+
+`name` = nazwa pliku (nazwa typu ze specyfikacji i definicji w schemacie JSON), `protocol` = nazwa katalogu, `kind`
+(`enum` albo `class`), `title`, opcjonalnie `description`, plus pola wspólne i reguła źródeł (sekcja rozdziału 2 albo 3
+części 2 oraz schematy `201-P3` / `21-P3`). Enumeracja ma `values[]` z polami `value` i `note` (parafraza znaczenia
+wartości), klasa ma `fields[]` w tym samym kształcie co komunikat (`name`, `required`, `type`, `note`). Wersje protokołu
+są osobnymi plikami (np. `ocpp-2.0.1/ReasonEnumType` i `ocpp-2.1/ReasonEnumType`); różnice opisuje `description`.
+
+Typ nie wymienia komunikatów, które go używają: narzędzia wyliczają to z pól. Pole `type` komunikatu albo klasy wskazuje
+typ po nazwie (pierwsze słowo, np. `MeterValueType (0..*)` → `MeterValueType`) w tym samym protokole. `ev_type` zwraca
+typ z listą `used_by` (komunikaty i klasy), a `ev_message` pole `types` z opisanymi typami swoich pól. W bazie rekord ma
+rodzaj `data_type`, a odwołania z pól mają `ref_type = 'data_type'` (migracja 0011). `tools/schema_check.py` porównuje
+wartości enumeracji, pola i pola wymagane z definicją o tej samej nazwie w lokalnych schematach. Typ, którego nie ma w
+`knowledge/types/`, nie jest opisany: narzędzia mówią to wprost, zamiast uzupełniać z pamięci.
 
 ## Profil implementacji (`ev_compare`, `tools/ev_profile.py`)
 Profil opisuje system konsumenta i **nie należy do tej bazy**: leży w repozytorium projektu jako

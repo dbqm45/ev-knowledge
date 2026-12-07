@@ -1,0 +1,52 @@
+name: ChargingProfileType
+protocol: ocpp-2.0.1
+kind: class
+title: Charging profile (chargingProfile)
+description: Consists of one or more charging schedules with the power or current available per time interval. Also used by
+  SetChargingProfileRequest and ReportChargingProfilesRequest.
+fields:
+- name: id
+  required: true
+  type: integer
+  note: id of the profile
+- name: stackLevel
+  required: true
+  type: integer
+  note: level in the profile stack; higher values take precedence, the lowest level is 0
+- name: chargingProfilePurpose
+  required: true
+  type: ChargingProfilePurposeEnumType
+  note: purpose of the schedule in this profile
+- name: chargingProfileKind
+  required: true
+  type: ChargingProfileKindEnumType
+  note: kind of schedule
+- name: recurrencyKind
+  required: false
+  type: RecurrencyKindEnumType
+  note: start point of a recurrence
+- name: validFrom
+  required: false
+  type: dateTime
+  note: start of validity; without it the profile is valid once the station receives it
+- name: validTo
+  required: false
+  type: dateTime
+  note: end of validity; without it the profile is valid until another profile replaces it
+- name: transactionId
+  required: false
+  type: identifierString[0..36]
+  note: only for purpose TxProfile in SetChargingProfileRequest; ties the profile to a transaction
+- name: chargingSchedule
+  required: true
+  type: ChargingScheduleType (1..3)
+  note: limits of power or current over time; up to three schedules, for ISO 15118 schedule negotiation; more than one only
+    for TxProfile in an ISO 15118 session
+not_specified:
+- This base does not describe the nested types ChargingScheduleType, ChargingProfilePurposeEnumType, ChargingProfileKindEnumType
+  and RecurrencyKindEnumType as files; the 2.1 version of the type (new kinds and purposes) is not described here either.
+sources:
+- '[201-P2 §2.10]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

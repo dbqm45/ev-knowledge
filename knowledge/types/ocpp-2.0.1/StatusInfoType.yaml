@@ -1,0 +1,22 @@
+name: StatusInfoType
+protocol: ocpp-2.0.1
+kind: class
+title: Additional information about a returned status (statusInfo)
+description: Used in many responses (e.g. BootNotificationResponse, ChangeAvailabilityResponse, ResetResponse, RequestStartTransactionResponse,
+  RequestStopTransactionResponse).
+fields:
+- name: reasonCode
+  required: true
+  type: string[0..20]
+  note: predefined code of the reason for the status; case-insensitive
+- name: additionalInfo
+  required: false
+  type: string[0..512]
+  note: additional detailed text
+not_specified:
+- The values of reasonCode are not listed in this type; this base does not collect them yet.
+sources:
+- '[201-P2 §2.47]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

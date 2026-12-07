@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bramka struktury wiedzy ustrukturyzowanej: knowledge/{processes,actions,messages,requirements,variables}/ (docs/KNOWLEDGE-MODEL.md).
+"""Bramka struktury wiedzy ustrukturyzowanej: knowledge/{processes,actions,messages,requirements,variables,types}/ (docs/KNOWLEDGE-MODEL.md).
 
 Sprawdza kształt plików YAML (procesy, akcje, komunikaty, wymagania i zmienne konfiguracji): wymagane pola, wartości z list zamkniętych, odwołania między plikami (komunikat, krok,
 wariant) i regułę źródeł: każdy krok, wariant, komunikat i wymaganie ma `sources` (znaczniki `[ID §…]`) albo
@@ -33,6 +33,7 @@ REQ_KINDS = ("must", "should", "may", "undefined")
 ARTIFACTS = ("code", "story", "design")
 MSG_ROLES = ("request", "response", "notification")
 MUTABILITY = ("readonly", "readwrite", "either")
+TYPE_KINDS = ("enum", "class")          # data types of message fields (G-015)
 SYSTEM_ACTORS = ("ev", "evse", "csms")      # uczestnicy techniczni, których nie ma w fasecie actor
 
 KEBAB = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
@@ -214,6 +215,76 @@ def check_variables(root: Path, pr: Problems) -> None:
         _sourced(path, "", data, pr)
 
 
+def _check_fields(path: Path, data: dict, pr: Problems, required: bool) -> None:
+    """`fields` of a message or a class type: a non-empty list of {name, required, type, note} with unique names."""
+    fields = data.get("fields")
+    if fields is None:
+        if required:
+            pr.add(path, "", "a class type needs `fields`")
+        return
+    if not isinstance(fields, list) or not fields:
+        pr.add(path, "", "`fields` musi być niepustą listą")
+        return
+    seen: set[str] = set()
+    for i, f in enumerate(fields, 1):
+        w = f"fields[{i}]"
+        if not isinstance(f, dict):
+            pr.add(path, w, "pole musi być obiektem")
+            continue
+        _unknown(path, w, f, {"name", "required", "type", "note"}, pr)
+        name = _str(path, w, f, "name", pr)
+        if name in seen:
+            pr.add(path, w, f"duplicate field {name!r}")
+        seen.add(name or "")
+        if not isinstance(f.get("required"), bool):
+            pr.add(path, w, "`required` musi być true albo false")
+
+
+def check_types(root: Path, pr: Problems) -> None:
+    """knowledge/types/<protocol>/<Name>.yaml: an enumeration (`values`) or a class (`fields`) used in message fields."""
+    allowed = {"name", "protocol", "kind", "title", "description", "values", "fields", "confidence", "last_verified",
+               "sources", "unavailable", "not_specified"}
+    for path in _files(root, "types"):
+        data = _load(path, pr)
+        if data is None:
+            continue
+        _unknown(path, "", data, allowed, pr)
+        _common(path, data, pr)
+        name = _str(path, "", data, "name", pr, pattern=MSG_NAME)
+        if name and name != path.stem:
+            pr.add(path, "", f"`name` ({name}) differs from the file name ({path.stem})")
+        proto = _str(path, "", data, "protocol", pr, pattern=PROTOCOL)
+        if proto and proto != path.parent.name:
+            pr.add(path, "", f"`protocol` ({proto}) differs from the directory ({path.parent.name})")
+        kind = _enum(path, "", data, "kind", TYPE_KINDS, pr)
+        if data.get("description") is not None:
+            _str(path, "", data, "description", pr)
+        if kind == "enum":
+            if data.get("fields") is not None:
+                pr.add(path, "", "an enumeration has `values`, not `fields`")
+            values = data.get("values")
+            if not isinstance(values, list) or not values:
+                pr.add(path, "", "an enumeration needs a non-empty list `values`")
+            else:
+                seen: set[str] = set()
+                for i, v in enumerate(values, 1):
+                    w = f"values[{i}]"
+                    if not isinstance(v, dict):
+                        pr.add(path, w, "a value must be an object {value, note}")
+                        continue
+                    _unknown(path, w, v, {"value", "note"}, pr)
+                    val = _str(path, w, v, "value", pr)
+                    _str(path, w, v, "note", pr)
+                    if val in seen:
+                        pr.add(path, w, f"duplicate value {val!r}")
+                    seen.add(val or "")
+        elif kind == "class":
+            if data.get("values") is not None:
+                pr.add(path, "", "a class has `fields`, not `values`")
+            _check_fields(path, data, pr, required=True)
+        _sourced(path, "", data, pr)
+
+
 def check_messages(root: Path, pr: Problems) -> None:
     actors = _actors(root)
     ids = _message_ids(root)
@@ -242,20 +313,7 @@ def check_messages(root: Path, pr: Problems) -> None:
         _str_list(path, "", data, "statuses", pr)
         if data.get("schema_file") is not None:
             _str(path, "", data, "schema_file", pr)
-        fields = data.get("fields")
-        if fields is not None:
-            if not isinstance(fields, list) or not fields:
-                pr.add(path, "", "`fields` musi być niepustą listą")
-            else:
-                for i, f in enumerate(fields, 1):
-                    w = f"fields[{i}]"
-                    if not isinstance(f, dict):
-                        pr.add(path, w, "pole musi być obiektem")
-                        continue
-                    _unknown(path, w, f, {"name", "required", "type", "note"}, pr)
-                    _str(path, w, f, "name", pr)
-                    if not isinstance(f.get("required"), bool):
-                        pr.add(path, w, "`required` musi być true albo false")
+        _check_fields(path, data, pr, required=False)
         _sourced(path, "", data, pr)
 
 
@@ -445,6 +503,7 @@ def validate(root: Path = ROOT) -> list[str]:
     check_actions(root, pr)
     check_requirements(root, pr)
     check_variables(root, pr)
+    check_types(root, pr)
     return pr.items
 
 
@@ -454,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     problems = validate(root)
-    counts = {k: len(_files(root, k)) for k in ("processes", "actions", "messages", "requirements", "variables")}
+    counts = {k: len(_files(root, k)) for k in ("processes", "actions", "messages", "requirements", "variables", "types")}
     for p in problems:
         print(f"✗ {p}")
     print("Pliki: " + ", ".join(f"{k} {v}" for k, v in counts.items()))

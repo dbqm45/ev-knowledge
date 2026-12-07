@@ -1,0 +1,23 @@
+name: ChargingStateEnumType
+protocol: ocpp-2.1
+kind: enum
+title: State of the charging process (chargingState)
+description: 'Same values as in 2.0.1. Differences in the descriptions: EVConnected adds that authorization is needed to reach
+  Charging, and the SuspendedEVSE example no longer names a refused authorization status.'
+values:
+- value: EVConnected
+  note: EV and EVSE are connected, wired or wireless; if the protocol between EV and station can detect a connection, it must
+    detect it for this state; authorization is needed to move on to Charging
+- value: Charging
+  note: energy flows between EVSE and EV through the closed contactor of the connector
+- value: SuspendedEV
+  note: the EVSE offers energy but the connected EV takes none
+- value: SuspendedEVSE
+  note: the EVSE offers no energy to the connected EV, e.g. because of smart charging limits or local supply constraints
+- value: Idle
+  note: EV and EVSE are not connected
+sources:
+- '[21-P2 §3.18]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07
