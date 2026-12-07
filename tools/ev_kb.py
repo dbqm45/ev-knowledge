@@ -51,6 +51,8 @@ class Source:
     note: str = ""
     delivery: str = ""          # "manual": the file was delivered by a person (`dostarczenie: reczne` in the registry)
     superseded_by: str = ""     # a newer snapshot of the same data set; this entry stays citable but is not synced
+    published: str = ""         # the document's own date (`date` in the registry); empty when the registry gives none
+    retrieved: str = ""         # when it was retrieved: of the entry, else of its package, else of the registry file
 
 
 def _walk(node, out: list, ctx: dict, registry: str) -> None:
@@ -69,9 +71,12 @@ def _walk(node, out: list, ctx: dict, registry: str) -> None:
                     licence=str(ctx.get("licence", "")), registry=registry, package=str(ctx.get("package", "")),
                     file=str(node.get("file", "")), note=str(node.get("note", "")).strip(),
                     delivery="manual" if node.get("dostarczenie") == "reczne" else "",
-                    superseded_by=str(node.get("superseded_by") or "")))
+                    superseded_by=str(node.get("superseded_by") or ""),
+                    published=str(node.get("date") or ""),
+                    retrieved=str(node.get("retrieved") or ctx.get("retrieved", ""))))
             if is_package:
-                sub = dict(ctx, url=node.get("url", ""), package=str(node["id"]))
+                sub = dict(ctx, url=node.get("url", ""), package=str(node["id"]),
+                           retrieved=node.get("retrieved") or ctx.get("retrieved", ""))
                 _walk(node["documents"], out, sub, registry)
             return
         for k, v in node.items():

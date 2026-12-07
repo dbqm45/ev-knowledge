@@ -448,7 +448,7 @@ def build_data(root: Path = ROOT) -> dict:
     src = {}
     en_lic = {x["pl"]: x["en"] for x in en_reg.get("licences", [])}
     for sid, s in sources.items():
-        src[sid] = {"title": _tr((en_reg.get("titles") or {}).get(sid), s.title), "url": s.url, "date": s.date,
+        src[sid] = {"title": _tr((en_reg.get("titles") or {}).get(sid), s.title), "url": s.url, "date": s.date, "published": s.published, "retrieved": s.retrieved,
                     "licence": _tr(en_lic.get(s.licence), s.licence), "registry": s.registry,
                     "package": s.package, "sha256": s.sha256, "file": getattr(s, "file", "") or "",
                     "superseded_by": getattr(s, "superseded_by", "") or "",
@@ -846,7 +846,8 @@ def view_zrodlo(d: dict, i: str, s: dict) -> str:
     for c in s["cites"]:
         by[(c["skill"], c["file"])].append(c)
     art = (f'<h1>{_e(i)}</h1><p><b>{_e(s["title"])}</b></p>'
-           + _props(L("retrieved", "pobrano") + f" {_e(s['date'])}",
+           + _props(L("document date", "data dokumentu") + f" {_e(s['published'])}" if s.get("published") else "",
+                    L("retrieved", "pobrano") + f" {_e(s.get('retrieved') or '—')}",
                     L("registry", "rejestr") + f" <code>sources/{_e(s['registry'])}</code>",
                     L("package", "pakiet") + f" {_e(s['package'])}" if s["package"] else "")
            + f'<p>URL: {url}</p><p>{L("Licence", "Licencja")}: {_e(s["licence"]) or "—"}</p>'
