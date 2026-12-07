@@ -32,6 +32,7 @@ EXPECTATIONS = {
     "tx_id_reuse": "a transactionId is never used again, also after a reboot, repair or firmware update",
     "tx_seqno": "every seqNo between Started and Ended of a transaction is sent, and Ended has the greater seqNo",
     "tx_seqno_duplicate": "seqNo grows by 1 after each TransactionEvent; a retry repeats the same message",
+    "tx16_stop_id": "StopTransaction carries the transactionId received in the StartTransaction.conf",
 }
 NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
         "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "

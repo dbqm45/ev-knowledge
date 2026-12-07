@@ -22,6 +22,9 @@ Rules:
   between them missing [201-P2 E §1.3.2]; `tx_seqno_duplicate`, two different messages with one seqNo
   [201-P2 E §1.3.2.1]. The same message repeated with the same seqNo is counted as a retry, not a finding. A transaction
   whose Started or Ended is not in the trace is reported as partial and its numbering is not checked;
+- OCPP 1.6 (F8-03): `tx16_stop_id`, a StopTransaction.req whose transactionId is not one the Central System gave in a
+  StartTransaction.conf of the trace, while a transaction started in the trace is still open [16 §6.49]; the 1.6 text
+  states no uniqueness of transactionId, so reuse is not checked;
 - `schema`: when the official JSON schemas of the protocol are in the local cache (`tools/schema_check.py extract`) and
   the `jsonschema` package is installed, the payload is validated against them and this rule replaces `required` and
   `type` for that message. Without them the result says that the schemas were not used.
@@ -45,10 +48,11 @@ from evplatform.audit import findings as fm
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
-         "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate")
+         "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
-           "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]"}
+           "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
+           "tx16_stop_id": "[16 §6.49]"}                      # 16: OCPP 1.6 Edition 2, checked on 2026-12-07
 TX_PROTOCOLS = ("ocpp-2.0.1",)
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
 SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
@@ -311,6 +315,28 @@ def _transactions(events: list[tuple[dict, dict]], add: Any) -> dict:
             "retries": sum(t["retries"] for t in by_tx.values())}
 
 
+def _transactions_16(events: list[tuple[str, dict, Any]], add: Any) -> dict:
+    """OCPP 1.6: a stop must carry a transactionId given in a StartTransaction.conf (see the module docstring)."""
+    given: list[Any] = []
+    open_ids: list[Any] = []
+    stops = 0
+    for kind, f, tid in events:
+        if not (isinstance(tid, int) and not isinstance(tid, bool)):
+            continue                                   # the required and type rules report it
+        if kind == "start":
+            given.append(tid)
+            open_ids.append(tid)
+            continue
+        stops += 1
+        if tid in open_ids:
+            open_ids.remove(tid)
+        elif tid not in given and open_ids:
+            add("tx16_stop_id", f, "StopTransaction", "transactionId", "stops a transactionId that no "
+                "StartTransaction.conf of the trace gave, while a transaction started in the trace is open (it may "
+                "have started before the trace)", tag=TX_TAGS["tx16_stop_id"], confidence=0.5)
+    return {"transactions_started": len(given), "stops": stops, "open_at_end": len(open_ids)}
+
+
 def audit_trace(trace: list, protocol: str, process: str | None = None, trace_name: str = "trace",
                 root: Path = ROOT, model: dict | None = None, use_schemas: bool = True) -> dict:
     """Findings (findings.Finding) for one trace, with counts and the sequence result; writes nothing."""
@@ -335,6 +361,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     names: list[str] = []
 
     tx_events: list[tuple[dict, dict]] = []
+    tx16: list[tuple[str, dict, Any]] = []          # ("start", frame, transactionId) / ("stop", frame, transactionId)
 
     def add(rule, f, message, path, what, value=None, kind=None, confidence=0.9, tag=None):
         if rule == "schema":
@@ -375,6 +402,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
             calls[fr[1]] = {"action": action, "frame": f}
             if action == "TransactionEvent" and isinstance(payload, dict):
                 tx_events.append((f, payload))
+            if action == "StopTransaction" and isinstance(payload, dict):
+                tx16.append(("stop", f, payload.get("transactionId")))
             names.append(f"{protocol}/{action}")
             m = ck.messages.get(action)
             if m is None:
@@ -389,6 +418,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
                     confidence=0.5)
                 continue
             answered.add(fr[1])
+            if fr[0] == 3 and call["action"] == "StartTransaction" and isinstance(fr[2], dict):
+                tx16.append(("start", f, fr[2].get("transactionId")))
             if fr[0] == 4:
                 continue
             message = ck.response_of(call["action"])
@@ -422,6 +453,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
                 confidence=0.5)
 
     transactions = _transactions(tx_events, add) if protocol in TX_PROTOCOLS else None
+    if protocol == "ocpp-1.6":
+        transactions = _transactions_16(tx16, add)
 
     seq = None
     if process:

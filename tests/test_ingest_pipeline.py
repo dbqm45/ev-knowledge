@@ -173,6 +173,28 @@ class TestDatabase(unittest.TestCase):
             finally:
                 c.execute("UPDATE source.sources SET storage_mode = 'locator_only' WHERE source_key = %s", (skey,))
 
+    def test_z_a_change_cited_by_records_needs_a_reviewer(self):
+        """F3-06: a version whose changed sections are cited by records becomes current only by a reviewer."""
+        with self.conn() as c:
+            base = pl.ingest(c, self.key, V1)
+            if base["status"] == "CANDIDATE":
+                pl.promote(c, base["version_id"], "verified", "tester")
+                pl.promote(c, base["version_id"], "current", "tester")
+            cur = c.execute("SELECT v.id::text FROM source.source_versions v JOIN source.sources s ON s.id = v.source_id "
+                            "JOIN source.documents d ON d.source_version_id = v.id WHERE d.doc_key = %s "
+                            "AND v.status = 'current'", (self.key,)).fetchone()
+            self.assertIsNotNone(cur)
+            new = pl.ingest(c, self.key, "1. Intro\ntext\nB01 - Boot\nB01.FR.01 first, now changed\n")
+            self.assertGreater(pl.recheck_count(c, new["version_id"]), 0)       # records cite B01.FR.01
+            pl.promote(c, new["version_id"], "verified", "tester")
+            with self.assertRaises(pl.PipelineError):
+                pl.promote(c, new["version_id"], "current", "tester")
+            uid = uuid.uuid4()
+            c.execute("INSERT INTO iam.users (id, external_id) VALUES (%s, 'expert@test')", (uid,))
+            c.execute("INSERT INTO iam.user_roles (user_id, role_id) SELECT %s, id FROM iam.roles WHERE name = "
+                      "'reviewer'", (uid,))
+            self.assertEqual(pl.promote(c, new["version_id"], "current", "expert@test")["to"], "current")
+
     def test_storage_modes_follow_d03(self):
         """D-03: no mode keeps full text; the database refuses one."""
         with self.conn() as c:
