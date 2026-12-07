@@ -1,0 +1,93 @@
+# Gates of the repository and the platform (docs/RELEASING.md "CI", plan F2-13a).
+# Read-only: no job writes to the repository, creates tags or releases.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  commits:
+    name: Conventional Commits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check every new commit
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "No base revision (new branch); nothing to compare."
+            exit 0
+          fi
+          python3 scripts/check_commit_message.py --range "$BASE..$HEAD"
+
+  gate:
+    name: Knowledge gate, contracts and secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: python -m pip install -r tools/requirements-mcp.txt -r evplatform/requirements.txt pytest
+      - name: Secret scan
+        run: python scripts/secret_scan.py
+      - name: Skill gate (taxonomy, registry, unit tests, citations, knowledge, structure, scenarios)
+        run: python tools/skill_check.py
+      - name: No losses against the target branch (F2-10e)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: python -m evplatform.db.inventory --base "origin/$BASE_REF"
+
+  database:
+    name: Database (migrations, import, rebuild from Git)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      EV_DB_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: python -m pip install -r tools/requirements-mcp.txt -r evplatform/requirements.txt pytest pglast
+      - name: Migrations on an empty database
+        run: python -m evplatform.db.migrate
+      - name: Tests against the database (migrations, importer, MCP contracts, ingestion)
+        run: python -m pytest -q tests
+      - name: Import the knowledge twice and verify against Git
+        run: |
+          python -m evplatform.db.importer
+          python -m evplatform.db.importer
+          python -m evplatform.db.importer --verify
