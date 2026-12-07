@@ -130,7 +130,7 @@ gets a typed row in `knowledge.requirements`. The importer adds `topic`, `topic_
 | `requirements.kind` | `body`; `knowledge.requirements.kind` (`must`, `should`, `may`, `undefined`) |
 | `requirements.artifacts` | `body`; `knowledge.requirements.artifacts` (only `code`, `story`, `design`) |
 | `requirements.check_hint` | `body`; `knowledge.requirements.check_hint` |
-| `requirements.sources` | `body` and `entity_sources`; the first cited document gives `knowledge.requirements.protocol_version_id` (`docs/PLATFORM-DB.md`) |
+| `requirements.sources` | `body` and `entity_sources`; the first cited document gives `knowledge.requirements.protocol_version_id` (`docs/PLATFORM-DB.md`); errata tags also give `knowledge.requirement_amendments` and `source.source_relations` (gap 5) |
 | `requirements.unavailable` | `body` and `entity_sources` (unavailable) |
 
 `knowledge.requirements.scope` is always `standard` today. Company (`internal`) requirements have no source in Git yet.
@@ -249,8 +249,9 @@ requirement–test links. `importer --verify` passes.
    `knowledge/tests/<protocol>.yaml` are not stored. The tools do not read them from the database today.
    **Wniosek:** store them in the `body` of a register-like record, or accept the loss and say so in
    `docs/KNOWLEDGE-MODEL.md`.
-5. **Errata and requirement relations have no source in the model.** `knowledge.requirement_amendments` and
-   `knowledge.requirement_relations` exist (spec 02 §5, SP-03) but nothing in the YAML fills them. Errata are cited
-   as ordinary tags (`[201-E …]`).
-   **Wniosek:** this is decided together with ingestion (phase 3), when sections and errata documents are rows. A
-   requirement field such as `amended_by: ["[201-E §…]"]` would be the Git side.
+5. **Requirement relations have no source in the model.** `knowledge.requirement_relations` exists (spec 02 §5)
+   but nothing in the YAML fills it. Errata are no longer a gap (F3-12, migration 0013): a requirement that cites an
+   errata sheet (`[201-E …]`, `[21-E …]`, `[16E …]`, `[J16E …]`; `ev_kb.ERRATA_DOCS`) gets one
+   `knowledge.requirement_amendments` row per errata tag with `change_type = 'unclassified'`, and the errata sheet
+   `amends` the other documents of its package that the requirement cites (`source.source_relations`). Whether the
+   errata adds, changes or withdraws is not in the tags; a person classifies the row and an import keeps it.

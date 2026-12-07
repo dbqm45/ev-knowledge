@@ -226,6 +226,15 @@ class TestDatabase(unittest.TestCase):
         with psycopg.connect(DB_URL, autocommit=True) as c:
             c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
 
+    def test_source_schema_has_no_column_for_document_text(self):
+        """F4-02, D-03: the source schema keeps locators, hashes and metadata; no column can hold the text of a section."""
+        with psycopg.connect(self.url) as c:
+            cols = c.execute("SELECT table_name, column_name, data_type FROM information_schema.columns "
+                             "WHERE table_schema = 'source'").fetchall()
+        self.assertTrue(cols)
+        texty = {(t, n) for t, n, ty in cols if ty == "text" and any(w in n for w in ("body", "content", "text", "excerpt"))}
+        self.assertEqual(texty, set())
+
     def test_tool_sessions_cannot_write(self):
         """F5-06a: both database paths of the tools are read-only sessions."""
         load = dbmodel._cached(self.url, lambda c: c.execute("CREATE TABLE public.x_probe (i int)"))

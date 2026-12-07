@@ -326,6 +326,13 @@ def cmd_message(protocol: str | None = None, name: str | None = None, version: s
 
 # ───────────────────────────── wymagania ─────────────────────────────
 
+def _errata_tags(tags: list | None) -> list[str] | None:
+    """F3-12: the errata sections a requirement cites. The requirement applies as amended by them (SP-03); the database
+    keeps them in knowledge.requirement_amendments."""
+    out = [t for t in tags or [] if isinstance(t, str) and ev_kb.split_tag(t.strip().strip("[]"))[0] in ev_kb.ERRATA_DOCS]
+    return out or None
+
+
 def cmd_requirements(topic: str | None = None, artifact: str | None = None, kind: str | None = None,
                      query: str | None = None, root: Path = ROOT) -> dict:
     model = load_model(root)["requirements"]
@@ -348,7 +355,7 @@ def cmd_requirements(topic: str | None = None, artifact: str | None = None, kind
             rows.append((sc, {"id": r.get("id"), "topic": t, "text": r.get("text"), "kind": r.get("kind"),
                               "artifacts": r.get("artifacts"), "check_hint": r.get("check_hint"),
                               "sources": r.get("sources"), "unavailable": r.get("unavailable"),
-                              "not_specified": r.get("not_specified")}))
+                              "not_specified": r.get("not_specified"), "errata": _errata_tags(r.get("sources"))}))
     rows.sort(key=lambda x: -x[0])
     reqs = [{k: v for k, v in r.items() if v is not None} for _, r in rows[:60]]
     collected: list[dict] = []
