@@ -165,6 +165,24 @@ named after its request), JSON log records (known field names at any depth, a fr
 with the reason, not guessed. `correlate` joins events that share one of those ids, and a response with its request by
 station and message id; a station id alone never joins. `reference_row` gives the columns of `runtime.event_references`.
 
+Event references are written by `evplatform/events/store.py`: `log_source` registers a log source, `store` writes one
+row of `runtime.event_references` per timed event (a pointer to the raw line in the observability stack, the event type,
+time, message id and the pseudonymized correlation id and transaction reference; storing the same event twice adds
+nothing), and `chain` returns the rows of one correlation id or transaction reference, following rows that carry both.
+
+## Company processes
+
+`evplatform/process/` keeps company processes next to the reference processes of `knowledge/processes/` (plan F6-01,
+F6-03). `definition.parse(text, "mermaid" | "yaml")` reads a Mermaid `stateDiagram-v2` or a YAML file in the shape of a
+reference process into a graph of steps and transitions; constructs whose meaning would have to be guessed (composite
+states, choice, fork, join) are refused with the line. `library.import_version` stores a new `draft` version in
+`process.process_versions` under a `company` process whose domain is a key of `taxonomy.domains`; the same structure
+again is UNCHANGED, and an older version is never overwritten. `library.set_status` follows draft → review → approved →
+retired (review may return to draft); `approved` needs the role `reviewer` and retires the earlier approved version.
+`compare.compare` (MCP `ev_process_compare`, nothing stored) matches the steps of a company process with a reference
+process by id, name or messages and lists missing and extra steps and transitions, order conflicts, unreachable steps
+and steps without an end, each reference step with its source tags; the result is a proposal for review.
+
 ## Fetching sources
 
 `evplatform/ingest/fetcher.py` checks whether a registered document changed. `Policy.from_registry` allows only the hosts

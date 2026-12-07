@@ -1,8 +1,10 @@
 """Tests of the common event model and correlation (evplatform/events/model.py, plan F7-06). All data is synthetic."""
 import json
+import os
 import re
 import sys
 import unittest
+import uuid
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -11,6 +13,15 @@ sys.path.insert(0, str(ROOT))
 
 from evplatform.events import model as ev  # noqa: E402
 from evplatform.privacy.masking import Masker  # noqa: E402
+
+try:
+    import psycopg
+    from evplatform.db import migrate as mg
+    from evplatform.events import store as st
+    HAVE_PSYCOPG = True
+except ImportError:  # pragma: no cover
+    HAVE_PSYCOPG = False
+DB_URL = os.environ.get("EV_DB_URL")
 
 KEY = b"e" * 32
 
@@ -136,6 +147,47 @@ class Correlation(unittest.TestCase):
         untimed = ev.Normalizer(masker(), "x").ocpp([2, "a", "Heartbeat", {}])[0]
         with self.assertRaises(ValueError):
             ev.reference_row(untimed, storage_uri="u", redaction_profile="p")
+
+
+@unittest.skipUnless(HAVE_PSYCOPG and DB_URL, "needs psycopg and EV_DB_URL")
+class Store(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        base, _, _ = DB_URL.rpartition("/")
+        cls.name = "evi_" + uuid.uuid4().hex[:12]
+        cls.url = base + "/" + cls.name
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'CREATE DATABASE "{cls.name}"')
+        mg.migrate(cls.url)
+
+    @classmethod
+    def tearDownClass(cls):
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
+
+    def test_store_and_chain(self):
+        m = masker()
+        gw, csms = ev.Normalizer(m, "gateway"), ev.Normalizer(m, "csms")
+        events = gw.json_log({"timestamp": "2026-03-01T09:59:59Z", "event": "auth", "correlationId": "corr-1"})
+        events += gw.json_log({"timestamp": "2026-03-01T10:00:00Z", "event": "forward", "correlationId": "corr-1",
+                               "transactionId": "TX-42"})
+        events += csms.ocpp(START_201, station="CP-1", ts="2026-03-01T10:00:01Z")
+        events += csms.ocpp([2, "z", "Heartbeat", {}], station="CP-1")                 # no time: not stored
+        events += gw.json_log({"timestamp": "2026-03-01T11:00:00Z", "event": "other", "correlationId": "corr-2"})
+        uri = lambda e: f"opensearch://watch/{e.source}/{e.line_sha256[:12]}"  # noqa: E731
+        with psycopg.connect(self.url, autocommit=True) as c:
+            sid = st.log_source(c, "mixed", "json+ocpp", "opensearch://watch")
+            self.assertEqual(st.log_source(c, "mixed", "json+ocpp"), sid)
+            self.assertEqual(st.store(c, events, sid, storage_uri=uri, redaction_profile="masking-v1"),
+                             {"stored": 4, "duplicates": 0, "without_time": 1})
+            self.assertEqual(st.store(c, events, sid, storage_uri=uri, redaction_profile="masking-v1")["duplicates"], 4)
+            r = st.chain(c, correlation_id=events[0].keys["correlation_id"])        # bridges to the transaction
+            self.assertEqual([e["event_type"] for e in r["events"]], ["auth", "forward", "TransactionEvent"])
+            dumped = json.dumps(r)
+            for raw in ("corr-1", "TX-42"):
+                self.assertNotIn(raw, dumped)
+            with self.assertRaises(ValueError):
+                st.chain(c)
 
 
 if __name__ == "__main__":
