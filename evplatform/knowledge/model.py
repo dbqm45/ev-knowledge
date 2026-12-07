@@ -28,7 +28,7 @@ def build_model(conn: Any) -> dict[str, dict[str, dict]]:
     model: dict[str, dict[str, dict]] = {k: {} for k in ("processes", "actions", "messages", "requirements", "variables", "types")}
     rows = conn.execute("SELECT kind, key, body, confidence, last_verified FROM knowledge.entities "
                         "WHERE build_id = %s AND kind IN ('process','action','message','variable','requirement','data_type') "
-                        "ORDER BY path, key", (build[0],)).fetchall()
+                        "ORDER BY path COLLATE \"C\", key COLLATE \"C\"", (build[0],)).fetchall()
     topics: dict[str, dict] = {}
     for kind, key, body, confidence, verified in rows:
         if kind != "requirement":
