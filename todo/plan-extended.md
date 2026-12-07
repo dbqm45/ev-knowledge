@@ -302,11 +302,11 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 
 **1B. Luki w treści, kolejność wg wagi dla audytu transakcji**
 - [x] G-018 i G-050 OCPP 2.1: warianty `ocpp-2.1` dla Reset, RemoteStart, RemoteStop, Authorize, TransactionEvent; `schema_check.py` rozpoznaje zestaw 2.1; errata `21-E` (L) (2026-12-06)
-- [ ] G-016, G-052, G-053 OCPP 1.6: proces start/stop, klucze konfiguracji, lista lokalna i cache (L)
-- [ ] G-019 B01 BootNotification jako proces (zimny start); G-022 komunikaty `BootNotification`, `MeterValues`, `TriggerMessage`, `NotifyEvent` (M)
+- [~] G-016, G-052, G-053 OCPP 1.6 (G-016 i G-052 zamknięte 2026-12-04; z G-053 zostają wartości specjalne wersji listy i proces z listą lokalną i cache): proces start/stop, klucze konfiguracji, lista lokalna i cache (L)
+- [~] (G-019 zamknięta 2026-12-04; z G-022 zostaje TriggerMessage 1.6) G-019 B01 BootNotification jako proces (zimny start); G-022 komunikaty `BootNotification`, `MeterValues`, `TriggerMessage`, `NotifyEvent` (M)
 - [ ] G-015 typy i enumeracje użyte w polach (TriggerReason, ChargingProfile, IdTokenInfo…) z części 2 i schematów (M)
 - [ ] G-042 pozostałe zmienne konfiguracji (SampledDataCtrlr, AlignedDataCtrlr, TxCtrlr…) (M)
-- [ ] G-036 poprawki errata do przypadków testowych E (TC_E_39, 41, 42, 50, 51) (S)
+- [x] G-036 poprawki errata do przypadków testowych E (TC_E_39, 41, 42, 50, 51) (S) (2026-12-07)
 - [ ] G-055 smart charging K03, K04, K11 do K14; K15 do K17 jako NIEDOSTĘPNE tam, gdzie zależą od ISO 15118 (M)
 - [ ] G-056 firmware L03, L04, GetLog, LogStatusNotification, 1.6 UpdateFirmware (M)
 - [ ] G-057 i G-023 kategorie akcji bez kart: `charging`, `availability`, `metering`, `certificates-security`, `connectivity`, `error-handling` (L)
