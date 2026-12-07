@@ -1,0 +1,77 @@
+topic: ocpi-hub-client-info
+title: 'OCPI 2.3.0: connection status of parties behind a roaming hub (HubClientInfo module)'
+confidence: verified
+last_verified: '2026-12-07'
+requirements:
+- id: ocpi-hub-client-info.01
+  text: HubClientInfo runs between a hub and each connected party, not between a CPO and an eMSP; the hub owns the ClientInfo
+    objects and tells parties which other parties are reachable.
+  kind: must
+  artifacts:
+  - design
+  sources:
+  - '[OCPI230 §15]'
+  - '[OCPI230 §15.3.1.1]'
+- id: ocpi-hub-client-info.02
+  text: In normal operation the hub pushes ClientInfo with PUT (new objects, changes, and invalidation as SUSPENDED, since
+    objects cannot be deleted); a party uses GET on the hub only at start-up or when it doubts its cache.
+  kind: must
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §15.2.1]'
+  - '[OCPI230 §15.2.2]'
+  - '[OCPI230 §15.3]'
+- id: ocpi-hub-client-info.03
+  text: When another party goes OFFLINE or SUSPENDED, a connected party sends it no requests and does not queue push messages;
+    the party coming back online is responsible for resyncing with GET.
+  kind: must
+  artifacts:
+  - code
+  check_hint: Check that pushes to an OFFLINE or SUSPENDED party are dropped, not queued.
+  sources:
+  - '[OCPI230 §15.1.2]'
+  - '[OCPI230 §15.1.4]'
+- id: ocpi-hub-client-info.04
+  text: When a party becomes CONNECTED, other parties may send requests again and must accept client owned objects under its
+    country_code and party_id. For SUSPENDED parties with open matters, such as undelivered CDRs, parties are advised to make
+    contact outside OCPI.
+  kind: should
+  artifacts:
+  - code
+  - story
+  sources:
+  - '[OCPI230 §15.1.1]'
+  - '[OCPI230 §15.1.4]'
+- id: ocpi-hub-client-info.05
+  text: The hub checks that a connection is alive by tracking the time since the last message from a party; after X minutes
+    (5 when unsure) it sends a GET to the versions endpoint of the party, which has no side effects.
+  kind: should
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §15.2.3]'
+- id: ocpi-hub-client-info.06
+  text: In the list from GET hubclientinfo, objects that the response does not contain count as no longer valid; the request
+    is paginated and may be limited with date_from (inclusive) and date_to (exclusive).
+  kind: must
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §15.3.2.2]'
+  - '[OCPI230 §15.3.2.3]'
+- id: ocpi-hub-client-info.07
+  text: 'Version difference: the Role enumeration has the value HUB in OCPI 2.2.1 and not in OCPI 2.3.0, where a hub lists
+    reachable parties in its credentials roles. A platform supporting both versions handles a hub partner according to the
+    agreed version.'
+  kind: must
+  artifacts:
+  - code
+  - design
+  check_hint: Check that a 2.3.0 credentials object is not rejected for lacking the role HUB, and that HUB is not sent to
+    a 2.3.0 partner.
+  sources:
+  - '[OCPI230 §17.10]'
+  - '[OCPI221 §16.6]'
+  - '[OCPI230 §7.3.1]'
+  - '[OCPI221 §7.3.1]'

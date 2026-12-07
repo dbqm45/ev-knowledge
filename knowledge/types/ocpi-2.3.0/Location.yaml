@@ -1,0 +1,126 @@
+name: Location
+protocol: ocpi-2.3.0
+kind: class
+title: 'Charging location: a group of EVSEs that belong together'
+description: 'Usually the exact place of the EVSEs, but it may be the entrance of a parking garage. With publish false the
+  location is shown only to owners of tokens matching an entry of publish_allowed_to; mixed EVSEs need two locations. Private
+  home or business charge points that need neither publication nor remote control should not be sent. Version difference:
+  parking_places and help_phone exist only in OCPI 2.3.0.'
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+  note: ISO 3166 alpha-2 country of the owning CPO
+- name: party_id
+  required: true
+  type: CiString(3)
+  note: id of the owning CPO
+- name: id
+  required: true
+  type: CiString(36)
+  note: unique in the CPO platform; never changes
+- name: publish
+  required: true
+  type: boolean
+  note: whether apps and websites may show the location
+- name: publish_allowed_to
+  required: false
+  type: PublishTokenType (list)
+  note: 'only with publish false: tokens whose owners may see it'
+- name: name
+  required: false
+  type: string(255)
+  note: display name
+- name: address
+  required: true
+  type: string(45)
+  note: street and number
+- name: city
+  required: true
+  type: string(45)
+  note: city or town
+- name: postal_code
+  required: false
+  type: string(10)
+  note: omitted only where none exists, e.g. motorway sites
+- name: state
+  required: false
+  type: string(20)
+  note: state or province where relevant
+- name: country
+  required: true
+  type: string(3)
+  note: ISO 3166-1 alpha-3 country of the location
+- name: coordinates
+  required: true
+  type: GeoLocation
+  note: position (WGS 84)
+- name: related_locations
+  required: false
+  type: AdditionalGeoLocation (list)
+  note: related points for the user
+- name: parking_type
+  required: false
+  type: ParkingType
+  note: general type of parking
+- name: evses
+  required: false
+  type: EVSE (list)
+  note: EVSEs of the location
+- name: parking_places
+  required: false
+  type: Parking (list)
+  note: 'OCPI 2.3.0 only: parking places usable while charging'
+- name: directions
+  required: false
+  type: DisplayText (list)
+  note: how to reach the location
+- name: operator
+  required: false
+  type: BusinessDetails
+  note: if absent, the details from the Credentials module for the same country and party apply
+- name: suboperator
+  required: false
+  type: BusinessDetails
+  note: suboperator, if any
+- name: owner
+  required: false
+  type: BusinessDetails
+  note: owner, if known
+- name: facilities
+  required: false
+  type: Facility (list)
+  note: facilities the location belongs to
+- name: time_zone
+  required: true
+  type: string(255)
+  note: IANA time zone, e.g. Europe/Oslo
+- name: opening_times
+  required: false
+  type: Hours
+  note: when the EVSEs can be accessed
+- name: charging_when_closed
+  required: false
+  type: boolean
+  note: whether charging continues outside opening hours; default true
+- name: images
+  required: false
+  type: Image (list)
+  note: photos or logos
+- name: energy_mix
+  required: false
+  type: EnergyMix
+  note: energy supplied at the location
+- name: help_phone
+  required: false
+  type: CiString(25)
+  note: 'OCPI 2.3.0 only: phone number for driver assistance, typically the CPO customer service'
+- name: last_updated
+  required: true
+  type: DateTime
+  note: last change of the location or of any of its EVSEs or connectors
+sources:
+- '[OCPI230 §8.3.1]'
+- '[OCPI221 §8.3.1]'
+confidence: verified
+last_verified: '2026-12-07'

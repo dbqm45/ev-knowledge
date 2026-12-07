@@ -1,0 +1,17 @@
+name: EVSEParking
+protocol: ocpi-2.3.0
+kind: class
+title: Link from an EVSE to a Parking object of its location, new in OCPI 2.3.0
+fields:
+- name: parking_id
+  required: true
+  type: CiString[36]
+  note: id of a Parking object in parking_places of the same location
+- name: evse_position
+  required: false
+  type: EVSEPosition
+  note: position of the EVSE relative to the space
+sources:
+- '[OCPI230 §8.4.12]'
+confidence: verified
+last_verified: '2026-12-07'

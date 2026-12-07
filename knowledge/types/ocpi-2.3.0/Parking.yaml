@@ -1,0 +1,97 @@
+name: Parking
+protocol: ocpi-2.3.0
+kind: class
+title: Parking space (or parking conditions) usable while charging, new in OCPI 2.3.0
+description: Added so that CPOs in the EU can report parking data to NAPs under AFIR; CPOs not reporting to a NAP or outside
+  the EU may leave it out, and receivers that are not NAPs may ignore it. Where no delineated space exists, it can describe
+  the conditions near the EVSE (e.g. street parking). The size, weight and dangerous goods fields should be given unless vehicle_types
+  holds only PERSONAL_VEHICLE or MOTORCYCLE.
+fields:
+- name: id
+  required: true
+  type: CiString[36]
+  note: unique among the Parking objects of the location
+- name: physical_reference
+  required: false
+  type: String[12]
+  note: label visible on site
+- name: vehicle_types
+  required: true
+  type: VehicleType (list, at least one)
+  note: vehicle types the space is designed for
+- name: max_vehicle_weight
+  required: false
+  type: number
+  note: kilograms
+- name: max_vehicle_height
+  required: false
+  type: number
+  note: centimetres
+- name: max_vehicle_length
+  required: false
+  type: number
+  note: centimetres
+- name: max_vehicle_width
+  required: false
+  type: number
+  note: centimetres
+- name: parking_space_length
+  required: false
+  type: number
+  note: centimetres
+- name: parking_space_width
+  required: false
+  type: number
+  note: centimetres
+- name: dangerous_goods_allowed
+  required: false
+  type: boolean
+  note: whether vehicles with dangerous goods may park
+- name: direction
+  required: false
+  type: ParkingDirection
+  note: parking direction relative to the access road
+- name: drive_through
+  required: false
+  type: boolean
+  note: true only if all listed vehicle types can charge and leave without reversing
+- name: restricted_to_type
+  required: true
+  type: boolean
+  note: whether other vehicle types are forbidden even if they fit
+- name: reservation_required
+  required: true
+  type: boolean
+  note: whether parking requires a reservation
+- name: time_limit
+  required: false
+  type: number
+  note: maximum parking time in minutes
+- name: roofed
+  required: false
+  type: boolean
+  note: parked under a roof
+- name: images
+  required: false
+  type: Image (list)
+  note: photos; at least one advised when DISABLED is among the vehicle types
+- name: lighting
+  required: false
+  type: boolean
+  note: artificial lighting
+- name: refrigeration_outlet
+  required: false
+  type: boolean
+  note: outlet for truck refrigeration
+- name: standards
+  required: false
+  type: CiString[36] (list)
+  note: standards the space conforms to
+- name: apds_reference
+  required: false
+  type: CiString
+  note: reference to an Alliance for Parking Data Standards element
+sources:
+- '[OCPI230 §8.3.4]'
+confidence: verified
+last_verified: '2026-12-07'
