@@ -138,8 +138,12 @@ class Transactions(unittest.TestCase):
         two = [tx("1", "Started", 0, "a"), ok("1"), tx("2", "Started", 0, "b"), ok("2")]
         self.assertEqual(tx_keys(two), [])
 
-    def test_not_for_ocpp_21(self):
-        self.assertIsNone(run([{"frame": [2, "1", "Heartbeat", {}]}], protocol="ocpp-2.1")["transactions"])
+    def test_ocpp_21_cites_its_own_sections(self):
+        trace = [tx("1", "Started", 0), ok("1"), tx("3", "Ended", 2), ok("3")]
+        r = run(trace, protocol="ocpp-2.1")
+        f = next(x for x in r["findings"] if x.finding_key.startswith("tx_seqno"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[21-P2 E §1.3.2]")
+        self.assertEqual(r["transactions"]["complete_in_trace"], 1)
 
 
 def start16(mid, tid):

@@ -15,7 +15,7 @@ Rules:
 - `unanswered`, `orphan_response`: a CALL without a response in the trace, or a response without its CALL;
 - `sequence`: with `process`, the order of the process messages matches no variant of the reference process (the
   automaton of F6-03, conditions not evaluated);
-- transaction lifecycle (F8-03, OCPP 2.0.1 only, from the TransactionEvent calls of the trace, per station and
+- transaction lifecycle (F8-03, OCPP 2.0.1 and 2.1, the same text in 21-P2 with its own sections, from the TransactionEvent calls of the trace, per station and
   transactionId): `tx_event_type`, a Started after other events of the transaction or an event after its Ended
   [201-P2 Messages §1.60.1]; `tx_id_reuse`, a Started for a transactionId that already ended [201-P2 E01.FR.08];
   `tx_seqno`, for a transaction with Started (seqNo a) and Ended (seqNo o) in the trace, o not greater than a or a seqNo
@@ -53,7 +53,10 @@ RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
            "tx16_stop_id": "[16 §6.49]"}                      # 16: OCPP 1.6 Edition 2, checked on 2026-12-07
-TX_PROTOCOLS = ("ocpp-2.0.1",)
+# the same requirements in OCPP 2.1 Edition 2, Part 2, checked in its text on 2026-12-07
+TX_TAGS_21 = {"tx_event_type": "[21-P2 Messages §1.84.1]", "tx_id_reuse": "[21-P2 E01.FR.08]",
+              "tx_seqno": "[21-P2 E §1.3.2]", "tx_seqno_duplicate": "[21-P2 E §1.3.2.1]"}
+TX_PROTOCOLS = {"ocpp-2.0.1": TX_TAGS, "ocpp-2.1": TX_TAGS_21}
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
 SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
 MAX_FRAMES = 2000
@@ -257,7 +260,7 @@ def sequence_match(model: dict, process: str, names: list[str]) -> dict:
             "matches": [r["variant"] for r in ok], "variants": results}
 
 
-def _transactions(events: list[tuple[dict, dict]], add: Any) -> dict:
+def _transactions(events: list[tuple[dict, dict]], add: Any, tags: dict = TX_TAGS) -> dict:
     """Transaction lifecycle rules over the TransactionEvent calls, in trace order (see the module docstring)."""
     by_tx: dict[tuple, dict] = {}
     for f, p in events:
@@ -271,13 +274,13 @@ def _transactions(events: list[tuple[dict, dict]], add: Any) -> dict:
         label = f"transaction {t['n']}"
         if et == "Started" and t["ended"] is not None:
             add("tx_id_reuse", f, "TransactionEvent", label, "starts again with the transactionId of a transaction "
-                "that already ended", tag=TX_TAGS["tx_id_reuse"])
+                "that already ended", tag=tags["tx_id_reuse"])
         elif et == "Started" and t["events"]:
             add("tx_event_type", f, "TransactionEvent", label, "is Started after other events of the transaction",
-                tag=TX_TAGS["tx_event_type"])
+                tag=tags["tx_event_type"])
         elif t["ended"] is not None:
             add("tx_event_type", f, "TransactionEvent", label, f"is {et} after the Ended event of the transaction",
-                tag=TX_TAGS["tx_event_type"])
+                tag=tags["tx_event_type"])
         if et == "Started" and t["started"] is None:
             t["started"] = (f, sq)
         if et == "Ended" and t["ended"] is None:
@@ -290,7 +293,7 @@ def _transactions(events: list[tuple[dict, dict]], add: Any) -> dict:
                     t["retries"] += 1
                 else:
                     add("tx_seqno_duplicate", f, "TransactionEvent", label, f"repeats seqNo {sq} with a different "
-                        "message", tag=TX_TAGS["tx_seqno_duplicate"])
+                        "message", tag=tags["tx_seqno_duplicate"])
             else:
                 t["seq"][sq] = body
     complete = 0
@@ -304,13 +307,13 @@ def _transactions(events: list[tuple[dict, dict]], add: Any) -> dict:
         label = f"transaction {t['n']}"
         if o <= a:
             add("tx_seqno", fe, "TransactionEvent", label, f"ends with seqNo {o}, not greater than the seqNo {a} of "
-                "Started", tag=TX_TAGS["tx_seqno"])
+                "Started", tag=tags["tx_seqno"])
             continue
         missing = [n for n in range(a + 1, o) if n not in t["seq"]]
         if missing:
             shown = ", ".join(str(n) for n in missing[:10]) + (" ..." if len(missing) > 10 else "")
             add("tx_seqno", fe, "TransactionEvent", label, f"misses seqNo {shown} between Started ({a}) and Ended "
-                f"({o}): not sent by the station or not in the trace", tag=TX_TAGS["tx_seqno"], confidence=0.7)
+                f"({o}): not sent by the station or not in the trace", tag=tags["tx_seqno"], confidence=0.7)
     return {"transactions": len(by_tx), "complete_in_trace": complete, "partial": len(by_tx) - complete,
             "retries": sum(t["retries"] for t in by_tx.values())}
 
@@ -452,7 +455,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
             add("unanswered", call["frame"], call["action"], None, "has no response in the trace", kind="potential_issue",
                 confidence=0.5)
 
-    transactions = _transactions(tx_events, add) if protocol in TX_PROTOCOLS else None
+    transactions = _transactions(tx_events, add, TX_PROTOCOLS[protocol]) if protocol in TX_PROTOCOLS else None
     if protocol == "ocpp-1.6":
         transactions = _transactions_16(tx16, add)
 

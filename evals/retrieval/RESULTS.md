@@ -48,3 +48,24 @@ q17, q23 and q24 (Polish words that are not in the records; there is no Polish s
 **Wniosek:** the gain is on English questions that name messages, variables and topics. The rules were tuned on these
 26 draft questions, so the numbers overstate what a new question set will show; F4-08 (questions approved by an expert)
 should confirm them. Polish questions need either Polish words in the records or another matching method (vectors, D-10).
+
+## 2026-12-07: held-out questions and nDCG (plan F4-08)
+
+`evals/retrieval/questions-heldout.yaml`: 24 new draft questions (16 en, 8 pl), written after the F4-06 tuning and
+before any search ran on them; not to be tuned on. `--held-out` runs them. nDCG@5 uses binary relevance and counts each
+expected file once.
+
+| Set | Arm | recall@5 | MRR | nDCG@5 | recall@5 en | recall@5 pl |
+|---|---|---|---|---|---|---|
+| tuning (26) | fts:simple | 0.462 | 0.417 | 0.276 | 0.312 | 0.700 |
+| tuning (26) | database | 0.808 | 0.788 | 0.583 | 0.875 | 0.700 |
+| held-out (24) | files (`ev_search`) | 0.458 | 0.242 | 0.236 | 0.562 | 0.250 |
+| held-out (24) | fts:simple | 0.500 | 0.431 | 0.310 | 0.500 | 0.500 |
+| held-out (24) | database | 0.708 | 0.660 | 0.511 | 0.812 | 0.500 |
+
+Held-out misses of the database arm: h06 (EV side disconnect, phrased without the record name), h12 and h13 (variables:
+requirements of the same topic rank first), h17, h19, h22, h24 (Polish).
+
+**Wniosek:** the name ranking carries over to questions it was not tuned on (recall@5 0.500 → 0.708, MRR 0.431 →
+0.660); the gain is again English only. Polish questions remain the weak side. Both sets are drafts until an expert
+approves a reference set (F4-08).
