@@ -1,0 +1,45 @@
+name: TransactionType
+protocol: ocpp-2.1
+kind: class
+title: Transaction data in TransactionEventRequest (transactionInfo)
+fields:
+- name: transactionId
+  required: true
+  type: identifierString[0..36]
+  note: id of the transaction
+- name: chargingState
+  required: false
+  type: ChargingStateEnumType
+  note: current charging state; required when the state has changed, left out when EVSE and EV do not communicate because
+    no cable is plugged in
+- name: timeSpentCharging
+  required: false
+  type: integer
+  note: total seconds during which energy flowed from EVSE to EV in this transaction; never more than the transaction duration
+- name: stoppedReason
+  required: false
+  type: ReasonEnumType
+  note: 'reason or event that started stopping the transaction: usually the user via card (Local, MasterPass) or app (Remote),
+    the CSMS revoking authorization (DeAuthorized) or unplugging with TxStopPoint EVConnected (EVDisconnected); may be left
+    out only when the value is Local'
+- name: remoteStartId
+  required: false
+  type: integer
+  note: id from RequestStartTransactionRequest, so the CSMS can match the transaction with its start request
+- name: operationMode
+  required: false
+  type: OperationModeEnumType
+  note: 'new in 2.1: operation mode currently in effect for the transaction'
+- name: tariffId
+  required: false
+  type: string[0..60]
+  note: 'new in 2.1: id of the tariff used for the transaction'
+- name: transactionLimit
+  required: false
+  type: TransactionLimitType
+  note: 'new in 2.1: maximum cost, energy or time allowed for the transaction'
+sources:
+- '[21-P2 §2.111]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

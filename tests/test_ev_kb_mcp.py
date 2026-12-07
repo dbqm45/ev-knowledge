@@ -36,7 +36,7 @@ class TestServer(unittest.TestCase):
         self.assertIn("nic z pamięci", instructions)
         self.assertEqual(sorted(t.name for t in tools), ["ev_action", "ev_check", "ev_cite", "ev_compare", "ev_compare_versions", "ev_confidential_check", "ev_document_changes", "ev_message",
                                                          "ev_process", "ev_process_coverage", "ev_process_validate", "ev_related_requirements", "ev_requirements", "ev_route", "ev_search", "ev_skill",
-                                                         "ev_sources", "ev_unavailable", "ev_variable"])
+                                                         "ev_sources", "ev_type", "ev_unavailable", "ev_variable"])
         for t in tools:
             self.assertTrue(t.annotations.read_only_hint, t.name)
 

@@ -58,7 +58,7 @@ PLATFORM_WRITE_TOOLS: frozenset[str] = frozenset()
 RULES = """Zasady: (1) nic z pamięci — fakty o protokołach, normach i regulacjach bierz z tych narzędzi i podawaj ze
 znacznikiem [ID §sekcja] oraz nazwą dokumentu słowami; (2) kolejność: ev_route → ev_skill (procedura, pułapki,
 references) → ev_search / ev_cite → ev_check gotowego tekstu; dane strukturalne: ev_process (przepływ i warianty),
-ev_action, ev_message (pola i statusy), ev_requirements (do przeglądów kodu, story i projektów), ev_variable; stan źródeł: ev_sources, ev_unavailable; pokrycie i kontrola procesu: ev_process_coverage, ev_process_validate; (3) rekomendacje oznaczaj „Wniosek”; (4) czego baza nie
+ev_action, ev_message (pola i statusy), ev_type (enumeracje i typy pól), ev_requirements (do przeglądów kodu, story i projektów), ev_variable; stan źródeł: ev_sources, ev_unavailable; pokrycie i kontrola procesu: ev_process_coverage, ev_process_validate; (3) rekomendacje oznaczaj „Wniosek”; (4) czego baza nie
 obejmuje, mów wprost; (5) gdy odpowiedź zależy od normy płatnej lub dokumentu niedostępnego (pole `unavailable`
 w wynikach, status UNAVAILABLE), napisz to w pierwszym zdaniu odpowiedzi: której normy nie da się sprawdzić i dlaczego;
 (6) źródła poufne (np. eMIP): tylko ev_confidential_check — podajesz werdykt, informację o poufności i link do wydawcy,
@@ -304,6 +304,16 @@ def ev_variable(id: str | None = None, query: str | None = None) -> dict[str, An
     """Zmienna konfiguracji z modelu urządzenia (np. id="TxCtrlr.TxStartPoint"; rozpoznaje też nazwy z nagłówków, np.
     "AuthEnabled"): typ, zmienność, wartości, opis i źródła. Klucze konfiguracji OCPP 1.6 mają komponent OCPP16 (np.\n    id="OCPP16.HeartbeatInterval"). Bez argumentów: lista zmiennych."""
     return ev_kb_model.cmd_variable(id, _clip(query, 300), ROOT)
+
+
+@server.tool(title="Data type of message fields", annotations=READ_ONLY)
+@_enveloped
+def ev_type(name: str | None = None, protocol: str | None = None, query: str | None = None) -> dict[str, Any]:
+    """A data type used in message fields (e.g. name="ReasonEnumType", protocol="ocpp-2.0.1"): an enumeration with every
+    value and its meaning, or a class with its fields, plus the messages and types that use it. OCPP 2.0.1 and 2.1 are
+    separate files; pass `protocol` to get one of them. `query` searches names, titles, values and fields. Without
+    arguments: the list of described types. A type that is not listed is not described here: do not fill it in."""
+    return ev_kb_model.cmd_type(_clip(name, 200), _clip(protocol, 40), _clip(query, 300), ROOT)
 
 
 @server.tool(title="Registered sources", annotations=READ_ONLY)

@@ -1,0 +1,25 @@
+name: ConnectorStatusEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Status of a connector (StatusNotification)
+description: 'Operative states: Available, Reserved and Occupied. Inoperative states: Unavailable and Faulted. Used by StatusNotificationRequest;
+  the same values are reported as AvailabilityState of the Connector component in NotifyEventRequest.'
+values:
+- value: Available
+  note: the connector is available for a new user (operative)
+- value: Occupied
+  note: the connector is occupied and not available for a new driver (operative)
+- value: Reserved
+  note: the connector is reserved after a ReserveNow command (operative)
+- value: Unavailable
+  note: the connector is unavailable after a change availability command or an event after which the station decides to become
+    unavailable; the change may be immediate or scheduled, and a scheduled change is reported with StatusNotification when
+    it takes effect (inoperative)
+- value: Faulted
+  note: the connector, its EVSE or the whole station reported an error and cannot deliver energy (inoperative)
+sources:
+- '[201-P2 §3.23]'
+- '[201-P2 E02.FR.05]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

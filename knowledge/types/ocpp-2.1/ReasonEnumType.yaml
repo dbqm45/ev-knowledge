@@ -1,0 +1,61 @@
+name: ReasonEnumType
+protocol: ocpp-2.1
+kind: enum
+title: Reason for stopping a transaction (stoppedReason)
+description: '2.1 labels every value as a failed or a successful charging session from the point of view of the station; a
+  transaction can end normally (e.g. Local) even though no energy was delivered because of a fault in the EVSE or the EV.
+  Four values are deprecated and ReqEnergyTransferRejected is new. Rules for sending the field are the same as in 2.0.1: required
+  in TransactionEventRequest with eventType Ended unless the value is Local, and Remote for a transaction stopped by RequestStopTransactionRequest.'
+values:
+- value: DeAuthorized
+  note: stopped because of the authorization status returned in a TransactionEventResponse (failed session)
+- value: EmergencyStop
+  note: the emergency stop button was used (failed session)
+- value: EnergyLimitReached
+  note: deprecated in 2.1, because it stops energy transfer and not the transaction; a maximum energy limit enforced locally
+    was reached (successful session)
+- value: EVDisconnected
+  note: the cable was disconnected or the vehicle moved away from an inductive charging unit (successful session)
+- value: GroundFault
+  note: a ground fault occurred (failed session)
+- value: ImmediateReset
+  note: a Reset with type Immediate was received (failed session)
+- value: Local
+  note: regular stop requested by the driver at the station, e.g. presenting an IdToken or pressing a stop button (successful
+    session)
+- value: LocalOutOfCredit
+  note: deprecated in 2.1, because it stops energy transfer and not the transaction; a credit limit enforced by the station
+    was exceeded (successful session)
+- value: MasterPass
+  note: stopped with a token of the MasterPassGroupId (successful session)
+- value: Other
+  note: any other reason (failed session)
+- value: OvercurrentFault
+  note: the current was higher than intended (failed session)
+- value: PowerLoss
+  note: power was lost completely (failed session)
+- value: PowerQuality
+  note: power quality too low, e.g. voltage out of range or phase imbalance (failed session)
+- value: Reboot
+  note: a reset or reboot started locally, e.g. by a watchdog (failed session)
+- value: Remote
+  note: regular stop requested by the CSMS, e.g. from a smartphone app or when a central prepaid credit is used up (successful
+    session)
+- value: SOCLimitReached
+  note: deprecated in 2.1, because it stops energy transfer and not the transaction; the EV reported reaching a maximum battery
+    state of charge enforced locally (successful session)
+- value: StoppedByEV
+  note: the EV stopped the transaction (successful session)
+- value: TimeLimitReached
+  note: deprecated in 2.1, because it stops energy transfer and not the transaction; a time limit enforced locally was reached
+    (successful session)
+- value: Timeout
+  note: the EV was not connected within the timeout (failed session)
+- value: ReqEnergyTransferRejected
+  note: 'new in 2.1: the requested energy transfer type is not acceptable to the CSMS (failed session)'
+sources:
+- '[21-P2 §3.83]'
+- '[21-P2 E §1.5]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

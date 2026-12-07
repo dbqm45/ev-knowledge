@@ -7,7 +7,8 @@ Schematy są poza repozytorium (licencja CC BY-ND, rozmiar). Polecenia:
   python3 tools/schema_check.py check              # porównaj knowledge/messages/ocpp-* i literały z lokalnymi schematami
 
 `check` sprawdza (dla zestawów schematów, które znajdzie w `.cache/schemas/`): pola i pola wymagane każdego komunikatu,
-zgodność listy `statuses` z jedną z enumeracji schematu oraz to, czy wartości triggerReason, stoppedReason, chargingState
+zgodność listy `statuses` z jedną z enumeracji schematu, typy z knowledge/types/ (wartości enumeracji, pola i pola
+wymagane względem definicji o tej samej nazwie) oraz to, czy wartości triggerReason, stoppedReason, chargingState
 i eventType użyte w tekstach `knowledge/` istnieją w enumeracjach (przykład rozbieżności: wymaganie F02.FR.07 pisze
 EVConnectionTimeout, a enumeracja ma EVConnectTimeout). Bez lokalnych schematów kontrola jest pomijana (kod wyjścia 0).
 
@@ -204,6 +205,56 @@ def check_messages(root: Path, sets: dict[str, dict[str, dict]]) -> tuple[list[s
     return problems, checked, skipped
 
 
+def definitions(schemas: dict[str, dict]) -> dict[str, dict]:
+    """Every named definition of one set of schemas (the same type has the same definition in each message)."""
+    out: dict[str, dict] = {}
+    for sch in schemas.values():
+        for name, d in (sch.get("definitions") or {}).items():
+            if isinstance(d, dict):
+                out.setdefault(name, d)
+    return out
+
+
+def check_types(root: Path, sets: dict[str, dict[str, dict]]) -> tuple[list[str], int]:
+    """knowledge/types/<protocol>/<Name>.yaml against the definition of the same name: enum values, fields, required."""
+    problems: list[str] = []
+    checked = 0
+    base = root / "knowledge" / "types"
+    defs_by_proto = {k: definitions(v) for k, v in sets.items()}
+    for p in sorted(base.glob("*/*.yaml")) if base.is_dir() else []:
+        if p.name.startswith("_") or p.parent.name not in sets:
+            continue
+        t = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        rel = p.relative_to(root).as_posix()
+        name = str(t.get("name", p.stem))
+        d = defs_by_proto[p.parent.name].get(name)
+        if d is None:
+            problems.append(f"{rel}: no definition {name} in the local {p.parent.name} schemas")
+            continue
+        checked += 1
+        if t.get("kind") == "enum":
+            ours = {str(v.get("value")) for v in t.get("values") or [] if isinstance(v, dict)}
+            theirs = set(d.get("enum") or [])
+            for v in sorted(theirs - ours):
+                problems.append(f"{rel}: value `{v}` of the schema is missing")
+            for v in sorted(ours - theirs):
+                problems.append(f"{rel}: value `{v}` is not in the schema")
+        else:
+            props = set(d.get("properties") or {}) - {"customData"}
+            req = set(d.get("required") or [])
+            fields = {f["name"] for f in t.get("fields") or [] if isinstance(f, dict) and "name" in f}
+            freq = {f["name"] for f in t.get("fields") or [] if isinstance(f, dict) and f.get("required") is True}
+            for n in sorted(props - fields):
+                problems.append(f"{rel}: field `{n}` of the schema is missing")
+            for n in sorted(fields - props):
+                problems.append(f"{rel}: field `{n}` is not in the schema")
+            for n in sorted(req - freq):
+                problems.append(f"{rel}: field `{n}` is required in the schema")
+            for n in sorted((freq - req) & props):
+                problems.append(f"{rel}: field `{n}` is optional in the schema")
+    return problems, checked
+
+
 def check_literals(root: Path, sets: dict[str, dict[str, dict]]) -> tuple[list[str], int]:
     known: dict[str, set[str]] = {}
     # Suma enumeracji 2.0.1 i 2.1: wartość występująca tylko w 2.1 (np. TxResumed) jest poprawna w treści o 2.1.
@@ -249,10 +300,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     problems, checked, skipped = check_messages(root, sets)
     lit_problems, lits = check_literals(root, sets)
-    problems += lit_problems
+    type_problems, types_checked = check_types(root, sets)
+    problems += lit_problems + type_problems
     for pr in problems:
         print(f"✗ {pr}")
-    print(f"Zestawy: {', '.join(sorted(sets))}; komunikatów porównanych {checked}, pominiętych (brak schematu protokołu) {skipped}; literałów sprawdzonych {lits}")
+    print(f"Zestawy: {', '.join(sorted(sets))}; komunikatów porównanych {checked}, pominiętych (brak schematu protokołu) {skipped}; literałów sprawdzonych {lits}; types checked {types_checked}")
     print("Werdykt: OK" if not problems else f"Werdykt: BŁĘDY ({len(problems)})")
     return 1 if problems else 0
 
