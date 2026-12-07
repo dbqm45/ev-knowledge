@@ -24,9 +24,7 @@ variants:
     messages: [ocpp-1.6/SendLocalList, ocpp-1.6/SendLocalListConf, ocpp-1.6/GetLocalListVersion, ocpp-1.6/GetLocalListVersionConf]
     variables: [OCPP16.LocalAuthListEnabled, OCPP16.LocalAuthListMaxLength, OCPP16.SendLocalListMaxLength]
     trigger: "Central System wysyła SendLocalList.req z typem aktualizacji Full (zastąpienie listy) albo Differential (zmiany) i numerem wersji listy. Do synchronizacji może wcześniej zapytać o wersję listy przez GetLocalListVersion.req."
-    expected_behaviour: "Stacja odpowiada SendLocalList.conf ze statusem Accepted, Failed, NotSupported albo VersionMismatch. Numer wersji z żądania stacja wiąże z listą po aktualizacji. Lista bez elementów przy Full usuwa wszystkie identyfikatory, a przy Differential nie zmienia listy. Identyfikatory na liście muszą być unikalne, a ich maksymalną liczbę podaje klucz SendLocalListMaxLength."
+    expected_behaviour: "Stacja odpowiada SendLocalList.conf ze statusem Accepted, Failed, NotSupported albo VersionMismatch. Numer wersji z żądania stacja wiąże z listą po aktualizacji. Lista bez elementów przy Full usuwa wszystkie identyfikatory, a przy Differential nie zmienia listy. Identyfikatory na liście muszą być unikalne, a ich maksymalną liczbę podaje klucz SendLocalListMaxLength. W GetLocalListVersion.conf wersja 0 oznacza pustą listę, a wersja -1 stację bez obsługi lokalnej listy autoryzacji."
     failure_scenarios:
       - "Status Failed albo VersionMismatch przy aktualizacji Differential: Central System powinien ponowić wysyłkę pełnej listy (Full)."
-    not_specified:
-      - "Wartości specjalne numeru wersji listy (np. dla stacji bez listy) nie są widoczne w tekście źródła, więc ich tu nie opisano (G-053)."
     sources: ["[16 §5.15]", "[16 §5.10]", "[16 §6.41]", "[16 §6.42]", "[16 §6.27]", "[16 §6.28]", "[16 §7.47]", "[16 §7.48]"]

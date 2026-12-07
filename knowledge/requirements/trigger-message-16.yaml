@@ -1,0 +1,46 @@
+topic: trigger-message-16
+title: "TriggerMessage (OCPP 1.6)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: trigger-message-16.01
+    text: "The Charge Point sends TriggerMessage.conf before it sends the requested message."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §5.17]"]
+  - id: trigger-message-16.02
+    text: "The Charge Point decides itself whether it accepts or rejects a trigger request. For a requested message that is unknown or not implemented it returns NotImplemented. The prose writes the statuses in capitals (ACCEPTED, REJECTED, NOT_IMPLEMENTED); the enumeration and the JSON schema use Accepted, Rejected and NotImplemented, which are the values on the wire."
+    kind: must
+    artifacts: [code]
+    check_hint: "Look for a handler that answers NotImplemented for message types the station does not support, using the schema spelling."
+    sources: ["[16 §5.17]", "[16 §7.44]", "[S16]"]
+  - id: trigger-message-16.03
+    text: "A message the Charge Point accepted to send should be sent. If the same message goes out through normal operation between the acceptance and the triggered send, that message may count as the answer to the request."
+    kind: should
+    artifacts: [code]
+    sources: ["[16 §5.17]"]
+  - id: trigger-message-16.04
+    text: "The requested message decides the meaning of connectorId: when the connector is irrelevant to the message, the field is ignored and the message is still sent; when it is relevant but absent, the request covers all allowed connector ids. A StatusNotification request without connectorId yields one notification for the Charge Point and one for each connector."
+    kind: should
+    artifacts: [code]
+    sources: ["[16 §5.17]"]
+  - id: trigger-message-16.05
+    text: "Triggered messages carry current information only, not historic data. A triggered MeterValues.req returns the most recent measurements for all measurands configured in MeterValuesSampledData. The errata changes this sentence from SHOULD to SHALL; edition 2 already has SHALL."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §5.17]", "[16E §3.46]"]
+  - id: trigger-message-16.06
+    text: "StartTransaction and StopTransaction cannot be requested with TriggerMessage, because they describe a transition and not a state. The MessageTrigger enumeration does not contain them."
+    kind: must
+    artifacts: [code, design]
+    sources: ["[16 §5.17]", "[16 §7.32]"]
+  - id: trigger-message-16.07
+    text: "After the Charge Point received BootNotification.conf with Accepted, and until its next reset, reboot or reconnect, it is recommended to reject a TriggerMessage for BootNotification."
+    kind: should
+    artifacts: [code]
+    sources: ["[16E §3.35]"]
+  - id: trigger-message-16.08
+    text: "After the Central System answered a BootNotification with Accepted, it does not send a TriggerMessage for BootNotification until the Charge Point sends a new BootNotification.req."
+    kind: must
+    artifacts: [code]
+    sources: ["[16E §3.40]"]

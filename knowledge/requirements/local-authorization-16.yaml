@@ -1,0 +1,76 @@
+topic: local-authorization-16
+title: "Local authorization and offline behaviour: Authorization Cache and Local Authorization List (OCPP 1.6)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: local-authorization-16.01
+    text: "Local authorization is optional: a Charge Point may use an Authorization Cache, a Local Authorization List or both, to authorize while offline and to answer faster when the connection is slow. LocalAuthorizeOffline controls offline authorization from the cache and list; LocalPreAuthorize controls starting a transaction from them without waiting for the Central System."
+    kind: may
+    artifacts: [code, design]
+    sources: ["[16 §3.5]"]
+  - id: local-authorization-16.02
+    text: "If the Authorization Cache is implemented, it should hold the latest received identifiers, valid and not valid, and be updated from every IdTagInfo in Authorize.conf, StartTransaction.conf and StopTransaction.conf. An entry is updated whenever an IdTagInfo for its identifier arrives. AuthorizationCacheEnabled reports and, where possible, controls the cache."
+    kind: should
+    artifacts: [code]
+    sources: ["[16 §3.5.1]"]
+  - id: local-authorization-16.03
+    text: "A cache entry whose validity expires is changed to expired. When the cache is full and new data arrives, the Charge Point first removes entries that are not valid and then, if still needed, the oldest valid entries."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §3.5.1]"]
+  - id: local-authorization-16.04
+    text: "When a presented identifier is stored in the cache as not valid and the Charge Point is online, it should send Authorize.req to check the current state."
+    kind: should
+    artifacts: [code]
+    sources: ["[16 §3.5.1]"]
+  - id: local-authorization-16.05
+    text: "The cache and the Local Authorization List should be kept in non-volatile memory and survive reboots and power outages. For the cache the errata adds resets to that list."
+    kind: should
+    artifacts: [code]
+    sources: ["[16 §3.5.1]", "[16 §3.5.2]", "[16E §3.4]"]
+  - id: local-authorization-16.06
+    text: "Support for the Local Authorization List is signalled by LocalAuthListManagement in SupportedFeatureProfiles; LocalAuthListEnabled reports and controls whether it is used. A Charge Point with the list should implement LocalAuthListMaxLength."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §3.5.2]"]
+  - id: local-authorization-16.07
+    text: "The Charge Point changes the Local Authorization List only when it receives SendLocalList.req, by no other means."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §3.5.2]"]
+  - id: local-authorization-16.08
+    text: "When the list conflicts with validity reported by the Central System, for example in StartTransaction.conf, the Charge Point sends StatusNotification with connectorId 0 and errorCode LocalListConflict."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §3.5.2]", "[16 §7.6]"]
+  - id: local-authorization-16.09
+    text: "Identifiers in the Local Authorization List are never added to the cache. Where both exist, list entries take priority over cache entries for the same identifier."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §3.5.3]"]
+  - id: local-authorization-16.10
+    text: "GetLocalListVersion.conf uses listVersion 0 for an empty list and -1 when the Charge Point does not support Local Authorization Lists."
+    kind: must
+    artifacts: [code]
+    check_hint: "Central System code that compares list versions should treat 0 and -1 as special values, not as ordinary versions."
+    sources: ["[16 §5.10]"]
+  - id: local-authorization-16.11
+    text: "If SendLocalList.conf returns Failed or VersionMismatch for a Differential update, the Central System should resend the whole list with updateType Full. VersionMismatch means the version in the differential request is not higher than the version of the current list."
+    kind: should
+    artifacts: [code]
+    sources: ["[16 §5.15]", "[16 §7.47]"]
+  - id: local-authorization-16.12
+    text: "When offline, the Charge Point may authorize unknown identifiers automatically (AllowOfflineTxForUnknownId). It must still reject identifiers whose list status is not Accepted (Invalid, Blocked, Expired) and identifiers that have expired with the passage of time."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §3.5.4]"]
+  - id: local-authorization-16.13
+    text: "After the connection returns, the Charge Point sends StartTransaction.req for every transaction authorized offline. If the answer is not Accepted and the transaction is still running, it should stop the transaction with reason DeAuthorized when StopTransactionOnInvalidId is true, or only stop the energy delivery when it is false."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[16 §3.5.4]"]
+  - id: local-authorization-16.14
+    text: "A Charge Point without an Authorization Cache must still implement ClearCache.req and answers it with Rejected."
+    kind: must
+    artifacts: [code]
+    sources: ["[16E §3.23]"]
