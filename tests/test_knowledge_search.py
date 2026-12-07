@@ -136,8 +136,19 @@ class TestDatabase(unittest.TestCase):
     def test_requirements_rank_before_skills(self):
         with self.conn() as c:
             r = ks.search(c, "Reset", 30)
-        ranks = [ks.KIND_RANK.get(h["kind"], 9) for h in r["hits"]]
-        self.assertEqual(ranks, sorted(ranks))
+        order = [(not h.get("name_match", False), ks.KIND_RANK.get(h["kind"], 9)) for h in r["hits"]]
+        self.assertEqual(order, sorted(order))             # named records first, then the authority order
+
+    def test_records_the_query_names_come_first(self):
+        with self.conn() as c:
+            boot = ks.search(c, "BootNotification request fields", 5)["hits"]
+            v21 = ks.search(c, "How does a charging station reset in OCPP 2.1", 5)["hits"]
+            dc = ks.search(c, "charging", 30)["hits"]
+        self.assertTrue(boot[0]["name_match"] and boot[0]["key"].endswith("/BootNotification"))
+        self.assertEqual(v21[0]["version"], "2.1")
+        self.assertFalse(any(h.get("name_match") for h in dc if h["key"].startswith("dc-charging")))
+        self.assertEqual(ks.name_tokens("variable", "OCPPCommCtrlr.HeartbeatInterval"), ["heartbeat", "interval"])
+        self.assertEqual(ks.name_tokens("requirement", "cold-boot.01"), ["cold", "boot"])
 
 
 if __name__ == "__main__":

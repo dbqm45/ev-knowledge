@@ -6,9 +6,8 @@ expert, F4-08). A hit counts when one of the expected records of the base is in 
 
 ## 2026-12-07: text search configuration (plan F4-03)
 
-Same entity text as the importer; only the PostgreSQL text search configuration changes. `fts:simple` gives the same
-results as the platform search (`database`), which the test `tests/test_retrieval_benchmark.py` checks question by
-question.
+Same entity text as the importer; only the PostgreSQL text search configuration changes. On that day `fts:simple` gave
+the same results as the platform search (`database`); since the name ranking below it is the text-only baseline.
 
 | Arm | recall@5 all | MRR all | recall@5 en | recall@5 pl | MRR pl |
 |---|---|---|---|---|---|
@@ -29,3 +28,23 @@ the GIN index is not used and not needed.
 the expected record out of the first five. The misses (for example "BootNotification request fields", "TransactionEvent
 message") point at matching on record names and titles, not at stemming; that is ranking work for F4-06 and F4-01.
 The vector arm (F4-04) is still open and needs D-10 for paid embeddings.
+
+## 2026-12-07: record names and named versions (plan F4-06)
+
+The platform search (`evplatform/knowledge/search.py`) now puts first the records the question names: every word of the
+record name is in the question (the topic of a requirement, a message or variable name split at capitals, the key
+otherwise; "bootnotification" also names BootNotification). Records whose key contains a question word join the
+candidates even when the text rank leaves them out. A version written in the question ("OCPP 2.1") puts records of
+that version before the others; it does not filter. Then the authority order of kinds and the text score, as before.
+
+| Arm | recall@5 all | MRR all | recall@5 en | MRR en | recall@5 pl | MRR pl |
+|---|---|---|---|---|---|---|
+| fts:simple (text only, the earlier search) | 0.462 | 0.417 | 0.312 | 0.240 | 0.700 | 0.700 |
+| database (with name and version ranking) | 0.808 | 0.788 | 0.875 | 0.844 | 0.700 | 0.700 |
+
+Misses left: q06 "reserve a connector" (the record is named reservation), q16 "retry of transaction related messages",
+q17, q23 and q24 (Polish words that are not in the records; there is no Polish stemming).
+
+**Wniosek:** the gain is on English questions that name messages, variables and topics. The rules were tuned on these
+26 draft questions, so the numbers overstate what a new question set will show; F4-08 (questions approved by an expert)
+should confirm them. Polish questions need either Polish words in the records or another matching method (vectors, D-10).
