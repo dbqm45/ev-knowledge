@@ -36,6 +36,7 @@ import ev_kb_model  # noqa: E402
 import ev_kb_poufne  # noqa: E402
 import ev_process_check
 import ev_process_fsm  # noqa: E402
+import ev_process_tests as ev_process_test_gen  # noqa: E402
 import ev_test_links  # noqa: E402
 import ev_trace as ev_trace_questions  # noqa: E402
 import ev_profile  # noqa: E402
@@ -370,6 +371,17 @@ def ev_process_automaton(process: str, trace: list[str] | None = None) -> dict[s
     also simulates the trace against every variant: complete, incomplete (a prefix of some variant) or
     no_variant_matches, with the first deviation per variant. Describes the reference model, not an implementation."""
     return ev_process_fsm.cmd_process_automaton(process, trace, ROOT)
+
+
+@server.tool(title="Test cases generated from a process", annotations=READ_ONLY)
+@_enveloped
+def ev_process_test_cases(process: str, variant: str | None = None) -> dict[str, Any]:
+    """Test cases of a reference process (F6-06), one per variant: precondition (the variant condition quoted from the
+    file), steps with messages and sources, expected end state, related OCA test cases found through the requirement ids
+    the steps cite, and dependencies on unavailable documents. It also lists keyword candidates for the scenarios of the
+    plan (offline charger, hub unavailable, duplicate event, delayed CDR, invalid token, missing final meter value,
+    restart during a transaction); no_candidate_found means no variant matched, and nothing is invented for it."""
+    return ev_process_test_gen.cmd_process_test_cases(process, variant, ROOT)
 
 
 @server.tool(title="Validation of a process definition", annotations=READ_ONLY)
