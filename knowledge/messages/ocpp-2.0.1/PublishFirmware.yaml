@@ -1,0 +1,36 @@
+name: PublishFirmware
+protocol: ocpp-2.0.1
+title: PublishFirmwareRequest, the CSMS asks the local controller to download and publish a firmware file
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/PublishFirmwareResponse
+fields:
+- name: location
+  required: true
+  type: string[0..512]
+  note: URI from which the local controller downloads the firmware
+- name: retries
+  required: false
+  type: integer
+  note: number of download retries; absent means the receiver decides, 0 means no retries
+- name: checksum
+  required: true
+  type: identifierString[0..32]
+  note: MD5 checksum of the whole firmware file, 32 hexadecimal characters [201-P2 L03.FR.02]
+- name: requestId
+  required: true
+  type: integer
+  note: id of this request
+- name: retryInterval
+  required: false
+  type: integer
+  note: seconds to wait before a retry; absent means the receiver decides
+schema_file: PublishFirmwareRequest.json
+sources:
+- '[201-P2 Messages §1.41]'
+- '[201-P2 L03]'
+- '[201-P2 L03.FR.02]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

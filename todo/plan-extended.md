@@ -308,7 +308,7 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 - [x] G-042 pozostałe zmienne konfiguracji (SampledDataCtrlr, AlignedDataCtrlr, TxCtrlr…) (M)
 - [x] G-036 poprawki errata do przypadków testowych E (TC_E_39, 41, 42, 50, 51) (S) (2026-12-07)
 - [x] G-055 smart charging K03, K04, K11 do K14; K15 do K17 jako NIEDOSTĘPNE tam, gdzie zależą od ISO 15118 (M) (2026-12-07: procesy `smart-charging-local-external` i `smart-charging-iso15118`, 28 wymagań, 8 komunikatów, 2 typy, 3 zmienne)
-- [ ] G-056 firmware L03, L04, GetLog, LogStatusNotification, 1.6 UpdateFirmware (M)
+- [x] G-056 firmware L03, L04, GetLog, LogStatusNotification, 1.6 UpdateFirmware (M) (2026-12-07: procesy `firmware-publish-local`, `log-upload`, `firmware-update-16`, 25 wymagań, 14 komunikatów, 6 typów)
 - [ ] G-057 i G-023 kategorie akcji bez kart: `charging`, `availability`, `metering`, `certificates-security`, `connectivity`, `error-handling` (L)
 - [ ] G-046, G-049 OCPI: ChargingProfiles, HubClientInfo, model Location/EVSE/Connector, Payments, porównanie Types z 2.2.1 (L)
 - [ ] G-047 dokończyć porównanie OCPI 2.2.1 z 2.3.0 (pozostałe moduły) (M)

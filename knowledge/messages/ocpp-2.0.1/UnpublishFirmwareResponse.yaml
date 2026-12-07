@@ -1,0 +1,28 @@
+name: UnpublishFirmwareResponse
+protocol: ocpp-2.0.1
+title: UnpublishFirmwareResponse, result of removing a published firmware file
+role: response
+sender: evse
+receiver: csms
+statuses:
+- DownloadOngoing
+- NoFirmware
+- Unpublished
+fields:
+- name: status
+  required: true
+  type: UnpublishFirmwareStatusEnumType
+  note: Unpublished after success, NoFirmware when nothing is published, DownloadOngoing when a station is still downloading the file [201-P2 L04.FR.02] [201-P2 L04.FR.03] [201-P2 L04.FR.04]
+not_specified:
+- 'L04.FR.04 says the local controller answers with the Downloading status when a station is downloading the file, but UnpublishFirmwareStatusEnumType and the schema have no Downloading value; the matching value is DownloadOngoing. Resolution: the enumeration in the schema prevails, the response carries DownloadOngoing.'
+- The response has no statusInfo field (unlike most 2.0.1 responses).
+schema_file: UnpublishFirmwareResponse.json
+sources:
+- '[201-P2 Messages §1.63]'
+- '[201-P2 Enumerations §3.84]'
+- '[201-P2 L04.FR.02]'
+- '[201-P2 L04.FR.03]'
+- '[201-P2 L04.FR.04]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

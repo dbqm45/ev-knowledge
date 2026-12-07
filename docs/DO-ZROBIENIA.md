@@ -98,7 +98,7 @@ Plan `todo/plan.md` jest wykonany w części dostępnej z tego repozytorium. Zos
 - **Eksport Structurizr:** pliki `.dsl` nie zostały otwarte w Structurizr (brak instancji); sprawdzić składnię na Structurizr Lite i zgłosić błędy.
 - **Serwer wewnętrzny:** adres tylko w sieci firmowej, osobne konta (SSO/OAuth), obraz Dockera zbudowany i uruchomiony na docelowym hoście (`docs/DEPLOY.md`).
 - **Repozytorium konsumenta:** drugi rejestr źródeł (dokumentacja producenta CPMS), próba `ev_compare` na prawdziwym projekcie, raporty „AI Analysis & Knowledge Gaps”.
-- **Luki w treści** (`todo/plan-gaps.md`): normy płatne (G-001 do G-003, bez zakupu), AFIR (G-004, czeka na plik od człowieka), zmienne (G-014, G-052), OCPI (G-046 reszta, G-048, G-049), OCPP 1.6 (G-053), wymagania design (G-054), aktualizacja oprogramowania (G-056), kategorie akcji bez kart (G-057).
+- **Luki w treści** (`todo/plan-gaps.md`): normy płatne (G-001 do G-003, bez zakupu), AFIR (G-004, czeka na plik od człowieka), zmienne (G-014, G-052), OCPI (G-046 reszta, G-048, G-049), OCPP 1.6 (G-053), wymagania design (G-054), aktualizacja oprogramowania (G-056: certyfikaty i zdarzenia bezpieczeństwa), kategorie akcji bez kart (G-057).
 - **Tłumaczenie całości na angielski (odłożone na koniec, 2026-12-04):** interfejs jest już tylko po angielsku (etap E1), ale treść
   (`skills/`, `knowledge/`, `sources/`, `taxonomy/`, `docs/`, `evals/`, komunikaty narzędzi, `CLAUDE.md`) jest po polsku. Plan etapów E2 do E6,
   zasady i rozmiary: `todo/plan-english.md`. Szacunek: około 15 do 20 godzin pracy (E2 1 h, E3 3 do 4 h, E4 1,5 do 2 h, E5 8 do 11 h,

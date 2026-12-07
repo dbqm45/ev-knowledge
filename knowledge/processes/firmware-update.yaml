@@ -1,6 +1,6 @@
 id: firmware-update
 title: "Aktualizacja oprogramowania sprzętowego stacji (OCPP 2.0.1: L01 i L02)"
-summary: "Od zlecenia UpdateFirmware przez sprawdzenie certyfikatu, pobranie, weryfikację podpisu, oczekiwanie na koniec transakcji i instalację do końcowego statusu Installed albo błędu. Wariant bezpieczny (L01) wymaga certyfikatu podpisu oprogramowania, wariant niezabezpieczony (L02) nie. Poza zakresem: publikacja oprogramowania na kontrolerze lokalnym (L03, L04)."
+summary: "Od zlecenia UpdateFirmware przez sprawdzenie certyfikatu, pobranie, weryfikację podpisu, oczekiwanie na koniec transakcji i instalację do końcowego statusu Installed albo błędu. Wariant bezpieczny (L01) wymaga certyfikatu podpisu oprogramowania, wariant niezabezpieczony (L02) nie. Poza zakresem: publikacja oprogramowania na kontrolerze lokalnym (L03, L04, proces firmware-publish-local) i aktualizacja w OCPP 1.6 (proces firmware-update-16)."
 confidence: verified
 last_verified: 2026-12-03
 actors: [csms, evse]

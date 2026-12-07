@@ -1,0 +1,18 @@
+name: UnpublishFirmwareStatusEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Result of removing a published firmware file (status)
+description: Used in UnpublishFirmwareResponse.
+values:
+- value: DownloadOngoing
+  note: a station is still downloading the file, so it stays published
+- value: NoFirmware
+  note: no file is published
+- value: Unpublished
+  note: 'end state after success: the file is no longer served'
+sources:
+- '[201-P2 Enumerations §3.84]'
+- '[201-P2 L04.FR.04]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

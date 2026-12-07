@@ -1,0 +1,24 @@
+name: LogParametersType
+protocol: ocpp-2.0.1
+kind: class
+title: Which log to upload and where (log)
+description: Used in GetLogRequest.
+fields:
+- name: remoteLocation
+  required: true
+  type: string[0..512]
+  note: URL on the remote system that receives the log file; its scheme gives the transfer protocol
+- name: oldestTimestamp
+  required: false
+  type: dateTime
+  note: earliest time of log entries to include
+- name: latestTimestamp
+  required: false
+  type: dateTime
+  note: latest time of log entries to include
+sources:
+- '[201-P2 Datatypes §2.29]'
+- '[201-P2 N01]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

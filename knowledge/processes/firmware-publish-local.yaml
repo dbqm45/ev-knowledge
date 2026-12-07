@@ -1,0 +1,188 @@
+id: firmware-publish-local
+title: "Publishing a firmware file on a local controller (OCPP 2.0.1: L03 and L04)"
+summary: "The CSMS asks a local controller to download a firmware file, check its MD5 checksum and serve it to the stations behind it (L03), so that the file crosses the WAN link only once. The CSMS then sends the stations UpdateFirmwareRequest messages that point to the local controller, as in process firmware-update. Later the CSMS asks the local controller to stop serving the file (L04). In this process the local controller appears as actor evse: it is an OCPP node between the stations and the CSMS. Out of scope: the firmware update of each station (process firmware-update, L01 and L02)."
+confidence: verified
+last_verified: 2026-12-07
+actors: [csms, evse]
+steps:
+  - id: publish-request
+    name: PublishFirmware from the CSMS
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/PublishFirmware, ocpp-2.0.1/PublishFirmwareResponse]
+    description: "The CSMS sends PublishFirmwareRequest with the URI of the firmware, its MD5 checksum, a requestId and optional retry settings. The local controller answers PublishFirmwareResponse saying whether it accepts the request."
+    sources: ["[201-P2 L03]", "[201-P2 L03.FR.05]"]
+  - id: publish-status
+    name: Progress notifications
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/PublishFirmwareStatusNotification, ocpp-2.0.1/PublishFirmwareStatusNotificationResponse]
+    description: "Each time the publishing process reaches a new status, the local controller sends PublishFirmwareStatusNotificationRequest. In the happy flow of L03 the statuses are Downloading, Downloaded, ChecksumVerified and finally Published."
+    sources: ["[201-P2 L03]", "[201-P2 L03.FR.01]"]
+  - id: lc-download
+    name: The local controller downloads the file
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "The local controller fetches the file from the URI in the request."
+    sources: ["[201-P2 L03]"]
+    not_specified:
+      - "How retries and retryInterval are applied, and whether DownloadScheduled or DownloadPaused are used: the enumeration has these values, but L03 has no requirement for them."
+  - id: status-download-failed
+    name: Status DownloadFailed
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/PublishFirmwareStatusNotification, ocpp-2.0.1/PublishFirmwareStatusNotificationResponse]
+    description: "When the file cannot be downloaded, the local controller reports DownloadFailed."
+    sources: ["[201-P2 L03.FR.06]"]
+  - id: verify-checksum
+    name: The local controller checks the MD5 checksum
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "The local controller computes the MD5 checksum over the whole file (RFC 1321) and compares it with the checksum from the request. On success it reports ChecksumVerified."
+    sources: ["[201-P2 L03]", "[201-P2 L03.FR.02]"]
+  - id: status-invalid-checksum
+    name: Status InvalidChecksum
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/PublishFirmwareStatusNotification, ocpp-2.0.1/PublishFirmwareStatusNotificationResponse]
+    description: "When the checksum cannot be verified, the local controller reports InvalidChecksum."
+    sources: ["[201-P2 L03.FR.07]"]
+  - id: publish-file
+    name: The local controller publishes the file
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "The local controller serves the file with every transfer protocol it supports (for example HTTP, HTTPS and FTP)."
+    sources: ["[201-P2 L03]", "[201-P2 L03.FR.03]"]
+    not_specified:
+      - "Access control to the published file and how long it stays published when the CSMS never sends UnpublishFirmwareRequest."
+  - id: status-published
+    name: Status Published with the file locations
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/PublishFirmwareStatusNotification, ocpp-2.0.1/PublishFirmwareStatusNotificationResponse]
+    description: "After publishing, the local controller reports Published and lists in location one URI for each supported protocol."
+    sources: ["[201-P2 L03.FR.04]", "[201-P2 L03.FR.09]"]
+    not_specified:
+      - "Figure 118 shows FirmwareStatusNotificationRequest(status = Published, location) as the last message, while L03.FR.04 and L03.FR.09 require PublishFirmwareStatusNotificationRequest; FirmwareStatusEnumType has no Published value and FirmwareStatusNotificationRequest has no location field. Resolution: the requirements and the enumeration prevail."
+  - id: status-publish-failed
+    name: Status PublishFailed
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/PublishFirmwareStatusNotification, ocpp-2.0.1/PublishFirmwareStatusNotificationResponse]
+    description: "When the file cannot be published, the local controller reports PublishFailed."
+    sources: ["[201-P2 L03.FR.08]"]
+  - id: stations-update
+    name: The CSMS points the stations to the local controller
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/UpdateFirmware, ocpp-2.0.1/UpdateFirmwareResponse]
+    description: "The CSMS sends UpdateFirmwareRequest to the stations behind the local controller with a location pointing to the published file. The rest of the update follows L01 (process firmware-update)."
+    sources: ["[201-P2 L03]"]
+  - id: trigger-status
+    name: Status on request of the CSMS
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TriggerMessage, ocpp-2.0.1/TriggerMessageResponse, ocpp-2.0.1/PublishFirmwareStatusNotification, ocpp-2.0.1/PublishFirmwareStatusNotificationResponse]
+    description: "When a TriggerMessageRequest asks for PublishFirmwareStatusNotification, the answer carries Idle if the last status sent was Published, and otherwise repeats the last status sent."
+    sources: ["[201-P2 L03.FR.10]", "[201-P2 L03.FR.11]"]
+    not_specified:
+      - "L03.FR.10 and L03.FR.11 name the Charging Station as the sender, while every other L03 requirement names the local controller. Wniosek: the rules apply to the node that publishes the file, that is the local controller."
+  - id: unpublish-request
+    name: UnpublishFirmware from the CSMS
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/UnpublishFirmware, ocpp-2.0.1/UnpublishFirmwareResponse]
+    description: "The CSMS sends UnpublishFirmwareRequest with the MD5 checksum of the file, which identifies the file. The answer depends on the state of the local controller."
+    sources: ["[201-P2 L04]"]
+  - id: unpublish-success
+    name: File unpublished
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/UnpublishFirmwareResponse]
+    description: "When no download is running, the local controller stops serving the file and answers with status Unpublished."
+    sources: ["[201-P2 L04.FR.01]", "[201-P2 L04.FR.02]"]
+  - id: unpublish-no-firmware
+    name: Nothing to unpublish
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/UnpublishFirmwareResponse]
+    description: "When no file is published, the local controller answers with status NoFirmware."
+    sources: ["[201-P2 L04.FR.03]"]
+  - id: unpublish-download-ongoing
+    name: A station is still downloading
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/UnpublishFirmwareResponse]
+    description: "When a station is downloading the file, the local controller keeps it published and answers with DownloadOngoing."
+    sources: ["[201-P2 L04.FR.04]", "[201-P2 Enumerations §3.84]"]
+    not_specified:
+      - "L04.FR.04 names the status Downloading, which UnpublishFirmwareStatusEnumType and the schema do not have; the matching value is DownloadOngoing. Resolution: the enumeration in the schema prevails."
+      - "Whether the CSMS should repeat the request later: the source does not say."
+variants:
+  - id: publish-success
+    title: File published and used by the stations (L03)
+    condition: "The download, the checksum check and publishing succeed"
+    sequence: [publish-request, publish-status, lc-download, verify-checksum, publish-file, status-published, stations-update]
+    sources: ["[201-P2 L03]"]
+  - id: publish-download-failed
+    title: Download failed
+    condition: "The local controller cannot download the file"
+    sequence: [publish-request, publish-status, lc-download, status-download-failed]
+    sources: ["[201-P2 L03.FR.06]"]
+  - id: publish-invalid-checksum
+    title: Checksum does not match
+    condition: "The MD5 checksum of the downloaded file differs from the one in the request"
+    sequence: [publish-request, publish-status, lc-download, verify-checksum, status-invalid-checksum]
+    sources: ["[201-P2 L03.FR.07]"]
+  - id: publish-failed
+    title: Publishing failed
+    condition: "The file is valid but cannot be published"
+    sequence: [publish-request, publish-status, lc-download, verify-checksum, publish-file, status-publish-failed]
+    sources: ["[201-P2 L03.FR.08]"]
+  - id: unpublish
+    title: File unpublished (L04)
+    condition: "A file is published and no station is downloading it"
+    sequence: [unpublish-request, unpublish-success]
+    sources: ["[201-P2 L04]"]
+  - id: unpublish-nothing
+    title: No published file
+    condition: "The local controller has no published file"
+    sequence: [unpublish-request, unpublish-no-firmware]
+    sources: ["[201-P2 L04.FR.03]"]
+  - id: unpublish-busy
+    title: File still in use
+    condition: "A station is downloading the file when the request arrives"
+    sequence: [unpublish-request, unpublish-download-ongoing]
+    sources: ["[201-P2 L04.FR.04]"]
+  - id: publish-status-on-trigger
+    title: Status sent on request of the CSMS
+    condition: "The CSMS sends TriggerMessageRequest for PublishFirmwareStatusNotification"
+    sequence: [trigger-status]
+    sources: ["[201-P2 L03.FR.10]", "[201-P2 L03.FR.11]"]
