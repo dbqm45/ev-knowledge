@@ -41,6 +41,8 @@ steps:
     messages: [ocpi-2.3.0/PostCredentials]
     description: "Nadawca generuje unikalny CREDENTIALS_TOKEN_B i wysyła go w POST na punkt końcowy credentials odbiorcy razem z adresem swoich wersji i listą ról. Odbiorca zapisuje token B i używa go do wszystkich żądań do nadawcy. Gdy klient jest już zarejestrowany, serwer zwraca HTTP 405."
     sources: ["[OCPI230 §7.1.1]", "[OCPI230 §7.2.2]", "[OCPI230 §7.3.1]"]
+    not_specified:
+      - "Różnica wersji: przebieg rejestracji i moduły Versions i Credentials mają w 2.2.1-d2 i 2.3.0 te same punkty końcowe i kroki. Różni się obiekt Credentials: pole hub_party_id jest tylko w 2.3.0, a hub w 2.2.1 podaje wyłącznie rolę HUB i udostępnia podłączone strony przez HubClientInfo, w 2.3.0 wymienia je w roles [OCPI221 §7.3.1] [OCPI230 §7.3.1]. Typy ModuleID i VersionNumber są w 2.3.0 otwarte [OCPI230 §6.2.4] [OCPI230 §6.2.5]."
   - id: callback-versions
     name: The receiver fetches the sender's versions and endpoints
     boundary: cpo-emsp
