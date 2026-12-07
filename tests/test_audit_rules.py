@@ -90,6 +90,58 @@ class Rules(unittest.TestCase):
         json.dumps(rules.as_dict(run([BOOT[0]])))
 
 
+def tx(mid, event, seq, tid="tx-1", trigger="Authorized"):
+    return {"frame": [2, mid, "TransactionEvent", {"eventType": event, "seqNo": seq, "timestamp": "2026-01-01T00:00:00Z",
+                                                   "triggerReason": trigger, "transactionInfo": {"transactionId": tid}}],
+            "direction": "to_csms"}
+
+
+def ok(mid):
+    return {"frame": [3, mid, {}], "direction": "to_station"}
+
+
+def tx_keys(trace):
+    return sorted(k for k in keys(run(trace)) if k.startswith("tx_"))
+
+
+class Transactions(unittest.TestCase):
+    def test_clean_transaction_continuous_numbering_and_retry(self):
+        clean = [tx("1", "Started", 5), ok("1"), tx("2", "Updated", 6), ok("2"), tx("3", "Ended", 7), ok("3")]
+        self.assertEqual(tx_keys(clean), [])
+        r = run(clean)
+        self.assertEqual(r["transactions"], {"transactions": 1, "complete_in_trace": 1, "partial": 0, "retries": 0})
+        retry = clean[:2] + [tx("2", "Updated", 6), tx("2b", "Updated", 6), ok("2"), ok("2b")] + clean[4:]
+        self.assertEqual(tx_keys(retry), [])
+        self.assertEqual(run(retry)["transactions"]["retries"], 1)
+
+    def test_rules(self):
+        cases = {
+            "tx_seqno": [tx("1", "Started", 0), ok("1"), tx("3", "Ended", 2), ok("3")],
+            "tx_seqno_duplicate": [tx("1", "Started", 0), ok("1"), tx("2", "Updated", 1), ok("2"),
+                                   tx("3", "Updated", 1, trigger="MeterValuePeriodic"), ok("3"),
+                                   tx("4", "Ended", 2), ok("4")],
+            "tx_event_type": [tx("1", "Started", 0), ok("1"), tx("2", "Ended", 1), ok("2"), tx("3", "Updated", 2),
+                              ok("3")],
+            "tx_id_reuse": [tx("1", "Started", 0), ok("1"), tx("2", "Ended", 1), ok("2"), tx("3", "Started", 2),
+                            ok("3")],
+        }
+        for rule, trace in cases.items():
+            self.assertEqual(tx_keys(trace), [rule], rule)
+        f = next(x for x in run(cases["tx_seqno"])["findings"] if x.finding_key.startswith("tx_seqno"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], rules.TX_TAGS["tx_seqno"])
+        self.assertNotIn("tx-1", f.finding_key + f.title)  # the transaction is numbered, its id is not copied
+
+    def test_partial_transactions_are_not_numbered(self):
+        partial = [tx("2", "Updated", 3), ok("2"), tx("3", "Ended", 9), ok("3")]
+        self.assertEqual(tx_keys(partial), [])
+        self.assertEqual(run(partial)["transactions"]["partial"], 1)
+        two = [tx("1", "Started", 0, "a"), ok("1"), tx("2", "Started", 0, "b"), ok("2")]
+        self.assertEqual(tx_keys(two), [])
+
+    def test_only_ocpp_201(self):
+        self.assertIsNone(run([{"frame": [2, "1", "Heartbeat", {}]}], protocol="ocpp-1.6")["transactions"])
+
+
 class Synthetic(unittest.TestCase):
     def test_no_false_alarms_and_every_defect_found(self):
         for protocol in ("ocpp-2.0.1", "ocpp-1.6"):

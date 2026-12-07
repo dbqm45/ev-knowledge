@@ -21,7 +21,8 @@ from typing import Any
 from evplatform.audit import rules
 
 SAMPLES = {"integer": 1, "decimal": 1.5, "number": 1.5, "boolean": True, "datetime": "2026-01-01T00:00:00Z"}
-DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction")
+DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction",
+           "tx_seqno_gap", "tx_restart")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -29,8 +30,10 @@ EXPECTED = {
     "wrong_type": ("type",),
     "unanswered": ("unanswered", "sequence"),
     "orphan_response": ("orphan_response", "unanswered", "sequence"),
-    "reversed": ("sequence",),
+    "reversed": ("sequence", "tx_event_type", "tx_id_reuse"),
     "direction": ("direction",),
+    "tx_seqno_gap": ("tx_seqno",),
+    "tx_restart": ("tx_id_reuse", "sequence"),
 }
 
 
@@ -103,7 +106,18 @@ def clean_trace(ck: rules.Checker, process: dict, variant: dict) -> list[dict]:
         rm = ck.messages.get(resp) or {}
         for mid in mids:
             frames.append({"frame": [3, mid, b.payload(rm.get("fields"), rm.get("statuses"))], "direction": None})
+    _number_transactions(frames)
     return frames
+
+
+def _number_transactions(frames: list[dict]) -> None:
+    """One transaction per trace: Started, Updated ..., Ended, seqNo from 0 (201-P2 Messages §1.60.1, E §1.3.2.1)."""
+    tx = [f["frame"][3] for f in frames if f["frame"][0] == 2 and f["frame"][2] == "TransactionEvent"]
+    for k, p in enumerate(tx):
+        p["eventType"] = "Started" if k == 0 else "Ended" if k == len(tx) - 1 else "Updated"
+        p["seqNo"] = k
+        info = p.get("transactionInfo") if isinstance(p.get("transactionInfo"), dict) else {}
+        p["transactionInfo"] = dict(info, transactionId="tx-1")
 
 
 def _calls(trace: list[dict]) -> list[int]:
@@ -113,6 +127,21 @@ def _calls(trace: list[dict]) -> list[int]:
 def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | None:
     """A copy of `trace` with one defect, or None when the trace has no place for it."""
     t = copy.deepcopy(trace)
+    tx = [f for f in t if f["frame"][0] == 2 and f["frame"][2] == "TransactionEvent"
+          and isinstance(f["frame"][3], dict) and "seqNo" in f["frame"][3]]
+    if defect == "tx_seqno_gap":
+        if len(tx) < 2:
+            return None
+        tx[-1]["frame"][3]["seqNo"] += 1               # the Ended event skips a number
+        return t
+    if defect == "tx_restart":
+        if len(tx) < 2:
+            return None
+        call = copy.deepcopy(tx[0])
+        call["frame"][1] = "restart"
+        answer = next(copy.deepcopy(f) for f in t if f["frame"][0] == 3 and f["frame"][1] == tx[0]["frame"][1])
+        answer["frame"][1] = "restart"
+        return t + [call, answer]                      # a new Started with the transactionId that ended
     if defect in ("drop_required", "bad_enum", "wrong_type"):
         for i, f in enumerate(t):
             fr = f["frame"]
