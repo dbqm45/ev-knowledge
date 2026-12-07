@@ -51,8 +51,11 @@ Content leaves the system through a tool result, a network call or an oversized 
 | The fetcher talks only to registered hosts and refuses redirects to other hosts | `evplatform/ingest/fetcher.py` | `tests/test_ingest_fetcher.py::TestPolicy::test_unregistered_host_is_denied`, `tests/test_ingest_fetcher.py::TestFetch::test_redirect_to_another_host_is_refused` |
 | Skill files are read only from inside their `references/` folder | `tools/ev_kb_mcp.py` | `tests/test_ev_kb_mcp.py::TestServer::test_skill_rejects_paths_outside_references` |
 
-Residual risk: masking of personal data, RFID tokens and payment data (spec 03 §9) has no code yet because no CPMS
-data enters the system; it is a precondition for `ev-system` (F7-08).
+| Personal data, id tokens, payment data and secrets are masked before indexing or sending to a model; tokens get a keyed pseudonym per environment; the token fields come from the knowledge base | `evplatform/privacy/masking.py` | `tests/test_masking.py::Masking::test_no_secret_survives_in_the_corpus`, `tests/test_masking.py::Fields::test_every_id_token_field_is_masked`, `tests/test_masking.py::Masking::test_there_is_no_default_key` |
+
+Residual risk: masking is tested on synthetic data only and is not wired to any input, because no CPMS data enters the
+system. Detection by field name and pattern misses a token in free text without either; reversal for the auditor role
+and the key store (Vault or SSM) are not built (D-06).
 
 ### T3. Confused deputy
 
@@ -64,6 +67,8 @@ A tool acts with the server's authority on behalf of a caller who should not hav
 | Writing tools exist only as declared platform-state writes | `tools/ev_kb_mcp.py` | `tests/test_mcp_security.py::TestNoPathToCpms::test_writing_tools_are_only_declared_platform_writes` |
 | No setting can point the server at a CPMS | `tools/ev_kb_mcp.py` | `tests/test_mcp_security.py::TestNoPathToCpms::test_no_setting_points_to_a_cpms` |
 | The circuit breaker stops database tools when the database fails | `tools/ev_limits.py` | `tests/test_ev_limits.py::TestMiddleware::test_the_breaker_short_circuits_database_tools` |
+| Every published tool, called with ordinary and hostile (SQL-like) arguments, leaves the whole database unchanged | `tools/ev_kb_mcp.py` | `tests/test_no_write_path.py::Database::test_no_tool_call_changes_the_database`, `tests/test_no_write_path.py::Coverage::test_every_tool_is_exercised` |
+| Audit code writes only to the `audit` schema and reaches no network or program | `evplatform/audit/findings.py` | `tests/test_no_write_path.py::AuditCode::test_sql_writes_only_to_the_audit_schema`, `tests/test_no_write_path.py::AuditCode::test_no_network_client_and_no_program` |
 
 Gap: the caller identity is not passed to the tools (SP-30). Today every HTTP caller with the token has the same
 rights. This is acceptable only while all tools are read-only and the server is not public. Role-based tool lists and
@@ -112,7 +117,7 @@ Gap: actions are referenced by major version (`@v4`, `@v5`), not pinned to a com
 | Caller identity passed to every tool, role-based tool lists (SP-30) | D-07 | F2-11 |
 | Token in URL path removed | D-07 | F2-11, F5-03 |
 | Tenant isolation | D-08 | F2-11 |
-| Masking and pseudonyms for CPMS data | D-06 | F7-08 |
+| Masking wired to CPMS inputs, key per environment in Vault or SSM, reversal for the auditor role | D-06 | F7-08, F7-05, F7-07 |
 | Call log with caller, tool, redacted parameters, decision, trace id | D-07 | F2-11, F2-12 |
 | Chat with fixed system prompt and tool list (optional) | D-14 | F5-17, F5-18 |
 | Actions pinned to commits | owner | F2-13a |

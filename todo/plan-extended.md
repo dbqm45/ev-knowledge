@@ -401,7 +401,7 @@ Cel z koncepcji §3. Kryterium: odpowiedzi z cytowaniem do źródła, wersji i l
 - [x] F4-07 (2026-12-07: `evplatform/knowledge/graph.py`, zapytanie rekurencyjne po `knowledge.entity_refs` bieżącego buildu, kierunek out/in/both, głębokość 1–4, filtr typów krawędzi, najwyżej 500 węzłów; narzędzie `ev_graph`; testy `tests/test_knowledge_graph.py`. Głębokość 4 od TransactionEvent: 274 węzły w ok. 0,02 s, więc Neo4j niepotrzebny. Wymagania nie mają jeszcze krawędzi do komunikatów (łączą się przez sekcje źródeł)) Graf relacji w PostgreSQL (rekurencyjne zapytania) z jawnymi typami relacji; Neo4j dopiero przy zmierzonej potrzebie (M)
 - [ ] F4-08 Zestaw 100 do 200 pytań referencyjnych zatwierdzonych przez eksperta (start: 104 pytania z pack-ev po weryfikacji faktów i `evals/`) z metrykami: poprawność, wersja, cytowanie, recall@k, MRR, nDCG (L)
 - [~] F4-09 Test pomyłki wersji (OCPP 1.6 / 2.0.1 / 2.1) i test „nie zmyślaj parametrów” (S)
-- [ ] F4-10 Cache zapytań z unieważnianiem po zmianie wersji źródła (S)
+- [x] F4-10 Cache zapytań z unieważnianiem po zmianie wersji źródła (S) (2026-12-07: `evplatform/knowledge/cache.py`, used by `ev_search` on the database: key = fingerprint of the current index build and of every source version with its status, plus the search arguments; any change gives a miss; `EV_SEARCH_CACHE=0` turns it off; tests `tests/test_query_cache.py`)
 
 ### Faza 5. Serwery MCP, orkiestrator, API i interfejs (po D-01, D-02)
 
@@ -463,7 +463,7 @@ Cel z koncepcji §4.3 do 4.5 i spec 01 §5.2, §7.
 - [ ] F7-06 Wspólny model zdarzeń niezależny od formatu logów usług; korelacja: `chargePointId`, `evseId`, `transactionId`, `correlationId`, `messageId`, `sessionId`, CDR id (L)
 - [ ] F7-06a Partycjonowanie `event_references` po miesiącu i retencja (02 §10), decyzja po poznaniu wolumenu logów (D-11) (S)
 - [ ] F7-07 Serwer `ev-observability`: zapytania tylko do odczytu do OpenSearch w koncie Watch (rola między kontami) i do Prometheusa; własnego strumienia logów nie budujemy. Wyszukiwanie logów z redakcją, sekwencja komunikatów OCPP, wymiana OCPI, porównanie przepływu oczekiwanego z zaobserwowanym; limit zakresu czasu, dłuższe analizy jako job (L)
-- [ ] F7-08 Maskowanie PII, tokenów RFID, danych płatniczych i sekretów przed indeksowaniem, embeddingiem i wysłaniem do modelu; testy na danych syntetycznych (M)
+- [~] F7-08 Maskowanie PII, tokenów RFID, danych płatniczych i sekretów przed indeksowaniem, embeddingiem i wysłaniem do modelu; testy na danych syntetycznych (M) (2026-12-07: `evplatform/privacy/masking.py`: tokens and correlation ids get an HMAC-SHA-256 pseudonym per environment (no default key), secrets, payment data (Luhn, mod 97) and personal data are removed; by field name in structured data and by pattern in every string; the token fields are checked against the fields of type IdToken in `knowledge/`; tests on synthetic data `tests/test_masking.py`. Open: wiring to CPMS inputs (F7-05, F7-07), key in Vault or SSM, reversal for the auditor role (D-06))
 - [ ] F7-09 Serwer `ev-architecture`: mapa komponentów, profil komponentu, zakres wpływu zmiany, porównanie snapshotów (L)
 - [ ] F7-10 Rejestr urządzeń i możliwości (po D-04): producent, model, firmware, capability ze statusem „deklarowane / certyfikowane / zaobserwowane”, każdy wpis ze źródłem (L)
 - [ ] F7-11 Serwer `ev-roaming`: profil partnera, macierz endpointów OCPI, analiza wymiany (wersje 2.2.1 i 2.3.0 rozdzielone) (L)
@@ -473,7 +473,7 @@ Cel z koncepcji §4.3 do 4.5 i spec 01 §5.2, §7.
 
 Cel z koncepcji §5 i spec 03 §7. Najpierw precyzja, potem pełność.
 
-- [ ] F8-01 Model findingu: `classification` (`confirmed_violation`, `potential_issue`, `design_risk`, `missing_evidence`, `improvement_opportunity`), `severity`, `confidence`, dowody (źródło normatywne, kod, API, log, konfiguracja, test) z lokalizatorem i hashem (M)
+- [x] F8-01 Model findingu: `classification` (`confirmed_violation`, `potential_issue`, `design_risk`, `missing_evidence`, `improvement_opportunity`), `severity`, `confidence`, dowody (źródło normatywne, kod, API, log, konfiguracja, test) z lokalizatorem i hashem (M) (2026-12-07: `evplatform/audit/findings.py` and migration 0015 with the same rules: located and hashed evidence, a tag for normative evidence, `confirmed_violation` only with supporting evidence from a standard and from the system, status other than `open` only after a review whose latest decision matches; tests `tests/test_audit_findings.py`. The review workflow itself is F8-05)
 - [ ] F8-02 Reguły deterministyczne najpierw (schematy JSON OCA przez `schema_check`, sekwencje, pola wymagane); LLM tylko do wskazania miejsc i opisu, nigdy do samodzielnego stwierdzenia zgodności (L)
 - [ ] F8-03 Pierwszy obszar audytu: cykl życia transakcji (idempotencja zdarzeń, duplikaty, retry, trwałość zdarzeń, offline, synchronizacja czasu, uzgadnianie CDR). To klasy ryzyka z koncepcji, nie twierdzenie, że system je ma (L)
 - [ ] F8-04 `audit_requirement_coverage`: brak testu lub kodu to `missing_evidence`, a nie niezgodność (M)
@@ -481,14 +481,14 @@ Cel z koncepcji §5 i spec 03 §7. Najpierw precyzja, potem pełność.
 - [ ] F8-06 Raport (JSON, Markdown, PDF) z zakresem, SHA snapshotu, wersjami standardów, dowodami i ograniczeniami; pierwszy audyt jednego komponentu w staging (L)
 - [ ] F8-07 Generowanie testów regresyjnych dla findingów i propozycji poprawek jako propozycje; wykonanie zostaje po stronie człowieka i CI/CD (M)
 - [ ] F8-08 Metryki: precision findingów ważniejsza niż recall na starcie; mierzone fałszywe alarmy; zestaw defektów syntetycznych (M)
-- [ ] F8-09 Test bezpieczeństwa: brak ścieżki, która pozwala narzędziu zmodyfikować CPMS (M)
+- [x] F8-09 Test bezpieczeństwa: brak ścieżki, która pozwala narzędziu zmodyfikować CPMS (M) (2026-12-07: `tests/test_no_write_path.py`: every published tool is called against a real database with ordinary and hostile arguments and the whole database (rows of every table, functions) must be unchanged; a new tool must be added to the call list; the audit code writes only to `audit` and imports no network client or subprocess; the site server is inside the scanned code. With `tests/test_mcp_security.py::TestNoPathToCpms` (annotations, network clients, programs, settings) and `docs/THREAT-MODEL.md` T3. Repeat when a CPMS connector (F7) exists)
 
 ### Faza 9. Ciągła zgodność
 
 - [ ] F9-01 Automatyczny impact analysis od zmiany standardu do procesów, komponentów i testów (M)
 - [ ] F9-02 Okresowe audyty zaplanowanych komponentów, analiza regresji, powiadomienia o nowych ryzykach (M)
 - [ ] F9-03 Integracja z Jirą i procesem developmentu; komentarze w Jirze tylko za zgodą (domyślnie wyłączone, `plan.md`) (M)
-- [ ] F9-04 Comiesięczny przegląd źródeł i `last_verified` starszych niż 12 miesięcy (S)
+- [x] F9-04 Comiesięczny przegląd źródeł i `last_verified` starszych niż 12 miesięcy (S) (2026-12-07: `tools/freshness_review.py`: `last_verified` in `knowledge/` and `retrieved` of every registered source, stale or missing; Markdown or JSON, `--fail-on-stale`; tests `tests/test_freshness_review.py`. Scheduling it monthly (CI or a reminder) stays open)
 - [ ] F9-05 Regresja po zmianie modelu, promptu, parsera lub embeddingu (zestaw z F4-08) (S)
 
 ### Faza 10. Wdrożenie na infrastrukturę company (na końcu, po lokalnym MVP)
