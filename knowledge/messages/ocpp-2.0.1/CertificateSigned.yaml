@@ -1,0 +1,14 @@
+name: CertificateSigned
+protocol: ocpp-2.0.1
+title: CertificateSignedRequest, the CSMS delivers the signed certificate to the station
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/CertificateSignedResponse
+fields:
+  - {name: certificateChain, required: true, type: "string[0..10000]", note: "signed X.509 certificate in PEM with the needed sub CA certificates, ordered from the leaf. MaxCertificateChainSize can limit the size"}
+  - {name: certificateType, required: false, type: CertificateSigningUseEnumType, note: "type of the returned certificate; required when the signing request had a certificateType and the station implements both the ISO 15118 connection and the connection to the CSMS"}
+schema_file: CertificateSignedRequest.json
+sources: ["[201-P2 Messages §1.4]", "[201-P2 A03.FR.14]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07

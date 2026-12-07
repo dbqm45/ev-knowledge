@@ -1,0 +1,17 @@
+name: GetCertificateStatusResponse
+protocol: ocpp-2.0.1
+title: GetCertificateStatusResponse, the OCSP response retrieved by the CSMS
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Failed]
+fields:
+  - {name: status, required: true, type: GetCertificateStatusEnumType, note: "Accepted when the CSMS retrieved the OCSP status, Failed when it did not. It does not say whether the certificate is valid"}
+  - {name: ocspResult, required: false, type: "string[0..5500]", note: "OCSPResponse per RFC 6960, DER and then Base64 encoded; may be omitted only when status is not Accepted"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+not_specified:
+  - "Discrepancy: the field description of status says it shows whether the charging station was able to retrieve the OCSP status [201-P2 Messages §1.18], while the use case says the CSMS retrieves it and the status shows whether the CSMS succeeded [201-P2 M06] [201-P2 M06.FR.02] [201-P2 M06.FR.04]. Resolution: the use case requirements apply, because the CSMS fills in the response."
+schema_file: GetCertificateStatusResponse.json
+sources: ["[201-P2 Messages §1.18]", "[201-P2 M06.FR.02]", "[201-P2 M06.FR.03]", "[201-P2 M06.FR.04]", "[201-P2 M06.FR.09]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07

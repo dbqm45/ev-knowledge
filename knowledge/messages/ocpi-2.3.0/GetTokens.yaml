@@ -1,0 +1,16 @@
+name: GetTokens
+protocol: ocpi-2.3.0
+title: GET Tokens (sender interface), the CPO pulls the list of tokens from the eMSP
+role: request
+sender: cpo
+receiver: emsp
+fields:
+  - {name: date_from, required: false, type: DateTime, note: "only tokens with last_updated at or after this time"}
+  - {name: date_to, required: false, type: DateTime, note: "only tokens with last_updated before this time (exclusive)"}
+  - {name: offset, required: false, type: int, note: "pagination; default 0"}
+  - {name: limit, required: false, type: int, note: "pagination; maximum number of objects"}
+not_specified:
+  - "Meant for getting in sync, at start-up or periodically, not for each authorization. Information missing from the response is considered no longer valid."
+sources: ["[OCPI230 §12.2.2.1]", "[OCPI230 §12.1.2]"]
+confidence: verified
+last_verified: 2026-12-07

@@ -1,0 +1,14 @@
+name: SignCertificate
+protocol: ocpp-2.0.1
+title: SignCertificateRequest, the station asks for its new public key to be signed into a certificate
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/SignCertificateResponse
+fields:
+  - {name: csr, required: true, type: "string[0..5500]", note: "certificate signing request per RFC 2986, PEM encoded"}
+  - {name: certificateType, required: false, type: CertificateSigningUseEnumType, note: "ChargingStationCertificate or V2GCertificate; when omitted the certificate serves both the ISO 15118 connection (if implemented) and the connection to the CSMS. Required when the station uses different certificates for the two"}
+schema_file: SignCertificateRequest.json
+sources: ["[201-P2 Messages §1.58]", "[201-P2 A03.FR.03]", "[201-P2 A03.FR.13]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07

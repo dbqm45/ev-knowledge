@@ -1,0 +1,26 @@
+name: PutToken
+protocol: ocpi-2.3.0
+title: PUT Tokens, the eMSP pushes a new or updated Token object to the CPO
+role: request
+sender: emsp
+receiver: cpo
+fields:
+  - {name: country_code, required: true, type: "CiString(2)", note: "country of the eMSP that owns the token; the URL segment carries the same value"}
+  - {name: party_id, required: true, type: "CiString(3)", note: "eMSP id; the URL segment carries the same value"}
+  - {name: uid, required: true, type: "CiString(36)", note: "id the CPO system uses to recognise the token, for RFID usually the hidden id read by the reader; unique together with type"}
+  - {name: type, required: true, type: TokenType, note: "AD_HOC_USER, APP_USER, EMAID, OTHER or RFID; the URL parameter type defaults to RFID"}
+  - {name: contract_id, required: true, type: "CiString(36)", note: "contract of the driver at the eMSP; the eMA ID format of the EVRF ID document is recommended"}
+  - {name: visual_number, required: false, type: "string(64)", note: "number printed on the card"}
+  - {name: issuer, required: true, type: "string(64)", note: "company that issued the token, not necessarily the eMSP"}
+  - {name: group_id, required: false, type: "CiString(36)", note: "groups tokens, for example a card and a key fob; OCPP 1.5 and 1.6 accept at most 20 characters (parentId)"}
+  - {name: valid, required: true, type: boolean, note: "tokens cannot be deleted: the eMSP invalidates one by sending valid false"}
+  - {name: whitelist, required: true, type: WhitelistType}
+  - {name: language, required: false, type: "string(2)", note: "preferred interface language of the token owner (ISO 639-1)"}
+  - {name: default_profile_type, required: false, type: ProfileType}
+  - {name: energy_contract, required: false, type: EnergyContract}
+  - {name: last_updated, required: true, type: DateTime}
+not_specified:
+  - "The examples of the Tokens module use URLs with 2.2.1 in the path, although the document is OCPI 2.3.0; they only show the structure."
+sources: ["[OCPI230 §12.2.1.2]", "[OCPI230 §12.1.1]", "[OCPI230 §12.3.2]", "[OCPI230 §12.4.4]"]
+confidence: verified
+last_verified: 2026-12-07
