@@ -38,7 +38,7 @@ variants:
     dependencies:
       - "Zmienne ReservationCtrlr: Enabled, Available i NonEvseSpecific."
       - "Rezerwacja jest powiązana z autoryzacją: token pasujący do rezerwacji albo jego grupa (groupIdToken) pozwala ładować na zarezerwowanym EVSE."
-    sources: ["[201-P2 H01]", "[201-P2 H02]", "[201-P2 H03]", "[201-P2 H04]", "[201-P2 §1.3]", "[201-P2 §1.46]", "[201-P2 §1.47]", "[201-P2 §3.6]", "[201-P2 §3.73]"]
+    sources: ["[201-P2 H01]", "[201-P2 H02]", "[201-P2 H03]", "[201-P2 H04]", "[201-P2 Messages §1.3]", "[201-P2 §1.46]", "[201-P2 §1.47]", "[201-P2 Enumerations §3.6]", "[201-P2 §3.73]"]
   - protocol: ocpp-1.6
     version: Edition 2
     messages: [ocpp-1.6/ReserveNow, ocpp-1.6/ReserveNowConf, ocpp-1.6/CancelReservation, ocpp-1.6/CancelReservationConf]

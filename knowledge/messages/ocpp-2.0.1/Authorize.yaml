@@ -9,6 +9,6 @@ fields:
   - {name: idToken, required: true, type: IdTokenType, note: "identyfikator do autoryzacji"}
   - {name: certificate, required: false, type: "string[0..5500]", note: "łańcuch certyfikatów X.509 przedstawiony przez EV, tylko przy centralnej walidacji kontraktu"}
   - {name: iso15118CertificateHashData, required: false, type: "OCSPRequestDataType (0..4)", note: "dane do weryfikacji certyfikatu kontraktu przez OCSP, niepotrzebne gdy podano certificate"}
-sources: ["[201-P2 §1.1]", "[201-P2 C01]"]
+sources: ["[201-P2 Messages §1.1]", "[201-P2 C01]"]
 confidence: verified
 last_verified: 2026-12-03

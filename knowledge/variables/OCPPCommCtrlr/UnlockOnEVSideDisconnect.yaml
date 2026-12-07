@@ -6,7 +6,7 @@ mutability: either
 datatype: boolean
 description: "Gdy ma wartość true, stacja odblokowuje kabel po swojej stronie po odłączeniu go od pojazdu. Dla EVSE tylko ze stałymi kablami zmienna jest tylko do odczytu i ma wartość false, a przy stacji ze stałymi kablami i gniazdami dotyczy tylko gniazd."
 not_specified:
-  - "W wymaganiach E09 nazwa występuje jako UnlockOnEvSideDisconnect (inna wielkość liter) [201-P2 E09.FR.02], a w definicji zmiennej jako UnlockOnEVSideDisconnect [201-P2 §2.1.12]. Rozstrzygnięcie: obowiązuje nazwa z definicji zmiennej."
-sources: ["[201-P2 §2.1.12]", "[201-P2 E09.FR.02]"]
+  - "W wymaganiach E09 nazwa występuje jako UnlockOnEvSideDisconnect (inna wielkość liter) [201-P2 E09.FR.02], a w definicji zmiennej jako UnlockOnEVSideDisconnect [201-P2 Variables §2.1.12]. Rozstrzygnięcie: obowiązuje nazwa z definicji zmiennej."
+sources: ["[201-P2 Variables §2.1.12]", "[201-P2 E09.FR.02]"]
 confidence: verified
 last_verified: 2026-12-03

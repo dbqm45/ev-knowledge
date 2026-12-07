@@ -19,7 +19,7 @@ values:
 - value: Faulted
   note: the connector, its EVSE or the whole station reported an error and cannot deliver energy (inoperative)
 sources:
-- '[21-P2 §3.24]'
+- '[21-P2 Enumerations §3.24]'
 - '[21-P2 G01]'
 - '[21-P2 E02.FR.05]'
 - '[21-P3]'

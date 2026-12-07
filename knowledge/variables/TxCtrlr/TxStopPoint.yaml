@@ -6,6 +6,6 @@ mutability: either
 datatype: MemberList
 values: [ParkingBayOccupancy, EVConnected, Authorized, PowerPathClosed, EnergyTransfer, DataSigned]
 description: "Lista zdarzeń, z których pierwsze, które przestanie być spełnione, kończy transakcję, czyli ostatnie TransactionEvent z eventType Ended. Stacja wysyła Ended tylko raz na transakcję. Wartości są te same co dla TxStartPoint, ale każdą czyta się z przedrostkiem Not. ParkingBayOccupancy: obiekt nie jest już wykrywany. EVConnected: kabel odłączony na jednym lub obu końcach (przy ładowaniu bezprzewodowym utracono komunikację). Authorized: koniec autoryzacji, po którym stacja zatrzymuje energię i wysyła Ended. PowerPathClosed: to samo co EVConnected razem z Authorized w TxStopPoint. EnergyTransfer: energia przestała płynąć; źródło tego nie zaleca, bo chwilowe wstrzymanie przez pojazd lub stację kończy transakcję. DataSigned: bez znaczenia dla zakończenia i nie należy go używać."
-sources: ["[201-P2 §2.6.5]", "[201-P2 §2.6.6]", "[201-P2 E06]"]
+sources: ["[201-P2 Variables §2.6.5]", "[201-P2 Variables §2.6.6]", "[201-P2 E06]"]
 confidence: verified
 last_verified: 2026-12-03

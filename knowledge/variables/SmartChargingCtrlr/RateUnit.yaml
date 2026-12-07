@@ -1,0 +1,17 @@
+component: SmartChargingCtrlr
+name: RateUnit
+title: Charging rate units accepted in charging schedules
+required: true
+mutability: readonly
+datatype: MemberList
+values:
+- A
+- W
+aliases:
+- ChargingScheduleChargingRateUnit
+description: Read-only list of the quantities (current in A, power in W) that the station accepts as chargingRateUnit of a ChargingSchedule. A SetChargingProfileRequest with a unit outside this list is answered with status Rejected; the source recommends reasonCode UnsupportedRateUnit.
+sources:
+- '[201-P2 Variables §2.9.5]'
+- '[201-P2 K01.FR.26]'
+confidence: verified
+last_verified: 2026-12-07

@@ -123,6 +123,9 @@ wymaga zmiennej; boolean), `mutability` (`readonly`, `readwrite` albo `either`, 
 implementacji), `datatype`, opcjonalnie `unit`, `values` (dla MemberList i OptionList), `aliases` (inne nazwy, pod którymi
 zmienna występuje w źródle), `description` (parafraza) oraz reguła źródeł. Zmienne dodane errata mają w
 `sources` znacznik errata (`[201-E §…]`).
+Sekcję definicji zmiennej OCPP 2.x podajesz z kwalifikatorem obszaru: `[201-P2 Variables §2.7.4]` (rozdziały obszaru
+komponentów i zmiennych liczą się od nowa, więc goły numer jest niejednoznaczny; `docs/EV-KB.md`). Tak samo typy:
+`[201-P2 Enumerations §3.3]`, `[201-P2 Datatypes §2.10]`, a komunikaty `[201-P2 Messages §1.6]`.
 
 Zmienna wyjaśnia, dlaczego proces ma warianty: kolejność komunikatów zależy od konfiguracji (np. `TxStartPoint`,
 `TxStopPoint`), więc wariant procesu wskazuje w `variables` zmienne, od których zależy.

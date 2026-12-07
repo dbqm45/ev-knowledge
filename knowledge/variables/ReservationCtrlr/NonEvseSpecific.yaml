@@ -7,7 +7,7 @@ mutability: readonly
 datatype: boolean
 description: "Gdy zmienna istnieje i ma wartość true, stacja obsługuje rezerwacje, w których nie podano identyfikatora EVSE. Bez zmiennej albo przy false stacja odrzuca takie rezerwacje."
 not_specified:
-  - "Nazwa w nagłówku sekcji i w wymaganiach H01.FR.18 i H01.FR.19 to ReservationNonEvseSpecific, a variableName w tabeli to NonEvseSpecific (komponent ReservationCtrlr) [201-P2 §2.8.3]. Rozstrzygnięcie: nazwą w modelu urządzenia jest variableName z tabeli."
-sources: ["[201-P2 §2.8.3]", "[201-P2 H01.FR.18]", "[201-P2 H01.FR.19]"]
+  - "Nazwa w nagłówku sekcji i w wymaganiach H01.FR.18 i H01.FR.19 to ReservationNonEvseSpecific, a variableName w tabeli to NonEvseSpecific (komponent ReservationCtrlr) [201-P2 Variables §2.8.3]. Rozstrzygnięcie: nazwą w modelu urządzenia jest variableName z tabeli."
+sources: ["[201-P2 Variables §2.8.3]", "[201-P2 H01.FR.18]", "[201-P2 H01.FR.19]"]
 confidence: verified
 last_verified: 2026-12-03

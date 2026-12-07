@@ -46,7 +46,7 @@ values:
 - value: ResetCommand
   note: the CSMS sent a reset command
 sources:
-- '[201-P2 §3.82]'
+- '[201-P2 Enumerations §3.82]'
 - '[201-P3]'
 confidence: verified
 last_verified: 2026-12-07

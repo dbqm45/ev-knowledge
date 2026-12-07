@@ -31,6 +31,8 @@ Wszystkie polecenia mają `--json`. Katalog kopii: `--docs`, `EV_KB_DOCS` albo `
   `search`, `cite` i `check` (także w MCP) zwracają wtedy pole `unavailable` z komunikatem, który odpowiedź ma podać
   w pierwszym zdaniu.
 - `SECTION_NOT_FOUND`: sekcji, artykułu, ustępu lub wymagania nie ma w tekście. **Błąd.**
+- `AMBIGUOUS_SECTION`: goły numer sekcji z kropką (`§2.7.4`) w części 2 OCPP 2.x pasuje do więcej niż jednego
+  nagłówka, bo obszary po blokach liczą rozdziały od nowa; znacznik potrzebuje kwalifikatora obszaru (niżej). **Błąd.**
 - `NO_TEXT`: brak lokalnej kopii; błąd tylko z `--require-text`.
 - `NIESPRAWDZONE`: lokalizator, którego narzędzie nie umie sprawdzić (np. „tabela F”).
 
@@ -39,6 +41,10 @@ Rozpoznawane lokalizatory: `§10.3.1`, `§8.4.5–8.4.6`, `§2` (także „Chapt
 (OICP, wiersz `[[eRoamingAuthorizeStart]]`) albo tytuł nagłówka Markdown `#CDRInfo` (OCHP, wiersz `### CDRInfo *class*`). Kilka części rozdziela przecinek.
 Sekcja z literą bloku OCPP 2.x (`E §1.3.2`, `J §2.1`) jest szukana tylko między nagłówkiem tego bloku („E. Transactions”)
 a następnym, bo numery sekcji powtarzają się w każdym bloku części 2. Bez litery `§x` szuka w całym dokumencie.
+Obszary części 2 po blokach też liczą rozdziały od nowa, więc mają kwalifikatory: `Messages §1.6` (komunikaty),
+`Datatypes §2.10` (typy danych), `Enumerations §3.3` (enumeracje), `Variables §2.7.4` (komponenty i zmienne)
+oraz `General §2.1.2` (wstęp przed blokiem A). Przykład: `[201-P2 Variables §2.7.4]`. Goły numer z kropką, który w takim
+dokumencie występuje w kilku miejscach, daje `AMBIGUOUS_SECTION`.
 
 **Ograniczenie:** `check` potwierdza, że sekcja **istnieje**, a nie że zdanie w skillu wiernie oddaje jej treść. To
 nadal sprawdza autor, czytając fragment z `cite`.

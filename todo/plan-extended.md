@@ -305,7 +305,7 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 - [~] G-016, G-052, G-053 OCPP 1.6 (G-016 i G-052 zamknięte 2026-12-04; z G-053 zostają wartości specjalne wersji listy i proces z listą lokalną i cache): proces start/stop, klucze konfiguracji, lista lokalna i cache (L)
 - [~] (G-019 zamknięta 2026-12-04; z G-022 zostaje TriggerMessage 1.6) G-019 B01 BootNotification jako proces (zimny start); G-022 komunikaty `BootNotification`, `MeterValues`, `TriggerMessage`, `NotifyEvent` (M)
 - [x] G-015 typy i enumeracje użyte w polach (TriggerReason, ChargingProfile, IdTokenInfo…) z części 2 i schematów (M) (2026-12-07: `knowledge/types/`, `ev_type`, migracja 0011; reszta typów w G-058)
-- [ ] G-042 pozostałe zmienne konfiguracji (SampledDataCtrlr, AlignedDataCtrlr, TxCtrlr…) (M)
+- [x] G-042 pozostałe zmienne konfiguracji (SampledDataCtrlr, AlignedDataCtrlr, TxCtrlr…) (M)
 - [x] G-036 poprawki errata do przypadków testowych E (TC_E_39, 41, 42, 50, 51) (S) (2026-12-07)
 - [ ] G-055 smart charging K03, K04, K11 do K14; K15 do K17 jako NIEDOSTĘPNE tam, gdzie zależą od ISO 15118 (M)
 - [ ] G-056 firmware L03, L04, GetLog, LogStatusNotification, 1.6 UpdateFirmware (M)

@@ -455,14 +455,16 @@ def ev_confidential_check(terms: list[str], source: str = "emip") -> dict[str, A
 @_enveloped
 def ev_check(text: str, require_text: bool = False) -> dict[str, Any]:
     """Sprawdza wszystkie znaczniki `[ID §…]` w tekście (np. opis PR, odpowiedź, dokument): czy dokument jest w
-    rejestrze i czy sekcja istnieje w jego tekście. ok=false przy nieznanym dokumencie albo nieznalezionej sekcji."""
+    rejestrze i czy sekcja istnieje w jego tekście. ok=false przy nieznanym dokumencie, nieznalezionej sekcji albo
+    numerze sekcji, który w części 2 OCPP 2.x powtarza się w kilku działach (AMBIGUOUS_SECTION: dodaj Messages, Datatypes,
+    Enumerations albo Variables przed §)."""
     sources = _registry_sources()
     texts: dict = {}
     results = []
     for line, tag in ev_kb.extract_tags(text, sources):
         r = ev_kb.check_tag(tag, sources, _docs(), texts)
         results.append(dict(ev_kb.asdict(r), line=line))
-    failing = {"UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "UNAVAILABLE"} | ({"NO_TEXT"} if require_text else set())
+    failing = {"UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "AMBIGUOUS_SECTION", "UNAVAILABLE"} | ({"NO_TEXT"} if require_text else set())
     res: dict[str, Any] = {"ok": not any(r["status"] in failing for r in results), "count": len(results),
                            "results": results}
     missing = ev_kb_model.unavailable_matches(text, ROOT)

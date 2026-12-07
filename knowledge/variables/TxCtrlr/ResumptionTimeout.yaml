@@ -8,6 +8,6 @@ unit: s
 aliases: [TxResumptionTimeout]
 protocol: ocpp-2.1
 description: "New in OCPP 2.1. Maximum length of a power-outage interruption, in seconds, for which the station still resumes the interrupted transaction afterwards; a missing variable means 0. The station supports a reset with type ImmediateAndResume only when the variable exists and is above 0, otherwise it answers Rejected. A transaction interrupted by such a reset is resumed even when the reset took longer than this value. With a value above 0 the station keeps the state it needs for resumption in persistent memory, and the timer runs from the moment the station detected or recorded the unexpected shutdown. Naming: the section heading, the requirements and the use cases B13 and E17 write TxResumptionTimeout, while the variable definition (component TxCtrlr) and the list of standardized variables in the appendices name it ResumptionTimeout."
-sources: ["[21-P2 §2.7.9]", "[21-APP]", "[21-P2 B13]", "[21-P2 B13.FR.01]", "[21-P2 B13.FR.12]", "[21-P2 B13.FR.23]", "[21-P2 E17.FR.01]", "[21-P2 E17.FR.02]", "[21-P2 E17.FR.10]"]
+sources: ["[21-P2 Variables §2.7.9]", "[21-APP]", "[21-P2 B13]", "[21-P2 B13.FR.01]", "[21-P2 B13.FR.12]", "[21-P2 B13.FR.23]", "[21-P2 E17.FR.01]", "[21-P2 E17.FR.02]", "[21-P2 E17.FR.10]"]
 confidence: verified
 last_verified: 2026-12-06

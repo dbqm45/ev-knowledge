@@ -174,7 +174,7 @@ ROMAN = r"[IVXLC]+"
 @dataclass
 class PartResult:
     part: str
-    status: str             # OK | SECTION_NOT_FOUND | NIESPRAWDZONE | NO_TEXT
+    status: str             # OK | SECTION_NOT_FOUND | AMBIGUOUS_SECTION | NIESPRAWDZONE | NO_TEXT
     line: int | None = None
     excerpt: str = ""
 
@@ -183,7 +183,7 @@ class PartResult:
 class TagResult:
     tag: str
     doc_id: str
-    status: str             # OK | UNKNOWN_DOCUMENT | SECTION_NOT_FOUND | NO_TEXT | NIESPRAWDZONE
+    status: str             # OK | UNKNOWN_DOCUMENT | SECTION_NOT_FOUND | AMBIGUOUS_SECTION | NO_TEXT | NIESPRAWDZONE
     where: str = ""
     parts: list[PartResult] = field(default_factory=list)
 
@@ -215,6 +215,25 @@ def _section_pattern(num: str) -> re.Pattern:
     """Nagłówek „10.3.1. Tytuł”; rozdział najwyższego poziomu także jako „Chapter 2.” (dokumenty OCA)."""
     alt = r"|^\s*Chapter\s+" + re.escape(num) + r"\b" if "." not in num else ""
     return re.compile(r"^\s*" + re.escape(num) + r"\.?(\s|$)" + alt)
+
+
+# Named areas of OCPP 2.x part 2 after the functional blocks. Their chapters restart at 1, so „§2.7.4” alone can match a
+# section of the introduction; the qualifier limits the search to the area: [201-P2 Enumerations §3.67],
+# [201-P2 Variables §2.7.4]. Messages, Datatypes and Enumerations are chapters 1, 2 and 3 of one area. „General” is the
+# introduction before block A: [201-P2 General §2.1.2].
+PART2_AREAS = {"Messages": "Messages, Datatypes & Enumerations", "Datatypes": "Messages, Datatypes & Enumerations",
+               "Enumerations": "Messages, Datatypes & Enumerations", "Variables": "Referenced Components and Variables"}
+
+
+def _has_areas(lines: list[str]) -> bool:
+    """True for a document with the named areas of OCPP 2.x part 2 (only there a bare number is ambiguous)."""
+    pat = _area_pattern(PART2_AREAS["Variables"])
+    return any(pat.match(ln) for ln in lines)
+
+
+def _area_pattern(title: str) -> re.Pattern:
+    """Title line of an area (alone on its line; page headers carry the same words after other text)."""
+    return re.compile(r"^\s*" + re.escape(title) + r"\s*$")
 
 
 def _block_pattern(letter: str) -> re.Pattern:
@@ -322,18 +341,39 @@ def locate(rest: str, text: str) -> list[PartResult]:
                 nums = [m.group(1)] + ([m.group(2)] if m.group(2) else [])
                 lo, hi = 0, None
                 blk = re.match(r"^([A-Z])\s+§", part)        # blok OCPP 2.x: „E §1.3.2” → tylko w bloku E
-                if blk:
+                area = re.match(r"^(" + "|".join(PART2_AREAS) + r"|General)\s+§", part)
+                if area and area.group(1) == "General":   # introduction: from the start to the heading of block A
+                    blk = area
+                    hi = _find_line(lines, re.compile(r"^A\.\s+[A-Z][\w ]*$"))
+                elif area:                                     # named area of OCPP 2.x part 2, e.g. „Enumerations §3.67”
+                    blk = area
+                    lo = _find_line(lines, _area_pattern(PART2_AREAS[area.group(1)]))
+                    if lo is None:
+                        nums = []
+                    else:
+                        nxt = [x for x in (_find_line(lines, _area_pattern(t), lo + 1) for t in set(PART2_AREAS.values()))
+                               if x is not None]
+                        hi = min(nxt) if nxt else None
+                elif blk:
                     lo = _find_line(lines, _block_pattern(blk.group(1)))
                     if lo is None:
                         nums = []
                     else:
                         hi = _find_line(lines, _block_pattern("[A-Z]"), lo + 1)
+                ambiguous = False
                 for num in nums:
                     found = _find_line(lines, _section_pattern(num), lo, hi)
                     if found is None and not blk:           # paragraf aktu PL/DE: „§ 17.” albo „§ 33”
                         found = _find_line(lines, re.compile(r"^\s*§\s*" + re.escape(num) + r"\.?(\s|$)"))
                     if found is None:
                         break
+                    if not blk and "." in num and _has_areas(lines) and \
+                            _find_line(lines, _section_pattern(num), found + 1) is not None:
+                        ambiguous = True                    # OCPP 2.x part 2: the number repeats in another area
+                if found is not None and ambiguous:
+                    results.append(PartResult(part=raw, status="AMBIGUOUS_SECTION", line=found + 1,
+                                              excerpt=_excerpt(lines, found)))
+                    continue
         if not checked:
             results.append(PartResult(part=raw, status="NIESPRAWDZONE"))
         elif found is None:
@@ -435,6 +475,8 @@ def check_tag(tag: str, sources: dict[str, Source], ddir: Path, texts: dict) -> 
     statuses = {p.status for p in parts}
     if "SECTION_NOT_FOUND" in statuses:
         status = "SECTION_NOT_FOUND"
+    elif "AMBIGUOUS_SECTION" in statuses:
+        status = "AMBIGUOUS_SECTION"
     elif statuses == {"NIESPRAWDZONE"}:
         status = "NIESPRAWDZONE"
     else:
@@ -622,8 +664,8 @@ def _print_check(results: list[tuple[str, int, TagResult]], verbose: bool) -> No
     counts: dict[str, int] = {}
     for where, line, r in results:
         counts[r.status] = counts.get(r.status, 0) + 1
-        if r.status in ("UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "UNAVAILABLE") or verbose:
-            bad = [p.part for p in r.parts if p.status == "SECTION_NOT_FOUND"]
+        if r.status in ("UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "AMBIGUOUS_SECTION", "UNAVAILABLE") or verbose:
+            bad = [p.part for p in r.parts if p.status in ("SECTION_NOT_FOUND", "AMBIGUOUS_SECTION")]
             extra = f" (brak: {', '.join(bad)})" if bad else ""
             print(f"{r.status:18} {where}:{line}  [{r.tag}]{extra}")
     summary = ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
@@ -740,7 +782,7 @@ def main(argv: list[str] | None = None) -> int:
             where = "stdin" if p == "-" else str(p)
             for line, tag in extract_tags(text, sources):
                 results.append((where, line, check_tag(tag, sources, ddir, texts)))
-        failing = {"UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "UNAVAILABLE"} | ({"NO_TEXT"} if args.require_text else set())
+        failing = {"UNKNOWN_DOCUMENT", "SECTION_NOT_FOUND", "AMBIGUOUS_SECTION", "UNAVAILABLE"} | ({"NO_TEXT"} if args.require_text else set())
         rc = 1 if any(r.status in failing for _, _, r in results) else 0
         if args.json:
             out({"ok": rc == 0, "results": [dict(asdict(r), where=w, line=n) for w, n, r in results]})

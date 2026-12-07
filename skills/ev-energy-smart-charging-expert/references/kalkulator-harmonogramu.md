@@ -65,9 +65,9 @@ Lista komunikatów albo `{"profiles": [...]}`. Ramka OCPP-J `[2, id, akcja, ład
 - `ChargingStationExternalConstraints` (2.x) i `LocalGeneration` (2.1) podajesz tylko jako
   `ReportChargingProfilesRequest`. CSMS nie może ich wysłać w `SetChargingProfileRequest` `[201-P2 K01.FR.22]`
   `[201-E §2.15]` `[21-E §2.16.2]`. Gdy przyjdą w takim komunikacie, narzędzie kończy się kodem 2.
-- Profil bez `validFrom` jest ważny od chwili otrzymania przez stację `[201-P2 §2.10]` `[16 §7.8]`. Narzędzie
+- Profil bez `validFrom` jest ważny od chwili otrzymania przez stację `[201-P2 Datatypes §2.10]` `[16 §7.8]`. Narzędzie
   przyjmuje, że stacja otrzymała go przed oknem.
-- Czasy w formacie RFC 3339 z przesunięciem strefy `[201-P2 §2.1.4]`. W 1.6 obowiązuje ISO 8601 `[16 §3.15]`, a UTC
+- Czasy w formacie RFC 3339 z przesunięciem strefy `[201-P2 General §2.1.4]`. W 1.6 obowiązuje ISO 8601 `[16 §3.15]`, a UTC
   jest tylko zalecane `[16 §3.14]`. Czas bez strefy daje błąd wejścia, chyba że podasz `--assume-utc`.
 
 ## 4. Wyjście i kody wyjścia
@@ -106,7 +106,7 @@ Lista komunikatów albo `{"profiles": [...]}`. Ramka OCPP-J `[2, id, akcja, ład
 | powtarzanie | co 24 h / 7 dni od `startSchedule` `[16 §7.37]` `[16E §3.79]` | to samo `[201-P2 §3.68]` | to samo |
 | przed `startSchedule` | nie zapisane wprost (pkt 7) | profil nie ogranicza `[201-P2 K01.FR.30]` | jak 2.0.1 |
 | okresy | pierwszy `startPeriod` = 0 `[16 §5.16.4]`; kolejny kończy poprzedni `[16 §7.14]` | pierwszy 0, rosnąco `[201-P2 K01.FR.31]` `[201-P2 K01.FR.35]`; okres trwa do następnego albo do końca `duration` `[201-P2 K01.FR.12]`, okres od `duration` wzwyż nie jest wykonywany `[201-P2 K01.FR.11]` | jak 2.0.1 |
-| brak `duration` | ostatni okres trwa dalej `[16 §7.13]` | to samo `[201-P2 §2.12]` | to samo `[21-P2 §2.19]` |
+| brak `duration` | ostatni okres trwa dalej `[16 §7.13]` | to samo `[201-P2 Datatypes §2.12]` | to samo `[21-P2 Datatypes §2.19]` |
 | okresy dłuższe niż powtarzanie | reszta nie jest wykonywana `[16 §5.16.4]` | brak osobnej reguły; narzędzie tnie tak samo (Wniosek z „restarts every 24 hours” `[201-P2 §3.68]`) i ostrzega | jak 2.0.1 |
 | wybór w stosie | najwyższy ważny `stackLevel` `[16 §3.13.2]`; najwyższy bez `duration` nie wraca do niższych `[16E §3.7]`; `Recurring` po `duration` wraca do niższego `[16 §5.16.4]` `[16E §3.43]` | harmonogram z okresem zdefiniowanym w danej chwili, z ważnego profilu o najwyższym `stackLevel` `[201-P2 K §3.5]` `[201-P2 K01.FR.17]` | jak 2.0.1 |
 | `TxProfile` a `TxDefaultProfile` | `TxProfile` zastępuje `TxDefaultProfile` `[16 §3.13.1]` | to samo `[201-P2 K §3.5]`; po końcu `duration` `TxProfile` powrót do `TxDefaultProfile` `[201-P2 K02.FR.08]` | jak 2.0.1; `PriorityCharging` po aktywacji zastępuje oba `[21-P2 K §3.6]` |
@@ -138,10 +138,10 @@ Lista komunikatów albo `{"profiles": [...]}`. Ramka OCPP-J `[2, id, akcja, ład
   `[201-P2 §1.20.1]` `[16 §6.21]`. To błąd wejścia.
 - `numberPhases` okresu złożonego: najniższa wartość z profili, które go tworzą `[201-P2 K §3.7]`. W 1.6 takiej
   reguły nie ma: przy różnych wartościach pole jest pomijane z ostrzeżeniem. Dla DC `numberPhases` się pomija
-  `[201-P2 §2.11]`.
+  `[201-P2 Datatypes §2.11]`.
 - Sprzeczne `phaseToUse` uniemożliwiają złożenie okresu `[201-P2 K §3.7]`, więc narzędzie kończy się kodem 2.
   `phaseToUse` trafia do wyniku tylko przy `numberPhases` = 1.
-- `limit` przyjmuje najwyżej jedną cyfrę po przecinku `[201-P2 §2.11]` `[16 §7.14]`. Kierunku zaokrąglenia po
+- `limit` przyjmuje najwyżej jedną cyfrę po przecinku `[201-P2 Datatypes §2.11]` `[16 §7.14]`. Kierunku zaokrąglenia po
   przeliczeniu OCPP nie podaje. Narzędzie nie zaokrągla wyniku i ostrzega.
 
 ## 7. Czego specyfikacja nie określa
@@ -158,13 +158,13 @@ Lista komunikatów albo `{"profiles": [...]}`. Ramka OCPP-J `[2, id, akcja, ład
 Kod 2 z komunikatem:
 - EVSE 0 (łączny pobór stacji, pkt 2).
 - Kilka `chargingSchedule` w profilu, czyli wybór harmonogramu w ISO 15118 `[201-P2 K01.FR.34]`.
-- 2.1, pola i tryby spoza `ChargingOnly` `[21-P2 §2.17]` `[21-P2 §2.18]` `[21-P2 §2.19]`:
+- 2.1, pola i tryby spoza `ChargingOnly` `[21-P2 Datatypes §2.17]` `[21-P2 Datatypes §2.18]` `[21-P2 Datatypes §2.19]`:
   - rodzaj `Dynamic`, `dynUpdateInterval`, `dynUpdateTime`;
   - `operationMode` inny niż `ChargingOnly` (dla `LocalGeneration` dozwolone także `ExternalLimits` z `limit`)
     `[21-P2 K §3.2]`;
   - pola `setpoint*`, `dischargeLimit*`, `limit_L2`, `limit_L3` (wynik dla faz opisuje `[21-P2 K08.FR.09]`), `v2x*`,
     `evseSleep`, `limitAtSoC`, `useLocalTime`;
-  - limit ujemny, który w 2.1 istnieje tylko dla zgodności wstecz jako limit rozładowania `[21-P2 §2.18]`.
+  - limit ujemny, który w 2.1 istnieje tylko dla zgodności wstecz jako limit rozładowania `[21-P2 Datatypes §2.18]`.
 - `randomizedDelay` > 0 (losowe przesunięcie okresów). Wyjątek: `TxDefaultProfile` bez transakcji liczy się z
   `randomizedDelay` = 0 `[21-P2 K08.FR.06]`. W celach innych niż `TxProfile`/`TxDefaultProfile` od CSMS pole jest
   niedozwolone `[21-P2 K01.FR.95]`.
@@ -177,9 +177,9 @@ Kod 2 z komunikatem:
 ## 9. Rozbieżności w dokumentach
 | Temat | Dokument A | Dokument B | Rozstrzygnięcie |
 |---|---|---|---|
-| `TxProfile` po końcu `duration` (2.0.1) | „when both a TxDefaultProfile and a TxProfile are valid … the TxProfile will always overrule the TxDefaultProfile” `[201-P2 K §3.5]` | po końcu harmonogramu `TxProfile` przez `duration` lub `validTo` stacja „SHALL fall back to using the lowest limit of the active TxDefaultProfile and ChargingStationMaxProfile” `[201-P2 K02.FR.08]` | wymaganie ma pierwszeństwo przed opisem `[201-P2 §2.1.2]`; tak samo przypadek testowy TC_K_41_CS `[201-P6]` |
+| `TxProfile` po końcu `duration` (2.0.1) | „when both a TxDefaultProfile and a TxProfile are valid … the TxProfile will always overrule the TxDefaultProfile” `[201-P2 K §3.5]` | po końcu harmonogramu `TxProfile` przez `duration` lub `validTo` stacja „SHALL fall back to using the lowest limit of the active TxDefaultProfile and ChargingStationMaxProfile” `[201-P2 K02.FR.08]` | wymaganie ma pierwszeństwo przed opisem `[201-P2 General §2.1.2]`; tak samo przypadek testowy TC_K_41_CS `[201-P6]` |
 | źródło `LocalGeneration` (2.1) | „can also be provided by a CSMS” `[21-P2 K §3.2]` | errata usuwa to zdanie i dodaje K01.FR.63–64: CSMS SHALL NOT, stacja odrzuca `[21-E §2.16.1]` `[21-E §2.16.2]` | errata 2026-09 |
-| czas bez strefy w przykładach | `"startSchedule": "2020-01-09T17:00:00"` `[201-P2 K §3.6.1]` | dateTime według RFC 3339 `[201-P2 §2.1.4]` | RFC 3339; przykład liczysz z `--assume-utc` albo dopisujesz `Z` |
+| czas bez strefy w przykładach | `"startSchedule": "2020-01-09T17:00:00"` `[201-P2 K §3.6.1]` | dateTime według RFC 3339 `[201-P2 General §2.1.4]` | RFC 3339; przykład liczysz z `--assume-utc` albo dopisujesz `Z` |
 | `duration` w przykładzie stosu | okno 17:00–20:00 z `"duration": 1080` `[201-P2 K §3.6.1]` | 3 h = 10800 s | literówka (`references/profile-ocpp.md` §11); test sprawdza oba warianty |
 | wybór w stosie 1.6 | „highest stackLevel among the profiles that are valid” `[16 §3.13.2]` | po `duration` `Recurring` „SHALL use a ChargingProfile with a lower stackLevel if available” `[16 §5.16.4]` `[16E §3.43]` | errata uzupełnia regułę o powrót po `duration`; reszta w pkt 7 |
 | `LocalGeneration` a limit stacji (2.1) | łączny pobór ≤ `ChargingStationMaxProfile` + `LocalGeneration` `[21-P2 K04.FR.05]` | dodatek do wyniku złożonego `[21-P2 K §3.6]` `[21-P2 K08.FR.04]` | to nie jest sprzeczność: przykład 5000 W + 2000 W `[21-P2 K27]` pokazuje dodatek do wyniku z `TxDefaultProfile` |
