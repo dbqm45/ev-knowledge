@@ -1,0 +1,89 @@
+topic: smart-charging-iso15118
+title: "Smart charging with ISO 15118: charging needs, schedules and renegotiation (OCPP 2.0.1, OCPP side)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: smart-charging-iso15118.01
+    text: "When the vehicle reports charging needs (also when it starts a renegotiation), the station sends NotifyEVChargingNeedsRequest with either AC or DC charging parameters, and the CSMS answers NotifyEVChargingNeedsResponse."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K15.FR.01]", "[201-P2 K15.FR.02]", "[201-P2 K15.FR.06]", "[201-P2 K17.FR.01]", "[201-P2 K17.FR.02]", "[201-P2 K17.FR.06]"]
+  - id: smart-charging-iso15118.02
+    text: "The CSMS sets the status of NotifyEVChargingNeedsResponse to Accepted when it will provide a schedule now, Processing when it needs time first, and Rejected when it will not provide one."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Does the CSMS return Processing when its schedule calculation can exceed the 60 second ISO 15118 timeout?"
+    sources: ["[201-P2 K15.FR.03]", "[201-P2 K15.FR.04]", "[201-P2 K15.FR.05]", "[201-P2 K17.FR.03]", "[201-P2 K17.FR.04]", "[201-P2 K17.FR.05]"]
+  - id: smart-charging-iso15118.03
+    text: "After Accepted or Processing the CSMS sends a SetChargingProfileRequest with purpose TxProfile and at most three schedules (plus optional sales tariffs), each within maxScheduleTuples of the needs and within SmartChargingCtrlr.PeriodsPerSchedule."
+    kind: must
+    artifacts: [code]
+    check_hint: "Does the CSMS cut the number of periods to the smaller of maxScheduleTuples and PeriodsPerSchedule?"
+    sources: ["[201-P2 K15.FR.07]", "[201-P2 K17.FR.07]"]
+  - id: smart-charging-iso15118.04
+    text: "The CSMS should send that SetChargingProfileRequest within 60 seconds of the charging needs, to meet the ISO 15118 timeout of the vehicle request."
+    kind: should
+    artifacts: [code, design]
+    sources: ["[201-P2 K15.FR.08]", "[201-P2 K17.FR.08]"]
+  - id: smart-charging-iso15118.05
+    text: "The CSMS is recommended to send only one schedule, so it is clear which schedule the vehicle follows even without NotifyEVChargingScheduleRequest."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 K15.FR.18]"]
+  - id: smart-charging-iso15118.06
+    text: "A profile received right after the transaction started but before the station sent the charging needs should be rejected with reasonCode InvalidMessageSeq; accepting it is harmless if the CSMS sends a profile again after the needs."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 K15.FR.17]"]
+  - id: smart-charging-iso15118.07
+    text: "The station checks that a charging profile returned by the vehicle stays within the schedule from the CSMS and forwards it in NotifyEVChargingScheduleRequest; without a profile from the vehicle it is recommended to send the schedule the vehicle selected."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K15.FR.09]", "[201-P2 K15.FR.10]", "[201-P2 K15.FR.19]", "[201-P2 K16.FR.04]", "[201-P2 K16.FR.05]", "[201-P2 K16.FR.13]", "[201-P2 K17.FR.09]", "[201-P2 K17.FR.10]", "[201-P2 K17.FR.16]"]
+  - id: smart-charging-iso15118.08
+    text: "The CSMS checks the schedule of the vehicle itself and answers NotifyEVChargingScheduleResponse with Accepted when it fits within the CSMS schedule; otherwise it answers Rejected and starts a renegotiation (K16)."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Does the CSMS compare the received schedule with the one it sent, instead of relying on the check of the station?"
+    sources: ["[201-P2 K15.FR.11]", "[201-P2 K15.FR.12]", "[201-P2 K15.FR.13]", "[201-P2 K16.FR.06]", "[201-P2 K16.FR.07]", "[201-P2 K16.FR.08]", "[201-P2 K17.FR.11]", "[201-P2 K17.FR.12]", "[201-P2 K17.FR.13]"]
+  - id: smart-charging-iso15118.09
+    text: "After the CSMS accepted the schedule of the vehicle, the station should take it into account when calculating its composite schedule."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 K15.FR.14]", "[201-P2 K16.FR.10]", "[201-P2 K17.FR.14]"]
+  - id: smart-charging-iso15118.10
+    text: "When the station is offline, or the CSMS rejected the needs in a renegotiation started by the vehicle, the station uses its TxDefaultProfile (if any) and builds a schedule within the limits of its composite schedule."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K15.FR.15]", "[201-P2 K17.FR.15]"]
+  - id: smart-charging-iso15118.11
+    text: "Before the charging needs are sent, a TransactionEvent with the idToken is recommended, so the CSMS can take the user into account in the schedule."
+    kind: should
+    artifacts: [design]
+    sources: ["[201-P2 K15.FR.16]"]
+  - id: smart-charging-iso15118.12
+    text: "With several valid TxProfiles of different stack levels that carry more than one schedule, the station builds up to three composite schedules for the vehicle: first schedules combined, then second ones, then third ones."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K15.FR.22]"]
+  - id: smart-charging-iso15118.13
+    text: "A station accepts a new profile from the CSMS during an ISO 15118 session and starts a renegotiation with the vehicle whenever the composite schedule of the EVSE changes, giving the vehicle the new composite schedules."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K16.FR.01]", "[201-P2 K16.FR.02]", "[201-P2 K16.FR.03]"]
+  - id: smart-charging-iso15118.14
+    text: "In a renegotiation started by the CSMS the station should not send new charging needs; if it does, the CSMS still sends a SetChargingProfileRequest."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 K16.FR.09]", "[201-P2 K16.FR.12]"]
+  - id: smart-charging-iso15118.15
+    text: "When the new schedule is below the current power or current, the station asks the vehicle to lower it at the first possible moment."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K16.FR.11]"]
+  - id: smart-charging-iso15118.16
+    text: "Needs sent late after an offline period should carry the time the station received them from the vehicle; the 2.0.1 message has no field for it (the 2.1 schema adds timestamp)."
+    kind: should
+    artifacts: [code, design]
+    check_hint: "Wniosek: in 2.0.1 this recommendation cannot be met with standard fields; check whether the implementation plans the 2.1 field."
+    sources: ["[201-P2 K17.FR.17]", "[201-P3]", "[21-P3]"]

@@ -1,0 +1,14 @@
+name: NotifyEVChargingNeedsResponse
+protocol: ocpp-2.0.1
+title: NotifyEVChargingNeedsResponse, whether the CSMS will provide a charging schedule
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Rejected, Processing]
+fields:
+  - {name: status, required: true, type: NotifyEVChargingNeedsStatusEnumType, note: "Accepted: a schedule follows shortly; Rejected: the CSMS will not provide one and the station uses a TxDefaultProfile or a schedule without limit; Processing: a schedule follows after some processing time and triggers a renegotiation (K16). The status says the message was processed, not that the needs can be met"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+schema_file: NotifyEVChargingNeedsResponse.json
+sources: ["[201-P2 Messages §1.36]", "[201-P2 Enumerations §3.59]", "[201-P2 K15.FR.03]", "[201-P2 K15.FR.04]", "[201-P2 K15.FR.05]", "[201-P3]"]
+confidence: verified
+last_verified: 2026-12-07

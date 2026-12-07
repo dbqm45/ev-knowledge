@@ -1,0 +1,17 @@
+name: NotifyEVChargingNeeds
+protocol: ocpp-2.0.1
+title: NotifyEVChargingNeedsRequest, the station passes the charging needs reported by the EV to the CSMS
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/NotifyEVChargingNeedsResponse
+fields:
+  - {name: maxScheduleTuples, required: false, type: integer, note: "largest number of schedule tuples per schedule that the vehicle supports; limits the periods the CSMS may send [201-P2 K15.FR.07]"}
+  - {name: evseId, required: true, type: integer, note: "EVSE and connector the vehicle is connected to; never 0"}
+  - {name: chargingNeeds, required: true, type: ChargingNeedsType, note: "energy transfer the vehicle asks for; contains either AC or DC charging parameters [201-P2 K15.FR.06]"}
+not_specified:
+  - "K17.FR.17 recommends adding the time when the station received the needs from the vehicle, for messages sent late after an offline period, but the 2.0.1 message and its schema (no additional properties) have no such field; the 2.1 schema has a timestamp field. Wniosek: in 2.0.1 the recommendation cannot be followed with standard fields."
+schema_file: NotifyEVChargingNeedsRequest.json
+sources: ["[201-P2 Messages §1.36]", "[201-P2 K15]", "[201-P2 K17.FR.17]", "[201-P3]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-07

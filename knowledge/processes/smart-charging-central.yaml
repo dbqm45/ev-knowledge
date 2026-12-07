@@ -1,6 +1,6 @@
 id: smart-charging-central
 title: "Centralne ładowanie inteligentne: profile ładowania z CSMS (OCPP 2.0.1)"
-summary: "Jak CSMS ogranicza moc albo prąd pobierany przez stację: ustawienie profilu (TxProfile, TxDefaultProfile), start transakcji z profilem, pobranie harmonogramu wynikowego, odczyt zainstalowanych profili i ich usunięcie (przypadki użycia K01, K02, K05, K06, K07, K08, K09, K10). Poza zakresem tego pliku: ładowanie lokalne i wewnętrzne bilansowanie (K03, K04) oraz zewnętrzne limity (K11 do K14), opisane w procesie smart-charging-local-external, a także ładowanie inteligentne z ISO 15118 (K15 do K17)."
+summary: "Jak CSMS ogranicza moc albo prąd pobierany przez stację: ustawienie profilu (TxProfile, TxDefaultProfile), start transakcji z profilem, pobranie harmonogramu wynikowego, odczyt zainstalowanych profili i ich usunięcie (przypadki użycia K01, K02, K05, K06, K07, K08, K09, K10). Poza zakresem tego pliku: ładowanie lokalne i wewnętrzne bilansowanie (K03, K04) oraz zewnętrzne limity (K11 do K14), opisane w procesie smart-charging-local-external, a także ładowanie inteligentne z ISO 15118 (K15 do K17, proces smart-charging-iso15118)."
 confidence: verified
 last_verified: 2026-12-03
 actors: [csms, evse]
