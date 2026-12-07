@@ -1,0 +1,36 @@
+id: change-availability
+title: Change the availability of a station, an EVSE or a connector
+category: availability
+summary: The CSMS sets the whole station, one EVSE or one connector to operative or inoperative; a running transaction delays the change.
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/ChangeAvailability, ocpp-2.0.1/ChangeAvailabilityResponse, ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse, ocpp-2.0.1/NotifyEvent, ocpp-2.0.1/NotifyEventResponse]
+    trigger: "The CSMS sends ChangeAvailabilityRequest with operationalStatus Operative or Inoperative. With evse it targets one EVSE or connector (G03); without evse it targets the whole station (G04)."
+    preconditions:
+      - "An EVSE or connector counts as operative in every status except Faulted and Unavailable; a station counts as operative when it charges or is ready to charge."
+    expected_behaviour: "The station answers ChangeAvailabilityResponse saying whether it can make the change: Accepted, Rejected or Scheduled. A request for the state the target is already in is answered Accepted. When the target becomes inoperative, all its connectors (and for the whole station all EVSEs) that are not Faulted become Unavailable; when it becomes operative again, each connector returns to its original status. Station, EVSEs and connectors keep separate states: a connector set to Inoperative stays Inoperative when its EVSE is set Inoperative and then Operative again. Each changed connector status is reported with StatusNotificationRequest or NotifyEventRequest (component Connector, variable AvailabilityState, trigger Delta). A state set with ChangeAvailabilityRequest survives a reboot or power loss."
+    impact_on_session: "During a transaction the station answers Scheduled and applies the change after the transaction ends. A connector that is going to become Unavailable reports Unavailable instead of Available when the EV disconnects."
+    failure_scenarios:
+      - "The station cannot make the change: Rejected; the target keeps the state it had before the request."
+    dependencies:
+      - "Status reporting of use case G01 (action status-notification)."
+      - "Variable Connector.AvailabilityState when NotifyEventRequest is used instead of StatusNotificationRequest."
+    variables: [Connector.AvailabilityState]
+    not_specified:
+      - "When the station may answer Rejected: the source only says the response tells whether the change is possible."
+      - "Scenario step 4 of G03 says the station reports the result with NotifyEventRequest, while figure 74 shows StatusNotificationRequest; G03.FR.04 allows either message, so both are valid."
+    sources: ["[201-P2 G03]", "[201-P2 G04]", "[201-P2 G03.FR.01]", "[201-P2 G03.FR.02]", "[201-P2 G03.FR.03]", "[201-P2 G03.FR.04]", "[201-P2 G03.FR.05]", "[201-P2 G03.FR.06]", "[201-P2 G03.FR.07]", "[201-P2 G03.FR.08]", "[201-P2 G04.FR.01]", "[201-P2 G04.FR.05]", "[201-P2 G04.FR.06]", "[201-P2 G04.FR.07]", "[201-P2 G04.FR.08]", "[201-P2 G04.FR.09]", "[201-P2 G01.FR.05]", "[201-P2 Messages §1.5]", "[201-P3]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/ChangeAvailability, ocpp-1.6/ChangeAvailabilityConf, ocpp-1.6/StatusNotification, ocpp-1.6/StatusNotificationConf]
+    trigger: "The Central System sends ChangeAvailability.req with connectorId and type Operative or Inoperative. connectorId 0 covers the Charge Point and all its connectors."
+    expected_behaviour: "The Charge Point answers ChangeAvailability.conf saying whether it can make the change. A request for the status the connector already has is answered Accepted. After the change has happened, the Charge Point reports the new status with StatusNotification.req. A connector set to Unavailable stays Unavailable after a reboot."
+    impact_on_session: "During a transaction the Charge Point answers Scheduled and makes the change after the transaction has finished; the connector then goes to Unavailable when the session ends (transition to Unavailable after a session that needs no further user action)."
+    failure_scenarios:
+      - "The Charge Point cannot make the change: Rejected."
+    not_specified:
+      - "When the Charge Point may answer Rejected: the source does not list cases."
+    sources: ["[16 §5.2]", "[16 §6.7]", "[16 §6.8]", "[16 §7.3]", "[16 §7.4]", "[16 §4.9]"]
