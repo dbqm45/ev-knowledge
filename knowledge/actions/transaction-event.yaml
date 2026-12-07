@@ -1,0 +1,33 @@
+id: transaction-event
+title: Report the start, progress and end of a transaction
+category: charging
+summary: The station informs the CSMS when a transaction starts, changes and ends; in OCPP 2.0.1 with TransactionEvent, in OCPP 1.6 with StartTransaction and StopTransaction.
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    trigger: "An event configured in TxStartPoint starts a transaction (E01): ParkingBayOccupancy, EVConnected, Authorized, DataSigned, PowerPathClosed or EnergyTransfer. An event configured in TxStopPoint ends it (E06). In between, events such as a change of charging state or a meter sample produce Updated messages."
+    expected_behaviour: "The station sends TransactionEventRequest with eventType Started, Updated or Ended, a triggerReason that says what caused the message and a seqNo set as described in sequence number generation. It generates a transactionId that is never reused, also after a reboot, repair or firmware update. After the driver is authorized the next message carries the idToken; the CSMS checks it and answers with idTokenInfo (authorization status and groupIdToken if any). After the EV is connected the next message carries evse.id and evse.connectorId; when the transaction ends a reservation, the next message carries the reservationId; a change of charging state is reported in chargingState. When meter data is configured, Started and Ended carry measurands with context Transaction.Begin and Transaction.End. Ended carries a stoppedReason unless the driver ended the transaction at the station; on normal termination the station unlocks a cable that is not fixed. A stop because of an abnormal error or fault gives triggerReason AbnormalCondition."
+    impact_on_session: "After Started on one connector of an EVSE, no transaction may start on another connector of the same EVSE until this one has ended. When the EV suspends energy transfer, the station should report SuspendedEV (or EVConnected if it cannot handle a temporary suspension)."
+    failure_scenarios:
+      - "TxStopPoint contains Authorized and the CSMS returns a non-valid idTokenInfo: handled as in use case E05."
+      - "Short of memory, the station may drop meter data in the Ended message, intermediate values first, never the start and end values."
+    dependencies:
+      - "Variables TxCtrlr.TxStartPoint and TxCtrlr.TxStopPoint."
+      - "Meter values during the transaction: action meter-values. Process ac-charging-rfid describes a complete flow."
+    variables: [TxCtrlr.TxStartPoint, TxCtrlr.TxStopPoint]
+    sources: ["[201-P2 E01]", "[201-P2 E06]", "[201-P2 E01.FR.01]", "[201-P2 E01.FR.02]", "[201-P2 E01.FR.03]", "[201-P2 E01.FR.04]", "[201-P2 E01.FR.05]", "[201-P2 E01.FR.06]", "[201-P2 E01.FR.07]", "[201-P2 E01.FR.08]", "[201-P2 E01.FR.09]", "[201-P2 E01.FR.10]", "[201-P2 E01.FR.11]", "[201-P2 E01.FR.12]", "[201-P2 E01.FR.13]", "[201-P2 E01.FR.14]", "[201-P2 E01.FR.15]", "[201-P2 E01.FR.16]", "[201-P2 E01.FR.18]", "[201-P2 E01.FR.19]", "[201-P2 E01.FR.20]", "[201-P2 E06.FR.01]", "[201-P2 E06.FR.02]", "[201-P2 E06.FR.03]", "[201-P2 E06.FR.04]", "[201-P2 E06.FR.06]", "[201-P2 E06.FR.07]", "[201-P2 E06.FR.08]", "[201-P2 E06.FR.09]", "[201-P2 E06.FR.10]", "[201-P2 E06.FR.11]", "[201-P2 E06.FR.12]", "[201-P2 E06.FR.13]", "[201-P2 E06.FR.16]", "[201-P3]"]
+  - protocol: ocpp-1.6
+    version: Edition 2
+    messages: [ocpp-1.6/StartTransaction, ocpp-1.6/StartTransactionConf, ocpp-1.6/StopTransaction, ocpp-1.6/StopTransactionConf]
+    trigger: "A transaction has started or stopped at the Charge Point."
+    expected_behaviour: "The Charge Point sends StartTransaction.req with connectorId, idTag, meterStart and timestamp, plus reservationId when the transaction ends a reservation. The Central System should answer StartTransaction.conf with a transaction id and an authorization status; it must check the idTag, because it may have been authorized locally with outdated data. With an authorization cache, the Charge Point updates the cache entry from the answer unless the idTag is in the local list. When the transaction stops, the Charge Point sends StopTransaction.req with meterStop, timestamp, transactionId and reason, optionally idTag and transactionData with meter values; the Central System answers StopTransaction.conf and cannot prevent the stop. A normal stop may omit reason (then Local is assumed); otherwise reason should be set. On normal termination the Charge Point unlocks a cable that is not fixed."
+    impact_on_session: "idTag in StopTransaction.req may be left out when the Charge Point stops the transaction itself, for example on a reset. Whether the transaction stops when the cable is disconnected at the EV is set by StopTransactionOnEVSideDisconnect (see process ac-charging-16)."
+    failure_scenarios:
+      - "No StartTransaction.conf: the Charge Point retries as for other transaction-related messages; the Central System should not withhold the answer because of its own sanity checks."
+    dependencies:
+      - "Configuration keys StopTransactionOnEVSideDisconnect and UnlockConnectorOnEVSideDisconnect."
+    variables: [OCPP16.StopTransactionOnEVSideDisconnect]
+    sources: ["[16 §4.8]", "[16 §4.10]"]

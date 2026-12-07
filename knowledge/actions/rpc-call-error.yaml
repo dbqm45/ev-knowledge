@@ -1,0 +1,26 @@
+id: rpc-call-error
+title: Reject a message with an RPC error (CALLERROR)
+category: error-handling
+summary: When a message cannot be transported or is not a proper message, the receiver answers with a CALLERROR carrying one of a fixed set of error codes instead of a normal response.
+confidence: verified
+last_verified: 2026-12-07
+variants:
+  - protocol: ocpp-2.0.1
+    version: Edition 4
+    trigger: "Either an error during transport of the message (network or service availability), or a call whose content is not a proper message: missing mandatory fields, a message id that is already being handled or too long, invalid JSON or OCPP syntax."
+    expected_behaviour: "The receiver answers with a CALLERROR (message type number 4) of five elements: message type, the message id of the call, an errorCode from the RPC error code table, an errorDescription (empty string when nothing can be said) and an errorDetails object (empty object when there are no details). The error codes are FormatViolation, GenericError, InternalError, MessageTypeNotSupported, NotImplemented, NotSupported, OccurrenceConstraintViolation, PropertyConstraintViolation, ProtocolError, RpcFrameworkError, SecurityError and TypeConstraintViolation. For a corrupt message the CALLERROR does not echo invalid JSON unencoded, and when the message id cannot be read it uses -1. A message with an unknown message type is answered with MessageTypeNotSupported; the sender then closes the connection or falls back to CALL, CALLRESULT and CALLERROR."
+    impact_on_session: "Use cases use CALLERROR SecurityError for messages a station sends before it has been accepted (action boot-notification)."
+    failure_scenarios:
+      - "A message with invalid OCPP or not matching the JSON schema may also simply be dropped by the receiver."
+    not_specified:
+      - "The content of errorDetails: the source leaves it undefined."
+    sources: ["[201-P4 §4.2.3]", "[201-P4 §4.3]", "[201-P4 §4.4]", "[201-P2 B01.FR.10]"]
+  - protocol: ocpp-1.6
+    version: OCPP-J 1.6
+    trigger: "The same two situations as in OCPP 2.0.1: an error during transport, or a call that does not meet the requirements of a proper message (for example missing mandatory fields, a unique id already being handled, a unique id too long)."
+    expected_behaviour: "The receiver answers with a CallError of five elements: message type, the unique id of the call, errorCode, errorDescription (empty string if nothing can be said) and errorDetails (empty object if there are no details). The error codes are NotImplemented, NotSupported, InternalError, ProtocolError, SecurityError, FormatViolation, PropertyConstraintViolation, OccurrenceConstraintViolation, TypeConstraintViolation and GenericError."
+    impact_on_session: "Transaction-related messages that the Central System rejects follow the retry rules of the core specification (requirements topic message-retry)."
+    not_specified:
+      - "The original 1.6 JSON specification spells two codes FormationViolation and OccurenceConstraintViolation; the errata corrects them to FormatViolation and OccurrenceConstraintViolation. Resolution: use the corrected spelling."
+      - "MessageTypeNotSupported and RpcFrameworkError: OCPP-J 1.6 does not define them."
+    sources: ["[J16 §4.2.3]", "[J16E §5.1]", "[J16E §5.2]", "[16 §3.7.1]"]
