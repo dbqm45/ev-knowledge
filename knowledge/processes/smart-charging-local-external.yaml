@@ -1,0 +1,164 @@
+id: smart-charging-local-external
+title: "Local and external smart charging: local controller, internal load balancing and external limits (OCPP 2.0.1: K03, K04, K11 to K14)"
+summary: "How power is shared and limited without a schedule computed for each transaction by the CSMS. A local controller divides a cluster limit among the transactions of its stations (K03), and a station divides its fixed grid connection limit among its EVSEs (K04). An external control system (for example a DSO, a smart meter or a home energy management system) sets or releases a limit on a station (K11 to K13) or on a local controller (K14), and the CSMS is informed with NotifyChargingLimitRequest and ClearedChargingLimitRequest. Out of scope: profiles sent by the CSMS (process smart-charging-central: K01, K02, K05 to K10) and smart charging with ISO 15118 (K15 to K17)."
+confidence: verified
+last_verified: 2026-12-07
+actors: [csms, evse, dso]
+steps:
+  - id: lc-configure
+    name: The CSMS configures the local controller
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    variables: [SmartChargingCtrlr.Enabled]
+    description: "In the example of K03 the CSMS switches on SmartChargingCtrlr.Enabled in the local controller, which makes the controller read and interpret the TransactionEventRequest messages of its stations, and sends it a ChargingStationMaxProfile with the limit of the whole cluster (100 A in the example). The cluster limit can also come from a ChargingStationExternalConstraints profile set by an energy management system, or be configured in the controller in some other way. The stations get a low TxDefaultProfile (6 A in the example), so a new transaction cannot draw full power before the controller has set its profile. In this process the local controller appears as actor evse: it is an OCPP node between the stations and the CSMS that passes every station websocket through to the CSMS and may or may not have EVSEs of its own."
+    sources: ["[201-P2 K03]"]
+    not_specified:
+      - "The source calls K03 an example of local load balancing that is simplified and not prescriptive; other ways are equally valid. It ignores departure time, state of charge and actual consumption of the vehicles."
+  - id: lc-transaction-event
+    name: The local controller registers a started or ended transaction
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    description: "A station sends TransactionEventRequest (Started or Ended) on its websocket through the local controller. The controller notes the transaction id (or that the transaction ended) and forwards the message unchanged to the CSMS on the websocket of that station."
+    sources: ["[201-P2 K03]"]
+  - id: lc-distribute
+    name: The local controller divides the cluster limit
+    boundary: evse-csms
+    from: evse
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    description: "After each start or end of a transaction the controller recalculates the share of every active transaction and sends SetChargingProfileRequest with a TxProfile (Relative, transactionId of the transaction) to each station whose limit changed. In the example the first transaction gets the cluster limit minus the default amount kept for new transactions (94 A), two transactions get 47 A each, and after one ends the other gets 94 A again; the TxProfile of the ended transaction disappears with it. The controller may set and change limits during charging to keep the group within its limit; the station takes each new profile into account in its composite schedule. The controller never sets the purpose ChargingStationExternalConstraints. A transaction with a higher chargingPriority is served as long as possible, even when others must be suspended; a priority given in TransactionEventResponse applies only to that transaction, and an unknown priority counts as 0. The station may use minChargingRate to share power better."
+    sources: ["[201-P2 K03]", "[201-P2 K03.FR.01]", "[201-P2 K03.FR.02]", "[201-P2 K03.FR.03]", "[201-P2 K03.FR.04]", "[201-P2 K03.FR.05]", "[201-P2 K03.FR.06]", "[201-P2 K03.FR.07]", "[201-P2 K03.FR.08]"]
+    not_specified:
+      - "The distribution algorithm: the example divides the limit equally, but the source prescribes no method."
+  - id: station-max-profile
+    name: The CSMS sets the grid connection limit of the station
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    description: "For internal load balancing the CSMS sends the known physical limits of the grid connection as a charging profile. A ChargingStationMaxProfile is allowed only on EVSE id 0, which stands for the whole station. When the profile is not accepted, charging still works, but the station does not follow the profile."
+    sources: ["[201-P2 K04]", "[201-P2 K04.FR.03]"]
+  - id: internal-balancing
+    name: The station balances power between its EVSEs
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "The station is configured with a fixed limit (for example the maximum current of its grid connection) and controls the charging schedule of each EVSE. All EVSEs together, plus the station hardware itself, never draw more than the ChargingStationMaxProfile allows. The station may use minChargingRate to optimize the distribution. Each EVSE passes its limit to the vehicle with the Control Pilot signal."
+    sources: ["[201-P2 K04]", "[201-P2 K04.FR.01]", "[201-P2 K04.FR.02]", "[201-P2 K04.FR.04]", "[201-P2 K04.FR.05]"]
+    unavailable: ["IEC 61851-1"]
+    not_specified:
+      - "How the EVSE signals the limit to the vehicle over the Control Pilot: defined in IEC 61851-1, which this base cannot check."
+  - id: external-limit-set
+    name: An external control system sets a limit on the station
+    boundary: evse-local
+    from: dso
+    to: evse
+    description: "An external control system sends a charging limit or schedule to the station, during a transaction (K11) or without one (K12). Actor dso stands for any such system: the source names a DSO, a smart meter or a home energy management system and allows any other external reason. The interface between that system and the station is not specified by OCPP: any protocol the station supports, OCPP included (the source mentions IEC 61850 and OpenADR as examples). The station may recalculate its schedule and then applies the lowest of all known limits: an ongoing transaction does not charge faster than the external limit, and without transactions the total load of all EVSEs stays below it. When the station later reports this limit (for example in ReportChargingProfilesRequest), it uses the purpose ChargingStationExternalConstraints; the source recommends negative profile ids for it, to avoid a clash with ids the CSMS uses. Every update of an external limit kept as an Absolute or Relative profile of that purpose replaces the existing profile, which may keep its id."
+    sources: ["[201-P2 K11]", "[201-P2 K12]", "[201-P2 K11.FR.01]", "[201-P2 K11.FR.06]", "[201-P2 K12.FR.01]", "[201-P2 K12.FR.05]"]
+    not_specified:
+      - "The protocol between the external system and the station: outside OCPP."
+  - id: notify-charging-limit
+    name: NotifyChargingLimit to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/NotifyChargingLimit, ocpp-2.0.1/NotifyChargingLimitResponse]
+    variables: [SmartChargingCtrlr.LimitChangeSignificance, SmartChargingCtrlr.NotifyChargingLimitWithSchedules]
+    description: "When the limit changed by more than LimitChangeSignificance, the station sends NotifyChargingLimitRequest; with NotifyChargingLimitWithSchedules true it includes the limits or schedules as the external system set them. The station never gives CSO as chargingLimitSource here. The CSMS answers NotifyChargingLimitResponse."
+    sources: ["[201-P2 K11.FR.02]", "[201-P2 K11.FR.03]", "[201-P2 K11.FR.05]", "[201-P2 K12.FR.02]", "[201-P2 K12.FR.03]", "[201-P2 K12.FR.04]"]
+  - id: charging-rate-changed
+    name: TransactionEvent with ChargingRateChanged
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    variables: [SmartChargingCtrlr.LimitChangeSignificance]
+    description: "When a set or released external limit changes the charging rate of an ongoing transaction by more than LimitChangeSignificance, the station sends TransactionEventRequest with triggerReason ChargingRateChanged and the CSMS answers TransactionEventResponse."
+    sources: ["[201-P2 K11.FR.04]", "[201-P2 K13.FR.03]"]
+  - id: external-limit-released
+    name: The external control system releases its limit
+    boundary: evse-local
+    from: dso
+    to: evse
+    description: "The external system removes the limit it set earlier. The station stops limiting charging because of it; during a transaction it recalculates the schedule and adjusts the charging speed."
+    sources: ["[201-P2 K13]", "[201-P2 K13.FR.01]"]
+  - id: cleared-charging-limit
+    name: ClearedChargingLimit to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/ClearedChargingLimit, ocpp-2.0.1/ClearedChargingLimitResponse]
+    description: "The station (or a local controller in K14) reports the released limit with ClearedChargingLimitRequest, and the CSMS acknowledges it with ClearedChargingLimitResponse."
+    sources: ["[201-P2 K13]", "[201-P2 K13.FR.02]", "[201-P2 K14.FR.03]"]
+  - id: lc-external-limit
+    name: An external control system sets a limit on the local controller
+    boundary: evse-local
+    from: dso
+    to: evse
+    variables: [SmartChargingCtrlr.ExternalControlSignalsEnabled]
+    description: "In K14 the external system sends a limit or schedule to the local controller, over a connection other than OCPP, while transactions are ongoing; ExternalControlSignalsEnabled is true. The total load of all stations of the controller stays below the limit. The controller informs the CSMS with NotifyChargingLimitRequest when the limit changed by more than LimitChangeSignificance."
+    sources: ["[201-P2 K14]", "[201-P2 K14.FR.01]", "[201-P2 K14.FR.02]"]
+  - id: lc-set-station-profiles
+    name: The local controller sends new profiles to its stations
+    boundary: evse-csms
+    from: evse
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    description: "The controller recalculates the profiles and sends SetChargingProfileRequest to every station whose profile changed. It never uses the purpose ChargingStationExternalConstraints for them."
+    sources: ["[201-P2 K14.FR.05]", "[201-P2 K14.FR.06]"]
+  - id: lc-clear-station-profiles
+    name: The local controller clears the limits on its stations
+    boundary: evse-csms
+    from: evse
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/ClearChargingProfile, ocpp-2.0.1/ClearChargingProfileResponse]
+    description: "After the external system has released the limit and the controller has sent ClearedChargingLimitRequest to the CSMS, it removes the hard limit on the affected stations with ClearChargingProfileRequest."
+    sources: ["[201-P2 K14]", "[201-P2 K14.FR.03]", "[201-P2 K14.FR.04]"]
+variants:
+  - id: local-controller-balancing
+    title: Local controller shares a cluster limit (K03)
+    condition: "A local controller with SmartChargingCtrlr.Enabled true and a fixed cluster limit serves several stations; transactions start and end"
+    sequence: [lc-configure, lc-transaction-event, lc-distribute]
+    sources: ["[201-P2 K03]"]
+  - id: internal-load-balancing
+    title: Station shares its grid connection limit among its EVSEs (K04)
+    condition: "The Smart Charging functional block is installed and the CSMS sets the limit of the grid connection"
+    sequence: [station-max-profile, internal-balancing]
+    sources: ["[201-P2 K04]"]
+  - id: external-limit-during-transaction
+    title: External limit during a transaction (K11)
+    condition: "An external control system sets or updates a limit while a transaction is ongoing"
+    sequence: [external-limit-set, notify-charging-limit, charging-rate-changed]
+    sources: ["[201-P2 K11]"]
+    not_specified:
+      - "NotifyChargingLimitRequest and TransactionEventRequest are each sent only when their change exceeds LimitChangeSignificance; the source gives no order between them beyond the scenario."
+  - id: external-limit-without-transaction
+    title: External limit without a transaction (K12)
+    condition: "An external control system sets or updates a limit for new transactions or for the grid connection while no transaction is ongoing"
+    sequence: [external-limit-set, notify-charging-limit]
+    sources: ["[201-P2 K12]"]
+  - id: external-limit-released
+    title: External limit released (K13)
+    condition: "An external control system releases a limit it set earlier"
+    sequence: [external-limit-released, cleared-charging-limit, charging-rate-changed]
+    sources: ["[201-P2 K13]"]
+    not_specified:
+      - "TransactionEventRequest with ChargingRateChanged follows only when a transaction is ongoing and its rate changed by more than LimitChangeSignificance."
+  - id: external-limit-local-controller
+    title: External limit handled by a local controller (K14)
+    condition: "ExternalControlSignalsEnabled is true, transactions are ongoing and the external system sets and later releases a limit on the local controller"
+    sequence: [lc-external-limit, notify-charging-limit, lc-set-station-profiles, external-limit-released, cleared-charging-limit, lc-clear-station-profiles]
+    sources: ["[201-P2 K14]"]

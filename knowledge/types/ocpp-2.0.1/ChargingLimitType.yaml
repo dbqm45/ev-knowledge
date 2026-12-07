@@ -1,0 +1,19 @@
+name: ChargingLimitType
+protocol: ocpp-2.0.1
+kind: class
+title: Origin of an external charging limit (chargingLimit)
+description: Used in NotifyChargingLimitRequest.
+fields:
+- name: chargingLimitSource
+  required: true
+  type: ChargingLimitSourceEnumType
+  note: who set the limit
+- name: isGridCritical
+  required: false
+  type: boolean
+  note: whether the limit matters for the stability of the grid
+sources:
+- '[201-P2 Datatypes §2.7]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07
