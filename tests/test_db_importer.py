@@ -51,6 +51,13 @@ class TestPlan(unittest.TestCase):
             self.assertNotIn((e.kind, e.key), seen, (e.kind, e.key))
             seen.add((e.kind, e.key))
 
+    def test_test_cases_and_their_links_are_planned(self):
+        self.assertIn("TC_B_01_CS", PLAN.keys()["test_case"])
+        refs = {t["test_ref"] for t in PLAN.test_links}
+        self.assertIn("oca:ocpp-2.0.1:TC_B_01_CS", refs)
+        self.assertNotIn("oca:ocpp-2.0.1:TC_C_127_CS", refs)              # removed by an errata
+        self.assertTrue(all(t["evidence"]["requirement_ids"] for t in PLAN.test_links))
+
     def test_skills_and_their_references_are_entities(self):
         keys = PLAN.keys()
         self.assertIn("ev-ocpp-expert", keys["skill"])
@@ -286,9 +293,38 @@ class TestDatabase(unittest.TestCase):
             row = c.execute("SELECT entity_id, status FROM knowledge.requirements WHERE req_key = 'gone.01'").fetchone()
         self.assertEqual(row, (None, "withdrawn"))
 
+    def test_oca_test_cases_and_inferred_links(self):
+        """G-021: test cases are records of the build; links are inferred, and an import keeps a reviewed link."""
+        imp.import_knowledge(self.url, ROOT, keep=2)
+        with self.conn() as c:
+            n = c.execute("SELECT count(*) FROM knowledge.entities WHERE kind = 'test_case' AND build_id = "
+                          "(SELECT id FROM knowledge.index_builds WHERE status = 'current')").fetchone()[0]
+            self.assertEqual(n, PLAN.counts()["test_case"])
+            links = c.execute("SELECT link_status, count(*) FROM process.requirement_test_links GROUP BY 1").fetchall()
+            self.assertEqual(dict(links), {"inferred": len(PLAN.test_links)})
+            rid = c.execute("SELECT id FROM knowledge.requirements WHERE req_key = 'cold-boot.01'").fetchone()[0]
+            ev = c.execute("SELECT evidence FROM process.requirement_test_links WHERE requirement_id = %s "
+                           "AND test_ref = 'oca:ocpp-2.0.1:TC_B_01_CS'", (rid,)).fetchone()[0]
+            self.assertEqual(ev["basis"], "shared requirement id")
+            c.execute("UPDATE process.requirement_test_links SET link_status = 'rejected', evidence = '{\"why\": \"x\"}' "
+                      "WHERE requirement_id = %s AND test_ref = 'oca:ocpp-2.0.1:TC_B_01_CS'", (rid,))
+            c.execute("INSERT INTO process.requirement_test_links (requirement_id, test_ref, link_status) "
+                      "VALUES (%s, 'oca:ocpp-2.0.1:TC_Z_99_CS', 'inferred')", (rid,))
+        imp.import_knowledge(self.url, ROOT, keep=2)
+        with self.conn() as c:
+            row = c.execute("SELECT link_status, evidence FROM process.requirement_test_links WHERE requirement_id = %s "
+                            "AND test_ref = 'oca:ocpp-2.0.1:TC_B_01_CS'", (rid,)).fetchone()
+            self.assertEqual(row, ("rejected", {"why": "x"}))
+            self.assertIsNone(c.execute("SELECT 1 FROM process.requirement_test_links "
+                                        "WHERE test_ref = 'oca:ocpp-2.0.1:TC_Z_99_CS'").fetchone())
+            c.execute("DELETE FROM process.requirement_test_links WHERE link_status = 'rejected'")
+        imp.import_knowledge(self.url, ROOT, keep=2)
+
     def test_verify_detects_a_loss(self):
         imp.import_knowledge(self.url, ROOT, keep=2)
         with self.conn() as c:
+            c.execute("DELETE FROM process.requirement_test_links WHERE requirement_id IN "
+                      "(SELECT id FROM knowledge.requirements WHERE req_key = 'cold-boot.01')")
             c.execute("DELETE FROM knowledge.requirements WHERE req_key = 'cold-boot.01'")
             c.execute("DELETE FROM knowledge.entity_sources WHERE entity_id IN (SELECT id FROM knowledge.entities WHERE key = 'cold-boot.01')")
             c.execute("DELETE FROM knowledge.entities WHERE key = 'cold-boot.01'")

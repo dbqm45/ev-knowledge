@@ -1,6 +1,6 @@
 # Model wiedzy ustrukturyzowanej: procesy, akcje, komunikaty, wymagania
 
-Obok skilli (`skills/*/references/*.md`, proza z procedurami) baza ma cztery rodzaje plików YAML w `knowledge/`.
+Obok skilli (`skills/*/references/*.md`, proza z procedurami) baza ma kilka rodzajów plików YAML w `knowledge/`.
 Zasilają widoki strony, narzędzia MCP i przeglądy (kod, Jira, Figma). Plan wdrożenia: `todo/plan.md`, uzasadnienie:
 `todo/concept-extended.md`. Zasada źródeł z `CLAUDE.md` obowiązuje bez zmian: **nic z pamięci modelu**.
 
@@ -17,6 +17,7 @@ pliki `.yaml`). Puste katalogi są poprawne. Pliki zaczynające się od `_` (sza
 | `knowledge/messages/<protokół>/<Nazwa>.yaml` | komunikat protokołu | `<protokół>/<Nazwa>`, np. `ocpp-2.0.1/Reset` |
 | `knowledge/requirements/<temat>.yaml` | sprawdzalne wymagania dla przeglądów | `<temat>.NN`, np. `authorization.01` |
 | `knowledge/variables/<Komponent>/<Zmienna>.yaml` | zmienna konfiguracji z modelu urządzenia (np. `TxCtrlr.TxStartPoint`) | `<Komponent>.<Zmienna>` |
+| `knowledge/tests/<protokół>.yaml` | indeks przypadków testowych OCA (generowany, G-021) | `id` przypadku, np. `TC_B_01_CS` |
 | `knowledge/types/<protokół>/<Nazwa>.yaml` | typ danych pól komunikatów: enumeracja albo klasa (np. `ReasonEnumType`) | `<protokół>/<Nazwa>`, np. `ocpp-2.1/ReasonEnumType` |
 
 Odwołania między plikami (`messages` w kroku i w akcji, `expected_response`) wskazują identyfikator komunikatu, a `variables`
@@ -147,6 +148,26 @@ typ z listą `used_by` (komunikaty i klasy), a `ev_message` pole `types` z opisa
 rodzaj `data_type`, a odwołania z pól mają `ref_type = 'data_type'` (migracja 0011). `tools/schema_check.py` porównuje
 wartości enumeracji, pola i pola wymagane z definicją o tej samej nazwie w lokalnych schematach. Typ, którego nie ma w
 `knowledge/types/`, nie jest opisany: narzędzia mówią to wprost, zamiast uzupełniać z pamięci.
+
+## Przypadki testowe OCA (`tests/<protokół>.yaml`)
+
+Plik generuje `python3 tools/oca_tests.py build` z lokalnych kopii `201-P6` (nagłówki przypadków testowych), `201-P5`
+(tabele profili certyfikacji, rozdział 4) i `201-E` (spis treści erraty); ręcznie się go nie edytuje, a
+`python3 tools/oca_tests.py check` sprawdza, czy zgadza się z tekstami. Bez tekstów w `.cache/ev-kb` polecenie kończy się
+`NO_TEXT` i kodem 0. Każdy przypadek ma `id` (`TC_<blok>_<NN>_CS` albo `_CSMS`), `name`, `system_under_test` (`evse`
+albo `csms`, zgodny z przyrostkiem), `use_cases` i `requirements` (identyfikatory `X00.FR.NN` dokładnie tak, jak wymienia
+je OCA, po scaleniu tokenów rozbitych przez PDF), opcjonalnie `requirements_note` (nagłówek bez identyfikatorów albo z
+alternatywami `OR`), `profiles`, `errata` (znaczniki `[201-E §…]`) i `removed` (tylko z erratą). Kroki scenariuszy nie
+są kopiowane. Nie jest wyciągane, czy przypadek jest w profilu obowiązkowy, czy warunkowy (układ kolumn w PDF jest
+niejednoznaczny). Znacznik `[201-P6 TC_B_01_CS]` lokalizuje nagłówek przypadku w tekście.
+
+Powiązanie wymaganie ↔ test (`ev_requirement_tests`, `ev_kb.py requirement-tests`) jest **wywnioskowane** (`inferred`):
+wymaganie cytuje `[201-P2 X00.FR.NN]`, a OCA wymienia ten sam identyfikator w nagłówku przypadku. Status wymagania:
+`tested`, `use_case_only` (są testy przypadku użycia, ale żaden nie wymienia jego identyfikatorów), `no_test` albo
+`not_applicable` (wymaganie nie cytuje części 2 wersji z indeksem). Przypadki usunięte erratą nie są wiązane. Brak testu
+to brak dowodu testowego, a nie zarzut wobec implementacji. W bazie przypadek ma rodzaj `test_case` (migracja 0012), a
+import zapisuje powiązania do `process.requirement_test_links` ze statusem `inferred`; powiązań sprawdzonych przez
+człowieka (`confirmed`, `rejected`) import nie zmienia. Narzędzia `ev_tests` i `ev_requirement_tests` czytają pliki.
 
 ## Profil implementacji (`ev_compare`, `tools/ev_profile.py`)
 Profil opisuje system konsumenta i **nie należy do tej bazy**: leży w repozytorium projektu jako
