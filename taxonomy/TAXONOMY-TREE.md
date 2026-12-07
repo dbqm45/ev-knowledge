@@ -1,6 +1,6 @@
 <!-- AUTO-GENERATED from taxonomy/taxonomy.yaml by tools/render_taxonomy.py — do not edit by hand. -->
 
-# EV Knowledge Taxonomy — drzewo (v1.4.0, accepted, 2026-12-01)
+# EV Knowledge Taxonomy — drzewo (v1.5.0, accepted, 2026-12-07)
 
 **Domeny: 23 · poddomeny: 129 · tematy: 321.** Legenda: `MVP` = Etap 1, `P2` = Etap 4, `P3` = później; ⚠️ = wersje/numery do weryfikacji w źródle pierwotnym.
 
