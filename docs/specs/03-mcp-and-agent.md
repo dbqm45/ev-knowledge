@@ -80,7 +80,7 @@ Legend for the phase column: **now** exists today; **MVP-A**, **MVP-B**, **MVP-C
 |---|---|---|---|
 | `ev_route` | `task`, `limit` | Skills and topics that match the task. | now |
 | `ev_skill` | `name?`, `file?` | Skill catalog, skill text or reference file. | now |
-| `ev_search` (`search_knowledge`) | `query`, `limit`, `domain?`, `facet?`, `protocol?`, `version?`, `edition?`, `errata?` | Matching records with provenance. `errata` is `applied` (default) or `ignored`; the answer states what was applied. | now, extended in MVP-A |
+| `ev_search` (`search_knowledge`) | `query`, `limit`, `domain?`, `facet?`, `protocol?`, `version?`, `edition?`, `errata?` | Matching records with provenance. `errata` is `applied` (default) or `ignored`; the answer states what was applied. A hit in a skill file carries `section` (heading path and line) of the best matching section (F4-01). | now, extended in MVP-A |
 | `ev_process` (`get_process`, `search_processes`) | `id?`, `query?`, `variant?` | Process with steps, boundaries, variants, sources, `unavailable`. | now |
 | `ev_action` | `name?`, `protocol?`, `version?`, `category?` | Action card with variants per protocol and version. | now |
 | `ev_message` | `name?`, `protocol?`, `version?` | Message with fields, statuses, expected response. | now |

@@ -67,6 +67,18 @@ class TestArms(unittest.TestCase):
         print("BENCHMARK database", db)
         self.assertGreater(db["all"]["recall@5"], 0.2)
 
+    def test_config_arms(self):
+        qs = bm.load_questions()
+        simple = bm.config_arm(self.url, "simple")
+        db = bm.database_arm(self.url)
+        for q in qs:                                       # the simple arm reproduces the search of the platform
+            self.assertEqual(simple(q["q"], 5), db(q["q"], 5), q["id"])
+        for c in ("english", "simple+english"):
+            res = bm.evaluate(bm.config_arm(self.url, c), qs, 5)
+            print(f"BENCHMARK fts:{c}", res["all"])
+            self.assertIn("recall@5", res["all"])
+        self.assertIn("Execution Time", bm.explain(simple, "remote start of a transaction"))
+
 
 if __name__ == "__main__":
     unittest.main()
