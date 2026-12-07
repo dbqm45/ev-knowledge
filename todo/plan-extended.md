@@ -319,7 +319,7 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 
 **1C. Scalanie pack-ev (fale 2 do 4 z `luki-podsumowanie.md`)**
 - [x] Pilot OCPP i fala 1 (OCPI, OICP, rozliczenia, kalkulator taryf), 2026-11-15
-- [ ] Fala 2 skrypty: `composite_schedule` (po przebudowie na reguły OCA K06.FR.02), `uptime_kpi` bez NEVI; unittest zamiast własnego `main()` (M)
+- [x] Fala 2 skrypty: `composite_schedule` (po przebudowie na reguły OCA K06.FR.02), `uptime_kpi` bez NEVI; unittest zamiast własnego `main()` (M) (2026-12-07: oba skrypty były już przebudowane, testy w `unittest`; `uptime_kpi` ma tryb NEVI oparty na zarejestrowanym `US-23CFR680`, wszystkie 8 znaczników potwierdzone w tekście eCFR o zgodnym SHA-256; w `composite_schedule` 8 niejednoznacznych znaczników `[201-P2 §2.x]` dostało prefiks bloku `Datatypes` albo `General`)
 - [ ] Fala 3: treść zależna od aktów UE z 1A, `ocmf_check` (M)
 - [ ] Fala 4: tematy bez skilla (identyfikatory i role rynku → `ev-domain-expert`, platforma eMSP → `ev-product-designer`, bateria i floty), po D-12 (M)
 - [x] Poprawki skryptów: `charge_sim.py`, `ocpp_ws.py` (`Charging` przed `StartTransaction`, handshake bez podprotokołu wg `[J16 §3.2]`) (S) (2026-12-07: obie poprawki są już w `skills/ev-integration-architect/scripts/` z testami `test_charge_order_and_statuses` i `omit_subprotocol`; błędy zostały tylko w kopii `todo/tf-pack-ev`)

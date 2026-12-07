@@ -25,7 +25,7 @@ Rules (2.0.1 text; 2.1 identical unless marked; 1.6 differences marked "1.6"):
   [16 §3.13.1]. 1.6: a TxDefaultProfile on the connector replaces the connector-0 TxDefaultProfile only for that
   connector [16 §3.13.1]; same stackLevel → replaced; different stackLevels: not specified → both kept + `undefined`.
 - Validity: validFrom inclusive, validTo exclusive [201-P2 K01.FR.36] [201-P2 K01.FR.37]; absent = valid since receipt
-  / until replaced [201-P2 §2.10] [16 §7.8] (the tool assumes the profile was received before the window).
+  / until replaced [201-P2 Datatypes §2.10] [16 §7.8] (the tool assumes the profile was received before the window).
 - Schedule start: Absolute = startSchedule; Recurring = startSchedule + whole 24 h / 7 days [201-P2 §3.68]
   [16 §7.37] [16E §3.79]; Relative = moment the EVSE is ready to deliver energy (--charging-start): 2.0.1 RECOMMENDED
   [201-P2 K01.FR.42], 2.1 SHALL [21-P2 K01.FR.42], 1.6 "situation-specific start point ... determined by the charge
@@ -34,8 +34,8 @@ Rules (2.0.1 text; 2.1 identical unless marked; 1.6 differences marked "1.6"):
   Before startSchedule the schedule does not limit [201-P2 K01.FR.30].
 - Periods: first startPeriod 0, increasing [201-P2 K01.FR.31] [201-P2 K01.FR.35] [16 §5.16.4] [16 §7.14]; a period lasts
   until the next one or until `duration` [201-P2 K01.FR.12]; periods at or past `duration` are not executed
-  [201-P2 K01.FR.11]; no duration = last period continues [201-P2 §2.12] [16 §7.13]. Recurring: periods/duration
-  longer than the recurrence are not executed [16 §5.16.4]; 2.x has no such sentence — the tool applies the same cut
+  [201-P2 K01.FR.11]; no duration = last period continues [201-P2 Datatypes §2.12] [16 §7.13]. Recurring:
+  periods/duration longer than the recurrence are not executed [16 §5.16.4]; 2.x has no such sentence — the tool applies the same cut
   (Wniosek from "restarts every 24 hours" [201-P2 §3.68]) and warns.
 - Leading schedule per purpose: the schedule that has a period defined at that time and belongs to the valid profile
   with the highest stackLevel [201-P2 K §3.5] [201-P2 K01.FR.17]. 1.6: "the prevailing charging profile SHALL be the
@@ -46,7 +46,7 @@ Rules (2.0.1 text; 2.1 identical unless marked; 1.6 differences marked "1.6"):
   same way and warns.
 - TxProfile overrules TxDefaultProfile [201-P2 K §3.5] [16 §3.13.1]. TxProfile valid but without a period: after its
   duration → fall back to TxDefaultProfile [201-P2 K02.FR.08] (a requirement, which takes precedence over the narrative
-  of K §3.5 [201-P2 §2.1.2]); before its startSchedule → not defined (K §3.5: TxDefault not taken into account;
+  of K §3.5 [201-P2 General §2.1.2]); before its startSchedule → not defined (K §3.5: TxDefault not taken into account;
   K01.FR.30: TxProfile does not limit yet) → `undefined`; 1.6 has no rule for either → `undefined`.
   TxProfile counts only with --transaction-id (none without a transaction [201-P2 K01.FR.09] [16 §3.13.1]); 2.x matches
   transactionId [201-P2 K01.FR.04], 1.6 transactionId is optional [16 §7.8]. Without a transaction: computed as if a
@@ -71,19 +71,20 @@ Rules (2.0.1 text; 2.1 identical unless marked; 1.6 differences marked "1.6"):
   power or current profile" [201-P2 §1.20.1] [16 §6.21]); without it, when profiles use different units, the
   specification does not say which unit the station reports → input error.
 - numberPhases of a composite period: the lowest of the applicable periods [201-P2 K §3.7]; 1.6 has no rule → omitted
-  with a warning when the values differ. DC: numberPhases should be omitted [201-P2 §2.11] → ignored. Conflicting
-  phaseToUse → no composite possible [201-P2 K §3.7] → input error.
-- `limit` accepts at most one digit fraction [201-P2 §2.11] [16 §7.14]; the tool does not round converted values
-  (direction not specified) and warns.
+  with a warning when the values differ. DC: numberPhases should be omitted [201-P2 Datatypes §2.11] → ignored.
+  Conflicting phaseToUse → no composite possible [201-P2 K §3.7] → input error.
+- `limit` accepts at most one digit fraction [201-P2 Datatypes §2.11] [16 §7.14]; the tool does not round converted
+  values (direction not specified) and warns.
 - Input checks (CSMS-side rules; a violating profile would be rejected, so it is an input error): K01.FR.03, .06, .16,
   .19, .31, .35, .38, .39, .40, .41, .60 and duplicated TxDefaultProfile on EVSE 0 / EVSE n [201-P2 K01.FR.52]
   [201-P2 K01.FR.53]; 1.6 same stackLevel and purpose [16 §3.13.2]; same id twice [201-P2 K01.FR.05]. Time values per
-  RFC 3339 with offset [201-P2 §2.1.4] (1.6: ISO 8601 [16 §3.15]); without offset only with --assume-utc. The
+  RFC 3339 with offset [201-P2 General §2.1.4] (1.6: ISO 8601 [16 §3.15]); without offset only with --assume-utc. The
   2.0.1 / 2.1 examples write "2020-01-09T17:00:00" without offset [201-P2 K §3.6.1].
 Refused (exit 2): EVSE 0 (total expected grid consumption [201-P2 K08.FR.03] [16 §5.7] needs the load of all EVSEs);
 several chargingSchedules (ISO 15118 choice) [201-P2 K01.FR.34]; 2.1 Dynamic kind, operationMode other than
 ChargingOnly (or ExternalLimits for LocalGeneration with a limit), setpoint*, dischargeLimit*, limit_L2/L3 [21-P2 K08.FR.09],
-v2x*, evseSleep, limitAtSoC, useLocalTime, dynUpdate*, negative limit [21-P2 §2.18] [21-P2 §2.19] [21-P2 §2.17];
+v2x*, evseSleep, limitAtSoC, useLocalTime, dynUpdate*, negative limit [21-P2 Datatypes §2.18]
+[21-P2 Datatypes §2.19] [21-P2 Datatypes §2.17];
 randomizedDelay > 0 (allowed only as 0 for TxDefaultProfile without transaction [21-P2 K08.FR.06] [21-P2 K01.FR.95]).
 maxOfflineDuration is ignored with a warning (online calculation).
 """
@@ -123,7 +124,7 @@ def _iso(t: dt.datetime) -> str:
 
 
 class _Clock:
-    """Parses time values; a value without offset is an error unless --assume-utc [201-P2 §2.1.4]."""
+    """Parses time values; a value without offset is an error unless --assume-utc [201-P2 General §2.1.4]."""
 
     def __init__(self, assume_utc: bool):
         self.assume_utc, self.naive = assume_utc, False
@@ -174,7 +175,7 @@ class Profile:
         sch = raw.get("chargingSchedule")
         if ver != "1.6":
             if not isinstance(sch, list) or not sch:
-                raise InputError(f"{self.name}: chargingSchedule ma być listą 1..3 [201-P2 §2.10]")
+                raise InputError(f"{self.name}: chargingSchedule ma być listą 1..3 [201-P2 Datatypes §2.10]")
             if len(sch) > 1:
                 raise InputError(f"{self.name}: kilka chargingSchedule (wybór harmonogramu w ISO 15118, K01.FR.34) — "
                                  "narzędzie nie wie, który wybrał pojazd")
@@ -291,7 +292,7 @@ def _validate(p: Profile, ctx: Ctx, args) -> None:
     elif p.kind not in KINDS:
         errs.append(f"nieznany chargingProfileKind {p.kind!r}")
     if not isinstance(p.level, int) or isinstance(p.level, bool) or p.level < 0:
-        errs.append(f"stackLevel {p.level!r} — liczba całkowita ≥ 0 [201-P2 §2.10] [16 §7.8]")
+        errs.append(f"stackLevel {p.level!r} — liczba całkowita ≥ 0 [201-P2 Datatypes §2.10] [16 §7.8]")
     if p.unit not in ("A", "W"):
         errs.append(f"chargingRateUnit {p.unit!r} — dozwolone A albo W")
     if not isinstance(p.evse, int) or isinstance(p.evse, bool) or p.evse < 0:
@@ -323,14 +324,14 @@ def _validate(p: Profile, ctx: Ctx, args) -> None:
             if x.get("evseSleep"):
                 errs.append("evseSleep = true — nie liczony")
         if "limit" not in x:
-            errs.append("okres bez limit (2.1: dozwolone tylko w trybach z setpointem [21-P2 §2.18])")
+            errs.append("okres bez limit (2.1: dozwolone tylko w trybach z setpointem [21-P2 Datatypes §2.18])")
             continue
         lim = _num(x["limit"])
         if lim < 0:
             errs.append(f"limit ujemny ({x['limit']}) — w 2.1 tylko dla zgodności wstecz jako rozładowanie "
-                        "[21-P2 §2.18]; narzędzie go nie liczy")
+                        "[21-P2 Datatypes §2.18]; narzędzie go nie liczy")
         if lim % TENTH:
-            ctx.warn(f"{n}: limit {x['limit']} ma więcej niż jedną cyfrę po przecinku [201-P2 §2.11] [16 §7.14]")
+            ctx.warn(f"{n}: limit {x['limit']} ma więcej niż jedną cyfrę po przecinku [201-P2 Datatypes §2.11] [16 §7.14]")
         ph = x.get("numberPhases")
         if ph is not None and (not isinstance(ph, int) or isinstance(ph, bool) or not 0 <= ph <= 3):
             errs.append(f"numberPhases {ph!r}")
@@ -365,7 +366,7 @@ def _validate(p: Profile, ctx: Ctx, args) -> None:
         if p.group == "Tx" and not p.tx_id:
             errs.append("TxProfile bez transactionId [201-P2 K01.FR.03]")
         if p.group != "Tx" and p.tx_id:
-            errs.append("transactionId tylko przy TxProfile [201-P2 §2.10]")
+            errs.append("transactionId tylko przy TxProfile [201-P2 Datatypes §2.10]")
     if ver == "2.1":
         if p.group == "Priority" and p.duration is not None:
             errs.append("PriorityCharging nie może mieć duration [21-P2 K01.FR.70]")
@@ -576,7 +577,7 @@ def compute(data, args) -> dict:
                              "reguły nie ma, więc jednostek nie da się łączyć")
         ctx.warn(f"przeliczenie A↔W przy {args.voltage} V (napięcie nominalne, nie zmierzone) [201-P2 K01.FR.50]")
     if args.supply == "DC" and any(x.get("numberPhases") is not None for p in app for x in p.periods):
-        ctx.warn("DC: numberPhases pominięte [201-P2 §2.11] (2.0.1 MAY zignorować [201-P2 K01.FR.44]; 2.1 SHOULD "
+        ctx.warn("DC: numberPhases pominięte [201-P2 Datatypes §2.11] (2.0.1 MAY zignorować [201-P2 K01.FR.44]; 2.1 SHOULD "
                  "odrzucić [21-P2 K01.FR.44])")
     local = _num(args.local_limit) if args.local_limit is not None else None
 
@@ -597,7 +598,7 @@ def compute(data, args) -> dict:
     for s in segs:
         if s["limit"] is not None and Decimal(str(s["limit"])) % TENTH:
             ctx.warn("limit w wyniku ma więcej niż jedną cyfrę po przecinku; pole przyjmuje najwyżej jedną "
-                     "[201-P2 §2.11] [16 §7.14], a kierunku zaokrąglenia OCPP nie podaje")
+                     "[201-P2 Datatypes §2.11] [16 §7.14], a kierunku zaokrąglenia OCPP nie podaje")
     if ctx.clock.naive:
         ctx.warn("czasy bez strefy przyjęte jako UTC (--assume-utc)")
 
