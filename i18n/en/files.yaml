@@ -28,7 +28,7 @@ titles:
   ev-cpms-architect/ograniczenia.md: "Constraints for CPMS modules (with citations)"
   ev-domain-expert/SKILL.md: "EV Domain Expert: the taxonomy router"
   ev-domain-expert/identyfikatory-i-role.md: "Identifiers and market roles"
-  ev-domain-expert/taksonomia-drzewo.md: "EV Knowledge Taxonomy: the tree (v1.4.0, accepted, 2026-12-01)"
+  ev-domain-expert/taksonomia-drzewo.md: "EV Knowledge Taxonomy: the tree (v1.5.0, accepted, 2026-12-07)"
   ev-domain-expert/taksonomia-zasady.md: "EV Knowledge Taxonomy v1.0"
   ev-domain-expert/walidator-identyfikatorow.md: "Identifier validator (`scripts/ev_id_check.py`)"
   ev-energy-smart-charging-expert/SKILL.md: "Energy & Smart Charging Expert: charging power control"

@@ -322,14 +322,14 @@ Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, kt�
 - [ ] Fala 2 skrypty: `composite_schedule` (po przebudowie na reguły OCA K06.FR.02), `uptime_kpi` bez NEVI; unittest zamiast własnego `main()` (M)
 - [ ] Fala 3: treść zależna od aktów UE z 1A, `ocmf_check` (M)
 - [ ] Fala 4: tematy bez skilla (identyfikatory i role rynku → `ev-domain-expert`, platforma eMSP → `ev-product-designer`, bateria i floty), po D-12 (M)
-- [ ] Poprawki skryptów: `charge_sim.py`, `ocpp_ws.py` (`Charging` przed `StartTransaction`, handshake bez podprotokołu wg `[J16 §3.2]`) (S)
+- [x] Poprawki skryptów: `charge_sim.py`, `ocpp_ws.py` (`Charging` przed `StartTransaction`, handshake bez podprotokołu wg `[J16 §3.2]`) (S) (2026-12-07: obie poprawki są już w `skills/ev-integration-architect/scripts/` z testami `test_charge_order_and_statuses` i `omit_subprotocol`; błędy zostały tylko w kopii `todo/tf-pack-ev`)
 - [ ] Na końcu: usunięcie `todo/tf-pack-ev` z fabryki tf (osobny PR, nota migracyjna) (S)
 
 **1D. Jakość i narzędzia**
 - [ ] G-032 przegląd wyrywkowy treści względem źródła przy każdym PR z `knowledge/` (proces, nie kod) (S)
-- [ ] G-034 `.gitattributes` i odciski w `evals/skill-gate.json` na Windows (S)
+- [x] G-034 `.gitattributes` i odciski w `evals/skill-gate.json` na Windows (S) (2026-12-07)
 - [x] G-035 ujednolicić kontrolę znaczników w nawiasach kwadratowych (S) (2026-12-07: goły znacznik z lokalizatorem sprawdzany jak w apostrofach, nieznany dokument = `UNKNOWN_DOCUMENT`)
-- [ ] G-033 podniesienie wersji taksonomii przy następnej zmianie skilla (S)
+- [x] G-033 podniesienie wersji taksonomii przy następnej zmianie skilla (S) (2026-12-07: 1.5.0)
 - [ ] Bramka `skill_check.py` i testy zielone po każdej paczce; commity `feat(knowledge): …` (ciągle)
 
 ### Faza 2. Kontrakty i fundament platformy (po D-01, D-05)
