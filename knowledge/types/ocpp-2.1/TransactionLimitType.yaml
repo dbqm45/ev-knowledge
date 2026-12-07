@@ -1,0 +1,27 @@
+name: TransactionLimitType
+protocol: ocpp-2.1
+kind: class
+title: 'Limits of a transaction: cost, energy, time or state of charge (transactionLimit)'
+description: New in OCPP 2.1. Used in TransactionType and TransactionEventResponse.
+fields:
+- name: maxCost
+  required: false
+  type: decimal
+  note: highest cost of the transaction, in the currency of the tariff
+- name: maxEnergy
+  required: false
+  type: decimal
+  note: most energy to deliver in the transaction, in Wh
+- name: maxTime
+  required: false
+  type: integer
+  note: longest duration of the transaction from start to end, in seconds
+- name: maxSoC
+  required: false
+  type: integer (0..100)
+  note: highest state of charge of the EV, in percent
+sources:
+- '[21-P2 Datatypes §2.110]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

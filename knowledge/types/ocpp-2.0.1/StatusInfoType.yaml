@@ -2,8 +2,18 @@ name: StatusInfoType
 protocol: ocpp-2.0.1
 kind: class
 title: Additional information about a returned status (statusInfo)
-description: Used in many responses (e.g. BootNotificationResponse, ChangeAvailabilityResponse, ResetResponse, RequestStartTransactionResponse,
-  RequestStopTransactionResponse).
+description: 'Used in many responses (e.g. BootNotificationResponse, ChangeAvailabilityResponse, ResetResponse, RequestStartTransactionResponse,
+  RequestStopTransactionResponse). Standardized reasonCode values from the appendix (chapter 5), grouped only to ease lookup
+  (the group does not change the meaning). The appendix stresses that a listed code creates no obligation to use it, statusInfo
+  is optional, and every response works without it; the code and additionalInfo only give more insight and may help automatic
+  recovery. Codes by group: charging profiles: DuplicateProfile, InvalidProfile, InvalidProfileId, InvalidSchedule, InvalidStackLevel,
+  NoPhaseForDC, PhaseConflict, RateLimitExceeded, UnsupportedKind, UnsupportedPurpose, UnsupportedRateUnit; charging station:
+  CSNotAccepted, FixedCable, NoCable, UnknownConnectorId, UnknownConnectorType, UnknownEvse; network configuration: InvalidNetworkConf,
+  NoSecurityDowngrade; miscellaneous: DuplicateRequestId, InvalidMessageSeq, MissingDevModelInfo, NoError, NotFound, Unspecified,
+  UnsupportedRequest; operations and permissions: FwUpdateInProgress, NotEnabled, ReadOnly, WriteOnly; security: InvalidCSR,
+  InvalidCertificate, InvalidURL, RedirectNotAllowed; system errors: InternalError, OutOfMemory, OutOfStorage; transactions:
+  InvalidIdToken, TxInProgress, TxNotFound, TxStarted; values and ranges: InvalidValue, MissingParam, TooLargeElement, TooManyElements,
+  UnsupportedParam, ValueOutOfRange, ValuePositiveOnly, ValueTooHigh, ValueTooLow, ValueZeroNotAllowed.'
 fields:
 - name: reasonCode
   required: true
@@ -13,10 +23,9 @@ fields:
   required: false
   type: string[0..512]
   note: additional detailed text
-not_specified:
-- The values of reasonCode are not listed in this type; this base does not collect them yet.
 sources:
 - '[201-P2 Datatypes §2.47]'
+- '[201-APP rozdz. 5]'
 - '[201-P3]'
 confidence: verified
 last_verified: 2026-12-07

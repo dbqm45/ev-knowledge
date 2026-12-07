@@ -1,0 +1,28 @@
+name: IdTokenEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Kind of identifier in an IdToken (idToken.type)
+description: In OCPP 2.1 this enumeration is replaced by free text with standard values (see IdTokenType of 2.1).
+values:
+- value: Central
+  note: generated centrally by the CSMS or another server, e.g. for a remote start activated by SMS; format free, possibly
+    a UUID
+- value: eMAID
+  note: e-mobility account identifier from ISO 15118
+- value: ISO14443
+  note: UID of an ISO 14443 RFID card, 4 or 7 bytes written in hexadecimal
+- value: ISO15693
+  note: UID of an ISO 15693 RFID card, 8 bytes written in hexadecimal
+- value: KeyCode
+  note: a private code entered by the user, such as a PIN
+- value: Local
+  note: generated locally, e.g. an internal id made by the station; format free, possibly a UUID
+- value: MacAddress
+  note: MAC address of the vehicle communication controller at the EVSE, used for authorization by MAC address (Autocharge)
+- value: NoAuthorization
+  note: no authorization is possible (only a start button or a mechanical key); the idToken field must be empty
+sources:
+- '[201-P2 Enumerations §3.43]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07
