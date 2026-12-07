@@ -157,15 +157,20 @@ def check_routing(name: str) -> list[str]:
     return warn
 
 
+def _lf(data: bytes) -> bytes:
+    """CRLF to LF, so that a checkout with core.autocrlf=true on Windows gives the same fingerprint (G-034)."""
+    return data.replace(b"\r\n", b"\n")
+
+
 def fingerprint(name: str) -> str:
     h = hashlib.sha256()
     for f in sorted((SKILLS / name).rglob("*")):
         if f.is_file():
             h.update(f.relative_to(SKILLS).as_posix().encode())
-            h.update(f.read_bytes())
+            h.update(_lf(f.read_bytes()))
     scen = EVALS / f"{name}.json"
     if scen.exists():
-        h.update(scen.read_bytes())
+        h.update(_lf(scen.read_bytes()))
     return h.hexdigest()[:16]
 
 
