@@ -1,6 +1,7 @@
 """Retrieval benchmark (plan F4-04): the same questions against each search arm, with recall@k and MRR.
 
     python -m evplatform.knowledge.benchmark [--url postgresql://...] [--k 5] [--json]
+    python -m evplatform.knowledge.benchmark --check-baseline | --write-baseline     (plan F9-05)
 
 Arms: `files` (the current `ev_search`) and `database` (PostgreSQL full-text search, only with a URL). The vector arm is
 added only if these two leave a measurable gap (F4-04). Questions: evals/retrieval/questions.yaml (draft until an expert
@@ -20,6 +21,10 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent.parent
 QUESTIONS = ROOT / "evals" / "retrieval" / "questions.yaml"
 HELD_OUT = ROOT / "evals" / "retrieval" / "questions-heldout.yaml"
+BASELINE = ROOT / "evals" / "retrieval" / "baseline.json"
+SETS = {"tuning": QUESTIONS, "held_out": HELD_OUT}
+METRICS = ("recall@5", "mrr", "ndcg@5")
+TOLERANCE = 0.02            # less than one question of 24 to 26, so losing any question fails the check
 
 
 def load_questions(path: Path = QUESTIONS) -> list[dict]:
@@ -127,6 +132,41 @@ def explain(arm: Callable, query: str) -> str:
     return "\n".join(r[0] for r in plan if "Time" in r[0] or "Scan" in r[0])
 
 
+def question_ids(path: Path) -> list[str]:
+    return sorted(q["id"] for q in load_questions(path))
+
+
+def measure(arms: dict[str, Callable[[str, int], list[str]]]) -> dict:
+    """{set: {arm: {"all": metrics, "misses": [...]}}, "questions": {set: [ids]}} at k = 5, the form of the baseline."""
+    out: dict = {"questions": {name: question_ids(path) for name, path in SETS.items()}}
+    for name, path in SETS.items():
+        qs = load_questions(path)
+        out[name] = {arm: {"all": {m: r["all"][m] for m in METRICS}, "misses": r["misses"]}
+                     for arm, fn in arms.items() for r in [evaluate(fn, qs, 5)]}
+    return out
+
+
+def regressions(current: dict, baseline: dict, tolerance: float = TOLERANCE) -> list[str]:
+    """What got worse than the baseline (plan F9-05). A changed question set is reported, not compared: the baseline is
+    written again on purpose (`--write-baseline`) and the change is reviewed in the pull request."""
+    problems = []
+    for name in SETS:
+        if current["questions"][name] != baseline.get("questions", {}).get(name):
+            problems.append(f"{name}: the question set differs from the baseline; run --write-baseline and review the diff")
+            continue
+        for arm, now in current[name].items():
+            before = baseline.get(name, {}).get(arm)
+            if before is None:
+                continue
+            for m in METRICS:
+                if now["all"][m] < before["all"][m] - tolerance:
+                    problems.append(f"{name}/{arm}: {m} {now['all'][m]} < baseline {before['all'][m]}")
+            lost = sorted(set(now["misses"]) - set(before["misses"]))
+            if lost:
+                problems.append(f"{name}/{arm}: questions no longer found in the top 5: {', '.join(lost)}")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--url", default=os.environ.get("EV_DB_URL"))
@@ -134,7 +174,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--configs", action="store_true", help="also compare text search configurations (F4-03)")
     ap.add_argument("--held-out", action="store_true", help="the held-out questions instead (F4-08)")
+    ap.add_argument("--check-baseline", action="store_true", help="exit 1 if a metric fell below the baseline (F9-05)")
+    ap.add_argument("--write-baseline", action="store_true", help="write evals/retrieval/baseline.json from this run")
     args = ap.parse_args(argv)
+    if args.check_baseline or args.write_baseline:
+        if not args.url:
+            ap.error("the baseline covers the database arm: give --url or set EV_DB_URL")
+        current = measure({"files": files_arm(), "database": database_arm(args.url)})
+        if args.write_baseline:
+            BASELINE.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            print(f"written {BASELINE.relative_to(ROOT)}")
+            return 0
+        problems = regressions(current, json.loads(BASELINE.read_text(encoding="utf-8")))
+        print("\n".join(problems) if problems else "OK: no metric below the baseline")
+        return 1 if problems else 0
     qs = load_questions(HELD_OUT if args.held_out else QUESTIONS)
     arms = {"files": files_arm()}
     if args.url:
