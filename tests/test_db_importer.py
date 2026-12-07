@@ -306,15 +306,16 @@ class TestDatabase(unittest.TestCase):
             ev = c.execute("SELECT evidence FROM process.requirement_test_links WHERE requirement_id = %s "
                            "AND test_ref = 'oca:ocpp-2.0.1:TC_B_01_CS'", (rid,)).fetchone()[0]
             self.assertEqual(ev["basis"], "shared requirement id")
-            c.execute("UPDATE process.requirement_test_links SET link_status = 'rejected', evidence = '{\"why\": \"x\"}' "
+            c.execute("UPDATE process.requirement_test_links SET link_status = 'rejected', reviewed_at = now(), "
+                      "evidence = '{\"basis\": \"review\", \"why\": \"x\"}' "
                       "WHERE requirement_id = %s AND test_ref = 'oca:ocpp-2.0.1:TC_B_01_CS'", (rid,))
-            c.execute("INSERT INTO process.requirement_test_links (requirement_id, test_ref, link_status) "
-                      "VALUES (%s, 'oca:ocpp-2.0.1:TC_Z_99_CS', 'inferred')", (rid,))
+            c.execute("INSERT INTO process.requirement_test_links (requirement_id, test_ref, link_status, evidence) "
+                      "VALUES (%s, 'oca:ocpp-2.0.1:TC_Z_99_CS', 'inferred', '{\"basis\": \"shared requirement id\"}')", (rid,))
         imp.import_knowledge(self.url, ROOT, keep=2)
         with self.conn() as c:
             row = c.execute("SELECT link_status, evidence FROM process.requirement_test_links WHERE requirement_id = %s "
                             "AND test_ref = 'oca:ocpp-2.0.1:TC_B_01_CS'", (rid,)).fetchone()
-            self.assertEqual(row, ("rejected", {"why": "x"}))
+            self.assertEqual(row, ("rejected", {"basis": "review", "why": "x"}))
             self.assertIsNone(c.execute("SELECT 1 FROM process.requirement_test_links "
                                         "WHERE test_ref = 'oca:ocpp-2.0.1:TC_Z_99_CS'").fetchone())
             c.execute("DELETE FROM process.requirement_test_links WHERE link_status = 'rejected'")

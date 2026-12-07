@@ -107,7 +107,8 @@ class TestServerTools(unittest.TestCase):
                  ("ev_compare_versions", {"document": "201-P2"}), ("ev_document_changes", {"document": "201-P2"}),
                  ("ev_related_requirements", {"document": "201-P2", "locator": "§1.48"}),
                  ("ev_graph", {"kind": "message", "key": "ocpp-2.0.1/Reset"}),
-                 ("ev_trace", {"question": "requirements_with_errata"})]
+                 ("ev_trace", {"question": "requirements_with_errata"}),
+                 ("ev_process_automaton", {"process": "cold-boot", "trace": ["power-up"]})]
         for name, args in calls:
             r = self.call(name, args)
             for key in ("provenance", "warnings", "trace_id", "knowledge_version"):
@@ -130,7 +131,8 @@ class TestServerTools(unittest.TestCase):
                    "ev_compare_versions": {"document": "201-P2"}, "ev_document_changes": {"document": "201-P2"},
                    "ev_related_requirements": {"document": "201-P2", "locator": "§1.48"},
                    "ev_graph": {"kind": "message", "key": "ocpp-2.0.1/Reset"},
-                   "ev_trace": {"question": "requirements_with_errata"}}
+                   "ev_trace": {"question": "requirements_with_errata"},
+                   "ev_process_automaton": {"process": "cold-boot", "trace": ["power-up"]}}
         for name, args in samples.items():
             fn = getattr(ev_kb_mcp, name.replace("_unknown", "")).__wrapped__
             self.assertNotIn("status", fn(**args), name)

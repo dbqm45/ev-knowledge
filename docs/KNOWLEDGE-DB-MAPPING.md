@@ -133,7 +133,8 @@ gets a typed row in `knowledge.requirements`. The importer adds `topic`, `topic_
 | `requirements.sources` | `body` and `entity_sources`; the first cited document gives `knowledge.requirements.protocol_version_id` (`docs/PLATFORM-DB.md`); errata tags also give `knowledge.requirement_amendments` and `source.source_relations` (gap 5) |
 | `requirements.unavailable` | `body` and `entity_sources` (unavailable) |
 
-`knowledge.requirements.scope` is always `standard` today. Company (`internal`) requirements have no source in Git yet.
+`knowledge.requirements.scope` is always `standard` today. Company (`internal`) requirements have no source in Git yet. Migration 0014 keeps the two kinds apart: an `internal` requirement has no protocol version, and `tests/test_link_and_scope_rules.py` checks that every requirement in `knowledge/requirements/` cites a registered document (or names the unavailable one it depends on).
+**Wniosek:** company requirements get their own tree (for example `knowledge/company/requirements/`), imported with `scope = 'internal'` and related to standard requirements through `knowledge.requirement_relations`; the location is decided with F6-01.
 
 ### `variable`: `knowledge/variables/<Component>/<Variable>.yaml`
 
