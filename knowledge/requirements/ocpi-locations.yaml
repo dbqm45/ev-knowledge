@@ -79,3 +79,25 @@ requirements:
     kind: must
     artifacts: [code, story, design]
     sources: ["[OCPI230 §8.4.26]"]
+  - id: ocpi-locations.16
+    text: "Moduł Locations ma w OCPI 2.2.1 i 2.3.0 te same punkty końcowe i zasady wymiany; różni się model obiektów. Tylko w 2.3.0 są: Location.parking_places (obiekty Parking), Location.help_phone, EVSE.parking (EVSEParking), EVSE.accepted_service_providers i Connector.capabilities. Implementacja obsługująca obie wersje nie wysyła tych pól partnerowi 2.2.1."
+    kind: must
+    artifacts: [code, design]
+    check_hint: "Sprawdź serializację Location, EVSE i Connector dla partnera 2.2.1: bez parking_places, help_phone, parking, accepted_service_providers i capabilities złącza."
+    sources: ["[OCPI230 §8.3.1]", "[OCPI230 §8.3.2]", "[OCPI230 §8.3.3]", "[OCPI230 §8.3.4]", "[OCPI230 §8.4.12]", "[OCPI221 §8.3.1]", "[OCPI221 §8.3.2]", "[OCPI221 §8.3.3]"]
+  - id: ocpi-locations.17
+    text: "Obiekty Parking (OCPI 2.3.0) służą CPO w UE do przekazywania punktom NAP danych o miejscach parkingowych wymaganych przez AFIR. CPO, który nie wymienia danych z NAP albo nie podlega prawu UE, może ich nie wysyłać, a odbiorca, który nie jest NAP, może je pominąć. Tak samo pole EVSE.accepted_service_providers poza raportowaniem do NAP może być pominięte."
+    kind: may
+    artifacts: [code, story]
+    sources: ["[OCPI230 §8.3.4]", "[OCPI230 §8.3.2]"]
+  - id: ocpi-locations.18
+    text: "W OCPI 2.3.0 m.in. ModuleID, VersionNumber, Capability, ConnectorType, Facility, ParkingRestriction i ParkingType są typami otwartymi (OpenEnum): mają znane wartości, ale implementacje mogą używać innych. W OCPI 2.2.1 są zwykłymi enumeracjami. Wniosek: odbiorca 2.3.0 nie odrzuca obiektu z nieznaną wartością typu otwartego."
+    kind: should
+    artifacts: [code]
+    check_hint: "Sprawdź parsowanie ConnectorType, Capability i innych typów otwartych: nieznana wartość nie powoduje odrzucenia całego obiektu Location. Pełna lista typów otwartych w nagłówkach sekcji 6.2 i 8.4 OCPI 2.3.0."
+    sources: ["[OCPI230 §17.3]", "[OCPI230 §6.2.4]", "[OCPI230 §6.2.5]", "[OCPI230 §8.4.3]", "[OCPI230 §8.4.6]", "[OCPI230 §8.4.15]", "[OCPI230 §8.4.21]", "[OCPI230 §8.4.22]", "[OCPI221 §6.2.4]", "[OCPI221 §8.4.5]", "[OCPI221 §8.4.17]"]
+  - id: ocpi-locations.19
+    text: "OCPI 2.3.0 dodaje wartości, których odbiorca 2.2.1 nie zna: typy złączy MCS i SAE_J3400, funkcje złącza Plug & Charge według ISO 15118-2 i ISO 15118-20 (ConnectorCapability) oraz ograniczenia parkowania EMPLOYEES, TAXIS i TENANTS. Wniosek: nadawca obsługujący obie wersje nie wysyła partnerowi 2.2.1 wartości spoza enumeracji 2.2.1."
+    kind: should
+    artifacts: [code]
+    sources: ["[OCPI230 §8.4.4]", "[OCPI230 §8.4.6]", "[OCPI230 §8.4.21]", "[OCPI221 §8.4.5]", "[OCPI221 §8.4.17]"]

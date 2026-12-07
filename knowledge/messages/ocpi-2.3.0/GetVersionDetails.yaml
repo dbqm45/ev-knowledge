@@ -5,10 +5,13 @@ sender: emsp
 receiver: cpo
 not_specified:
 - 'Żądanie nie ma ciała. Odpowiedź zawiera numer wersji i listę obiektów Endpoint (identifier modułu, role: SENDER albo RECEIVER, url). Dla modułu credentials wartość role nie ma znaczenia.'
+- 'Różnica wersji: ModuleID jest w OCPI 2.3.0 typem otwartym (implementacje mogą deklarować własne moduły), a w OCPI 2.2.1 zwykłą enumeracją [OCPI230 §6.2.4] [OCPI221 §6.2.4]. Wersja 2.3.0 dodaje moduł Payments [OCPI230 §18.1].'
 sources:
 - '[OCPI230 §6.2]'
 - '[OCPI230 §6.2.2]'
 - '[OCPI230 §6.2.3]'
+- '[OCPI230 §6.2.4]'
+- '[OCPI221 §6.2.4]'
 protocol: ocpi-2.3.0
 confidence: verified
 last_verified: '2026-12-03'

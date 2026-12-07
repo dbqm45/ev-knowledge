@@ -26,9 +26,12 @@ fields:
   note: Connector.id; wymagane, gdy przekazywane jest złącze
 not_specified:
 - Ciało żądania zawiera nowy albo zaktualizowany obiekt (Location, EVSE albo Connector). Przy PUT samego złącza odbiorca ustawia nowe last_updated także w nadrzędnym EVSE i w lokalizacji, a przy PUT samego EVSE w nadrzędnej lokalizacji.
+- 'Różnica wersji: punkty końcowe i zasady PUT są w OCPI 2.2.1 takie same; obiekty Location, EVSE i Connector mają w 2.3.0 dodatkowe pola (parking_places, help_phone, parking, accepted_service_providers, capabilities złącza), a obiekt Parking jest nowy [OCPI230 §8.3.4] [OCPI221 §8.3.1]. Szczegóły w wymaganiach ocpi-locations.16 do 19.'
 sources:
 - '[OCPI230 §8.2.2]'
 - '[OCPI230 §8.2.2.2]'
+- '[OCPI230 §8.3.4]'
+- '[OCPI221 §8.3.1]'
 protocol: ocpi-2.3.0
 confidence: verified
 last_verified: '2026-12-03'
