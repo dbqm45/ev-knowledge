@@ -36,6 +36,7 @@ import ev_kb_model  # noqa: E402
 import ev_kb_poufne  # noqa: E402
 import ev_process_check
 import ev_test_links  # noqa: E402
+import ev_trace as ev_trace_questions  # noqa: E402
 import ev_profile  # noqa: E402
 
 try:
@@ -381,6 +382,19 @@ def ev_requirement_tests(topics: list[str] | None = None, requirement_ids: list[
     no_test, not_applicable. Links are inferred, not confirmed. A missing test case is missing evidence, not a finding
     against an implementation."""
     return ev_test_links.cmd_requirement_tests(topics, requirement_ids, ROOT)
+
+@server.tool(title="Traceability questions", annotations=READ_ONLY)
+@_enveloped
+def ev_trace(question: str | None = None, protocol: str | None = None, topic: str | None = None,
+             limit: int = 100) -> dict[str, Any]:
+    """Ready traceability questions over the requirements (F6-07), each with its result and the missing evidence per
+    requirement: requirements_without_tests, requirements_without_process, must_without_evidence,
+    requirements_with_errata, requirements_depending_on_unavailable. Without `question` lists them. `protocol` is for
+    example "ocpp-2.0.1", "ocpp-1.6" or "ocpi-2.3.0" (the first document the requirement cites); `topic` as in
+    ev_requirements. Links are inferred from shared source tags; missing evidence is not a finding against an
+    implementation."""
+    return ev_trace_questions.cmd_trace(question, protocol, topic, limit, ROOT)
+
 
 def _with_db(fn):
     """Runs `fn(conn)` against the platform database (EV_DB_URL). Without a database the tool says so; it never falls back
