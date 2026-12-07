@@ -132,6 +132,27 @@ class TestDatabase(unittest.TestCase):
         with self.conn() as c:
             with self.assertRaises(pl.PipelineError):
                 pl.ingest(c, "NO-SUCH-SOURCE", V1)
+            with self.assertRaisesRegex(pl.PipelineError, "confidential"):
+                pl.ingest(c, "x", V1, source_key="emip")
+
+    def test_metadata_only_source_keeps_no_section_index(self):
+        """F3-02a: the storage mode of a source limits what ingest records."""
+        with self.conn() as c:
+            skey = pl._resolve_source(c, self.key, None)[1]
+            c.execute("UPDATE source.sources SET storage_mode = 'metadata_only' WHERE source_key = %s", (skey,))
+            try:
+                before = c.execute("SELECT count(*) FROM source.document_sections").fetchone()[0]
+                with self.assertRaisesRegex(pl.PipelineError, "metadata_only"):
+                    pl.ingest(c, self.key, V1)
+                self.assertEqual(c.execute("SELECT count(*) FROM source.document_sections").fetchone()[0], before)
+            finally:
+                c.execute("UPDATE source.sources SET storage_mode = 'locator_only' WHERE source_key = %s", (skey,))
+
+    def test_storage_modes_follow_d03(self):
+        """D-03: no mode keeps full text; the database refuses one."""
+        with self.conn() as c:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                c.execute("UPDATE source.sources SET storage_mode = 'full_text_internal'")
 
 
 if __name__ == "__main__":

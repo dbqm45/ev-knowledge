@@ -158,7 +158,7 @@ Conventions: RFC 9457 errors, cursor pagination, idempotency keys for operations
 
 ## 8. Security and reliability
 
-Threat model: prompt injection in documents, code and logs; data exfiltration; confused deputy in MCP (the caller identity is passed to the tool and checked per tool and resource); credential leakage; cross-tenant access (only if D-08 introduces tenants).
+Threat model: prompt injection in documents, code and logs; data exfiltration; confused deputy in MCP (the caller identity is passed to the tool and checked per tool and resource); credential leakage; cross-tenant access (only if D-08 introduces tenants). Threats mapped to controls, tests and gaps: `docs/THREAT-MODEL.md`.
 
 Controls:
 - Tool allowlist per role, schema validation, size and time limits, rate limits, circuit breakers.
@@ -199,7 +199,7 @@ Each decision is recorded in `docs/adr/` (index `docs/adr/README.md`); the open 
 | Paid evaluations | open (D-10) |
 | Outbound internet from the private subnets for fetching sources | open (Q-INF-1) |
 | Cost model (AWS, model calls, embeddings) and a budget per environment | open: plan F2-13b (SP-19) |
-| Platform gate in CI next to `skill_check.py` (MCP and API contract tests, migration tests, index rebuild from Git, licence and secret checks) | open: plan F2-13a (SP-20); migration, import and "no losses" tests exist |
+| Platform gate in CI next to `skill_check.py` (MCP and API contract tests, migration tests, index rebuild from Git, licence and secret checks) | partly done: `.github/workflows/checks.yml` runs the commit check, secret scan, `skill_check.py`, the "no losses" gate and the tests on PostgreSQL (migrations, import, rebuild from Git); API contract tests against running code come with the API (plan F2-13a, SP-20) |
 
 ## 11. MVP acceptance criteria
 

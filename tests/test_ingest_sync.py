@@ -197,6 +197,18 @@ class TestDatabase(unittest.TestCase):
 
             self.assertEqual(sync.sync(c, ROOT, due_hours=24, dry_run=True)["sources"].count(HTML_SRC), 0)   # not due
 
+    def test_only_public_fetched_sources_are_selected(self):
+        """F3-01: confidential and manually delivered sources are never fetched; unavailable documents are not sources."""
+        with psycopg.connect(self.url, autocommit=True) as c:
+            picked = {k for _, k in sync.select_sources(c)}
+            rows = c.execute("SELECT source_key, classification, delivery, enabled FROM source.sources").fetchall()
+            unavailable = {r[0] for r in c.execute("SELECT title FROM source.unavailable_documents")}
+        self.assertTrue(picked)
+        self.assertEqual(picked, {k for k, cls, d, on in rows if cls == "public" and d == "fetched" and on})
+        self.assertTrue(any(cls == "confidential" for _, cls, _, _ in rows))
+        self.assertTrue(unavailable)
+        self.assertFalse(picked & unavailable)
+
     def test_interrupted_runs_are_closed(self):
         with psycopg.connect(self.url, autocommit=True) as c:
             sid = c.execute("SELECT id FROM source.sources WHERE source_key = %s", (FILE_SRC,)).fetchone()[0]
