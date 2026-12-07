@@ -22,7 +22,7 @@ from evplatform.audit import rules
 
 SAMPLES = {"integer": 1, "decimal": 1.5, "number": 1.5, "boolean": True, "datetime": "2026-01-01T00:00:00Z"}
 DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction",
-           "tx_seqno_gap", "tx_restart")
+           "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -34,6 +34,7 @@ EXPECTED = {
     "direction": ("direction",),
     "tx_seqno_gap": ("tx_seqno",),
     "tx_restart": ("tx_id_reuse", "sequence"),
+    "tx16_wrong_stop_id": ("tx16_stop_id",),
 }
 
 
@@ -129,6 +130,14 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
     t = copy.deepcopy(trace)
     tx = [f for f in t if f["frame"][0] == 2 and f["frame"][2] == "TransactionEvent"
           and isinstance(f["frame"][3], dict) and "seqNo" in f["frame"][3]]
+    if defect == "tx16_wrong_stop_id":
+        stop = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StopTransaction"
+                     and isinstance(f["frame"][3], dict)), None)
+        started = any(f["frame"][0] == 2 and f["frame"][2] == "StartTransaction" for f in t)
+        if stop is None or not started:
+            return None
+        stop["frame"][3]["transactionId"] = (stop["frame"][3].get("transactionId") or 0) + 1
+        return t
     if defect == "tx_seqno_gap":
         if len(tx) < 2:
             return None

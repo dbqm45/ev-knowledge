@@ -24,12 +24,14 @@ import ev_kb  # noqa: E402  (tools/ is on the path once the importer is loaded)
 
 MAX_TERMS = 12
 CANDIDATES = 100
+NAME_CANDIDATES = 2000        # keys containing a query word; filtered in Python by the full name match
 STOP = {"the", "and", "for", "with", "what", "how", "does", "are", "is", "of", "to", "in", "a", "an", "on", "do", "can"}
 # Authority order of the result (F4-06): official requirements and messages first, then processes, then our skills.
 KIND_RANK = {"requirement": 0, "message": 1, "data_type": 2, "variable": 3, "action": 4, "process": 5, "skill_reference": 6,
              "skill": 7}
 
 
+PROTOCOL_WORDS = {"ocpp", "ocpi", "oicp", "ocmf", "ocpp-j"}
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 
 
@@ -61,6 +63,30 @@ def best_section(content: str, toks: list[str]) -> dict | None:
         if sc > best_score:
             best, best_score = sec, sc
     return {"heading": best["heading"], "line": best["line"]} if best else None
+
+
+def name_tokens(kind: str, key: str) -> list[str]:
+    """Words of the name of a record (F4-06): the topic of a requirement ("cold-boot.01" -> cold, boot), the message or
+    variable name split at camel case ("ocpp-2.0.1/BootNotification" -> boot, notification; for a variable the part after
+    the component), the key otherwise."""
+    name = key.rsplit("/", 1)[-1]
+    if kind == "requirement":
+        name = name.rsplit(".", 1)[0]
+    elif kind == "variable":                           # "OCPPCommCtrlr.HeartbeatInterval": the variable, not the component
+        name = name.rsplit(".", 1)[-1]
+    words = re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+", name)
+    return [w.lower() for w in words]          # short words too: "dc-charging" is not named by "charging"
+
+
+def names_the_record(toks: list[str], kind: str, key: str) -> bool:
+    """True when every word of the record name is in the query, either as a word or joined in one token
+    ("bootnotification" names BootNotification)."""
+    words = name_tokens(kind, key)
+    if not words:
+        return False
+    q = set(toks)
+    joined = "".join(words)
+    return joined in q or all(w in q for w in words)
 
 
 def terms(query: str) -> list[str]:
@@ -133,6 +159,22 @@ def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, v
         "       ts_rank_cd(e.search_vector, q.q) AS rank "
         "FROM knowledge.entities e JOIN knowledge.index_builds b ON b.id = e.build_id AND b.status = 'current', q "
         "WHERE e.search_vector @@ q.q ORDER BY rank DESC, e.kind, e.key LIMIT %s", (*toks, CANDIDATES)).fetchall()
+    # records whose key contains a query word join the candidates even when the text rank leaves them out (F4-06)
+    # protocol names and versions match almost every key, so they do not pick candidates
+    words = [t for t in toks if len(t) >= 4 and re.fullmatch(r"[a-z][\w\-]*", t) and t not in PROTOCOL_WORDS]
+    if words:
+        seen = {r[0] for r in rows}
+        like = " OR ".join("lower(e.key) LIKE %s" for _ in words)
+        extra = conn.execute(
+            f"WITH q AS (SELECT {tsq} AS q) "
+            "SELECT e.id, e.kind, e.key, e.protocol, e.version, e.title, e.path, e.confidence, "
+            "       ts_rank_cd(e.search_vector, q.q) AS rank "
+            "FROM knowledge.entities e JOIN knowledge.index_builds b ON b.id = e.build_id AND b.status = 'current', q "
+            f"WHERE e.search_vector <> ''::tsvector AND ({like}) ORDER BY e.kind, e.key LIMIT %s",
+            (*toks, *["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words],
+             NAME_CANDIDATES)).fetchall()
+        rows = list(rows) + [r for r in extra
+                             if r[0] not in seen and names_the_record(toks, r[1], r[2])]
     ids = [r[0] for r in rows]
     tags: dict[Any, list[str]] = {}
     docs: dict[Any, list[str]] = {}
@@ -168,7 +210,18 @@ def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, v
         if amended:
             hit["errata"] = amended
         hits.append(hit)
-    hits.sort(key=lambda h: (KIND_RANK.get(h["kind"], 9), -h["score"], h["key"]))
+    # records the query names come first (F4-06), then the authority order of kinds, then the text score
+    # a version named in the query ("OCPP 2.1") puts records of that version before the others, without a filter
+    named = {t for t in toks if re.fullmatch(r"\d+(?:\.\d+)+", t)}
+    for h in hits:
+        h["names_match"] = names_the_record(toks, h["kind"], h["key"])
+    hits.sort(key=lambda h: (not h["names_match"], bool(named) and h["version"] not in named,
+                             -len(name_tokens(h["kind"], h["key"])) if h["names_match"] else 0,
+                             KIND_RANK.get(h["kind"], 9), -h["score"], h["key"]))
+    for h in hits:
+        if not h.pop("names_match"):
+            continue
+        h["name_match"] = True
     hits = hits[:limit]
     result: dict[str, Any] = {"hits": hits, "backend": "database",
                               "note": "" if hits else "No hits: the base does not cover this. Do not fill the gap from memory."}

@@ -80,7 +80,8 @@ OCPP-J trace with deterministic rules: frame shape, unknown action, required fie
 direction, unanswered calls, responses without a call and the order of the process messages against the variants of the
 reference process. For OCPP 2.0.1 it also checks the transaction lifecycle (F8-03): event types in order
 (`tx_event_type`), a transactionId used again (`tx_id_reuse`), missing or repeated seqNo (`tx_seqno`,
-`tx_seqno_duplicate`), each citing the section of 201-P2 it follows. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+`tx_seqno_duplicate`), each citing the section of 201-P2 it follows. For OCPP 1.6 it checks that a StopTransaction
+carries a transactionId given in a StartTransaction.conf (`tx16_stop_id`, [16 §6.49]). Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
@@ -101,7 +102,7 @@ counts as staying. It lists new, gone and staying signatures with the earlier re
 is marked) and the requirements whose coverage status changed. Scheduling and notification are not part of it.
 
 `python -m evplatform.audit.synthetic --protocol ocpp-2.0.1` (F8-08) measures the rules on synthetic traces: a clean
-trace per process variant built from the base and nine injected defects. It reports false alarms on clean traces,
+trace per process variant built from the base and ten injected defects. It reports false alarms on clean traces,
 precision and recall per defect, and `tests/test_audit_rules.py` requires zero false alarms. The traces come from the
 base itself, so the result measures the rules against the base, not the base against the standard or real stations.
 
@@ -129,6 +130,11 @@ No S3 and no network are needed: an administrator supplies the text file.
     python -m evplatform.ingest.cli promote <version_id> --to current  --actor "Name"
     python -m evplatform.ingest.cli versions --doc 201-P2
     python -m evplatform.ingest.cli metrics                    # jobs per type and status, changes waiting (F3-10)
+
+Statuses: `candidate` → `verified` → `current` → `superseded`, or `withdrawn` / `failed`; a new version is a new row
+and never overwrites an old one. When the comparison of a version marked records of the base for a new check, making it
+`current` needs an actor who is a user with the role `reviewer` (`--actor` is then the user's external id, F3-06); other
+promotions need a named actor.
 
 `add` stores sections (locators, titles, hashes), never the text, and writes the report to `ops.jobs`. A version becomes
 `current` only through `verified` and a named actor; the previous current version is kept as `superseded`. The MCP tools
