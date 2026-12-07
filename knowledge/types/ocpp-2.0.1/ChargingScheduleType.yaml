@@ -1,0 +1,44 @@
+name: ChargingScheduleType
+protocol: ocpp-2.0.1
+kind: class
+title: 'Charging schedule: list of periods with limits (chargingSchedule)'
+description: Used in ChargingProfileType, NotifyChargingLimitRequest and NotifyEVChargingScheduleRequest.
+fields:
+- name: id
+  required: true
+  type: integer
+  note: id of the schedule
+- name: startSchedule
+  required: false
+  type: dateTime
+  note: start of an absolute or recurring schedule
+- name: duration
+  required: false
+  type: integer
+  note: length of the schedule in seconds; without it the last period goes on without end, or until the transaction ends for
+    a TxProfile
+- name: chargingRateUnit
+  required: true
+  type: ChargingRateUnitEnumType
+  note: unit of the limits
+- name: minChargingRate
+  required: false
+  type: decimal
+  note: lowest charging rate the EV supports, in the chargingRateUnit; meant for a local smart charging algorithm, because
+    charging at low rates can be inefficient; at most one decimal place
+- name: chargingSchedulePeriod
+  required: true
+  type: ChargingSchedulePeriodType (1..1024)
+  note: periods with the highest power or current over time; when the station supports fewer than 1024 periods, SmartChargingCtrlr.PeriodsPerSchedule
+    gives its maximum
+- name: salesTariff
+  required: false
+  type: SalesTariffType
+  note: sales tariff that goes with the schedule
+not_specified:
+- This base does not describe ChargingRateUnitEnumType and SalesTariffType as files.
+sources:
+- '[201-P2 Datatypes §2.12]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

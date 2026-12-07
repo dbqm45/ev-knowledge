@@ -1,0 +1,18 @@
+name: EVSEType
+protocol: ocpp-2.0.1
+kind: class
+title: Reference to an EVSE and optionally one of its connectors (evse)
+fields:
+- name: id
+  required: true
+  type: integer
+  note: number of the EVSE in the station, greater than 0
+- name: connectorId
+  required: false
+  type: integer
+  note: index number of a connector on that EVSE
+sources:
+- '[201-P2 Datatypes §2.23]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

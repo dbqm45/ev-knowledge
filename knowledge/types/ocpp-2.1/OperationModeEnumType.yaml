@@ -1,0 +1,27 @@
+name: OperationModeEnumType
+protocol: ocpp-2.1
+kind: enum
+title: Operation mode of (bidirectional) charging in a schedule period (operationMode)
+description: New in OCPP 2.1. Used in ChargingSchedulePeriodType and TransactionType.
+values:
+- value: Idle
+  note: keep energy use low, with the EV on standby or asleep
+- value: ChargingOnly
+  note: ordinary or smart charging; the default
+- value: CentralSetpoint
+  note: the setpoint is controlled by the CSMS or by another actor through the CSMS
+- value: ExternalSetpoint
+  note: the setpoint is controlled by an outside actor directly at the station
+- value: ExternalLimits
+  note: charging and discharging limits are controlled by an outside actor at the station
+- value: CentralFrequency
+  note: frequency support controlled by the CSMS or by another actor through the CSMS
+- value: LocalFrequency
+  note: frequency support controlled in the station
+- value: LocalLoadBalancing
+  note: load balancing done by the station
+sources:
+- '[21-P2 Enumerations §3.75]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

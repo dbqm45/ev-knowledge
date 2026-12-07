@@ -1,0 +1,19 @@
+name: AdditionalInfoType
+protocol: ocpp-2.0.1
+kind: class
+title: Extra identifier sent along with an IdToken (additionalInfo)
+description: Lets a token carry further identifiers next to the main one, for checks agreed between the parties.
+fields:
+- name: additionalIdToken
+  required: true
+  type: identifierString[0..36]
+  note: the extra identifier itself
+- name: type
+  required: true
+  type: string[0..50]
+  note: kind of the extra identifier; a custom value that all parties must agree on
+sources:
+- '[201-P2 Datatypes §2.2]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07

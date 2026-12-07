@@ -1,0 +1,75 @@
+name: ChargingProfileType
+protocol: ocpp-2.1
+kind: class
+title: Charging profile (chargingProfile)
+description: Consists of one to three charging schedules with the power or current available per time interval. Used by RequestStartTransactionRequest,
+  SetChargingProfileRequest and ReportChargingProfilesRequest.
+fields:
+- name: id
+  required: true
+  type: integer
+  note: id of the profile, unique in the station; may be negative, which helps to tell profiles of an external actor (external
+    constraints) from those sent by the CSMS
+- name: stackLevel
+  required: true
+  type: integer (>= 0)
+  note: level in the profile stack; higher values take precedence, the lowest level is 0
+- name: chargingProfilePurpose
+  required: true
+  type: ChargingProfilePurposeEnumType
+  note: purpose of the schedule in this profile
+- name: chargingProfileKind
+  required: true
+  type: ChargingProfileKindEnumType
+  note: kind of schedule
+- name: recurrencyKind
+  required: false
+  type: RecurrencyKindEnumType
+  note: start point of a recurrence
+- name: validFrom
+  required: false
+  type: dateTime
+  note: start of validity; without it the profile is valid once the station receives it
+- name: validTo
+  required: false
+  type: dateTime
+  note: end of validity; without it the profile is valid until another profile replaces it
+- name: transactionId
+  required: false
+  type: identifierString[0..36]
+  note: only for purpose TxProfile in SetChargingProfileRequest; ties the profile to a transaction
+- name: maxOfflineDuration
+  required: false
+  type: integer
+  note: 'new in 2.1: seconds the profile stays valid after the station goes offline; afterwards it is not valid while offline
+    and the station falls back to a valid profile of lower stack level; 0 makes it invalid at once when offline; without it
+    no timeout applies'
+- name: invalidAfterOfflineDuration
+  required: false
+  type: boolean
+  note: 'new in 2.1: when true the profile becomes invalid for good once the station was offline longer than maxOfflineDuration;
+    false when missing'
+- name: dynUpdateInterval
+  required: false
+  type: integer
+  note: 'new in 2.1: seconds after the last update at which the station asks for an update with PullDynamicScheduleUpdateRequest;
+    0 or missing means no interval; only for dynamic profiles'
+- name: dynUpdateTime
+  required: false
+  type: dateTime
+  note: 'new in 2.1: when limits or setpoints of the profile were last updated (by PullDynamicScheduleUpdateRequest, UpdateDynamicScheduleRequest
+    or an external actor); only for dynamic profiles'
+- name: priceScheduleSignature
+  required: false
+  type: string[0..256]
+  note: 'new in 2.1: ISO 15118-20 signature over all price schedules in the chargingSchedule elements'
+- name: chargingSchedule
+  required: true
+  type: ChargingScheduleType (1..3)
+  note: limits of power or current over time; up to three schedules, for ISO 15118 schedule negotiation; more than one only
+    for TxProfile in an ISO 15118 session, and exactly one in ISO 15118 Dynamic Control Mode
+sources:
+- '[21-P2 Datatypes §2.17]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

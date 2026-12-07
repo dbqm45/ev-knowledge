@@ -1,0 +1,25 @@
+name: MessageContentType
+protocol: ocpp-2.1
+kind: class
+title: Message to show on the station display
+fields:
+- name: format
+  required: true
+  type: MessageFormatEnumType
+  note: format of the message
+- name: language
+  required: false
+  type: string[0..8]
+  note: language code according to RFC 5646
+- name: content
+  required: true
+  type: string[0..1024]
+  note: text of the message; the longest text a station accepts is in OCPPCommCtrlr.FieldLength for MessageContentType.content,
+    1024 by default
+not_specified:
+- This base does not describe MessageFormatEnumType as a file.
+sources:
+- '[21-P2 Datatypes §2.66]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-07

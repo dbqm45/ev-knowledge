@@ -1,0 +1,20 @@
+name: ChargingProfilePurposeEnumType
+protocol: ocpp-2.0.1
+kind: enum
+title: Purpose of a charging profile (chargingProfilePurpose)
+values:
+- value: ChargingStationExternalConstraints
+  note: extra limits from outside taken into a local power schedule; only for the whole station, so evse.id must be 0 in SetChargingProfileRequest
+- value: ChargingStationMaxProfile
+  note: the maximum power or current available to the whole station
+- value: TxDefaultProfile
+  note: default profile configured in the station and used for every new transaction, except one started by RequestStartTransactionRequest
+    with a charging profile the station accepted
+- value: TxProfile
+  note: limits for the ongoing transaction, or for a new one started by RequestStartTransactionRequest with a charging profile;
+    it stops being valid when the transaction ends
+sources:
+- '[201-P2 Enumerations §3.13]'
+- '[201-P3]'
+confidence: verified
+last_verified: 2026-12-07
