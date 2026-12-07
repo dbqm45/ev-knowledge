@@ -1,0 +1,155 @@
+"""Regression test proposals for findings (plan F8-07).
+
+For each finding of an audit run the module writes one proposal to `audit.audit_test_cases` with status `proposed`.
+A proposal says what a test should check, which recorded frame shows the problem (locator and SHA-256 of the frame, not
+its content), which test cases of the reference process cover the same message (tools/ev_process_tests.py, F6-06) and
+which OCA test cases those link to through shared requirement ids. Nothing is run: running, accepting and implementing a
+test stays with a person and the CI/CD of the system under audit. The module writes only to the `audit` schema.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import uuid
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# what a test should assert, per rule of evplatform/audit/rules.py
+EXPECTATIONS = {
+    "frame": "every frame sent is a valid OCPP-J frame: [2, id, action, payload], [3, id, payload] or "
+             "[4, id, code, description, details]",
+    "unknown_action": "the action {message} is one the protocol version defines, or the frame is not sent",
+    "required": "{message} contains the required field {path}",
+    "type": "{message} field {path} has the type and the values the definition allows",
+    "schema": "{message} validates against the official JSON schema at {path}",
+    "direction": "{message} is sent only in the direction the protocol defines",
+    "unanswered": "every {message} call gets a response (CallResult or CallError) with the same message id",
+    "orphan_response": "no response is sent without an earlier call with the same message id",
+    "sequence": "the messages of process {process} follow one of its variants",
+}
+NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
+        "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "
+        "check.")
+
+
+def _tools() -> None:
+    tools = str(ROOT / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+
+
+def _process_cases(process: str | None, protocol: str | None, message: str | None, root: Path) -> list[dict]:
+    """Test cases of the reference process whose steps carry `message` (all cases when no message is known)."""
+    if not process:
+        return []
+    _tools()
+    import ev_process_tests as ept
+
+    res = ept.cmd_process_test_cases(process, root=root)
+    if "error" in res:
+        return []
+    full = f"{protocol}/{message}" if protocol and message else None
+    out = []
+    for c in res["test_cases"]:
+        if full and not any(full in s.get("messages", []) for s in c["steps"]):
+            continue
+        out.append({"id": c["id"], "title": c.get("title"),
+                    "related_oca_test_cases": [{"id": o["id"], "source": o["source"]}
+                                               for o in c.get("related_oca_test_cases") or []]})
+    return out
+
+
+def propose(finding: dict, scope: dict | None = None, root: Path = ROOT) -> dict:
+    """The test definition proposed for one finding. `finding` has finding_key, title, classification and evidence
+    (dicts with evidence_type, source_ref, locator, excerpt_hash); `scope` is the scope of its audit run."""
+    scope = scope or {}
+    rule = str(finding.get("finding_key") or "").split(":", 1)[0]
+    log = next((e for e in finding.get("evidence") or [] if e.get("evidence_type") == "log"), None)
+    ref = (log or {}).get("source_ref") or {}
+    standard = [e["source_ref"]["tag"] for e in finding.get("evidence") or []
+                if e.get("evidence_type") == "standard" and (e.get("source_ref") or {}).get("tag")]
+    protocol, process = scope.get("protocol"), scope.get("process")
+    message, path = ref.get("message"), ref.get("path")
+    if rule in EXPECTATIONS:
+        expect = EXPECTATIONS[rule].format(message=message or "the message", path=path or "(see the finding)",
+                                           process=process or "(none given)")
+    else:
+        expect = f"the condition of the finding no longer holds: {finding.get('title')}"
+    cases = _process_cases(process, protocol, message if rule != "sequence" else None, root)
+    oca = {o["id"]: o for c in cases for o in c["related_oca_test_cases"]}
+    return {
+        "kind": "regression",
+        "finding_key": finding.get("finding_key"),
+        "rule": rule or None,
+        "protocol": protocol,
+        "process": process,
+        "message": message,
+        "path": path,
+        "expect": expect,
+        "observed_in": ({"trace": ref.get("trace"), "station": ref.get("station"), "locator": log.get("locator"),
+                         "frame_sha256": log.get("excerpt_hash")} if log else None),
+        "standard": standard,
+        "process_test_cases": [{"id": c["id"], "title": c["title"]} for c in cases],
+        "oca_test_cases": sorted(oca.values(), key=lambda o: o["id"]),
+        "execution": "not run here; a person and the CI/CD of the system under audit",
+        "note": NOTE,
+    }
+
+
+def _findings(conn: Any, audit_run_id: Any) -> tuple[dict, list[dict]]:
+    row = conn.execute("SELECT scope FROM audit.audit_runs WHERE id = %s", (audit_run_id,)).fetchone()
+    if row is None:
+        raise ValueError(f"unknown audit run {audit_run_id}")
+    findings = []
+    for fid, key, cls, title in conn.execute(
+            "SELECT id, finding_key, classification, title FROM audit.audit_findings WHERE audit_run_id = %s "
+            "ORDER BY finding_key", (audit_run_id,)).fetchall():
+        ev = [{"evidence_type": t, "source_ref": s, "locator": loc, "excerpt_hash": h}
+              for t, s, loc, h in conn.execute(
+                  "SELECT evidence_type, source_ref, locator, excerpt_hash FROM audit.finding_evidence "
+                  "WHERE finding_id = %s ORDER BY evidence_type", (fid,)).fetchall()]
+        findings.append({"id": fid, "finding_key": key, "classification": cls, "title": title, "evidence": ev})
+    return row[0] or {}, findings
+
+
+def propose_for_run(conn: Any, audit_run_id: Any, root: Path = ROOT) -> dict:
+    """Writes one `proposed` test case per finding of the run that has none yet; returns the proposals."""
+    from psycopg.types.json import Jsonb
+
+    scope, findings = _findings(conn, audit_run_id)
+    written, skipped = [], 0
+    with conn.transaction():
+        for f in findings:
+            if conn.execute("SELECT 1 FROM audit.audit_test_cases WHERE finding_id = %s", (f["id"],)).fetchone():
+                skipped += 1
+                continue
+            d = propose(f, scope, root)
+            tid = uuid.uuid4()
+            conn.execute("INSERT INTO audit.audit_test_cases (id, finding_id, test_definition, status) "
+                         "VALUES (%s, %s, %s, 'proposed')", (tid, f["id"], Jsonb(d)))
+            written.append({"id": str(tid), "finding_id": str(f["id"]), "test_definition": d})
+    return {"audit_run_id": str(audit_run_id), "proposed": len(written), "already_proposed": skipped,
+            "test_cases": written, "note": NOTE}
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import os
+
+    ap = argparse.ArgumentParser(description="Propose regression tests for the findings of an audit run (F8-07).")
+    ap.add_argument("audit_run_id")
+    ap.add_argument("--db", default=os.environ.get("EV_DB_URL"))
+    a = ap.parse_args(argv)
+    if not a.db:
+        sys.stderr.write("EV_DB_URL is not set\n")
+        return 2
+    import psycopg
+    with psycopg.connect(a.db, autocommit=True) as conn:
+        print(json.dumps(propose_for_run(conn, a.audit_run_id), ensure_ascii=False, indent=2, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

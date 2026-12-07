@@ -1,0 +1,184 @@
+"""Deterministic rules on OCPP-J traces (plan F8-02) and their measurement on synthetic defects (F8-08).
+The rules run on the definitions of the base (use_schemas=False), so the result does not depend on a local copy of the
+official schemas; the schema test runs only where that copy and jsonschema are present. The database part runs when
+EV_DB_URL is set."""
+import os
+import sys
+import unittest
+import uuid
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from evplatform.audit import findings as fm  # noqa: E402
+from evplatform.audit import regression as rg  # noqa: E402
+from evplatform.audit import rules  # noqa: E402
+from evplatform.audit import synthetic as sy  # noqa: E402
+
+try:
+    import psycopg
+    from evplatform.db import importer as imp
+    from evplatform.db import migrate as mg
+    HAVE_PSYCOPG = True
+except ImportError:  # pragma: no cover
+    HAVE_PSYCOPG = False
+DB_URL = os.environ.get("EV_DB_URL")
+MODEL = rules._model(ROOT)
+
+BOOT = [{"frame": [2, "1", "BootNotification", {"reason": "PowerUp",
+                                                 "chargingStation": {"model": "M", "vendorName": "V"}}],
+         "direction": "to_csms"},
+        {"frame": [3, "1", {"currentTime": "2026-01-01T00:00:00Z", "interval": 300, "status": "Accepted"}],
+         "direction": "to_station"}]
+
+
+def run(trace, protocol="ocpp-2.0.1", process=None):
+    return rules.audit_trace(trace, protocol, process, "t", ROOT, MODEL, use_schemas=False)
+
+
+def keys(result):
+    return sorted(f.finding_key.split(":", 1)[0] for f in result["findings"])
+
+
+class Rules(unittest.TestCase):
+    def test_clean_exchange_has_no_findings(self):
+        r = run(BOOT)
+        self.assertEqual(r["findings"], [], [f.title for f in r["findings"]])
+
+    def test_each_rule_fires(self):
+        cases = [
+            ("frame", [{"frame": [7, "1"]}]),
+            ("unknown_action", [{"frame": [2, "1", "NoSuchAction", {}]}]),
+            ("required", [{"frame": [2, "1", "BootNotification", {"reason": "PowerUp"}]}, BOOT[1]]),
+            ("type", [BOOT[0], {"frame": [3, "1", {"currentTime": "2026-01-01T00:00:00Z", "interval": "often",
+                                                   "status": "Accepted"}], "direction": "to_station"}]),
+            ("direction", [dict(BOOT[0], direction="to_station"), BOOT[1]]),
+            ("unanswered", [BOOT[0]]),
+            ("orphan_response", [BOOT[1]]),
+        ]
+        for rule, trace in cases:
+            self.assertIn(rule, keys(run(trace)), rule)
+
+    def test_findings_follow_the_finding_rules(self):
+        trace = [{"frame": [2, "1", "BootNotification", {"reason": "Nope"}], "direction": "to_station"}]
+        r = run(trace)
+        self.assertTrue(r["findings"])
+        for f in r["findings"]:
+            self.assertEqual(fm.problems(f), [], f.title)
+            self.assertNotEqual(f.classification, "confirmed_violation")
+            self.assertEqual(f.severity, "informational")
+
+    def test_sequence(self):
+        p = MODEL["processes"]["cold-boot"]
+        v = p["variants"][0]
+        ck = rules.Checker("ocpp-2.0.1", ROOT, MODEL)
+        clean = sy.clean_trace(ck, p, v)
+        self.assertNotIn("sequence", keys(run(clean, process="cold-boot")))
+        self.assertIn(v["id"], run(clean, process="cold-boot")["sequence"]["matches"])
+
+    def test_bad_input(self):
+        self.assertIn("error", run("not a list"))
+        self.assertIn("error", run([], protocol="ocpp-9"))
+        self.assertIn("error", run([], process="no-such-process"))
+        self.assertIn("error", run([{"frame": [2, "1", "Heartbeat", {}]}] * (rules.MAX_FRAMES + 1)))
+
+    def test_as_dict_is_plain(self):
+        import json
+        json.dumps(rules.as_dict(run([BOOT[0]])))
+
+
+class Synthetic(unittest.TestCase):
+    def test_no_false_alarms_and_every_defect_found(self):
+        for protocol in ("ocpp-2.0.1", "ocpp-1.6"):
+            r = sy.evaluate(protocol, ROOT)
+            self.assertGreater(r["clean_traces"], 0, protocol)
+            self.assertEqual(r["false_alarms_on_clean_traces"], 0, (protocol, r["false_positives"][:5]))
+            self.assertEqual(r["misses"], [], protocol)
+            self.assertEqual(r["precision"], 1.0, (protocol, r["false_positives"][:5]))
+            for d, x in r["by_defect"].items():
+                self.assertEqual(x["detected"], x["injected"], (protocol, d))
+
+
+def as_row(f):
+    return {"finding_key": f.finding_key, "title": f.title, "classification": f.classification,
+            "evidence": [{"evidence_type": e.evidence_type, "source_ref": e.source_ref, "locator": e.locator,
+                          "excerpt_hash": e.excerpt_hash} for e in f.evidence]}
+
+
+class Regression(unittest.TestCase):
+    def test_proposal_from_a_trace_finding(self):
+        trace = [{"frame": [2, "1", "TransactionEvent", {}], "direction": "to_csms"}]
+        r = run(trace, process="ac-charging-rfid")
+        f = next(x for x in r["findings"] if x.finding_key.startswith("required:"))
+        d = rg.propose(as_row(f), {"protocol": "ocpp-2.0.1", "process": "ac-charging-rfid"})
+        self.assertEqual(d["rule"], "required")
+        self.assertEqual(d["message"], "TransactionEvent")
+        self.assertIn("required field", d["expect"])
+        self.assertEqual(d["observed_in"]["frame_sha256"], f.evidence[-1].excerpt_hash)
+        self.assertNotIn("frame", d["observed_in"])          # the frame itself is not copied
+        self.assertTrue(d["process_test_cases"])
+        for c in d["process_test_cases"]:
+            self.assertTrue(c["id"].startswith("ac-charging-rfid."))
+        self.assertIn("not run here", d["execution"])
+
+    def test_unknown_rule_and_no_scope(self):
+        d = rg.propose({"finding_key": "coverage:x.01", "title": "requirement x.01 is missing", "evidence": []})
+        self.assertIn("requirement x.01", d["expect"])
+        self.assertEqual(d["process_test_cases"], [])
+        self.assertIsNone(d["observed_in"])
+
+
+@unittest.skipUnless(rules._schemas(ROOT, "ocpp-2.0.1")[0], "needs the local official schemas and jsonschema")
+class OfficialSchemas(unittest.TestCase):
+    def test_schema_replaces_base_definitions(self):
+        r = rules.audit_trace(BOOT, "ocpp-2.0.1", None, "t", ROOT, MODEL, use_schemas=True)
+        self.assertTrue(r["official_schemas"].startswith("used"))
+        self.assertEqual(r["findings"], [], [f.title for f in r["findings"]])
+        bad = [{"frame": [2, "1", "BootNotification", {"reason": "PowerUp"}], "direction": "to_csms"}, BOOT[1]]
+        self.assertIn("schema", keys(rules.audit_trace(bad, "ocpp-2.0.1", None, "t", ROOT, MODEL)))
+
+
+@unittest.skipUnless(HAVE_PSYCOPG and DB_URL, "needs psycopg and EV_DB_URL")
+class Database(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        base, _, _ = DB_URL.rpartition("/")
+        cls.name = "evr_" + uuid.uuid4().hex[:12]
+        cls.url = base + "/" + cls.name
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'CREATE DATABASE "{cls.name}"')
+        mg.migrate(cls.url)
+        imp.import_knowledge(cls.url, ROOT, keep=2)
+
+    @classmethod
+    def tearDownClass(cls):
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
+
+    def test_record_writes_a_run_awaiting_review(self):
+        r = run([{"frame": [2, "1", "BootNotification", {"reason": "Nope"}], "direction": "to_station"}])
+        with psycopg.connect(self.url, autocommit=True) as c:
+            out = rules.record(c, r)
+            self.assertEqual(out["findings"], len(r["findings"]))
+            run_row = c.execute("SELECT audit_type, status FROM audit.audit_runs WHERE id = %s",
+                                (out["audit_run_id"],)).fetchone()
+            self.assertEqual(run_row, ("message_trace", "awaiting_review"))
+            n = c.execute("SELECT count(*) FROM audit.audit_findings WHERE audit_run_id = %s",
+                          (out["audit_run_id"],)).fetchone()[0]
+            self.assertEqual(n, len(r["findings"]))
+            p = rg.propose_for_run(c, out["audit_run_id"])
+            self.assertEqual(p["proposed"], len(r["findings"]))
+            again = rg.propose_for_run(c, out["audit_run_id"])
+            self.assertEqual((again["proposed"], again["already_proposed"]), (0, len(r["findings"])))
+            rows = c.execute("SELECT DISTINCT t.status FROM audit.audit_test_cases t JOIN audit.audit_findings f "
+                             "ON f.id = t.finding_id WHERE f.audit_run_id = %s", (out["audit_run_id"],)).fetchall()
+            self.assertEqual(rows, [("proposed",)])
+            with self.assertRaises(ValueError):
+                rg.propose_for_run(c, uuid.uuid4())
+
+
+if __name__ == "__main__":
+    unittest.main()
