@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 try:
     import psycopg
+    from evplatform.audit import compare as cmp
     from evplatform.audit import coverage as cov
     from evplatform.audit import regression as rg
     from evplatform.audit import report as rp
@@ -89,6 +90,37 @@ class Report(unittest.TestCase):
         self.assertEqual(r["coverage"]["by_status"].get("source_unavailable"), 1)
         self.assertTrue(r["unavailable_documents"])
         self.assertIn("Depends on documents the base cannot check", rp.to_markdown(r))
+
+    def test_compare_two_runs(self):
+        boot = {"frame": [2, "1", "BootNotification", {"reason": "PowerUp"}], "direction": "to_csms"}
+        hb = {"frame": [2, "2", "Heartbeat", {}], "direction": "to_csms"}
+        first = rules.audit_trace([boot], "ocpp-2.0.1", None, "monday.json", ROOT, use_schemas=False)
+        second = rules.audit_trace([hb, dict(boot, frame=[2, "3", "BootNotification", {"reason": "PowerUp"}])],
+                                   "ocpp-2.0.1", None, "tuesday.json", ROOT, use_schemas=False)
+        with self.conn() as c:
+            a = rules.record(c, first)["audit_run_id"]
+            b = rules.record(c, second)["audit_run_id"]
+            fid = c.execute("SELECT f.id FROM audit.audit_findings f WHERE f.audit_run_id = %s AND "
+                            "f.finding_key LIKE 'required:%%'", (a,)).fetchone()[0]
+            rv.review(c, fid, "rev@test", "reject", "the bench station omits it on purpose")
+            r = cmp.compare(c, a, b)
+            cov_a = cov.run(c, None, ["cold-boot.01"], {})["audit_run_id"]
+            cov_b = cov.run(c, None, ["cold-boot.01"], {"cold-boot.01": [
+                {"type": "code", "source_ref": {"path": "src/boot.py"}, "locator": {"lines": [1, 2]},
+                 "supports_or_refutes": "supports", "excerpt_hash": "a" * 64},
+                {"type": "test", "source_ref": {"path": "tests/boot.py"}, "locator": {"lines": [1, 2]},
+                 "supports_or_refutes": "supports", "excerpt_hash": "b" * 64}]})["audit_run_id"]
+            rc = cmp.compare(c, cov_a, cov_b)
+            with self.assertRaises(ValueError):
+                cmp.compare(c, a, uuid.uuid4())
+        sigs = {e["signature"]: e for e in r["stays"]}
+        self.assertIn("required:BootNotification:chargingStation", sigs)   # same problem, other trace and frame
+        self.assertEqual(sigs["required:BootNotification:chargingStation"]["earlier_decisions"], ["reject"])
+        self.assertEqual(r["summary"]["stays_after_rejection"], 1)
+        self.assertTrue(any(e["signature"].startswith("unanswered:Heartbeat") for e in r["new"]))
+        self.assertEqual(rc["coverage_changes"], [{"requirement": "cold-boot.01", "earlier": "missing",
+                                                   "later": "covered"}])
+        self.assertEqual([e["signature"] for e in rc["gone"]], ["coverage:cold-boot.01"])
 
 
 if __name__ == "__main__":

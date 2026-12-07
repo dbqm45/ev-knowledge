@@ -30,6 +30,39 @@ KIND_RANK = {"requirement": 0, "message": 1, "data_type": 2, "variable": 3, "act
              "skill": 7}
 
 
+HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+
+
+def sections(content: str) -> list[dict]:
+    """Markdown sections of a skill file by its headings (F4-01): line of the heading (1-based), heading path and text.
+    Text before the first heading (front matter, title) is not a section."""
+    out: list[dict] = []
+    path: list[str] = []
+    lines = content.splitlines()
+    fence = False
+    for n, line in enumerate(lines, 1):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        m = None if fence else HEADING.match(line)
+        if m:
+            level = len(m.group(1))
+            path = path[:level - 1] + [""] * max(0, level - 1 - len(path)) + [m.group(2).strip()]
+            out.append({"line": n, "heading": " > ".join(x for x in path if x), "lines": []})
+        elif out:
+            out[-1]["lines"].append(line)
+    return out
+
+
+def best_section(content: str, toks: list[str]) -> dict | None:
+    """The section of `content` whose heading and text match most query terms; ties go to the earlier section."""
+    best, best_score = None, 0
+    for sec in sections(content):
+        sc = ev_kb.score(toks, sec["heading"] + "\n" + "\n".join(sec["lines"]))
+        if sc > best_score:
+            best, best_score = sec, sc
+    return {"heading": best["heading"], "line": best["line"]} if best else None
+
+
 def terms(query: str) -> list[str]:
     seen: list[str] = []
     for t in re.findall(r"[\w][\w.\-]*", query.lower()):
@@ -108,6 +141,11 @@ def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, v
                                           "WHERE entity_id = ANY(%s) AND unavailable_id IS NULL ORDER BY tag", (ids,)).fetchall():
             tags.setdefault(eid, []).append(tag)
             docs.setdefault(eid, []).append(doc)
+    contents: dict[Any, str] = {}
+    skill_ids = [r[0] for r in rows if r[1] in ("skill", "skill_reference")]
+    if skill_ids:
+        contents = {eid: c or "" for eid, c in conn.execute(
+            "SELECT id, body->>'content' FROM knowledge.entities WHERE id = ANY(%s)", (skill_ids,)).fetchall()}
     hits, dropped = [], 0
     for eid, kind, key, proto, ver, title, path, conf, rank in rows:
         pv = version_of(proto, ver, docs.get(eid, []))
@@ -122,6 +160,10 @@ def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, v
                "score": round(float(rank), 4), "tags": tags.get(eid, [])[:8]}
         if pv and edition_of(*pv):
             hit["edition"] = edition_of(*pv)
+        if eid in contents:
+            sec = best_section(contents[eid], toks)
+            if sec:
+                hit["section"] = sec                   # where in the file to read, by its headings
         amended = [t for t in tags.get(eid, []) if ev_kb.split_tag(t.strip("[]"))[0] in ev_kb.ERRATA_DOCS]
         if amended:
             hit["errata"] = amended

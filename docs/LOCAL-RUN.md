@@ -31,6 +31,7 @@ only while the current index build and every source version and its status are u
 ## 3. Check it
 
     python -m evplatform.knowledge.benchmark       # recall and MRR of the search arms (uses EV_DB_URL)
+    python -m evplatform.knowledge.benchmark --configs   # also text search configurations (F4-03)
     python -m unittest tests.test_db_migrations tests.test_db_importer tests.test_ingest_pipeline tests.test_knowledge_search tests.test_knowledge_model tests.test_db_inventory tests.test_mvp_acceptance tests.test_retrieval_benchmark
 
 These tests create and drop their own databases on the server in `EV_DB_URL`; use the local container, never a shared one.

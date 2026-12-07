@@ -64,16 +64,65 @@ def database_arm(url: str) -> Callable[[str, int], list[str]]:
     return lambda q, k: [h["file"] for h in ks.search(conn, q, k)["hits"]]
 
 
+CONFIGS = {"simple": ("simple",), "english": ("english",), "simple+english": ("simple", "english")}
+
+
+def config_arm(url: str, config: str) -> Callable[[str, int], list[str]]:
+    """Full-text search over the same entity text as the importer, with another text search configuration (F4-03).
+    Builds a temporary table in its own session; the database is not changed. `simple+english` keeps both vectors and
+    matches either. PostgreSQL has no Polish configuration, so Polish text is only lower-cased and split."""
+    import psycopg
+    from evplatform.db import importer
+    from evplatform.knowledge import search as ks
+    cfgs = CONFIGS[config]
+    conn = psycopg.connect(url, autocommit=True)
+    conn.execute("CREATE TEMP TABLE bench_entities (kind text, key text, path text, v tsvector)")
+    vec = " || ".join(f"to_tsvector('{c}', %s)" for c in cfgs)
+    with conn.cursor() as cur:
+        cur.executemany(f"INSERT INTO bench_entities VALUES (%s, %s, %s, {vec})",
+                        [(e.kind, e.key, e.path, *([e.text] * len(cfgs))) for e in importer.build_plan().entities])
+    conn.execute("CREATE INDEX ON bench_entities USING gin (v)")
+    conn.execute("ANALYZE bench_entities")
+
+    def run(q: str, k: int) -> list[str]:
+        toks = ks.terms(q)
+        if not toks:
+            return []
+        tsq = " || ".join(f"plainto_tsquery('{c}', %s)" for _ in toks for c in cfgs)
+        rows = conn.execute(f"WITH q AS (SELECT {tsq} AS q) SELECT kind, key, path, ts_rank_cd(v, q.q) FROM "
+                            "bench_entities, q WHERE v @@ q.q ORDER BY 4 DESC, kind, key LIMIT %s",
+                            (*[t for t in toks for _ in cfgs], ks.CANDIDATES)).fetchall()
+        rows.sort(key=lambda r: (ks.KIND_RANK.get(r[0], 9), -float(r[3]), r[1]))
+        return [r[2] for r in rows[:k]]
+
+    run.conn = conn  # type: ignore[attr-defined]
+    return run
+
+
+def explain(arm: Callable, query: str) -> str:
+    """EXPLAIN ANALYZE of one query of a config arm (planning and execution time lines)."""
+    from evplatform.knowledge import search as ks
+    toks = ks.terms(query)
+    conn = arm.conn  # type: ignore[attr-defined]
+    plan = conn.execute("EXPLAIN ANALYZE SELECT count(*) FROM bench_entities WHERE v @@ (" +
+                        " || ".join("plainto_tsquery('english', %s)" for _ in toks) + ")", toks).fetchall()
+    return "\n".join(r[0] for r in plan if "Time" in r[0] or "Scan" in r[0])
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--url", default=os.environ.get("EV_DB_URL"))
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--configs", action="store_true", help="also compare text search configurations (F4-03)")
     args = ap.parse_args(argv)
     qs = load_questions()
     arms = {"files": files_arm()}
     if args.url:
         arms["database"] = database_arm(args.url)
+        if args.configs:
+            for c in CONFIGS:
+                arms[f"fts:{c}"] = config_arm(args.url, c)
     out = {name: evaluate(fn, qs, args.k) for name, fn in arms.items()}
     if args.json:
         print(json.dumps(out, indent=2))
