@@ -60,6 +60,21 @@ the excerpt that was seen (the excerpt is not stored); normative evidence names 
 `confirmed_violation` needs supporting evidence from a standard and from the system; a finding leaves `open` only after a
 person's review, and its status follows the latest decision. The finding rules are checked at the end of the transaction.
 
+`python -m evplatform.audit.coverage --topic cold-boot --evidence evidence.yaml` (F8-04) creates an audit run, gives
+every requirement in scope a coverage status from the evidence given and records the findings:
+
+- `source_unavailable`: the requirement depends on an unavailable document;
+- `missing`: no evidence from the system; this records a `missing_evidence` finding, never a violation;
+- `covered`: implementation and verification evidence;
+- `partial`: one of the two;
+- `unknown`: refuting evidence; this records a `potential_issue` finding for a person.
+
+The run ends in `awaiting_review`.
+
+`python -m evplatform.audit.review FINDING_ID --reviewer ID --decision approve --rationale "..."` (F8-05) records the
+decision of a user with the role `reviewer` and sets the status (`approve` → `confirmed`, `reject` → `rejected`,
+`needs_more_evidence` → `open`). There is no MCP tool for it until callers have an identity (D-07).
+
 ## Comparing two versions of a document
 
 `python -m evplatform.ingest.compare OLD.txt NEW.txt --doc 201-P2 [--json]` indexes both texts into sections (locator,
