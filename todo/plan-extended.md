@@ -485,7 +485,7 @@ Cel z koncepcji §5 i spec 03 §7. Najpierw precyzja, potem pełność.
 
 ### Faza 9. Ciągła zgodność
 
-- [ ] F9-01 Automatyczny impact analysis od zmiany standardu do procesów, komponentów i testów (M)
+- [~] F9-01 Automatyczny impact analysis od zmiany standardu do procesów, komponentów i testów (M) (2026-12-07: `evplatform/knowledge/impact.py`, MCP `ev_impact`: from the latest ingest comparison or given locators to records citing the sections, records using them through references, processes, OCA test cases via requirement links; tests `tests/test_impact.py`. Components stay empty until phase 7 (the result says so); running it automatically after each ingest and notifying (F3-08) is open)
 - [ ] F9-02 Okresowe audyty zaplanowanych komponentów, analiza regresji, powiadomienia o nowych ryzykach (M)
 - [ ] F9-03 Integracja z Jirą i procesem developmentu; komentarze w Jirze tylko za zgodą (domyślnie wyłączone, `plan.md`) (M)
 - [x] F9-04 Comiesięczny przegląd źródeł i `last_verified` starszych niż 12 miesięcy (S) (2026-12-07: `tools/freshness_review.py`: `last_verified` in `knowledge/` and `retrieved` of every registered source, stale or missing; Markdown or JSON, `--fail-on-stale`; tests `tests/test_freshness_review.py`. Scheduling it monthly (CI or a reminder) stays open)

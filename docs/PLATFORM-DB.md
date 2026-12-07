@@ -37,6 +37,20 @@ The importer reads `knowledge/`, `skills/`, `sources/` (also `sources/poufne/`, 
 
 Requirement protocol versions come from the first cited document (`201-*` is OCPP 2.0.1 Edition 4, `21-*` is OCPP 2.1 Edition 2, `16*` is OCPP 1.6 Edition 2, `OCPI230` and `OCPI221` are OCPI 2.3.0 and 2.2.1); another document gives a protocol with the version `unversioned`. The authority level of a source follows its registry file (a proposal for the owner to confirm).
 
+## Impact of a change of a standard
+
+`python -m evplatform.knowledge.impact 201-P2 [--locator B01.FR.01] [--depth 2]` and the MCP tool `ev_impact` (plan F9-01)
+list what to re-check after a change. The change is the latest `ingest.compare` run of the document, or the locators a
+person gives. The result lists:
+
+- records that cite the changed sections (exact, parent or child section);
+- records that use them through `knowledge.entity_refs`;
+- the affected processes;
+- OCA test cases linked to affected requirements (`process.requirement_test_links`, rejected links left out);
+- linked components. There are none until the architecture is indexed (phase 7), and the result says so.
+
+Every item is a candidate for a re-check, not a proof of a change.
+
 ## Audit findings
 
 `evplatform/audit/findings.py` holds the finding model (plan F8-01) and writes a finding with its evidence in one
