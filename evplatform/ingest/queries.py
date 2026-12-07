@@ -131,6 +131,33 @@ def sync_overview(conn: Any) -> dict:
     return {"summary": summary, "sources": sources}
 
 
+TERMINAL = ("succeeded", "failed", "needs_human", "cancelled")
+STALE_RUN = "1 hour"            # a run still 'running' after this was interrupted (used by sync.close_interrupted)
+
+
+def job_metrics(conn: Any) -> dict:
+    """F3-10 (spec 01 §9, ingestion): every job ends in a terminal status, and no change waits unseen.
+
+    Per job type: how many jobs, how many are terminal, how many are running and how many of those are older than the
+    interrupted-run limit. `changes_waiting` counts what a person must look at: candidate or verified versions not yet
+    current, and sources whose last sync found a change or a refusal (`needs_human`)."""
+    rows = conn.execute(
+        "SELECT job_type, count(*), count(*) FILTER (WHERE status = ANY(%s)), count(*) FILTER (WHERE status = 'running'), "
+        f"count(*) FILTER (WHERE status = 'running' AND started_at < now() - interval '{STALE_RUN}'), "
+        "count(*) FILTER (WHERE status = 'failed') FROM ops.jobs GROUP BY job_type ORDER BY job_type",
+        (list(TERMINAL),)).fetchall()
+    by_type = {r[0]: {"jobs": r[1], "terminal": r[2], "running": r[3], "stale_running": r[4], "failed": r[5]} for r in rows}
+    total = sum(v["jobs"] for v in by_type.values())
+    done = sum(v["terminal"] + v["running"] - v["stale_running"] for v in by_type.values())
+    pending = conn.execute("SELECT count(*) FROM source.source_versions WHERE status IN ('candidate', 'verified')").fetchone()[0]
+    human = conn.execute("SELECT count(*) FROM source.sources WHERE sync_status = 'needs_human'").fetchone()[0]
+    return {"jobs": total, "by_type": by_type,
+            "terminal_or_in_progress_share": round(done / total, 4) if total else None,
+            "stale_running": sum(v["stale_running"] for v in by_type.values()),
+            "changes_waiting": {"versions_to_review": pending, "sources_needing_a_person": human},
+            "target": "every job terminal (running ones younger than the interrupted-run limit); no change unseen"}
+
+
 def recent_changes(conn: Any, limit: int = 20) -> list[dict]:
     """The newest ingest runs across all public documents: counts of changed sections and the records that need a
     re-check (record keys only, no source text). `compared` is false when there was no earlier version to compare."""

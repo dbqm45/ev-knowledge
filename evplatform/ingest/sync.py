@@ -30,10 +30,10 @@ from typing import Any, Callable
 
 import yaml
 
-from evplatform.ingest import fetcher
+from evplatform.ingest import fetcher, queries
 
 ROOT = Path(__file__).resolve().parents[2]
-STALE_RUN = "1 hour"            # a run still 'running' after this was interrupted: it is closed as failed
+STALE_RUN = queries.STALE_RUN   # a run still 'running' after this was interrupted: it is closed as failed
 RANK = {"ok": 0, "failed": 1, "needs_human": 2}
 
 
@@ -168,7 +168,7 @@ def close_interrupted(conn: Any) -> int:
     conn.execute("UPDATE source.sources s SET sync_status = 'failed' WHERE sync_status = 'running' AND NOT EXISTS "
                  "(SELECT 1 FROM ops.source_sync_runs r WHERE r.source_id = s.id AND r.status = 'running')")
     conn.execute(f"UPDATE ops.jobs SET status = 'failed', finished_at = now(), error = 'interrupted' "
-                 f"WHERE job_type = 'source.sync' AND status = 'running' AND started_at < now() - interval '{STALE_RUN}'")
+                 f"WHERE status = 'running' AND started_at < now() - interval '{STALE_RUN}'")     # every job type
     return n
 
 

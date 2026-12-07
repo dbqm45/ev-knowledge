@@ -135,6 +135,31 @@ class TestDatabase(unittest.TestCase):
             with self.assertRaisesRegex(pl.PipelineError, "confidential"):
                 pl.ingest(c, "x", V1, source_key="emip")
 
+    def test_a_failed_ingest_leaves_a_failed_job_and_metrics_count_it(self):
+        """F3-10: a job row always ends in a terminal status; an interrupted one is closed by the next sync run."""
+        from unittest import mock
+        from evplatform.ingest import sync
+        with self.conn() as c:
+            with mock.patch.object(pl, "parent_locator", side_effect=RuntimeError("boom")):
+                with self.assertRaises(RuntimeError):
+                    pl.ingest(c, "21-P2", V1, version_label="will-fail")        # not the document of the flow test
+            self.assertIsNone(c.execute("SELECT 1 FROM source.source_versions WHERE version_label = 'will-fail'").fetchone())
+            row = c.execute("SELECT status, error, finished_at IS NOT NULL FROM ops.jobs WHERE job_type = 'ingest.compare' "
+                            "ORDER BY started_at DESC LIMIT 1").fetchone()
+            self.assertEqual(row, ("failed", "RuntimeError: boom", True))
+            stale = str(uuid.uuid4())
+            c.execute("INSERT INTO ops.jobs (id, job_type, status, started_at) VALUES "
+                      "(%s, 'ingest.compare', 'running', now() - interval '2 hours')", (stale,))
+            m = q.job_metrics(c)
+            self.assertEqual(m["stale_running"], 1)
+            self.assertLess(m["terminal_or_in_progress_share"], 1)
+            sync.close_interrupted(c)
+            self.assertEqual(c.execute("SELECT status FROM ops.jobs WHERE id = %s", (stale,)).fetchone()[0], "failed")
+            m = q.job_metrics(c)
+        self.assertEqual((m["stale_running"], m["terminal_or_in_progress_share"]), (0, 1.0))
+        self.assertGreaterEqual(m["by_type"]["ingest.compare"]["failed"], 2)
+        self.assertIn("versions_to_review", m["changes_waiting"])
+
     def test_metadata_only_source_keeps_no_section_index(self):
         """F3-02a: the storage mode of a source limits what ingest records."""
         with self.conn() as c:

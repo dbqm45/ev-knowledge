@@ -60,6 +60,7 @@ No S3 and no network are needed: an administrator supplies the text file.
     python -m evplatform.ingest.cli promote <version_id> --to verified --actor "Name"
     python -m evplatform.ingest.cli promote <version_id> --to current  --actor "Name"
     python -m evplatform.ingest.cli versions --doc 201-P2
+    python -m evplatform.ingest.cli metrics                    # jobs per type and status, changes waiting (F3-10)
 
 `add` stores sections (locators, titles, hashes), never the text, and writes the report to `ops.jobs`. A version becomes
 `current` only through `verified` and a named actor; the previous current version is kept as `superseded`. The MCP tools
