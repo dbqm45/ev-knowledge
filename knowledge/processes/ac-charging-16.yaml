@@ -1,6 +1,6 @@
 id: ac-charging-16
 title: "AC charging with an identifier (OCPP 1.6: Authorize, StartTransaction, StatusNotification, MeterValues, StopTransaction)"
-summary: "Start and stop of a charging transaction in OCPP 1.6 JSON: usage is initiated, the connector reports Preparing, the identifier is authorized, the Central System assigns a transaction id in StartTransaction.conf, the connector reports Charging, meter values are sent and StopTransaction ends the transaction. Variants cover what happens when the cable is disconnected on the EV side (StopTransactionOnEVSideDisconnect). Out of scope: offline behaviour and queued messages, local authorization list and cache, remote start and stop, and reservation. The configuration keys that steer the steps are listed in the `variables` of each step."
+summary: "Start and stop of a charging transaction in OCPP 1.6 JSON: usage is initiated, the connector reports Preparing, the identifier is authorized, the Central System assigns a transaction id in StartTransaction.conf, the connector reports Charging, meter values are sent and StopTransaction ends the transaction. Variants cover what happens when the cable is disconnected on the EV side (StopTransactionOnEVSideDisconnect). Out of scope: queued messages, remote start and stop, and reservation. Local authorization, the cache and offline authorization are in `local-authorization-16`. The configuration keys that steer the steps are listed in the `variables` of each step."
 confidence: verified
 last_verified: 2026-12-04
 actors: [driver, ev, evse, csms]

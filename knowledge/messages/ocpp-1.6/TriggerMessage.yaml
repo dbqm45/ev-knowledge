@@ -1,0 +1,16 @@
+name: TriggerMessage
+protocol: ocpp-1.6
+title: TriggerMessage.req, the Central System asks the Charge Point to send a given Charge Point-initiated message
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/TriggerMessageConf
+fields:
+  - {name: requestedMessage, required: true, type: MessageTrigger, note: "values: BootNotification, DiagnosticsStatusNotification, FirmwareStatusNotification, Heartbeat, MeterValues, StatusNotification. StartTransaction and StopTransaction cannot be requested"}
+  - {name: connectorId, required: false, type: integer, note: "only when the request is for one connector; the text gives the constraint connectorId > 0. When the requested message does not need a connector, the station ignores the field; when it needs one and the field is absent, the request covers all allowed connector ids"}
+not_specified:
+  - "The text constrains connectorId to values above 0, yet the same section treats a StatusNotification request for connectorId 0 as a request for the status of the Charge Point itself [16 §5.17]. The JSON schema only says integer [S16]. The source does not resolve this."
+schema_file: TriggerMessage.json
+sources: ["[16 §5.17]", "[16 §6.51]", "[16 §7.32]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-07

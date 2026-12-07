@@ -1,0 +1,13 @@
+name: TriggerMessageConf
+protocol: ocpp-1.6
+title: TriggerMessage.conf, whether the Charge Point will send the requested message
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected, NotImplemented]
+fields:
+  - {name: status, required: true, type: TriggerMessageStatus, note: "Accepted: the message will be sent; Rejected: it will not be sent; NotImplemented: the requested message is unknown or not implemented"}
+schema_file: TriggerMessageResponse.json
+sources: ["[16 §6.52]", "[16 §7.44]", "[16 §5.17]", "[S16]"]
+confidence: verified
+last_verified: 2026-12-07
