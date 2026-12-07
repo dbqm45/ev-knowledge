@@ -1,0 +1,20 @@
+name: ClearProfileResult
+protocol: ocpi-2.3.0
+title: 'POST on response_url: result of removing a charging profile, from the station via the CPO'
+role: request
+sender: cpo
+receiver: emsp
+statuses:
+- ACCEPTED
+- REJECTED
+- UNKNOWN
+fields:
+- name: result
+  required: true
+  type: ChargingProfileResultType
+  note: whether the station could remove the profile
+sources:
+- '[OCPI230 §14.5.4]'
+- '[OCPI230 §14.4.2.2]'
+confidence: verified
+last_verified: '2026-12-07'

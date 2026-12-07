@@ -1,0 +1,122 @@
+topic: ocpi-charging-profiles
+title: 'OCPI 2.3.0: charging profiles sent by an eMSP or SCSP to the CPO (ChargingProfiles module)'
+confidence: verified
+last_verified: '2026-12-07'
+requirements:
+- id: ocpi-charging-profiles.01
+  text: A charging profile can be created by the owner of the token on the sessions of that token. The CPO may reject profiles
+    from another party when no contract allows that party to set them.
+  kind: must
+  artifacts:
+  - code
+  - story
+  sources:
+  - '[OCPI230 §14]'
+- id: ocpi-charging-profiles.02
+  text: A party that offers smart charging services (SCSP, aggregator) uses the module in the Sender role; it depends on the
+    CPO, or the eMSP, passing session data to it, and must respect local privacy law and contracts, which may require explicit
+    consent of the driver.
+  kind: must
+  artifacts:
+  - story
+  - design
+  sources:
+  - '[OCPI230 §14]'
+  - '[OCPI230 §14.1.2]'
+  - '[OCPI230 §14.1.3]'
+- id: ocpi-charging-profiles.03
+  text: 'Topologies must not be mixed: when several parties send profiles to the same session, the resulting rate is unpredictable,
+    and an OCPP station applies the minimum of all profiles.'
+  kind: should
+  artifacts:
+  - design
+  sources:
+  - '[OCPI230 §14.1]'
+- id: ocpi-charging-profiles.04
+  text: 'A charging profile is a maximum limit, not a target rate: the EV, the battery state, a single phase cable or local
+    load limits can keep the rate lower.'
+  kind: must
+  artifacts:
+  - story
+  - design
+  sources:
+  - '[OCPI230 §14]'
+- id: ocpi-charging-profiles.05
+  text: 'The module is asynchronous: GET, PUT and DELETE return at once a ChargingProfileResponse from the CPO, and the result
+    from the station comes later as a POST on the response_url of the request. The CPO must use that URL for the result.'
+  kind: must
+  artifacts:
+  - code
+  check_hint: Check that the synchronous answer is not treated as the result from the station.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.4.2.1]'
+- id: ocpi-charging-profiles.06
+  text: The ChargingProfileResponse carries a timeout in seconds; OCPI has no retries, so the Sender may treat the result
+    as lost when it does not arrive within the timeout.
+  kind: must
+  artifacts:
+  - code
+  check_hint: Check that the Sender stops waiting after the timeout of the response.
+  sources:
+  - '[OCPI230 §14.5.1]'
+- id: ocpi-charging-profiles.07
+  text: To match an asynchronous result to its request, the Sender may put a unique id into the response_url; OCPI advises
+    a unique URL per request.
+  kind: may
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.4.2.1]'
+- id: ocpi-charging-profiles.08
+  text: The CPO may limit the number of requests on the Receiver interface and reject excess ones with TOO_OFTEN.
+  kind: may
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.6.5]'
+- id: ocpi-charging-profiles.09
+  text: After the Sender has set a profile on a session successfully at least once, the CPO sends a PUT with the changed ActiveChargingProfile
+    whenever it learns of a change (other profiles, local limits). For sessions without such a profile it must not call this
+    interface.
+  kind: must
+  artifacts:
+  - code
+  check_hint: Check that ActiveChargingProfile updates are sent only for sessions with a profile set by that Sender.
+  sources:
+  - '[OCPI230 §14.3]'
+  - '[OCPI230 §14.4.2.4]'
+- id: ocpi-charging-profiles.10
+  text: In the PUT with an ActiveChargingProfile the CPO sends a useful duration, as a guide 5 to 60 minutes; with no profile
+    active any more, the profile shows the maximum capacity of the EVSE.
+  kind: should
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §14.4.2.4]'
+  - '[OCPI230 §14.4.2.5]'
+- id: ocpi-charging-profiles.11
+  text: 'Discrepancy: the method table of the Sender interface says that the Sender posts an update when the CPO changes the
+    profile for another reason [OCPI230 §14.4.2], while the description of the PUT method puts this obligation on the Receiver
+    [OCPI230 §14.4.2.4]. Resolution: the Receiver (typically the CPO) calls the PUT; the table swaps the roles.'
+  kind: undefined
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §14.4.2]'
+  - '[OCPI230 §14.4.2.4]'
+- id: ocpi-charging-profiles.12
+  text: The CPO passes the request to the station over another protocol, for example OCPP, and forwards the answer of the
+    station. OCPI does not define how a ChargingProfile is mapped to an OCPP charging profile; its data structures only follow
+    OCPP 1.6 and 2.0 to make the conversion easy.
+  kind: undefined
+  artifacts:
+  - code
+  - design
+  check_hint: Check which OCPP purpose, stack level and EVSE the CPO uses when it converts the profile; it is a design decision
+    of the CPO.
+  sources:
+  - '[OCPI230 §14]'
+  - '[OCPI230 §14.3]'
