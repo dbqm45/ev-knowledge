@@ -76,10 +76,10 @@ niewykorzystany limit, który pojazd może w każdej chwili zacząć pobierać.
   `trigger = ChargingRateChanged` (K13.FR.03) `[201-P2 K13.FR.01]` `[201-P2 K13.FR.02]` `[201-P2 K13.FR.03]`.
 - `NotifyChargingLimitRequest` niesie wymagany `chargingLimit` (`ChargingLimitType`), opcjonalny `evseId` i opcjonalną
   listę `chargingSchedule` `[201-P2 §1.33.1]`. `ChargingLimitType` ma `chargingLimitSource` (wymagane) i opcjonalne
-  `isGridCritical`: „Indicates whether the charging limit is critical for the grid” `[201-P2 §2.7]`. Na diagramie K14
+  `isGridCritical`: „Indicates whether the charging limit is critical for the grid” `[201-P2 Datatypes §2.7]`. Na diagramie K14
   (Local Controller) pole pojawia się jako `[chargingLimitGridCritical]` `[201-P2 K14]`. OCPP 2.1 dodaje w tym typie
   `isLocalGeneration`: limit dotyczy lokalnej generacji, która daje dodatkową moc, a nie ograniczenia; źródło jest
-  tam napisem (`string[0..20]`) z wartościami z załącznika `[21-P2 §2.13]` `[21-APP §7.2]`.
+  tam napisem (`string[0..20]`) z wartościami z załącznika `[21-P2 Datatypes §2.13]` `[21-APP §7.2]`.
 - **Czego specyfikacja nie określa:** sprawdzone dokumenty `[201-P2]` `[21-P2]` nie przypisują `isGridCritical` żadnego
   zachowania CSMS ani stacji (brak wymagania FR z tym polem). Twierdzenie, że limit krytyczny ma „pierwszeństwo przed
   celami komercyjnymi”, nie ma oparcia w OCPP. **Wniosek:** stacja i tak SHALL NOT przekroczyć limitu zewnętrznego

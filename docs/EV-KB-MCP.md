@@ -20,7 +20,7 @@ Wszystkie tylko czytają (`readOnlyHint: true`, `destructiveHint: false`, `idemp
 | `ev_skill(name?, file?)` | lista skilli albo treść `SKILL.md` / pliku z `references/`. Dzięki temu klient **bez zainstalowanych skilli** dostaje procedury i pułapki |
 | `ev_search(query)` | fragmenty wiedzy ze znacznikami źródeł; pusta lista = baza tego nie obejmuje |
 | `ev_cite(tag)` | dokument z rejestru (URL, data, SHA-256, licencja) i fragment sekcji z lokalnej kopii |
-| `ev_check(text)` | kontrola znaczników `[ID §…]` w tekście, np. w opisie PR albo w odpowiedzi modelu |
+| `ev_check(text)` | kontrola znaczników `[ID §…]` w tekście, np. w opisie PR albo w odpowiedzi modelu; goły numer sekcji powtarzający się w części 2 OCPP 2.x daje `AMBIGUOUS_SECTION` (kwalifikatory `Messages`, `Datatypes`, `Enumerations`, `Variables`, `General`) |
 | `ev_process(id?, query?, variant?)` | procesy z `knowledge/processes/`: kroki z granicami komunikacji, komunikatami i zmiennymi oraz warianty kolejności; z `variant` kroki w kolejności tego wariantu; z `query` pasujące procesy, warianty i kroki |
 | `ev_action(name?, protocol?, version?, category?)` | karta akcji (Reset, remote-start, reservation…): wyzwalacz, warunki, zachowanie stacji, wpływ na sesję, błędy; osobny wariant na protokół i wersję. Brak wariantu to jawna luka, nie odpowiedź z pamięci |
 | `ev_message(name?, protocol?, version?)` | komunikat OCPP lub OCPI: kierunek, pola z wymagalnością, statusy i oczekiwana odpowiedź (pola OCPP sprawdza `tools/schema_check.py` ze schematami JSON) |

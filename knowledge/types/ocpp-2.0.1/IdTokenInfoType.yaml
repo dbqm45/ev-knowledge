@@ -38,7 +38,7 @@ fields:
   type: MessageContentType
   note: personal message for the driver, e.g. tariff information or a greeting
 sources:
-- '[201-P2 §2.27]'
+- '[201-P2 Datatypes §2.27]'
 - '[201-P3]'
 confidence: verified
 last_verified: 2026-12-07

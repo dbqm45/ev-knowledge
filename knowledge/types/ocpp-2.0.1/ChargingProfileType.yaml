@@ -46,7 +46,7 @@ not_specified:
 - This base does not describe the nested types ChargingScheduleType, ChargingProfilePurposeEnumType, ChargingProfileKindEnumType
   and RecurrencyKindEnumType as files; the 2.1 version of the type (new kinds and purposes) is not described here either.
 sources:
-- '[201-P2 §2.10]'
+- '[201-P2 Datatypes §2.10]'
 - '[201-P3]'
 confidence: verified
 last_verified: 2026-12-07

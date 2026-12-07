@@ -6,6 +6,6 @@ mutability: readonly
 datatype: boolean
 aliases: [LocalAuthListAvailable]
 description: "Gdy zmienna istnieje i ma wartość true, lokalna lista autoryzacji jest obsługiwana."
-sources: ["[201-P2 §2.5.3]"]
+sources: ["[201-P2 Variables §2.5.3]"]
 confidence: verified
 last_verified: 2026-12-03

@@ -106,7 +106,7 @@ do starego CSMS.
 
 **OCPP 2.0.1.** Sloty i kolejność:
 - Dostępne numery slotów stacja podaje w `valuesList` zmiennej `NetworkConfigurationPriority`, a slot bieżącego
-  połączenia w `OCPPCommCtrlr.ActiveNetworkProfile` (tylko odczyt) `[201-P2 B09]` `[201-P2 §2.1.1 ActiveNetworkProfile]`.
+  połączenia w `OCPPCommCtrlr.ActiveNetworkProfile` (tylko odczyt) `[201-P2 B09]` `[201-P2 Variables §2.1.1 ActiveNetworkProfile]`.
 - `SetNetworkProfile`: `Accepted` po zapisaniu `[201-P2 B09.FR.01]`. `Rejected` przy błędnej treści
   (`InvalidNetworkConf`) `[201-P2 B09.FR.02]`, przy slocie spoza `valuesList` (`InvalidConfSlot`) `[201-P2 B09.FR.05]`
   albo przy niższym `securityProfile` bez `AllowSecurityProfileDowngrade` (`NoSecurityDowngrade`)
@@ -120,8 +120,8 @@ do starego CSMS.
 
 **Identyfikator i hasło są wspólne dla wszystkich slotów (2.0.1).**
 - `SecurityCtrlr.Identity` ma dostęp „ReadOnly or ReadWrite”, więc nie każda stacja pozwoli go zmienić
-  `[201-P2 §2.2.2 Identity]`. `BasicAuthPassword` jest tylko do zapisu: nowy CSMS nie odczyta starego hasła
-  `[201-P2 §2.2.1 BasicAuthPassword]`.
+  `[201-P2 Variables §2.2.2 Identity]`. `BasicAuthPassword` jest tylko do zapisu: nowy CSMS nie odczyta starego hasła
+  `[201-P2 Variables §2.2.1 BasicAuthPassword]`.
 - Po `SetVariables(BasicAuthPassword)` stacja od razu się rozłącza i łączy z nowym hasłem z tym samym CSMS
   `[201-P2 A01]`. Po `Accepted` CSMS SHALL przestać przyjmować stare hasło `[201-P2 A01.FR.03]`.
 - OCA ostrzega: po zmianie identyfikatora albo hasła pod nowy CSMS powrót do slotu starego CSMS się nie uda

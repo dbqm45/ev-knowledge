@@ -5,6 +5,6 @@ required: true
 mutability: readwrite
 datatype: boolean
 description: "Określa, czy stacja bez połączenia z CSMS wystartuje transakcję dla identyfikatorów autoryzowanych lokalnie."
-sources: ["[201-P2 §2.3.5]"]
+sources: ["[201-P2 Variables §2.3.5]"]
 confidence: verified
 last_verified: 2026-12-03

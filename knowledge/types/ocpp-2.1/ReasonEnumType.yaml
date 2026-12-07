@@ -54,7 +54,7 @@ values:
 - value: ReqEnergyTransferRejected
   note: 'new in 2.1: the requested energy transfer type is not acceptable to the CSMS (failed session)'
 sources:
-- '[21-P2 §3.83]'
+- '[21-P2 Enumerations §3.83]'
 - '[21-P2 E §1.5]'
 - '[21-P3]'
 confidence: verified
