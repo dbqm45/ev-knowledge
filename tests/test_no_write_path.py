@@ -63,6 +63,8 @@ CALLS = {
     "ev_related_requirements": [{"document": "201-P2", "locator": "§1.48"}, {"document": "201-P2", "locator": HOSTILE}],
     "ev_impact": [{"document": "201-P2", "locators": ["B01.FR.01"]}, {"document": "201-P2", "locators": [HOSTILE]},
                   {"document": HOSTILE}],
+    "ev_check_trace": [{"frames": [[2, "1", "Heartbeat", {}], [3, "1", {"currentTime": "2026-12-07T10:00:00Z"}]], "protocol": "ocpp-2.0.1", "process": "cold-boot"},
+                       {"frames": [[2, "x", HOSTILE, {"idTag": HOSTILE}]], "protocol": "ocpp-1.6"}],
     "ev_graph": [{"kind": "message", "key": "ocpp-2.0.1/Reset"}, {"kind": "message", "key": HOSTILE}],
     "ev_compare": [{}],
     "ev_cite": [{"tag": "[201-P2 §1.48]"}, {"tag": HOSTILE}],
