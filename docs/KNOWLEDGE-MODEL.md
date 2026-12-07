@@ -8,6 +8,8 @@ Bramki: `python3 tools/knowledge_check.py` (kształt i odwołania; uruchamia go 
 `python3 tools/ev_kb.py check knowledge` (czy dokument jest w rejestrze i czy sekcja istnieje w jego tekście; obejmuje
 pliki `.yaml`). Puste katalogi są poprawne. Pliki zaczynające się od `_` (szablony) są pomijane.
 
+Gdzie każde pole trafia w bazie platformy (indeks pochodny z Git): `docs/KNOWLEDGE-DB-MAPPING.md`.
+
 ## Układ katalogów
 
 | Plik | Co opisuje | Identyfikator |
