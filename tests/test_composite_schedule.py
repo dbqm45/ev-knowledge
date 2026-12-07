@@ -196,7 +196,7 @@ class SpecExamples(unittest.TestCase):
         self.assertEqual(lims(r), [(0, 2000), (1080, 11000)])
 
     def test_example_without_offset(self):
-        """RFC 3339 needs an offset [201-P2 §2.1.4]; the example writes none → error unless --assume-utc."""
+        """RFC 3339 needs an offset [201-P2 General §2.1.4]; the example writes none → error unless --assume-utc."""
         data = [p2(10, "TxDefaultProfile", per((0, 2000)), evse=0, kind="Recurring", unit="W",
                    start="2020-01-09T17:00:00", duration=10800, recurrencyKind="Daily")]
         with self.assertRaises(M.InputError):
