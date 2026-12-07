@@ -1,4 +1,5 @@
 """Tests of the retrieval benchmark (evplatform/knowledge/benchmark.py). The database arm runs in CI and prints its numbers."""
+import json
 import os
 import sys
 import unittest
@@ -55,6 +56,42 @@ class TestMetrics(unittest.TestCase):
             self.assertTrue(any((ROOT / e).is_file() for e in q["expect"]), q["id"])
 
 
+class TestBaseline(unittest.TestCase):
+    def base(self):
+        ids = {name: bm.question_ids(path) for name, path in bm.SETS.items()}
+        arm = {"all": {"recall@5": 0.8, "mrr": 0.7, "ndcg@5": 0.6}, "misses": ["q1"]}
+        return {"questions": ids, **{name: {"database": json.loads(json.dumps(arm))} for name in bm.SETS}}
+
+    def test_no_change_no_problem(self):
+        self.assertEqual(bm.regressions(self.base(), self.base()), [])
+
+    def test_a_drop_and_a_lost_question_are_reported(self):
+        now = self.base()
+        now["tuning"]["database"]["all"]["mrr"] = 0.6
+        now["tuning"]["database"]["misses"] = ["q1", "q7"]
+        problems = bm.regressions(now, self.base())
+        self.assertEqual(len(problems), 2)
+        self.assertIn("mrr 0.6 < baseline 0.7", problems[0])
+        self.assertIn("q7", problems[1])
+
+    def test_small_noise_and_improvements_pass(self):
+        now = self.base()
+        now["held_out"]["database"]["all"]["ndcg@5"] = 0.59                       # within the tolerance
+        now["held_out"]["database"]["all"]["recall@5"] = 0.9
+        now["held_out"]["database"]["misses"] = []
+        self.assertEqual(bm.regressions(now, self.base()), [])
+
+    def test_a_changed_question_set_is_reported_not_compared(self):
+        now = self.base()
+        now["questions"]["tuning"] = now["questions"]["tuning"] + ["new"]
+        self.assertIn("question set differs", bm.regressions(now, self.base())[0])
+
+    def test_the_committed_baseline_matches_the_question_sets(self):
+        b = json.loads(bm.BASELINE.read_text(encoding="utf-8"))
+        self.assertEqual(b["questions"], {name: bm.question_ids(path) for name, path in bm.SETS.items()})
+        self.assertEqual(set(b["tuning"]), {"files", "database"})
+
+
 @unittest.skipUnless(HAVE_PSYCOPG and DB_URL, "needs psycopg and EV_DB_URL")
 class TestArms(unittest.TestCase):
     @classmethod
@@ -79,6 +116,12 @@ class TestArms(unittest.TestCase):
         print("\nBENCHMARK files   ", files)
         print("BENCHMARK database", db)
         self.assertGreater(db["all"]["recall@5"], 0.2)
+
+    def test_no_regression_against_the_baseline(self):
+        """Plan F9-05: a change of the parser, the ranking or the import may not lower recall, MRR or nDCG on either
+        question set, and may not lose a question that was found. An intended change rewrites the baseline."""
+        now = bm.measure({"files": bm.files_arm(), "database": bm.database_arm(self.url)})
+        self.assertEqual(bm.regressions(now, json.loads(bm.BASELINE.read_text(encoding="utf-8"))), [])
 
     def test_config_arms(self):
         qs = bm.load_questions()
