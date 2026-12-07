@@ -427,6 +427,21 @@ def load_unavailable(root: Path = ROOT) -> list[dict]:
     return out
 
 
+# Authority of a registry file (`source.sources.authority_level`, ev_check). The mapping is by file name and is a proposal for the owner to confirm.
+AUTHORITY = {"oca-ocpp": "official_standard", "evrf-ocpi": "official_standard", "hubject-oicp": "official_standard",
+             "eclearing-ochp": "official_standard", "oasis-mqtt": "official_standard", "modbus": "official_standard",
+             "sunspec": "official_standard", "safe-ocmf": "official_standard", "urzadzenia-polowe": "vendor_official"}
+
+
+def authority_of(registry: str) -> str:
+    stem = registry.rsplit(".", 1)[0]
+    if stem in AUTHORITY:
+        return AUTHORITY[stem]
+    if stem.startswith(("eu-", "de-", "pl-", "us-")):
+        return "regulator"
+    return "official_standard"
+
+
 def unavailable_matches(text: str, root: Path = ROOT, entries: list[dict] | None = None) -> list[dict]:
     """Normy i dokumenty niedostępne, o których mowa w tekście (pytaniu, znaczniku, odpowiedzi). `entries`: wpisy
     w postaci z `load_unavailable` z innego miejsca (np. z bazy platformy); bez nich czyta plik."""
