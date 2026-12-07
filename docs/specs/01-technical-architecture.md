@@ -59,6 +59,7 @@ Source of the infrastructure facts: `infrastructure-repo` (read on 2026-12-04). 
 | Observability | OpenTelemetry collector to the Prometheus workspace and logs through the existing path to OpenSearch, both in the Watch accounts. CloudWatch only for the container log group. |
 | IaC | Terraform (>= 1.14, AWS provider ~> 6.30) in `infrastructure-repo`, files `service-ev-intelligence-*.tf` per environment. checkov and tflint must pass. |
 | CI and CD | GitHub Actions. Infrastructure through the shared workflow `shared-terraform-workflow` with OIDC roles and the `<env>-plan` and `<env>-apply` GitHub environments. Application image: build, push to ECR, update the ECS service (pattern to be agreed, Q-INF-5). |
+| Code location | Platform code lives in this repository, next to the knowledge it serves: `evplatform/` (packages `db`, `ingest`, `knowledge`, later `api`, `audit`), while the knowledge tools and the MCP server stay in `tools/`. One release then carries the knowledge and the code that indexes it, and the gates (`skill_check.py`, tests) run on both. A separate repository is reconsidered when a team other than the knowledge owners maintains the platform. |
 | Backups | Existing AWS Backup vaults for RDS (retention 30 days on prod). The index is rebuildable from Git; only runtime data needs backup. |
 
 ## 4. Logical architecture
@@ -139,10 +140,11 @@ Any MCP client (console, IDE, Claude, Gemini CLI, Codex, ...)      Browser (site
 | `/v1/audits` | POST, GET | Create and list audits; `/v1/audits/{id}` for status, findings, evidence, report. |
 | `/v1/approvals` | POST | Reviewer decisions on source versions, requirements and findings. |
 | `/v1/evals` | GET, POST | Evaluation runs and results. |
+| `/v1/jobs/{id}` | GET | State of a job created by another operation (the `Location` of every `202`). |
 | `/v1/webhooks/git` | POST | Git events (signature verified). |
 | `/v1/health` | GET | Liveness and readiness. |
 
-Conventions: RFC 9457 errors, cursor pagination, idempotency keys for operations that create jobs, OpenAPI generated from code and versioned. The chat endpoint exists only when a model provider is configured (D-01 revised, D-14).
+Conventions: RFC 9457 errors, cursor pagination, idempotency keys for operations that create jobs or write platform state. The contract is written first, in `docs/api/openapi.yaml` (draft 1.0.0, plan F2-06), and the API code must match it; `tests/test_openapi_contract.py` keeps it in step with this table, the database states and the error codes of the MCP envelope. The chat endpoint exists only when a model provider is configured (D-01 revised, D-14).
 
 ## 7. Integration contracts
 
@@ -180,6 +182,8 @@ Controls:
 
 ## 10. Architecture decisions
 
+Each decision is recorded in `docs/adr/` (index `docs/adr/README.md`); the open owner decisions are collected in ADR 0012.
+
 | Decision | Status |
 |---|---|
 | Platform scope: variant B+ (MCP, ingestion, audit, optional site chat) | decided, revised 2026-12-04 (D-01) |
@@ -194,6 +198,8 @@ Controls:
 | Multi-tenancy | open (D-08); assumed single organization |
 | Paid evaluations | open (D-10) |
 | Outbound internet from the private subnets for fetching sources | open (Q-INF-1) |
+| Cost model (AWS, model calls, embeddings) and a budget per environment | open: plan F2-13b (SP-19) |
+| Platform gate in CI next to `skill_check.py` (MCP and API contract tests, migration tests, index rebuild from Git, licence and secret checks) | open: plan F2-13a (SP-20); migration, import and "no losses" tests exist |
 
 ## 11. MVP acceptance criteria
 
@@ -220,11 +226,11 @@ Owner: D-06 (data from the CPMS and models), D-08 (tenancy), D-10 (paid evaluati
 | AWS Secrets Manager | Vault and SSM | existing secret handling |
 | CloudWatch, X-Ray, CloudTrail as the main stack | OpenTelemetry and the Watch accounts | existing observability |
 | AWS CodePipeline | GitHub Actions with the shared workflow | existing CI/CD |
-| Separate Multi-AZ RDS | New database on the shared instance | existing infrastructure, lower cost |
-| EventBridge, SQS and Step Functions or Temporal | EventBridge Scheduler and RunTask; SQS later | simplicity for a few sources |
+| Separate Multi-AZ RDS | New database on the shared instance | existing infrastructure, lower cost; plan SP-17 |
+| EventBridge, SQS and Step Functions or Temporal | EventBridge Scheduler and RunTask; SQS later | simplicity for a few sources; plan SP-18 |
 | Site-to-site VPN or Direct Connect to the CPMS | Same VPC and security groups | CPMS is in the same account |
 | `/v1/chat`, LangGraph, LLM gateway | optional chat panel with a small tool-calling loop and a provider adapter; no LangGraph dependency; no vendor lock | D-01 and D-02 revised |
 | Source documents stored in S3 | not stored; metadata and locators only | D-03 |
-| Change detection by hash only | normalized extract for dynamic pages; manual drop; storage modes | registry notes, blocked hosts, licences |
+| Change detection by hash only | normalized extract for dynamic pages; manual drop; storage modes | registry notes, blocked hosts, licences; plan SP-13, SP-14 |
 | Missing resources in the API | approvals, requirements, impact, evals, git webhook, manual drop | plan SP-16 |
 | "Unknown" only | additional state `source_unavailable` | plan SP-15 |
