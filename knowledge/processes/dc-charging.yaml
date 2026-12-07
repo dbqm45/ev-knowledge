@@ -1,0 +1,97 @@
+id: dc-charging
+title: "DC charging (OCPP 2.0.1 and OCPI 2.3.0; the EV-station side is in paid standards)"
+summary: "The OCPP and OCPI view of a DC charging session. OCPP has no separate DC use case: the transaction, authorization and metering follow `ac-charging-rfid`, and DC shows up in the charging needs reported with ISO 15118, in charging profiles, in the SoC measurand and in the tariff updates during fast charging. The control pilot, DIN SPEC 70121 and ISO 15118 exchange between EV and station are paid standards and are marked as unavailable. Requirements are in `dc-charging`."
+confidence: verified
+last_verified: 2026-12-07
+actors: [driver, ev, evse, csms, cpo, emsp]
+steps:
+  - id: connector-published
+    name: The CPO publishes the DC connector
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PutLocation]
+    description: "The connector has power_type DC with max_voltage, max_amperage and, when the power limit is lower than their product, max_electric_power."
+    sources: ["[OCPI230 §8.3.3]", "[OCPI230 §8.4.23]"]
+  - id: plug-in
+    name: The EV is connected and the DC session is set up
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "The EV and the station agree on DC charging and its limits before energy flows. OCPP does not describe this exchange."
+    unavailable: ["IEC 61851-1", "DIN SPEC 70121", "ISO 15118"]
+  - id: authorize
+    name: Authorization
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    description: "As for AC: an identifier such as an RFID card (see `ac-charging-rfid`) or, with ISO 15118, a contract certificate (see `plug-and-charge`)."
+    sources: ["[201-P2 C01]", "[201-P2 C07]"]
+  - id: charging-needs
+    name: The station reports the DC charging needs of the EV
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/NotifyEVChargingNeeds, ocpp-2.0.1/NotifyEVChargingNeedsResponse]
+    description: "With ISO 15118 the station sends requestedEnergyTransfer DC and dcChargingParameters (maximum current and voltage of the EV, optionally energy, power, state of charge and battery data). Scheduling then follows `smart-charging-iso15118`."
+    sources: ["[201-P2 K15]", "[201-P2 Datatypes §2.8]", "[201-P2 Datatypes §2.21]", "[201-P2 Enumerations §3.30]"]
+  - id: transaction-started
+    name: The transaction starts
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    description: "TransactionEventRequest with eventType Started, as for AC."
+    sources: ["[201-P2 E01]"]
+  - id: dc-limit
+    name: The CSMS limits the DC power
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    description: "A profile for a DC EVSE may contain numberPhases or phaseToUse; the station may accept it and ignore those values."
+    sources: ["[201-P2 K01.FR.44]"]
+  - id: metering
+    name: Meter values with state of charge
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    description: "TransactionEventRequest with eventType Updated carries meter values; for DC the measurand SoC and the location Inlet (measurement at the EVSE inlet) are available."
+    sources: ["[201-P2 Enumerations §3.50]", "[201-P2 Enumerations §3.47]"]
+  - id: tariff-update
+    name: Updated tariff information during fast charging
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEventResponse]
+    description: "The CSMS may return updated tariff information in updatedPersonalMessage, which the station shows to the driver."
+    sources: ["[201-P2 I06]", "[201-P2 I06.FR.02]", "[201-P2 I06.FR.03]"]
+  - id: transaction-ended
+    name: The transaction ends
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    description: "TransactionEventRequest with eventType Ended; the CSMS may return the total cost. Roaming settlement continues in `cdr-settlement`."
+    sources: ["[201-P2 E06]", "[201-P2 I03.FR.02]"]
+variants:
+  - id: dc-iso15118
+    title: DC session with ISO 15118
+    condition: "EV and station communicate with ISO 15118"
+    sequence: [connector-published, plug-in, authorize, charging-needs, transaction-started, dc-limit, metering, tariff-update, transaction-ended]
+    sources: ["[201-P2 K15]", "[201-P2 I06]"]
+  - id: dc-basic
+    title: DC session without charging needs reported
+    condition: "The station reports no ISO 15118 charging needs"
+    sequence: [plug-in, authorize, transaction-started, metering, transaction-ended]
+    sources: ["[201-P2 E01]", "[201-P2 E06]"]

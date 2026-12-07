@@ -1,0 +1,82 @@
+id: ocpi-token-sync
+title: "Token exchange between eMSP and CPO (OCPI 2.3.0 Tokens)"
+summary: "How the CPO learns the tokens of an eMSP: push by the eMSP, invalidation instead of deletion, a check of a single token by the eMSP, a pull of the full list by the CPO and real-time authorization for tokens that are not whitelisted. Together with `roaming-registration`, `locations-sync`, `ac-charging-rfid` (session and commands) and `cdr-settlement` it completes the roaming flow from registration to settlement. Requirements are in `ocpi-token-sync` and `ocpi-tokens`."
+confidence: verified
+last_verified: 2026-12-07
+actors: [emsp, cpo]
+steps:
+  - id: push-token
+    name: The eMSP pushes a token
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PutToken]
+    description: "A new or changed token goes to the CPO with PUT; the CPO stores it in its cache."
+    sources: ["[OCPI230 §12.1.1]", "[OCPI230 §12.2.1.2]"]
+  - id: update-token
+    name: The eMSP sends a partial change
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PatchToken]
+    description: "Only changed fields plus last_updated."
+    sources: ["[OCPI230 §12.2.1.3]"]
+  - id: invalidate-token
+    name: The eMSP invalidates a token
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/PatchToken, ocpi-2.3.0/PutToken]
+    description: "Deleting is not possible; the token is sent with valid false."
+    sources: ["[OCPI230 §12.1.1]"]
+  - id: check-token
+    name: The eMSP checks a token at the CPO
+    boundary: cpo-emsp
+    from: emsp
+    to: cpo
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetToken]
+    description: "When unsure, the eMSP reads the token as the CPO stores it."
+    sources: ["[OCPI230 §12.2.1.1]"]
+  - id: pull-tokens
+    name: The CPO pulls the token list
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/GetTokens]
+    description: "At start-up or periodically, paginated and optionally limited by last_updated; not for each authorization."
+    sources: ["[OCPI230 §12.1.2]", "[OCPI230 §12.2.2.1]"]
+  - id: realtime-authorization
+    name: Real-time authorization of a token
+    boundary: cpo-emsp
+    from: cpo
+    to: emsp
+    protocols: [ocpi-2.3.0]
+    messages: [ocpi-2.3.0/AuthorizeToken, ocpi-2.3.0/AuthorizationInfo]
+    description: "For tokens with whitelist NEVER, or when the eMSP does not push its tokens, the CPO asks the eMSP for each use."
+    sources: ["[OCPI230 §12.1.3]", "[OCPI230 §12.2.2.2]"]
+variants:
+  - id: push
+    title: Push model
+    condition: "Normal operation"
+    sequence: [push-token, update-token, invalidate-token]
+    sources: ["[OCPI230 §12.1.1]"]
+  - id: emsp-check
+    title: The eMSP validates the copy at the CPO
+    condition: "The eMSP is not sure about the state at the CPO"
+    sequence: [check-token, push-token]
+    sources: ["[OCPI230 §12.1.1]"]
+  - id: pull
+    title: Pull model
+    condition: "The CPO starts up or the eMSP does not push"
+    sequence: [pull-tokens]
+    sources: ["[OCPI230 §12.1.2]"]
+  - id: realtime
+    title: Real-time authorization
+    condition: "The token is not whitelisted or not known to the CPO"
+    sequence: [realtime-authorization]
+    sources: ["[OCPI230 §12.1.3]"]

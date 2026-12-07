@@ -1,0 +1,16 @@
+name: GetToken
+protocol: ocpi-2.3.0
+title: GET Tokens (receiver interface), the eMSP checks how one of its tokens is stored in the CPO system
+role: request
+sender: emsp
+receiver: cpo
+fields:
+  - {name: country_code, required: true, type: "CiString(2)", note: "URL segment: country of the requesting eMSP"}
+  - {name: party_id, required: true, type: "CiString(3)", note: "URL segment: id of the requesting eMSP"}
+  - {name: token_uid, required: true, type: "CiString(36)", note: "URL segment: Token.uid"}
+  - {name: type, required: false, type: TokenType, note: "URL parameter; RFID when omitted"}
+not_specified:
+  - "The response carries the Token object as stored by the CPO; it is used for validation when the eMSP is not sure about the state in the CPO system."
+sources: ["[OCPI230 §12.2.1.1]", "[OCPI230 §12.1.1]"]
+confidence: verified
+last_verified: 2026-12-07
