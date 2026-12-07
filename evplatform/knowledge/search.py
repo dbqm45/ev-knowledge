@@ -7,6 +7,11 @@ records and paraphrases (decision D-03).
 Version guard (F4-05): OCPP 1.6, 2.0.1 and 2.1 and OCPI 2.2.1 and 2.3.0 are not compatible. A search can be limited
 with `protocol` and `version`; without them, a result that mixes versions of one protocol carries a warning and every
 hit names its version. Records without a version (skills) are listed as unversioned and dropped when a version is asked.
+
+Edition and errata (SP-23, F5-01): the base holds one edition per version (tools/ev_kb.py PROTOCOL_BY_DOC); asking for
+another edition returns no hits and says which edition the base holds. `errata` is `applied` (default) or `ignored`. The
+records are paraphrases that already include the errata they cite; the base keeps no wording from before an errata, so
+`ignored` cannot remove them: it marks the hits that an errata changed. The result says what was applied (`applied`).
 """
 from __future__ import annotations
 
@@ -14,6 +19,8 @@ import re
 from typing import Any
 
 from evplatform.db import importer
+
+import ev_kb  # noqa: E402  (tools/ is on the path once the importer is loaded)
 
 MAX_TERMS = 12
 CANDIDATES = 100
@@ -46,8 +53,43 @@ def version_of(protocol: str | None, version: str | None, docs: list[str]) -> tu
     return None
 
 
-def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, version: str | None = None) -> dict:
+ERRATA_MODES = ("applied", "ignored")
+
+
+def edition_of(protocol: str | None, version: str | None) -> str | None:
+    """The edition of a protocol version held by this base (OCPP 2.0.1 Edition 4 …); None when it has no edition."""
+    for _, (p, v, e) in ev_kb.PROTOCOL_BY_DOC:
+        if protocol and version and p.lower() == protocol.lower() and v == version:
+            return e
+    return None
+
+
+def errata_of(protocol: str, version: str) -> list[str]:
+    """Errata sheets of the registry for one protocol version (by the document id prefix of PROTOCOL_BY_DOC)."""
+    out = []
+    for doc in ev_kb.ERRATA_DOCS:
+        p, v, _ = ev_kb.protocol_version_of([f"[{doc} §0]"])
+        if p.lower() == protocol.lower() and v == version:
+            out.append(doc)
+    return out
+
+
+def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, version: str | None = None,
+           edition: str | None = None, errata: str = "applied") -> dict:
     limit = max(1, min(int(limit), 30))
+    errata = (errata or "applied").lower()
+    if errata not in ERRATA_MODES:
+        return {"error": f"invalid errata {errata!r}; use applied or ignored"}
+    if edition:
+        if not (protocol and version):
+            return {"error": "edition needs protocol and version (for example OCPP, 2.0.1, Edition 4)"}
+        held = edition_of(protocol, version)
+        if (held or "").lower() != edition.strip().lower():
+            return {"hits": [], "backend": "database",
+                    "applied": {"protocol": protocol, "version": version, "edition": edition, "errata": errata},
+                    "note": (f"This base holds {protocol.upper()} {version} {held} only, not {edition}. Do not answer "
+                             f"about {edition} from memory." if held else
+                             f"This base holds no edition information for {protocol.upper()} {version}.")}
     toks = terms(query)
     if not toks:
         return {"hits": [], "note": "The query has no searchable terms."}
@@ -75,9 +117,15 @@ def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, v
         if version and (pv is None or pv[1] != version):
             dropped += 1
             continue
-        hits.append({"kind": kind, "key": key, "title": title, "protocol": pv[0] if pv else None,
-                     "version": pv[1] if pv else None, "file": path, "confidence": conf,
-                     "score": round(float(rank), 4), "tags": tags.get(eid, [])[:8]})
+        hit = {"kind": kind, "key": key, "title": title, "protocol": pv[0] if pv else None,
+               "version": pv[1] if pv else None, "file": path, "confidence": conf,
+               "score": round(float(rank), 4), "tags": tags.get(eid, [])[:8]}
+        if pv and edition_of(*pv):
+            hit["edition"] = edition_of(*pv)
+        amended = [t for t in tags.get(eid, []) if ev_kb.split_tag(t.strip("[]"))[0] in ev_kb.ERRATA_DOCS]
+        if amended:
+            hit["errata"] = amended
+        hits.append(hit)
     hits.sort(key=lambda h: (KIND_RANK.get(h["kind"], 9), -h["score"], h["key"]))
     hits = hits[:limit]
     result: dict[str, Any] = {"hits": hits, "backend": "database",
@@ -93,6 +141,14 @@ def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, v
                             "Name the version in the answer or repeat the search with `version`.")
     if dropped:
         warnings.append(f"{dropped} candidate(s) dropped by the protocol or version filter (unversioned records are dropped too).")
+    versions = sorted({(h["protocol"], h["version"]) for h in hits if h["protocol"]})
+    result["applied"] = {"protocol": protocol, "version": version, "edition": edition, "errata": errata,
+                         "editions": {f"{p} {v}": edition_of(p, v) for p, v in versions if edition_of(p, v)},
+                         "errata_documents": sorted({d for p, v in versions for d in errata_of(p, v)})}
+    changed = [h["key"] for h in hits if h.get("errata")]
+    if errata == "ignored" and changed:
+        warnings.append("errata=ignored cannot remove errata: these records already include the errata they cite and the "
+                        f"base keeps no earlier wording: {', '.join(changed)}. Say so in the answer.")
     if warnings:
         result["warnings"] = warnings
     return result
