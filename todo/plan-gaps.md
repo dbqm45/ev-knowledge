@@ -62,7 +62,7 @@ eservation ma warianty OCPI i OCPP osobno, bez procesu łączącego | Dodać pli
 
 | ID | Luka | Co zrobić | Pr. | Status |
 |---|---|---|---|---|
-| G-030 | Model nie ma pola na odesłania do plików `skills/*/references/*.md` | Dodać pole w Etapie 3, jeśli narzędzia MCP tego potrzebują | Ś | otwarta |
+| G-030 | Model nie ma pola na odesłania do plików `skills/*/references/*.md` | Dodać pole w Etapie 3, jeśli narzędzia MCP tego potrzebują | Ś | closed 2026-12-07: not needed. `ev_skill` lists and serves the reference files, `ev_search` indexes them, `ev_route` routes to the skill, and the database keeps them with the skill (F2-10d); a link from a record to a reference file can be derived from shared source tags |
 | G-031 | Brak automatycznej kontroli zgodności komunikatów ze schematami JSON OCA (wykonałem ją jednorazowo ręcznie dla 2.0.1) | Dodać narzędzie lub test działający na lokalnej kopii paczki schematów (poza CI, bo wymaga pobrania) | Ś | zamknięta 2026-12-03: `tools/schema_check.py` (extract i check), testy `tests/test_schema_check.py`; działa lokalnie, w CI jest pomijana, bo schematy nie są w repozytorium |
 | G-032 | `ev_kb check` potwierdza istnienie sekcji, nie zgodność treści zdania ze źródłem | Rozważyć przegląd wyrywkowy przy każdym PR z treścią w `knowledge/` | Ś | otwarta |
 | G-033 | Wersja taksonomii nie podniesiona po dodaniu fasety `boundary` (podniesienie zmieniłoby treść skilla `ev-domain-expert` i wymusiło ponowną bramkę) | Decyzja właściciela: podnieść przy następnej zmianie skilla | N | zamknięta 2026-12-07: wersja 1.5.0 (MINOR: nowa faseta), widoki wygenerowane na nowo, odcisk `ev-domain-expert` po bramce |
