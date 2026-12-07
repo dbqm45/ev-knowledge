@@ -1,0 +1,13 @@
+name: FirmwareStatusNotificationConf
+protocol: ocpp-1.6
+title: FirmwareStatusNotification.conf, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified:
+- Response fields. The source defines none.
+sources:
+- '[16 §6.20]'
+- '[16 §4.5]'
+confidence: verified
+last_verified: '2026-12-07'

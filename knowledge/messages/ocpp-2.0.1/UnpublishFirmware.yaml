@@ -1,0 +1,19 @@
+name: UnpublishFirmware
+protocol: ocpp-2.0.1
+title: UnpublishFirmwareRequest, the CSMS asks the local controller to stop publishing a firmware file
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/UnpublishFirmwareResponse
+fields:
+- name: checksum
+  required: true
+  type: identifierString[0..32]
+  note: MD5 checksum of the whole firmware file; it identifies which published file to remove [201-P2 L04]
+schema_file: UnpublishFirmwareRequest.json
+sources:
+- '[201-P2 Messages §1.63]'
+- '[201-P2 L04]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-07'

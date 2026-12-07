@@ -1,0 +1,70 @@
+topic: smart-charging-local-external
+title: "Local and external smart charging: local controller, internal load balancing and external limits (OCPP 2.0.1)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: smart-charging-local-external.01
+    text: "A local controller may impose limits on its stations and change them during charging to keep the group within its limit; a station takes every new profile from the controller into account in its composite schedule."
+    kind: may
+    artifacts: [code]
+    sources: ["[201-P2 K03.FR.01]", "[201-P2 K03.FR.02]", "[201-P2 K03.FR.03]"]
+  - id: smart-charging-local-external.02
+    text: "A local controller never sends a profile with the purpose ChargingStationExternalConstraints to its stations; that purpose is kept for limits set by an external system."
+    kind: must
+    artifacts: [code]
+    check_hint: "Does the controller code build only TxProfile, TxDefaultProfile or ChargingStationMaxProfile profiles for stations?"
+    sources: ["[201-P2 K03.FR.08]", "[201-P2 K14.FR.06]"]
+  - id: smart-charging-local-external.03
+    text: "Charging priority: a transaction with a higher chargingPriority is served as long as possible even if others must be suspended; a priority from TransactionEventResponse applies only to that transaction (it is not stored, e.g. in the authorization cache); an unknown priority counts as 0."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Is chargingPriority from TransactionEventResponse kept per transaction and not written to the authorization cache?"
+    sources: ["[201-P2 K03.FR.04]", "[201-P2 K03.FR.05]", "[201-P2 K03.FR.06]"]
+  - id: smart-charging-local-external.04
+    text: "A station may use minChargingRate of a charging schedule to share power between EVSEs better, because charging below that rate is inefficient for the vehicle."
+    kind: may
+    artifacts: [code]
+    sources: ["[201-P2 K03.FR.07]", "[201-P2 K04.FR.04]"]
+  - id: smart-charging-local-external.05
+    text: "For internal load balancing the station controls the schedule of each EVSE, has a fixed limit configured (e.g. the grid connection), accepts ChargingStationMaxProfile only on EVSE id 0, and never lets all EVSEs plus its own hardware draw more than that profile allows."
+    kind: must
+    artifacts: [code]
+    check_hint: "Does the station reject a ChargingStationMaxProfile with an evseId other than 0, and does the sum of EVSE limits stay below it?"
+    sources: ["[201-P2 K04.FR.01]", "[201-P2 K04.FR.02]", "[201-P2 K04.FR.03]", "[201-P2 K04.FR.05]"]
+  - id: smart-charging-local-external.06
+    text: "An external limit is binding: an ongoing transaction does not charge faster than it, and without transactions the total load of all EVSEs stays below it."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K11.FR.01]", "[201-P2 K12.FR.01]"]
+  - id: smart-charging-local-external.07
+    text: "When an external limit changes by more than LimitChangeSignificance, the station informs the CSMS with NotifyChargingLimitRequest, adds the external schedules when NotifyChargingLimitWithSchedules is true, and never reports CSO as the limit source."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Is the CSMS able to receive NotifyChargingLimitRequest with and without chargingSchedule, and does it show the limit source?"
+    sources: ["[201-P2 K11.FR.02]", "[201-P2 K11.FR.03]", "[201-P2 K11.FR.05]", "[201-P2 K12.FR.02]", "[201-P2 K12.FR.03]", "[201-P2 K12.FR.04]"]
+  - id: smart-charging-local-external.08
+    text: "When an external limit, or its release, changes the charging rate of an ongoing transaction by more than LimitChangeSignificance, the station sends TransactionEventRequest with triggerReason ChargingRateChanged."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K11.FR.04]", "[201-P2 K13.FR.03]"]
+  - id: smart-charging-local-external.09
+    text: "A limit from an external system is reported by the station, e.g. in ReportChargingProfilesRequest, with the purpose ChargingStationExternalConstraints; negative profile ids are recommended for it to avoid a clash with ids from the CSMS."
+    kind: must
+    artifacts: [code, design]
+    check_hint: "Does the CSMS accept negative chargingProfile ids in ReportChargingProfilesRequest and keep them apart from its own profiles?"
+    sources: ["[201-P2 K11.FR.06]", "[201-P2 K12.FR.05]"]
+  - id: smart-charging-local-external.10
+    text: "After an external limit is released the station stops limiting charging because of it and informs the CSMS with ClearedChargingLimitRequest."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 K13.FR.01]", "[201-P2 K13.FR.02]"]
+  - id: smart-charging-local-external.11
+    text: "A local controller with an external limit keeps the total load of its stations below the limit, informs the CSMS with NotifyChargingLimitRequest when the change exceeds LimitChangeSignificance, and sends SetChargingProfileRequest to every station whose profile changed."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K14.FR.01]", "[201-P2 K14.FR.02]", "[201-P2 K14.FR.05]"]
+  - id: smart-charging-local-external.12
+    text: "When the external limit is released, the local controller informs the CSMS with ClearedChargingLimitRequest and removes the hard limits on its stations with ClearChargingProfileRequest."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 K14.FR.03]", "[201-P2 K14.FR.04]"]

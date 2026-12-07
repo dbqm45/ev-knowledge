@@ -1,0 +1,35 @@
+topic: firmware-update-16
+title: "Firmware update of a Charge Point (OCPP 1.6)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: firmware-update-16.01
+    text: "The Central System starts a firmware update with UpdateFirmware.req that contains the location of the firmware and the time after which the Charge Point may download it."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §5.19]", "[16 §6.55]"]
+  - id: firmware-update-16.02
+    text: "The Charge Point answers UpdateFirmware.req with UpdateFirmware.conf and should start downloading as soon as possible after retrieveDate."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §5.19]", "[16 §6.56]"]
+  - id: firmware-update-16.03
+    text: "During download and installation the Charge Point sends FirmwareStatusNotification.req to report progress, and the Central System answers each with FirmwareStatusNotification.conf."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[16 §4.5]", "[16 §5.19]"]
+  - id: firmware-update-16.04
+    text: "The Charge Point sends status Idle only after a TriggerMessage for FirmwareStatusNotification and only when it is not downloading or installing firmware."
+    kind: must
+    artifacts: [code]
+    sources: ["[16 §4.5]", "[16 §7.25]"]
+  - id: firmware-update-16.05
+    text: "The Charge Point installs a valid firmware as soon as it can; if charging cannot continue during installation, it should wait for the session to end and set unused connectors to Unavailable while waiting."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[16 §5.19]"]
+  - id: firmware-update-16.06
+    text: "Rebooting and connecting to the Central System with the new firmware before reporting Installed is good practice, not a requirement."
+    kind: may
+    artifacts: [story]
+    sources: ["[16 §5.19]"]

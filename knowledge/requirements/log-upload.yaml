@@ -1,0 +1,60 @@
+topic: log-upload
+title: "Uploading a diagnostics or security log from the station (OCPP 2.0.1: N01)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: log-upload.01
+    text: "On GetLogRequest the station answers Accepted with the file name when the requested log is available, and Rejected when it is not."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N01.FR.01]", "[201-P2 N01.FR.05]"]
+  - id: log-upload.02
+    text: "After Accepted the station uploads a single file to the given location: the security log for logType SecurityLog and its diagnostics for DiagnosticsLog."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 N01.FR.02]", "[201-P2 N01.FR.03]", "[201-P2 N01.FR.04]"]
+  - id: log-upload.03
+    text: "The station sends LogStatusNotificationRequest with Uploading when the upload starts and Uploaded after success; every notification of the upload carries the requestId of the GetLogRequest."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N01.FR.07]", "[201-P2 N01.FR.08]", "[201-P2 N01.FR.09]"]
+  - id: log-upload.04
+    text: "After a failed upload the station reports UploadFailure, BadMessage, PermissionDenied or NotSupportedOperation, preferably only after all retries have failed; it may report Uploading again at each retry."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N01.FR.10]"]
+  - id: log-upload.05
+    text: "requestId in LogStatusNotificationRequest is mandatory unless the message answers a TriggerMessageRequest while no upload is running."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N01.FR.13]"]
+  - id: log-upload.06
+    text: "When a new GetLogRequest arrives during assembling or uploading a log, the station should cancel the running upload and answer AcceptedCanceled; if it cancels, it reports AcceptedCanceled in LogStatusNotificationRequest."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 N01.FR.12]", "[201-P2 N01.FR.20]"]
+  - id: log-upload.07
+    text: "Station and CSMS should support at least HTTP(S) for log upload, and the CSMS should accept both PUT and POST."
+    kind: should
+    artifacts: [code, design]
+    sources: ["[201-P2 N01.FR.14]", "[201-P2 N01.FR.18]"]
+  - id: log-upload.08
+    text: "For secure transports the station supports at least the CSMS trust chain and should also trust the usual CAs of its operating system, since log storage may be a separate service."
+    kind: must
+    artifacts: [code, design]
+    sources: ["[201-P2 N01.FR.15]", "[201-P2 N01.FR.16]"]
+  - id: log-upload.09
+    text: "When the upload needs basic authorization, the CSMS should use a password different from the OCPP connection password, so that the OCPP password does not leak to a separate log storage."
+    kind: should
+    artifacts: [design]
+    sources: ["[201-P2 N01.FR.17]"]
+  - id: log-upload.10
+    text: "With an HTTP(S) POST the station sends at least Content-Type and Content-Disposition with the file name; when remoteLocation ends with a slash, it appends the file name returned in GetLogResponse."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N01.FR.19]", "[201-P2 N01.FR.21]"]
+  - id: log-upload.11
+    text: "For a PUT of more than 1 MB the station may send Expect: 100-continue, and it may resume HTTP uploads when the server supports the same mechanism."
+    kind: may
+    artifacts: [code]
+    sources: ["[201-P2 N01.FR.22]", "[201-P2 N01.FR.23]"]

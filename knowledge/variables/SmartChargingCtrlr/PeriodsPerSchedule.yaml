@@ -1,0 +1,10 @@
+component: SmartChargingCtrlr
+name: PeriodsPerSchedule
+title: Largest number of periods in one charging schedule
+required: true
+mutability: readonly
+datatype: integer
+description: "Read-only limit on how many periods one charging schedule may hold in this station. The CSMS keeps its schedules within it; a station that supports fewer than 1024 periods reports its maximum here."
+sources: ["[201-P2 Variables §2.9.6]", "[201-P2 Datatypes §2.12]", "[201-P2 K15.FR.07]"]
+confidence: verified
+last_verified: 2026-12-07

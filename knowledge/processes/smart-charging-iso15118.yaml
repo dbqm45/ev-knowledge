@@ -1,0 +1,103 @@
+id: smart-charging-iso15118
+title: "Smart charging with ISO 15118: charging needs, schedule and renegotiation (OCPP 2.0.1: K15, K16, K17)"
+summary: "The OCPP side of smart charging when station and vehicle talk ISO 15118: the station passes the charging needs of the vehicle to the CSMS, the CSMS answers with a TxProfile that the station turns into schedules for the vehicle, the station reports the schedule the vehicle chose, and either the CSMS (K16) or the vehicle (K17) can start a renegotiation. The exchange between vehicle and station (ChargeParameterDiscovery, PowerDelivery, ChargingStatus, CurrentDemand) belongs to ISO 15118, which this base cannot check; OCPP calls its description of that part informative. Out of scope: profiles without ISO 15118 (processes smart-charging-central and smart-charging-local-external)."
+confidence: verified
+last_verified: 2026-12-07
+actors: [csms, evse, ev]
+steps:
+  - id: transaction-started-early
+    name: The transaction starts before the vehicle sends its needs
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    variables: [TxCtrlr.TxStartPoint]
+    description: "Station and vehicle both support ISO 15118. TxStartPoint contains at least one of ParkingBayOccupancy, EVConnected, Authorized or PowerPathClosed, so the OCPP transaction exists before the vehicle sends its charging needs and the CSMS can send a TxProfile for it. The source recommends that a TransactionEvent with the idToken goes out before NotifyEVChargingNeedsRequest, so the CSMS can take the user into account."
+    sources: ["[201-P2 K15]", "[201-P2 K15.FR.16]"]
+    not_specified:
+      - "Naming: the prerequisite of K15 writes ParkingBayOccupied, while the TxStartPoint values in the variable definition and in E01 write ParkingBayOccupancy (see TxCtrlr.TxStartPoint)."
+  - id: ev-charging-needs
+    name: The vehicle reports its charging needs
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "The vehicle sends its charging parameters (energy transfer mode and AC or DC parameters) to the station in the ISO 15118 parameter discovery request; in K17 it does so to start a renegotiation. The response to the vehicle has a 60 second timeout."
+    sources: ["[201-P2 K15]", "[201-P2 K17]"]
+    unavailable: ["ISO 15118"]
+    not_specified:
+      - "Content and timing of the ISO 15118 messages: OCPP refers to ISO 15118-1 (objectives and end conditions of use case E1) and marks its description of the vehicle side as informative."
+  - id: notify-ev-charging-needs
+    name: NotifyEVChargingNeeds to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/NotifyEVChargingNeeds, ocpp-2.0.1/NotifyEVChargingNeedsResponse]
+    description: "The station sends NotifyEVChargingNeedsRequest with either AC or DC charging parameters, and the CSMS answers with a status: Accepted (a schedule follows), Rejected (no schedule: the station uses a TxDefaultProfile or a schedule without limit) or Processing (a schedule follows later and triggers a renegotiation as in K16). During a renegotiation started by the CSMS the station should not send new needs; if it still does, the CSMS sends a SetChargingProfileRequest anyway."
+    sources: ["[201-P2 K15.FR.01]", "[201-P2 K15.FR.02]", "[201-P2 K15.FR.03]", "[201-P2 K15.FR.04]", "[201-P2 K15.FR.05]", "[201-P2 K15.FR.06]", "[201-P2 K16.FR.09]", "[201-P2 K16.FR.12]", "[201-P2 K17.FR.01]", "[201-P2 K17.FR.02]", "[201-P2 K17.FR.03]", "[201-P2 K17.FR.04]", "[201-P2 K17.FR.05]", "[201-P2 K17.FR.06]"]
+  - id: set-tx-profile
+    name: The CSMS sends a TxProfile for the vehicle
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    variables: [SmartChargingCtrlr.PeriodsPerSchedule]
+    description: "After Accepted or Processing the CSMS sends SetChargingProfileRequest with purpose TxProfile (with the transactionId in K15), at most three charging schedules and optional sales tariffs, each with no more periods than maxScheduleTuples from the needs and the variable PeriodsPerSchedule allow. It should do so within 60 seconds of the needs, because of the ISO 15118 timeout, and the source recommends a single schedule so it is clear which one the vehicle follows. A profile that arrives right after the start of the transaction but before the station sent the needs should be rejected with reasonCode InvalidMessageSeq (accepting it does no harm if the CSMS sends a profile again after the needs). During a renegotiation started by the CSMS the station answers Accepted."
+    sources: ["[201-P2 K15.FR.07]", "[201-P2 K15.FR.08]", "[201-P2 K15.FR.17]", "[201-P2 K15.FR.18]", "[201-P2 K16.FR.01]", "[201-P2 K17.FR.07]", "[201-P2 K17.FR.08]"]
+    not_specified:
+      - "Signed sales tariffs are not supported by OCPP 2.0.1; the source points to DataTransfer (P01) for them."
+  - id: composite-to-ev
+    name: The station gives the composite schedules to the vehicle
+    boundary: ev-evse
+    from: evse
+    to: ev
+    description: "The station calculates the composite schedules of the EVSE, taking a ChargingStationMaxProfile or ChargingStationExternalConstraints into account, and converts them into the schedule list of ISO 15118 for the vehicle. With several valid TxProfiles of different stack levels that carry more than one schedule, it builds up to three composite schedules by combining the first schedules of all levels, then the second ones, then the third ones. When the CSMS does not answer in time, answered Processing, rejected the needs or the station is offline, the station returns a schedule from the capabilities of the EVSE or from its TxDefaultProfile within the limits of its composite schedule."
+    sources: ["[201-P2 K15]", "[201-P2 K15.FR.07]", "[201-P2 K15.FR.15]", "[201-P2 K15.FR.22]", "[201-P2 K16.FR.03]", "[201-P2 K17.FR.15]"]
+    unavailable: ["ISO 15118"]
+  - id: ev-selects-schedule
+    name: The vehicle starts power delivery with the chosen schedule
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "The vehicle confirms the start of power delivery and may send its own charging profile with it. The station checks that this profile stays within the schedule from the CSMS, closes the contactor (or resumes power delivery after a renegotiation) and the transaction is updated with a TransactionEvent."
+    sources: ["[201-P2 K15]", "[201-P2 K15.FR.09]", "[201-P2 K16.FR.04]", "[201-P2 K17.FR.09]"]
+    unavailable: ["ISO 15118"]
+  - id: notify-ev-charging-schedule
+    name: NotifyEVChargingSchedule to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1]
+    messages: [ocpp-2.0.1/NotifyEVChargingSchedule, ocpp-2.0.1/NotifyEVChargingScheduleResponse]
+    description: "When the vehicle sent a charging profile, the station forwards it in NotifyEVChargingScheduleRequest; when it did not, the source recommends sending the schedule the vehicle selected. The CSMS checks the schedule against its own: Accepted when it fits, Rejected when it does not, after which the CSMS starts a renegotiation as in K16. After Accepted the station should take the schedule of the vehicle into account in its composite schedule."
+    sources: ["[201-P2 K15.FR.10]", "[201-P2 K15.FR.11]", "[201-P2 K15.FR.12]", "[201-P2 K15.FR.13]", "[201-P2 K15.FR.14]", "[201-P2 K15.FR.19]", "[201-P2 K16.FR.05]", "[201-P2 K16.FR.10]", "[201-P2 K16.FR.13]", "[201-P2 K17.FR.10]", "[201-P2 K17.FR.14]", "[201-P2 K17.FR.16]"]
+    not_specified:
+      - "K15.FR.19 refers to K15.FR.21, but the requirement table of K15 has no rows K15.FR.20 and K15.FR.21."
+  - id: renegotiation-by-csms
+    name: The station starts a renegotiation with the vehicle
+    boundary: ev-evse
+    from: evse
+    to: ev
+    description: "Whenever the composite schedule of the EVSE changes (a new or cleared profile, a changed external constraint), the station starts a renegotiation with the vehicle; ISO 15118 does this with a notification in the next status or current demand response. When the new schedule is lower than the current power or current, the station asks the vehicle at the first chance to lower it."
+    sources: ["[201-P2 K16]", "[201-P2 K16.FR.02]", "[201-P2 K16.FR.11]"]
+    unavailable: ["ISO 15118"]
+variants:
+  - id: initial-schedule
+    title: First schedule at the start of charging (K15)
+    condition: "Station and vehicle support ISO 15118 and the transaction has started before the vehicle reports its needs"
+    sequence: [transaction-started-early, ev-charging-needs, notify-ev-charging-needs, set-tx-profile, composite-to-ev, ev-selects-schedule, notify-ev-charging-schedule]
+    sources: ["[201-P2 K15]"]
+  - id: renegotiation-csms
+    title: Renegotiation started by the CSMS (K16)
+    condition: "A session started as in K15 and the CSMS sends a new charging profile"
+    sequence: [set-tx-profile, renegotiation-by-csms, ev-charging-needs, composite-to-ev, ev-selects-schedule, notify-ev-charging-schedule]
+    sources: ["[201-P2 K16]"]
+  - id: renegotiation-ev
+    title: Renegotiation started by the vehicle (K17)
+    condition: "A session started as in K15 and the vehicle proposes new charging needs"
+    sequence: [ev-charging-needs, notify-ev-charging-needs, set-tx-profile, composite-to-ev, ev-selects-schedule, notify-ev-charging-schedule]
+    sources: ["[201-P2 K17]"]
+    not_specified:
+      - "The use case table of K17 gives K16 in its ID row; the heading and the requirement ids (K17.FR.xx) show that K17 is meant."

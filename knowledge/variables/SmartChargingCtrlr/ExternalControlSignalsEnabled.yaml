@@ -1,0 +1,10 @@
+component: SmartChargingCtrlr
+name: ExternalControlSignalsEnabled
+title: Station reacts to external control signals
+required: false
+mutability: either
+datatype: boolean
+description: "Tells whether the station (or a local controller) can respond to signals from outside that influence charging. The station implementation decides whether the variable is read-only or writable. Use case K14 (external limit through a local controller) assumes it is true."
+sources: ["[201-P2 Variables §2.9.7]", "[201-P2 K14]"]
+confidence: verified
+last_verified: 2026-12-07

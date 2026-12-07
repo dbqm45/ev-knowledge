@@ -156,6 +156,13 @@ class TestTags(unittest.TestCase):
         tags = [t for _, t in ev_kb.extract_tags("`[XYZ1 §1]`", self.sources)]
         self.assertEqual(tags, ["XYZ1 §1"])
 
+    def test_bare_unknown_id_with_locator_is_reported(self):
+        # G-035: a bare tag with a locator is checked even when its document is unknown (YAML has no backticks)
+        text = "[XYZ-9 §1.2] [ABC E01.FR.02] [RFC6455] [A-Z] [ID §sekcja] [DRAFT] [Q1 art. 5]"
+        tags = [t for _, t in ev_kb.extract_tags(text, self.sources)]
+        self.assertEqual(tags, ["XYZ-9 §1.2", "ABC E01.FR.02", "Q1 art. 5"])
+        self.assertEqual(ev_kb.check_tag("XYZ-9 §1.2", self.sources, ev_kb.ROOT, {}).status, "UNKNOWN_DOCUMENT")
+
 
 class TestLocate(unittest.TestCase):
     def status(self, rest):
