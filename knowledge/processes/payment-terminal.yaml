@@ -1,0 +1,231 @@
+id: payment-terminal
+title: Direct payment at a payment terminal in roaming (OCPI 2.3.0 Payments)
+summary: 'How a payment terminal provider (PTP) and a CPO exchange and assign terminals, activate terminals built into stations,
+  and run a charging session paid at the terminal: price display from the tariff, preauthorization at the payment service
+  provider (PSP), StartSession with an authorization reference, CDR, and the financial advice confirmation with the EFT data
+  when the CPO issues the invoice. The actor payment-provider stands for the PTP. Out of scope: the exchange between PTP and
+  PSP, the terminal hardware and its certification, invoices issued by the PTP.'
+confidence: verified
+last_verified: '2026-12-07'
+actors:
+- payment-provider
+- cpo
+- driver
+steps:
+- id: terminal-push
+  name: The PTP creates the terminal in the CPO system
+  boundary: payment
+  from: payment-provider
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PostTerminal
+  description: The PTP, which owns the Terminal objects, creates a newly shipped terminal in the CPO system with POST; without
+    an earlier activation it carries no locations. The CPO can also pull terminals with GET.
+  sources:
+  - '[OCPI230 §16.2]'
+  - '[OCPI230 §16.5.2.4]'
+- id: terminal-pull
+  name: The CPO pulls terminals from the PTP
+  boundary: payment
+  from: cpo
+  to: payment-provider
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/GetTerminals
+  description: The CPO fetches the terminals from the PTP (paginated); objects missing from the answer are no longer valid.
+  sources:
+  - '[OCPI230 §16.2]'
+  - '[OCPI230 §16.5.1.3]'
+- id: terminal-assign
+  name: The CPO assigns locations and EVSEs to the terminal
+  boundary: payment
+  from: cpo
+  to: payment-provider
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PatchTerminal
+  description: After creating or updating the terminal in its CSMS and assigning it to the customer and stations, the CPO
+    sends the location ids and EVSE uids to the PTP with PATCH; with both lists the terminal serves the EVSEs of both.
+  sources:
+  - '[OCPI230 §16.2]'
+  - '[OCPI230 §16.5.1.5]'
+- id: terminal-activate
+  name: The CPO activates a terminal built into a station
+  boundary: payment
+  from: cpo
+  to: payment-provider
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/ActivateTerminal
+  description: For a station ordered with an integrated terminal, the CPO sends the activation with the reference given by
+    the station maker; the PTP maps the reference, configures and activates the terminal.
+  sources:
+  - '[OCPI230 §16.3]'
+  - '[OCPI230 §16.5.1.7]'
+- id: terminal-create-after-activation
+  name: The PTP creates the activated terminal in the CPO system
+  boundary: payment
+  from: payment-provider
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PostTerminal
+  description: After the activation the PTP creates the Terminal object in the CPO system, now with the data known from the
+    activation.
+  sources:
+  - '[OCPI230 §16.3]'
+  - '[OCPI230 §16.5.1.7]'
+  - '[OCPI230 §16.5.2.4]'
+- id: price-shown
+  name: The terminal shows the price for the chosen connector
+  boundary: payment
+  from: payment-provider
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/GetLocationObject
+  description: When the driver has chosen a connector, the PTP reads the connector to get its tariff_id, gets the tariff and
+    shows the price on the terminal.
+  sources:
+  - '[OCPI230 §16.4]'
+  not_specified:
+  - The PTP uses the Commands, Sessions, CDRs, Locations and Tariffs modules in the roles of the role table (Commands Sender;
+    Sessions, CDRs, Locations and Tariffs Receiver) [OCPI230 §2.3.1]; the existing message files describe these messages between
+    a CPO and an eMSP.
+  - 'How the PTP obtains the tariff (pull or earlier push): the diagram only says the tariff information is pulled.'
+- id: preauthorization
+  name: The PTP preauthorizes the amount at the PSP
+  boundary: payment
+  from: driver
+  to: payment-provider
+  description: When the driver accepts the price, the PTP reserves at the PSP the amount from preauthorize_amount of the tariff.
+  sources:
+  - '[OCPI230 §16.4]'
+  - '[OCPI230 §11.3.1]'
+  not_specified:
+  - The exchange with the PSP is not part of OCPI.
+  - 'Discrepancy on where the amount is reserved: see requirement ocpi-payments.07.'
+- id: start-session
+  name: The PTP starts the session with StartSession
+  boundary: payment
+  from: payment-provider
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/StartSession
+  - ocpi-2.3.0/CommandResponse
+  description: The PTP sends StartSession with location, EVSE, connector and its authorization_reference, which later links
+    the invoice. The CPO then pushes the new session and, optionally, its updates.
+  sources:
+  - '[OCPI230 §16.4]'
+  not_specified:
+  - The PTP uses the Commands, Sessions, CDRs, Locations and Tariffs modules in the roles of the role table (Commands Sender;
+    Sessions, CDRs, Locations and Tariffs Receiver) [OCPI230 §2.3.1]; the existing message files describe these messages between
+    a CPO and an eMSP.
+- id: session-updates
+  name: The CPO pushes the session to the PTP
+  boundary: payment
+  from: cpo
+  to: payment-provider
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PutSession
+  description: The CPO pushes the new session and, if it has them, its updates.
+  sources:
+  - '[OCPI230 §16.4]'
+  not_specified:
+  - The PTP uses the Commands, Sessions, CDRs, Locations and Tariffs modules in the roles of the role table (Commands Sender;
+    Sessions, CDRs, Locations and Tariffs Receiver) [OCPI230 §2.3.1]; the existing message files describe these messages between
+    a CPO and an eMSP.
+- id: stop-session
+  name: The session is stopped
+  boundary: payment
+  from: payment-provider
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/StopSession
+  - ocpi-2.3.0/CommandResponse
+  description: The session ends by the car or the station, by StopSession from the PTP (driver stop at the terminal or preauthorized
+    limit reached), or by the CPO backend at the limit. The message here is the StopSession of the PTP.
+  sources:
+  - '[OCPI230 §16.4]'
+  not_specified:
+  - The PTP uses the Commands, Sessions, CDRs, Locations and Tariffs modules in the roles of the role table (Commands Sender;
+    Sessions, CDRs, Locations and Tariffs Receiver) [OCPI230 §2.3.1]; the existing message files describe these messages between
+    a CPO and an eMSP.
+  - 'Discrepancy on the limit used by the CPO: see requirement ocpi-payments.08.'
+- id: cdr
+  name: The CPO sends the CDR to the PTP
+  boundary: payment
+  from: cpo
+  to: payment-provider
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PostCdr
+  description: The PTP receives the CDR. A filled invoice_reference_id means that the CPO issued the invoice; otherwise the
+    PTP issues it.
+  sources:
+  - '[OCPI230 §16.4]'
+  - '[OCPI230 §10.3.1]'
+  not_specified:
+  - The PTP uses the Commands, Sessions, CDRs, Locations and Tariffs modules in the roles of the role table (Commands Sender;
+    Sessions, CDRs, Locations and Tariffs Receiver) [OCPI230 §2.3.1]; the existing message files describe these messages between
+    a CPO and an eMSP.
+- id: financial-advice
+  name: The PTP posts the financial advice confirmation
+  boundary: payment
+  from: payment-provider
+  to: cpo
+  protocols:
+  - ocpi-2.3.0
+  messages:
+  - ocpi-2.3.0/PostFinancialAdviceConfirmation
+  description: If the CPO issues the invoice, the PTP captures the payment at the PSP and posts a FinancialAdviceConfirmation
+    with the captured amount, the capture status and the EFT data; the CPO adds the EFT data to the invoice.
+  sources:
+  - '[OCPI230 §16.4]'
+  - '[OCPI230 §16.5.2.6]'
+  - '[OCPI230 §16.6.2]'
+variants:
+- id: terminal-assignment
+  title: Terminal exchanged and assigned to charge points
+  condition: a terminal without activation
+  sequence:
+  - terminal-push
+  - terminal-pull
+  - terminal-assign
+  sources:
+  - '[OCPI230 §16.2]'
+- id: terminal-activation
+  title: Activation of a terminal built into a station
+  condition: the station was ordered with an integrated terminal
+  sequence:
+  - terminal-activate
+  - terminal-create-after-activation
+  sources:
+  - '[OCPI230 §16.3]'
+- id: transaction-cpo-invoice
+  title: Charging paid at the terminal, invoice issued by the CPO
+  condition: the CDR carries invoice_reference_id
+  sequence:
+  - price-shown
+  - preauthorization
+  - start-session
+  - session-updates
+  - stop-session
+  - cdr
+  - financial-advice
+  sources:
+  - '[OCPI230 §16.4]'

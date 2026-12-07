@@ -1,0 +1,19 @@
+name: TaxIncluded
+protocol: ocpi-2.3.0
+kind: enum
+title: Whether the prices of a tariff include taxes, new in OCPI 2.3.0
+description: Used by Tariff.tax_included. It also decides whether PriceComponent.price includes taxes; in OCPI 2.2.1 that
+  price always excludes VAT [OCPI221 §11.4.2].
+values:
+- value: 'YES'
+  note: prices of the tariff include taxes
+- value: 'NO'
+  note: taxes come on top of the prices
+- value: N/A
+  note: no taxes apply to the tariff
+sources:
+- '[OCPI230 §11.4.9]'
+- '[OCPI230 §11.4.2]'
+- '[OCPI221 §11.4.2]'
+confidence: verified
+last_verified: '2026-12-07'

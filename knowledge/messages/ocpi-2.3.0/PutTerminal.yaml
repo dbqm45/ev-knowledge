@@ -1,0 +1,21 @@
+name: PutTerminal
+protocol: ocpi-2.3.0
+title: 'PUT terminals: the CPO updates data of a terminal in the PTP system'
+role: request
+sender: cpo
+receiver: payment-provider
+fields:
+- name: terminal_id
+  required: true
+  type: CiString(36)
+  note: URL segment
+- name: terminal
+  required: true
+  type: Terminal
+  note: the updated object, e.g. customer_reference and invoice_base_url
+not_specified:
+- The CPO pushes information here but does not own the Terminal object.
+sources:
+- '[OCPI230 §16.5.1.6]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,0 +1,15 @@
+name: CaptureStatusCode
+protocol: ocpi-2.3.0
+kind: enum
+title: Result of the payment capture after a terminal transaction
+values:
+- value: SUCCESS
+  note: captured in full; funds secured, all checks passed
+- value: PARTIAL_SUCCESS
+  note: only part approved or conditions changed, e.g. insufficient balance or issuer limits
+- value: FAILED
+  note: capture failed, e.g. funds, expired card, network or refusal by the issuer
+sources:
+- '[OCPI230 §16.7.2]'
+confidence: verified
+last_verified: '2026-12-07'

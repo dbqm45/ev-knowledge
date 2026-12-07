@@ -1,0 +1,34 @@
+name: GetFinancialAdviceConfirmations
+protocol: ocpi-2.3.0
+title: 'GET financial-advice-confirmations: the CPO fetches financial advice confirmations from the PTP (paginated)'
+role: request
+sender: cpo
+receiver: payment-provider
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+  note: last_updated at or after this time
+- name: date_to
+  required: false
+  type: DateTime
+  note: last_updated before this time
+- name: offset
+  required: false
+  type: int
+  note: pagination; default 0
+- name: limit
+  required: false
+  type: int
+  note: 'pagination: maximum number of objects'
+not_specified:
+- A single object is fetched with GET financial-advice-confirmations/{id}, for validation [OCPI230 §16.5.1.10].
+- 'Discrepancy: the parameter table says the date filters return Sessions; the surrounding text and the response say Financial
+  Advice Confirmation objects. Resolution: the filters apply to Financial Advice Confirmation objects (text copied from the
+  Sessions module).'
+sources:
+- '[OCPI230 §16.5.1.2]'
+- '[OCPI230 §16.5.1.9]'
+- '[OCPI230 §16.5.1.10]'
+confidence: verified
+last_verified: '2026-12-07'
