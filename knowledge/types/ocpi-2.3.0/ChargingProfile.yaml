@@ -1,0 +1,29 @@
+name: ChargingProfile
+protocol: ocpi-2.3.0
+kind: class
+title: 'Charging profile: a list of periods with limits of power or current'
+fields:
+- name: start_date_time
+  required: false
+  type: DateTime
+  note: start of an absolute profile; without it the profile counts from the start of charging
+- name: duration
+  required: false
+  type: int
+  note: seconds; without it the last period lasts indefinitely, or until the transaction ends when start_date_time is absent
+- name: charging_rate_unit
+  required: true
+  type: ChargingRateUnit
+  note: unit of the limits
+- name: min_charging_rate
+  required: false
+  type: number
+  note: lowest rate the EV supports, for local algorithms; at most one decimal digit
+- name: charging_profile_period
+  required: false
+  type: ChargingProfilePeriod (list)
+  note: periods with the maximum power or current
+sources:
+- '[OCPI230 §14.6.3]'
+confidence: verified
+last_verified: '2026-12-07'

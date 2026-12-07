@@ -20,6 +20,10 @@ class TestFiles(unittest.TestCase):
         for tid, t in model.items():
             proto, name = tid.split("/", 1)
             self.assertEqual((t["protocol"], t["name"]), (proto, name))
+            if proto.startswith("ocpi-"):                     # OCPI: a numbered section of the specification of the version
+                doc = {"ocpi-2.3.0": "[OCPI230 §"}[proto]
+                self.assertTrue(any(s.startswith(doc) for s in t["sources"]), tid)
+                continue
             doc = {"ocpp-2.0.1": "[201-P2 ", "ocpp-2.1": "[21-P2 "}[proto]
             area = "Enumerations §3." if t["kind"] == "enum" else "Datatypes §2."   # qualified part 2 section
             self.assertTrue(any(s.startswith(doc + area) for s in t["sources"]), tid)

@@ -1,0 +1,21 @@
+name: ParkingType
+protocol: ocpi-2.3.0
+kind: enum
+title: General type of the parking at a location (OpenEnum in OCPI 2.3.0)
+values:
+- value: ALONG_MOTORWAY
+  note: rest area or parking along a motorway
+- value: PARKING_GARAGE
+  note: multistorey car park
+- value: PARKING_LOT
+  note: open parking area, e.g. at shops
+- value: ON_DRIVEWAY
+  note: driveway of a house or building
+- value: ON_STREET
+  note: public street parking
+- value: UNDERGROUND_GARAGE
+  note: mainly underground car park
+sources:
+- '[OCPI230 §8.4.22]'
+confidence: verified
+last_verified: '2026-12-07'

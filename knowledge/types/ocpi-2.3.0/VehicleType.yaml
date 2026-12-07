@@ -1,0 +1,28 @@
+name: VehicleType
+protocol: ocpi-2.3.0
+kind: enum
+title: Vehicle categories for parking spaces, new in OCPI 2.3.0 (OpenEnum)
+description: A deliberately simple OCPI categorization; the source gives approximate UNECE codes for each value.
+values:
+- value: MOTORCYCLE
+  note: motorcycle (approx. UNECE L)
+- value: PERSONAL_VEHICLE
+  note: passenger car (approx. M1)
+- value: PERSONAL_VEHICLE_WITH_TRAILER
+  note: passenger car with trailer (approx. M1 + O)
+- value: VAN
+  note: light van under 275 cm high (approx. N1)
+- value: SEMI_TRACTOR
+  note: heavy tractor unit without trailer (given as T)
+- value: RIGID
+  note: heavy truck without articulation (approx. N2 or N3)
+- value: TRUCK_WITH_TRAILER
+  note: heavy truck with trailer (approx. N2/N3 + O)
+- value: BUS
+  note: bus or coach (approx. M2 or M3)
+- value: DISABLED
+  note: vehicle with a disabled parking permit (approx. M1)
+sources:
+- '[OCPI230 §8.4.28]'
+confidence: verified
+last_verified: '2026-12-07'

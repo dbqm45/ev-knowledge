@@ -1,0 +1,22 @@
+name: GetClientInfo
+protocol: ocpi-2.3.0
+title: 'GET clientinfo: the hub reads a ClientInfo object back from a connected party to check it'
+role: request
+sender: hub
+receiver: cpo
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+  note: URL segment
+- name: party_id
+  required: true
+  type: CiString(3)
+  note: URL segment
+not_specified:
+- The response contains the requested ClientInfo object. The hub owns the objects, so a different or missing object at the
+  party is an inconsistency for the hub to repair.
+sources:
+- '[OCPI230 §15.3.1.1]'
+confidence: verified
+last_verified: '2026-12-07'

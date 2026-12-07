@@ -1,0 +1,25 @@
+name: TaxAmount
+protocol: ocpi-2.3.0
+kind: class
+title: One tax included in a price, new in OCPI 2.3.0
+fields:
+- name: name
+  required: true
+  type: string
+  note: tax name, e.g. QST where a name is required, otherwise generic such as VAT
+- name: account_number
+  required: false
+  type: string
+  note: tax account number of the remitting business, where required
+- name: percentage
+  required: false
+  type: number
+  note: tax rate, where required
+- name: amount
+  required: true
+  type: number
+  note: amount of this tax
+sources:
+- '[OCPI230 §17.9]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,0 +1,15 @@
+name: ParkingDirection
+protocol: ocpi-2.3.0
+kind: enum
+title: Parking direction relative to the access road, new in OCPI 2.3.0
+values:
+- value: PARALLEL
+  note: parallel to the road
+- value: PERPENDICULAR
+  note: perpendicular to the road
+- value: ANGLE
+  note: at an angle (echelon parking)
+sources:
+- '[OCPI230 §8.4.20]'
+confidence: verified
+last_verified: '2026-12-07'

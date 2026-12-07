@@ -1,0 +1,38 @@
+name: Capability
+protocol: ocpi-2.3.0
+kind: enum
+title: Functions of an EVSE (OpenEnum in OCPI 2.3.0)
+description: 'OpenEnum: other values are allowed. Payment terminals are described by combining CHIP_CARD_SUPPORT, CONTACTLESS_CARD_SUPPORT,
+  CREDIT_CARD_PAYABLE, DEBIT_CARD_PAYABLE and PED_TERMINAL. For stations without OCPP 2.x and with several connectors per
+  EVSE the CPO should set START_SESSION_CONNECTOR_REQUIRED.'
+values:
+- value: CHARGING_PROFILE_CAPABLE
+  note: supports charging profiles
+- value: CHARGING_PREFERENCES_CAPABLE
+  note: supports charging preferences
+- value: CHIP_CARD_SUPPORT
+  note: payment terminal reads chip cards
+- value: CONTACTLESS_CARD_SUPPORT
+  note: payment terminal reads contactless cards
+- value: CREDIT_CARD_PAYABLE
+  note: payment by credit card at a terminal
+- value: DEBIT_CARD_PAYABLE
+  note: payment by debit card at a terminal
+- value: PED_TERMINAL
+  note: terminal with PIN entry
+- value: REMOTE_START_STOP_CAPABLE
+  note: remote start and stop
+- value: RESERVABLE
+  note: can be reserved
+- value: RFID_READER
+  note: authorization with an RFID token
+- value: START_SESSION_CONNECTOR_REQUIRED
+  note: StartSession must carry connector_id
+- value: TOKEN_GROUP_CAPABLE
+  note: 'token groups: start with one token, stop with another'
+- value: UNLOCK_CAPABLE
+  note: the eMSP can request unlocking of the connector
+sources:
+- '[OCPI230 §8.4.3]'
+confidence: verified
+last_verified: '2026-12-07'

@@ -1,0 +1,27 @@
+name: PatchTerminal
+protocol: ocpi-2.3.0
+title: 'PATCH terminals: the CPO assigns locations and EVSEs to a terminal in the PTP system'
+role: request
+sender: cpo
+receiver: payment-provider
+fields:
+- name: terminal_id
+  required: true
+  type: CiString(36)
+  note: URL segment
+- name: location_ids
+  required: false
+  type: CiString(36) (list)
+  note: assigned locations
+- name: evse_uids
+  required: false
+  type: CiString(36) (list)
+  note: assigned EVSEs
+not_specified:
+- With both lists the terminal serves the sum of the EVSEs of both. The CPO pushes information here but does not own the Terminal
+  object.
+sources:
+- '[OCPI230 §16.5.1.5]'
+- '[OCPI230 §16.2]'
+confidence: verified
+last_verified: '2026-12-07'

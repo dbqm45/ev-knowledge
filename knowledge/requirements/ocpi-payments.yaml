@@ -1,0 +1,100 @@
+topic: ocpi-payments
+title: 'OCPI 2.3.0: direct payment at payment terminals (Payments module)'
+confidence: verified
+last_verified: '2026-12-07'
+requirements:
+- id: ocpi-payments.01
+  text: The Payments module serves direct payment at payment terminals in roaming. The PTP owns the Terminal objects; the
+    CPO assigns locations and EVSEs to a terminal with PATCH and pushes data with PUT, without owning the objects.
+  kind: must
+  artifacts:
+  - code
+  - design
+  sources:
+  - '[OCPI230 §16]'
+  - '[OCPI230 §16.2]'
+  - '[OCPI230 §16.5.1.5]'
+  - '[OCPI230 §16.5.1.6]'
+- id: ocpi-payments.02
+  text: In the transaction flow the PTP reads the connector to get its tariff_id, reads the tariff to show the price, and
+    preauthorizes at the PSP the amount from preauthorize_amount of the tariff before it sends StartSession.
+  kind: must
+  artifacts:
+  - code
+  - story
+  sources:
+  - '[OCPI230 §16.4]'
+  - '[OCPI230 §11.3.1]'
+- id: ocpi-payments.03
+  text: The PTP sends an authorization_reference in StartSession; the same reference links the session, the CDR and the financial
+    advice confirmation, and the CPO uses it to map the payment to the session.
+  kind: must
+  artifacts:
+  - code
+  check_hint: Check that the authorization_reference of StartSession reaches Session and CDR unchanged.
+  sources:
+  - '[OCPI230 §16.4]'
+  - '[OCPI230 §16.5.2.6]'
+  - '[OCPI230 §16.6.2]'
+- id: ocpi-payments.04
+  text: 'A terminal session ends in one of three ways: by the car or station, by StopSession from the PTP, or by the CPO backend
+    when the preauthorized limit is reached.'
+  kind: must
+  artifacts:
+  - code
+  - story
+  sources:
+  - '[OCPI230 §16.4]'
+- id: ocpi-payments.05
+  text: If the CDR has invoice_reference_id the CPO issues the invoice; otherwise the PTP issues it. Only when the CPO issues
+    it does the PTP post a FinancialAdviceConfirmation after the capture, and the CPO enriches the invoice with the EFT data.
+  kind: must
+  artifacts:
+  - code
+  - story
+  check_hint: Check that the CPO invoice waits for or is updated with eft_data from the financial advice confirmation.
+  sources:
+  - '[OCPI230 §16.4]'
+  - '[OCPI230 §16.7.1]'
+  - '[OCPI230 §10.3.1]'
+- id: ocpi-payments.06
+  text: 'A terminal built into a station may need activation: the CPO sends the activation with a reference such as the serial
+    number from the station maker, and the PTP then creates the Terminal object in the CPO system.'
+  kind: should
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §16.3]'
+  - '[OCPI230 §16.5.1.7]'
+- id: ocpi-payments.07
+  text: 'Discrepancy: the text of the transaction flow says the PTP reserves the preauthorized amount at the PTP [OCPI230
+    §16.4], while the same paragraph and the diagram place the preauthorization at the PSP. Resolution: the preauthorization
+    is made at the PSP.'
+  kind: undefined
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §16.4]'
+- id: ocpi-payments.08
+  text: 'Discrepancy: the text says the CPO backend stops the session when the preauthorized limit is reached, while the diagram
+    says when max_price is reached [OCPI230 §16.4]. The source does not settle which value applies; the CPO and the PTP agree
+    on it.'
+  kind: undefined
+  artifacts:
+  - code
+  - design
+  check_hint: Check which limit the CPO uses to stop a terminal session and that it matches the preauthorized amount.
+  sources:
+  - '[OCPI230 §16.4]'
+- id: ocpi-payments.09
+  text: 'Discrepancy: PTP is a market role of OCPI 2.3.0 with its typical modules [OCPI230 §2.3] [OCPI230 §2.3.1], but the
+    Role enumeration has no value PTP [OCPI230 §17.10]. The source does not settle which role a PTP reports in its credentials;
+    the parties agree on it, for example OTHER.'
+  kind: undefined
+  artifacts:
+  - code
+  - design
+  sources:
+  - '[OCPI230 §2.3]'
+  - '[OCPI230 §2.3.1]'
+  - '[OCPI230 §17.10]'

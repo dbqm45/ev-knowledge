@@ -1,0 +1,17 @@
+name: DeactivateTerminal
+protocol: ocpi-2.3.0
+title: 'POST terminals/{terminal_id}/deactivate: the CPO deactivates a terminal'
+role: request
+sender: cpo
+receiver: payment-provider
+fields:
+- name: terminal_id
+  required: true
+  type: CiString(36)
+  note: URL segment
+not_specified:
+- For example when the terminal is broken or its address changes.
+sources:
+- '[OCPI230 §16.5.1.8]'
+confidence: verified
+last_verified: '2026-12-07'

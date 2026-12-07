@@ -1,0 +1,18 @@
+name: ConnectionStatus
+protocol: ocpi-2.3.0
+kind: enum
+title: State of the connection to a party behind a hub
+values:
+- value: CONNECTED
+  note: the party is online; requests may be sent again
+- value: OFFLINE
+  note: not connected now; send nothing and do not queue pushes, the party resyncs with GET when back
+- value: PLANNED
+  note: never connected yet; nothing can be sent, an operator may contact the party to set up contracts
+- value: SUSPENDED
+  note: no longer active and will not connect again; open matters such as CDRs need another channel
+sources:
+- '[OCPI230 §15.5.1]'
+- '[OCPI230 §15.1]'
+confidence: verified
+last_verified: '2026-12-07'

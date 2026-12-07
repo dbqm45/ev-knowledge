@@ -1,0 +1,19 @@
+name: PowerType
+protocol: ocpi-2.3.0
+kind: enum
+title: Kind of power at a connector
+values:
+- value: AC_1_PHASE
+  note: AC, one phase
+- value: AC_2_PHASE
+  note: AC, two of three phases connected
+- value: AC_2_PHASE_SPLIT
+  note: AC, two phases of a split phase system
+- value: AC_3_PHASE
+  note: AC, three phases
+- value: DC
+  note: direct current
+sources:
+- '[OCPI230 §8.4.23]'
+confidence: verified
+last_verified: '2026-12-07'

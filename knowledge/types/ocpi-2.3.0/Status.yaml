@@ -1,0 +1,27 @@
+name: Status
+protocol: ocpi-2.3.0
+kind: enum
+title: Status of an EVSE or connector
+values:
+- value: AVAILABLE
+  note: can start a new session
+- value: BLOCKED
+  note: physically blocked, e.g. by a parked car
+- value: CHARGING
+  note: in use
+- value: INOPERATIVE
+  note: not yet active or temporarily unavailable, not broken
+- value: OUTOFORDER
+  note: out of order, parts may be broken
+- value: PLANNED
+  note: planned, will operate soon
+- value: REMOVED
+  note: discontinued
+- value: RESERVED
+  note: reserved for one driver
+- value: UNKNOWN
+  note: no status information, also when offline
+sources:
+- '[OCPI230 §8.4.26]'
+confidence: verified
+last_verified: '2026-12-07'

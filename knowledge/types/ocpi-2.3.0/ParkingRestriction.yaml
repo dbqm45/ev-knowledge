@@ -1,0 +1,27 @@
+name: ParkingRestriction
+protocol: ocpi-2.3.0
+kind: enum
+title: Who may use the parking spot (OpenEnum in OCPI 2.3.0)
+description: 'Version difference: EMPLOYEES, TAXIS and TENANTS exist only in OCPI 2.3.0.'
+values:
+- value: CUSTOMERS
+  note: customers or guests only, e.g. of a hotel or shop
+- value: DISABLED
+  note: disabled people with a valid permit
+- value: EMPLOYEES
+  note: people working at the site; OCPI 2.3.0 only
+- value: EV_ONLY
+  note: electric vehicles only
+- value: MOTORCYCLES
+  note: only fit for (electric) motorcycles or scooters
+- value: PLUGGED
+  note: parking only while plugged in
+- value: TAXIS
+  note: taxis only; OCPI 2.3.0 only
+- value: TENANTS
+  note: residents of the complex; OCPI 2.3.0 only
+sources:
+- '[OCPI230 §8.4.21]'
+- '[OCPI221 §8.4.17]'
+confidence: verified
+last_verified: '2026-12-07'
