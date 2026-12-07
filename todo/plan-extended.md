@@ -447,7 +447,7 @@ Cel z koncepcji §6 i §9.
 - [ ] F6-04 `validate_process`: wynik pass / fail / unknown z dowodami, bez automatycznego zatwierdzania; brak informacji w dokumentacji to `unknown`, nigdy dowód błędu (M)
 - [ ] F6-05 Projektowanie nowego procesu (§6 koncepcji): wymagane protokoły, stany i przejścia, wyjątki, synchronizacja, skutki dla rozliczeń i CDR, diagram; elementy zależne od norm płatnych oznaczone NIEDOSTĘPNE (L)
 - [ ] F6-06 Generowanie test cases dla procesu (normal flow, ładowarka offline, hub niedostępny, duplikat zdarzenia, opóźniony CDR, nieprawidłowy token, brak końcowego MeterValue, restart w trakcie transakcji) z odesłaniem do `201-P6` tam, gdzie istnieje przypadek OCA (M)
-- [ ] F6-07 Pytania traceability („które wymagania OCPP 2.0.1 nie mają pokrycia w testach”) jako gotowe zapytania z wynikiem i listą braków dowodu (M)
+- [x] F6-07 (2026-12-07: `tools/ev_trace.py` i narzędzie `ev_trace`: pięć gotowych pytań (wymagania bez testów OCA, bez kroku procesu referencyjnego, MUST bez żadnego z nich, wymagania z errata, wymagania zależne od dokumentu niedostępnego), filtr protokołu i tematu, przy każdym wymaganiu lista brakujących dowodów; powiązania wywnioskowane ze wspólnych znaczników; testy `tests/test_ev_trace.py`. Indeks testów OCA jest tylko dla OCPP 2.0.1) Pytania traceability („które wymagania OCPP 2.0.1 nie mają pokrycia w testach”) jako gotowe zapytania z wynikiem i listą braków dowodu (M)
 - [ ] F6-08 Wymagania firmowe i projektowe (klasa „Designed Behavior”) przechowywane osobno od normatywnych, nigdy mieszane (zasada trzech rodzajów wiedzy z koncepcji §5) (S)
 
 ### Faza 7. Integracja z CPMS (tylko odczyt; po D-05, D-06, D-11)

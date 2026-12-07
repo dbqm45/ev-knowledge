@@ -47,13 +47,7 @@ ACCESS_EN = {"platna": "paid", "niezarejestrowana": "unregistered", "zablokowany
              "licencja_poufna": "confidential_license"}
 
 # Protocol version of a requirement, taken from the document it cites first (document id prefix).
-PROTOCOL_BY_DOC = (
-    (re.compile(r"^201-"), ("OCPP", "2.0.1", "Edition 4")),
-    (re.compile(r"^21-"), ("OCPP", "2.1", "Edition 2")),
-    (re.compile(r"^(16|J16|S16|SWP4)"), ("OCPP", "1.6", "Edition 2")),
-    (re.compile(r"^OCPI230"), ("OCPI", "2.3.0", None)),
-    (re.compile(r"^OCPI221"), ("OCPI", "2.2.1", None)),
-)
+PROTOCOL_BY_DOC = ev_kb.PROTOCOL_BY_DOC     # in tools/ev_kb.py (also used by ev_trace)
 
 
 # ───────────────────────────── pure functions ─────────────────────────────
@@ -67,15 +61,7 @@ def authority_of(registry: str) -> str:
 
 
 def protocol_version_of(tags: list[str]) -> tuple[str, str, str | None]:
-    """(protocol, version, edition) for the first cited document with a known protocol; else the document id."""
-    first = None
-    for tag in tags:
-        doc = ev_kb.split_tag(str(tag).strip().strip("[]"))[0]
-        first = first or doc
-        for rx, pv in PROTOCOL_BY_DOC:
-            if rx.match(doc):
-                return pv
-    return (first or "unspecified", "unversioned", None)
+    return ev_kb.protocol_version_of(tags)
 
 
 def search_text(node: Any) -> str:

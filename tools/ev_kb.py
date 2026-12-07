@@ -432,6 +432,28 @@ def load_unavailable(root: Path = ROOT) -> list[dict]:
 ERRATA_DOCS = ("16E", "J16E", "201-E", "21-E")
 
 
+# Protocol version of a requirement, taken from the document it cites first (document id prefix).
+PROTOCOL_BY_DOC = (
+    (re.compile(r"^201-"), ("OCPP", "2.0.1", "Edition 4")),
+    (re.compile(r"^21-"), ("OCPP", "2.1", "Edition 2")),
+    (re.compile(r"^(16|J16|S16|SWP4)"), ("OCPP", "1.6", "Edition 2")),
+    (re.compile(r"^OCPI230"), ("OCPI", "2.3.0", None)),
+    (re.compile(r"^OCPI221"), ("OCPI", "2.2.1", None)),
+)
+
+
+def protocol_version_of(tags: list[str]) -> tuple[str, str, str | None]:
+    """(protocol, version, edition) for the first cited document with a known protocol; else the document id."""
+    first = None
+    for tag in tags:
+        doc = split_tag(str(tag).strip().strip("[]"))[0]
+        first = first or doc
+        for rx, pv in PROTOCOL_BY_DOC:
+            if rx.match(doc):
+                return pv
+    return (first or "unspecified", "unversioned", None)
+
+
 # Authority of a registry file (`source.sources.authority_level`, ev_check). The mapping is by file name and is a proposal for the owner to confirm.
 AUTHORITY = {"oca-ocpp": "official_standard", "evrf-ocpi": "official_standard", "hubject-oicp": "official_standard",
              "eclearing-ochp": "official_standard", "oasis-mqtt": "official_standard", "modbus": "official_standard",
