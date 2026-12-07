@@ -398,7 +398,7 @@ Cel z koncepcji §3. Kryterium: odpowiedzi z cytowaniem do źródła, wersji i l
 - [~] F4-04 Benchmark na pytaniach PL i EN (nazwy pól i komunikatów) z **trzema ramionami** (P-B): obecny `ev_search`, PostgreSQL FTS, FTS + pgvector (modele embeddingowe do wyboru). Decyzja o pgvector na wyniku; wymaga D-10 dla części płatnej (M)
 - [~] F4-05 Wyszukiwanie strukturalne po wersji protokołu, wydaniu i errata, z blokadą mieszania niezgodnych wersji (1.6 / 2.0.1 / 2.1) (M)
 - [~] F4-06 Retrieval łączony: wymagania, komunikaty, procesy, zmienne i skille; kolejność źródeł według klasy autorytetu (M)
-- [ ] F4-07 Graf relacji w PostgreSQL (rekurencyjne zapytania) z jawnymi typami relacji; Neo4j dopiero przy zmierzonej potrzebie (M)
+- [x] F4-07 (2026-12-07: `evplatform/knowledge/graph.py`, zapytanie rekurencyjne po `knowledge.entity_refs` bieżącego buildu, kierunek out/in/both, głębokość 1–4, filtr typów krawędzi, najwyżej 500 węzłów; narzędzie `ev_graph`; testy `tests/test_knowledge_graph.py`. Głębokość 4 od TransactionEvent: 274 węzły w ok. 0,02 s, więc Neo4j niepotrzebny. Wymagania nie mają jeszcze krawędzi do komunikatów (łączą się przez sekcje źródeł)) Graf relacji w PostgreSQL (rekurencyjne zapytania) z jawnymi typami relacji; Neo4j dopiero przy zmierzonej potrzebie (M)
 - [ ] F4-08 Zestaw 100 do 200 pytań referencyjnych zatwierdzonych przez eksperta (start: 104 pytania z pack-ev po weryfikacji faktów i `evals/`) z metrykami: poprawność, wersja, cytowanie, recall@k, MRR, nDCG (L)
 - [~] F4-09 Test pomyłki wersji (OCPP 1.6 / 2.0.1 / 2.1) i test „nie zmyślaj parametrów” (S)
 - [ ] F4-10 Cache zapytań z unieważnianiem po zmianie wersji źródła (S)
