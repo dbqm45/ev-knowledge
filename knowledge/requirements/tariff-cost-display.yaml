@@ -1,0 +1,42 @@
+topic: tariff-cost-display
+title: "Tariff and cost shown to the driver on the station (OCPP 2.0.1 Tariff and Cost)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: tariff-cost-display.01
+    text: "The CSMS may send a driver-specific tariff in IdTokenInfo.personalMessage of AuthorizeResponse, but only to a station that supports the tariff or DisplayMessage functionality. The station then shows it to the driver."
+    kind: must
+    artifacts: [code, design, story]
+    sources: ["[201-P2 I01.FR.01]", "[201-P2 I01.FR.02]", "[201-P2 I01.FR.03]"]
+  - id: tariff-cost-display.02
+    text: "The use case advises showing the tariff in a language the driver understands and giving a clear way to cancel when the driver does not agree with the tariff, for example by not plugging in or with a cancel button. These are remarks, not numbered requirements."
+    kind: should
+    artifacts: [design, story]
+    sources: ["[201-P2 I01]"]
+  - id: tariff-cost-display.03
+    text: "During charging the CSMS sends the running cost either in CostUpdatedRequest at a relevant interval or in totalCost of TransactionEventResponse. The station answers CostUpdatedRequest and shows the current cost to the driver in both cases."
+    kind: must
+    artifacts: [code, design, story]
+    sources: ["[201-P2 I02.FR.01]", "[201-P2 I02.FR.02]", "[201-P2 I02.FR.03]", "[201-P2 I02.FR.04]"]
+  - id: tariff-cost-display.04
+    text: "When the transaction ends and the CSMS knows the total cost, it returns it in totalCost of the TransactionEventResponse for eventType Ended, and a station that was online when the transaction stopped shows it. A free transaction has totalCost 0.00; a missing totalCost does not mean the transaction was free."
+    kind: must
+    artifacts: [code, design, story]
+    check_hint: "A screen or story that shows 'free' when totalCost is absent contradicts the source."
+    sources: ["[201-P2 I03.FR.01]", "[201-P2 I03.FR.02]", "[201-P2 I03.FR.03]", "[201-P2 I03.FR.04]"]
+  - id: tariff-cost-display.05
+    text: "When TxStopPoint is ParkingBayOccupancy the station should not show the total cost, because the driver has already left. The source lists I02.FR.02 (the CostUpdatedRequest answer) as a further precondition of this rule."
+    kind: should
+    artifacts: [design, story]
+    sources: ["[201-P2 I03.FR.05]"]
+  - id: tariff-cost-display.06
+    text: "When the station cannot get a driver-specific tariff, for example while offline or when none exists, it shows the fallback text from TariffFallbackMessage. When it cannot get the total cost because it is offline, it shows TotalCostFallbackMessage. The CSMS may configure both texts."
+    kind: must
+    artifacts: [code, design, story]
+    check_hint: "A cost screen needs an offline state with the fallback text, not an empty or zero amount."
+    sources: ["[201-P2 I04.FR.01]", "[201-P2 I04.FR.02]", "[201-P2 I05.FR.01]", "[201-P2 I05.FR.02]"]
+  - id: tariff-cost-display.07
+    text: "On every TransactionEventRequest with eventType Updated the CSMS checks for updated tariff information and, if there is any, returns it in updatedPersonalMessage; the station shows it. Policy or law may require the starting tariff for the whole transaction, in which case no update should be sent."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 I06.FR.01]", "[201-P2 I06.FR.02]", "[201-P2 I06.FR.03]", "[201-P2 I06]"]

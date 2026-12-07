@@ -1,0 +1,48 @@
+topic: ocpi-tariff-display
+title: "Presenting OCPI 2.3.0 tariffs to the driver (apps, screens, payment terminals)"
+confidence: verified
+last_verified: 2026-12-07
+requirements:
+  - id: ocpi-tariff-display.01
+    text: "tariff_alt_text and tariff_alt_url may be used alone, together, or with the structured tariff elements. When a tariff has both tariff_alt_text and elements, the text holds only additional information and not the prices already in the elements, so that the eMSP can add its own fees when presenting the price."
+    kind: must
+    artifacts: [design, story, code]
+    check_hint: "An app screen that shows tariff_alt_text next to prices computed from elements may show the price twice or contradict the eMSP fees."
+    sources: ["[OCPI230 §11.3.1]"]
+  - id: ocpi-tariff-display.02
+    text: "Discrepancy: the rule above says tariff_alt_text must not repeat prices from elements [OCPI230 §11.3.1], but the ad hoc examples in the same section put the hourly price and start fees in tariff_alt_text next to elements with the same prices [OCPI230 §11.3.1.1]. Resolution: the normative note applies; the examples only illustrate the fields."
+    kind: must
+    artifacts: [design, story]
+    sources: ["[OCPI230 §11.3.1]", "[OCPI230 §11.3.1.1]"]
+  - id: ocpi-tariff-display.03
+    text: "tariff_alt_url points to a page that explains the tariff for humans; the examples use it for tariffs whose price follows real-time energy prices, where a short text is not enough."
+    kind: may
+    artifacts: [design]
+    sources: ["[OCPI230 §11.3.1]", "[OCPI230 §11.3.1.1]"]
+  - id: ocpi-tariff-display.04
+    text: "min_price and max_price limit the total cost of a session with the tariff. Both the before-tax and the after-tax limit apply, and the two may be reached at different moments of the session because taxes can differ between parts of it."
+    kind: must
+    artifacts: [code, design, story]
+    check_hint: "A price screen that shows a cap or minimum should say whether it is before or after taxes."
+    sources: ["[OCPI230 §11.3.1]", "[OCPI230 §11.4.3]"]
+  - id: ocpi-tariff-display.05
+    text: "tax_included says whether the amounts of a 2.3.0 tariff include taxes (YES), have taxes added on top (NO) or have no applicable taxes (N/A). Wniosek: a price shown to the driver from such a tariff needs to state which case applies."
+    kind: must
+    artifacts: [design, story]
+    sources: ["[OCPI230 §11.4.9]", "[OCPI230 §11.4.2]"]
+  - id: ocpi-tariff-display.06
+    text: "OCPI does not require keeping the tariff unchanged during a running session, but notes that changing it mid-session is forbidden by consumer law in many countries, because the driver accepts the tariff valid at the start. start_date_time and end_date_time announce a tariff change in advance."
+    kind: undefined
+    artifacts: [story, design]
+    check_hint: "Wniosek: a story about a tariff change during a session needs a decision based on the applicable law, which OCPI leaves open."
+    sources: ["[OCPI230 §11.3.1]"]
+  - id: ocpi-tariff-display.07
+    text: "At a payment terminal the driver first chooses a connector; the PTP then reads the connector's tariff and shows the price on the terminal before preauthorization. When the user accepts the tariff, the amount is preauthorized and StartSession is sent to the CPO."
+    kind: must
+    artifacts: [design, story]
+    sources: ["[OCPI230 §16.4]"]
+  - id: ocpi-tariff-display.08
+    text: "The PTP uses preauthorize_amount of the tariff as the amount to preauthorize for a card payment; the tariff field is optional."
+    kind: may
+    artifacts: [story, code]
+    sources: ["[OCPI230 §11.3.1]", "[OCPI230 §16.4]"]
