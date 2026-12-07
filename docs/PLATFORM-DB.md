@@ -80,7 +80,8 @@ OCPP-J trace with deterministic rules: frame shape, unknown action, required fie
 direction, unanswered calls, responses without a call and the order of the process messages against the variants of the
 reference process. For OCPP 2.0.1 it also checks the transaction lifecycle (F8-03): event types in order
 (`tx_event_type`), a transactionId used again (`tx_id_reuse`), missing or repeated seqNo (`tx_seqno`,
-`tx_seqno_duplicate`), each citing the section of 201-P2 it follows. For OCPP 1.6 it checks that a StopTransaction
+`tx_seqno_duplicate`), each citing the section of 201-P2 it follows; for OCPP 2.1 the same rules cite 21-P2, whose
+text is the same (`[21-P2 Messages §1.84.1]`, `[21-P2 E01.FR.08]`, `[21-P2 E §1.3.2]`, `[21-P2 E §1.3.2.1]`). For OCPP 1.6 it checks that a StopTransaction
 carries a transactionId given in a StartTransaction.conf (`tx16_stop_id`, [16 §6.49]). Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
@@ -112,6 +113,18 @@ base itself, so the result measures the rules against the base, not the base aga
 level, hash of the normalized text), lists added, removed, changed and renumbered sections, and names the records of the
 knowledge base that cite them (exact, cite a parent, cite a child). It reads text files only, calls no model and prints
 locators and hashes, never source text (decision D-03). The module is `evplatform/ingest/sections.py`.
+
+## Schema packages in ZIP archives
+
+`evplatform/ingest/schema_zip.py` reads the JSON schema packages (plan F3-04). `parse` walks every `.json` member, also
+in archives inside the archive (two levels at most), and keeps the member name, `$id`, `title`, the protocol (by the
+`$id` prefix, as `tools/schema_check.py`) and the SHA-256 of each schema, never its text (D-03). Nothing is extracted
+to disk. Limits on member count, member size, total size and depth stop archives that expand far beyond their size. A
+member that is not UTF-8, not valid JSON or not an object is listed with the reason; the rest of the package is still
+read. `record(conn, source_key, data)` stores the outcome as an `ops.jobs` row of type `ingest.schemas`: an archive that
+cannot be read, or one without a readable schema, ends as `failed` with the reason. `failed_jobs(conn)` lists those
+jobs (the queue a person looks at) until a retry succeeds; `retry(conn, job_id, data)` parses the same archive again (its
+SHA-256 must match) under a new job that names the failed one in `retry_of`. Confidential sources are refused.
 ## Fetching sources
 
 `evplatform/ingest/fetcher.py` checks whether a registered document changed. `Policy.from_registry` allows only the hosts
