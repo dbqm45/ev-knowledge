@@ -125,6 +125,23 @@ read. `record(conn, source_key, data)` stores the outcome as an `ops.jobs` row o
 cannot be read, or one without a readable schema, ends as `failed` with the reason. `failed_jobs(conn)` lists those
 jobs (the queue a person looks at) until a retry succeeds; `retry(conn, job_id, data)` parses the same archive again (its
 SHA-256 must match) under a new job that names the failed one in `retry_of`. Confidential sources are refused.
+## Reading system artifacts
+
+`evplatform/system/` turns artifacts of a company system into plain structures for the code and CPMS servers of phase 7
+(plan F7-04). It reads only files it is given and reaches no network.
+
+- `openapi.parse(openapi.load(text))`: OpenAPI 3.x or Swagger 2.0 into endpoints (method, path, operationId, tags,
+  parameters with location and required flag, request body media types and schema, response codes, whether security
+  applies) and schema names with their properties. Only references inside the document are followed; an external one is
+  a warning. Descriptions and examples are not kept.
+- `sql_catalog.build(files)`: migrations applied in the given order into tables, columns (type, nullable, default
+  present, references), primary, foreign and unique keys, indexes, enums and schemas. Statements that carry records are
+  counted and skipped, so no value is read; a statement it does not understand is a warning with file and number.
+  Applied to `evplatform/db/migrations` it gives the same tables, columns, nullability and primary keys as the database.
+- `config.parse(text, fmt, masker)` / `config.parse_file(path, masker)`: JSON, YAML, TOML, `.env`, `.properties` and INI
+  into flat keys with redacted values. It needs a `Masker` (no default key, F7-08); a key ending with a secret word
+  (`password`, `secret`, `token`, `api_key`, ...) loses its value, and so does the password of a URL or connection string.
+
 ## Fetching sources
 
 `evplatform/ingest/fetcher.py` checks whether a registered document changed. `Policy.from_registry` allows only the hosts

@@ -70,6 +70,61 @@ class Acceptance:
             check = next(c for c in r["checks"] if c["check"] == "variant_does_not_mix_versions")
             self.assertEqual(check["result"], "pass", pid)
 
+    def test_a_data_type_asked_in_the_wrong_version_is_not_found(self):
+        r = ev_kb_mcp.ev_type(name="TriggerReasonEnumType", protocol="ocpp-1.6")       # a 2.0.1 and 2.1 type
+        self.assertEqual(r["status"], "not_found")
+        self.assertNotIn("types", r)
+        self.assertIn("memory", r["note"])
+        self.assertTrue(all(not s.startswith("ocpp-1.6/") for s in r.get("similar", [])))
+
+    def test_enum_values_added_in_21_stay_out_of_201(self):
+        """The base itself says which TriggerReason values 2.1 adds (a field note of TransactionEvent); each of them is
+        in the 2.1 enum and absent from the 2.0.1 enum, so a 2.0.1 answer cannot pick them up."""
+        msg = ev_kb_mcp.ev_message(name="TransactionEvent", protocol="ocpp-2.1")["messages"][0]
+        note = next(f["note"] for f in msg["fields"] if f["name"] == "triggerReason")
+        added = [v.strip() for v in note.split(":", 1)[1].split(",")]
+        self.assertGreaterEqual(len(added), 1)
+
+        def values(protocol):
+            t = ev_kb_mcp.ev_type(name="TriggerReasonEnumType", protocol=protocol)["types"]
+            self.assertEqual([x["protocol"] for x in t], [protocol])
+            return {v["value"] for v in t[0]["values"]}
+        v21, v201 = values("ocpp-2.1"), values("ocpp-2.0.1")
+        self.assertTrue(set(added) <= v21, set(added) - v21)
+        self.assertFalse(set(added) & v201)
+
+    def test_an_unknown_data_type_or_variable_is_not_invented(self):
+        r = ev_kb_mcp.ev_type(name="NoSuchEnumType", protocol="ocpp-2.1")
+        self.assertEqual((r["status"], r.get("similar")), ("not_found", []))
+        r = ev_kb_mcp.ev_variable(id="NoSuchCtrlr.NoSuchVariable")
+        self.assertFalse(r.get("variables"))
+        self.assertNotEqual(r.get("status"), "ok")
+
+
+def _tx_frame(trigger: str) -> list:
+    return [{"frame": [2, "1", "TransactionEvent", {"eventType": "Started", "seqNo": 0, "timestamp": "2026-01-01T00:00:00Z",
+                                                    "triggerReason": trigger, "transactionInfo": {"transactionId": "t1"}}],
+             "direction": "to_csms"}, {"frame": [3, "1", {}], "direction": "to_station"}]
+
+
+@unittest.skipUnless(HAVE_MCP, "mcp 2.x package is missing")
+class TestParametersInTraces(unittest.TestCase):
+    """A value of the wrong version, or one that no version has, is reported in a trace, never accepted."""
+
+    def enum_findings(self, trigger, protocol):
+        r = ev_kb_mcp.ev_check_trace(frames=_tx_frame(trigger), protocol=protocol)
+        # the `type` rule without local schemas (CI), the `schema` rule with them; both name the field in the key
+        return [f for f in r["findings"] if f["key"].split(":", 1)[0] in ("type", "schema") and "triggerReason" in f["key"]]
+
+    def test_a_21_value_is_valid_in_21_and_reported_in_201(self):
+        self.assertEqual(self.enum_findings("TariffChanged", "ocpp-2.1"), [])
+        self.assertTrue(self.enum_findings("TariffChanged", "ocpp-2.0.1"))
+
+    def test_an_invented_value_is_reported_in_every_version(self):
+        for protocol in ("ocpp-2.0.1", "ocpp-2.1"):
+            self.assertTrue(self.enum_findings("ChargingFinishedByMagic", protocol), protocol)
+            self.assertEqual(self.enum_findings("Authorized", protocol), [], protocol)
+
 
 class TestFilesBackend(Acceptance, unittest.TestCase):
     def setUp(self):
