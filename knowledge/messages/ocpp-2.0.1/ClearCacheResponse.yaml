@@ -9,6 +9,6 @@ fields:
   - {name: status, required: true, type: ClearCacheStatusEnumType}
   - {name: statusInfo, required: false, type: StatusInfoType}
 schema_file: ClearCacheResponse.json
-sources: ["[201-P2 §1.6]", "[201-P2 §3.17]", "[201-P3]"]
+sources: ["[201-P2 Messages §1.6]", "[201-P2 §3.17]", "[201-P3]"]
 confidence: verified
 last_verified: 2026-12-03

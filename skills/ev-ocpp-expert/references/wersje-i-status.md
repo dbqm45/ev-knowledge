@@ -29,7 +29,7 @@ Numeru części IEC 63584 dla 2.0.1 sprawdzone źródła OCA nie podają. Specyf
 
 ## Rozbieżności wewnątrz specyfikacji
 Przy (pozornej) sprzeczności między tekstem opisowym, diagramami sekwencji, przykładami i wymaganiami pierwszeństwo mają
-**wymagania** (np. `B01.FR.05`), w 2.0.1 i 2.1 `[201-P2 §2.1.2]` `[21-P2 §2.1.2]`. **Wniosek:** w rozstrzygnięciu najpierw
+**wymagania** (np. `B01.FR.05`), w 2.0.1 i 2.1 `[201-P2 General §2.1.2]` `[21-P2 General §2.1.2]`. **Wniosek:** w rozstrzygnięciu najpierw
 cytujesz wymaganie FR, potem erratę i schemat; przykład JSON albo diagram nie przesądzają.
 
 ## 1.6: OCPP-J i OCPP-S

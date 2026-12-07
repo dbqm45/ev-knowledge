@@ -20,8 +20,9 @@ class TestFiles(unittest.TestCase):
         for tid, t in model.items():
             proto, name = tid.split("/", 1)
             self.assertEqual((t["protocol"], t["name"]), (proto, name))
-            doc = {"ocpp-2.0.1": "[201-P2 §", "ocpp-2.1": "[21-P2 §"}[proto]
-            self.assertTrue(any(s.startswith(doc) for s in t["sources"]), tid)
+            doc = {"ocpp-2.0.1": "[201-P2 ", "ocpp-2.1": "[21-P2 "}[proto]
+            area = "Enumerations §3." if t["kind"] == "enum" else "Datatypes §2."   # qualified part 2 section
+            self.assertTrue(any(s.startswith(doc + area) for s in t["sources"]), tid)
 
     def test_versions_are_separate(self):
         model = ev_kb_model.load_model(ROOT)["types"]

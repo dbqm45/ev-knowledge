@@ -65,7 +65,7 @@ values:
 - value: UnlockCommand
   note: the CSMS sent an unlock connector command
 sources:
-- '[21-P2 §3.104]'
+- '[21-P2 Enumerations §3.104]'
 - '[21-P3]'
 confidence: verified
 last_verified: 2026-12-07

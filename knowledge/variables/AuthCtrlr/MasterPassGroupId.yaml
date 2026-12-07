@@ -5,6 +5,6 @@ required: false
 mutability: readwrite
 datatype: string
 description: "Tokeny z tym groupId należą do grupy Master Pass: mogą zatrzymać każdą trwającą transakcję, ale nie mogą startować transakcji (np. dla służb, gdy trzeba odholować pojazd). Maksymalna długość 36 znaków."
-sources: ["[201-P2 §2.3.7]", "[201-P2 C16]"]
+sources: ["[201-P2 Variables §2.3.7]", "[201-P2 C16]"]
 confidence: verified
 last_verified: 2026-12-03

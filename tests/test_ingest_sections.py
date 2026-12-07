@@ -55,6 +55,31 @@ class TestIndex(unittest.TestCase):
         self.assertEqual([x.locator for x in s.index_text("17.7. number type\nx\n")], ["§17.7"])
 
 
+class TestScopedIndex(unittest.TestCase):
+    PART2 = "\n".join(["A. Security . . . . . . . 16", "2.1.2. Requirements take precedence over text", "intro",
+                        "A. Security", "1.3. Security Profiles", "a", "E. Transactions", "1.3. Delivering messages", "e",
+                        "Messages, Datatypes & Enumerations", "1.3. CancelReservation", "m", "2.10. ChargingProfileType",
+                        "d", "3.3. AuthorizationStatusEnumType", "n", "Referenced Components and Variables",
+                        "2.1.2. AllowNewSessionsPendingFirmwareUpdate", "v"])
+
+    def test_part2_headings_get_scoped_locators(self):
+        ix = {x.locator: x for x in s.index_text(self.PART2)}
+        for loc, line in (("§2.1.2", 2), ("General §2.1.2", 2), ("§1.3", 5), ("A §1.3", 5), ("E §1.3", 8),
+                          ("Messages §1.3", 11), ("Datatypes §2.10", 13), ("Enumerations §3.3", 15),
+                          ("Variables §2.1.2", 18)):
+            self.assertEqual(ix[loc].line, line, loc)
+        self.assertEqual(ix["§1.3"].hash, ix["A §1.3"].hash)            # one span, two locators
+        self.assertNotEqual(ix["A §1.3"].hash, ix["E §1.3"].hash)
+
+    def test_other_documents_stay_unscoped(self):
+        locs = [x.locator for x in s.index_text("A. Something\n1.3. Heading\nx\n")]
+        self.assertEqual(locs, ["§1.3"])
+
+    def test_scoped_parts(self):
+        self.assertEqual(s.parts_of("E §1.3–1.4"), ["E §1.3", "E §1.4"])
+        self.assertEqual(s.parts_of("Variables §2.7.4 SignReadings"), ["Variables §2.7.4"])
+
+
 class TestDiff(unittest.TestCase):
     def setUp(self):
         self.d = s.diff(s.index_text(DOC_V1), s.index_text(DOC_V2))

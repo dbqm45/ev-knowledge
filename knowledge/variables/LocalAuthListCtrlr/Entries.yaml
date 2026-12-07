@@ -6,6 +6,6 @@ mutability: readonly
 datatype: integer
 aliases: [LocalAuthListEntries]
 description: "Aktualna liczba tokenów na liście. Wymagana, gdy lista jest obsługiwana, a jej maxLimit podaje największą liczbę tokenów, jaką można zapisać."
-sources: ["[201-P2 §2.5.2]", "[201-P2 D01.FR.12]"]
+sources: ["[201-P2 Variables §2.5.2]", "[201-P2 D01.FR.12]"]
 confidence: verified
 last_verified: 2026-12-03

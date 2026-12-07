@@ -186,6 +186,25 @@ class TestLocate(unittest.TestCase):
         self.assertEqual(ev_kb.locate("E §1.2", doc)[0].line, 6)
         self.assertEqual(st("§1.3"), ["OK"])                      # bez litery: cały dokument
 
+    def test_part2_area_qualifier(self):
+        doc = "\n".join(["2.1.2. Requirements take precedence over text", "text", "A. Security", "1.6. Installation",
+                          "Messages, Datatypes & Enumerations", "1.6. ClearCache", "2.10. ChargingProfileType",
+                          "3.3. AuthorizationStatusEnumType", "Referenced Components and Variables",
+                          "2.1.2. AllowNewSessionsPendingFirmwareUpdate", "2.10. Tariff & Cost related"])
+        loc = lambda r: ev_kb.locate(r, doc)[0]   # noqa: E731
+        self.assertEqual((loc("Messages §1.6").status, loc("Messages §1.6").line), ("OK", 6))
+        self.assertEqual((loc("Datatypes §2.10").status, loc("Datatypes §2.10").line), ("OK", 7))
+        self.assertEqual(loc("Enumerations §3.3").line, 8)
+        self.assertEqual((loc("Variables §2.1.2").status, loc("Variables §2.1.2").line), ("OK", 10))
+        self.assertEqual((loc("Variables §2.10").status, loc("Variables §2.10").line), ("OK", 11))
+        self.assertEqual((loc("General §2.1.2").status, loc("General §2.1.2").line), ("OK", 1))
+        self.assertEqual(loc("General §1.6").status, "SECTION_NOT_FOUND")   # §1.6 jest dopiero w bloku A
+        self.assertEqual(loc("Variables §3.3").status, "SECTION_NOT_FOUND")
+        self.assertEqual(loc("§2.1.2").status, "AMBIGUOUS_SECTION")         # wstęp i zmienne
+        self.assertEqual(loc("§1.6").status, "AMBIGUOUS_SECTION")
+        self.assertEqual(loc("§3.3").status, "OK")                          # jedno wystąpienie
+        self.assertEqual(ev_kb.locate("§1.6", doc.replace("Referenced", "Other"))[0].status, "OK")  # bez obszarów
+
     def test_chapter_and_ranges(self):
         self.assertEqual(self.status("§2"), ["OK"])
         self.assertEqual(self.status("rozdz. 2"), ["OK"])

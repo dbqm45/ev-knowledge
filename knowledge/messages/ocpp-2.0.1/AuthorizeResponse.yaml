@@ -8,6 +8,6 @@ statuses: [Accepted, Blocked, ConcurrentTx, Expired, Invalid, NoCredit, NotAllow
 fields:
   - {name: idTokenInfo, required: true, type: IdTokenInfoType, note: "status autoryzacji, ważność i grupa; wartości pola status to AuthorizationStatusEnumType (lista w statuses). ConcurrentTx dotyczy tylko odpowiedzi na TransactionEvent (Started)"}
   - {name: certificateStatus, required: false, type: AuthorizeCertificateStatusEnumType}
-sources: ["[201-P2 §1.1]", "[201-P2 §3.3]", "[201-P2 C01]"]
+sources: ["[201-P2 Messages §1.1]", "[201-P2 Enumerations §3.3]", "[201-P2 C01]"]
 confidence: verified
 last_verified: 2026-12-03
