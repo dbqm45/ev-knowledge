@@ -32,6 +32,8 @@ steps:
     messages: [ocpi-2.3.0/PutLocation]
     description: "CPO przekazuje nową lokalizację (albo EVSE, albo złącze) przez PUT na punkt końcowy Locations eMSP; PUT także zastępuje istniejący obiekt. Adres zawiera country_code i party_id CPO (takie same jak w obiekcie), location_id oraz, dla EVSE i złącza, evse_uid i connector_id. Przy PUT samego złącza eMSP ustawia nowe last_updated także w EVSE i lokalizacji, a przy PUT samego EVSE w lokalizacji."
     sources: ["[OCPI230 §8.1]", "[OCPI230 §8.2.2]", "[OCPI230 §8.2.2.2]"]
+    not_specified:
+      - "Różnica wersji: punkty końcowe, PUT, PATCH, pobieranie i zasady synchronizacji modułu Locations są w 2.2.1-d2 i 2.3.0 takie same. Różni się model obiektów (miejsca parkingowe, telefon pomocy, akceptowani dostawcy usług, funkcje złącza, typy otwarte); szczegóły w wymaganiach ocpi-locations.16 do 19 [OCPI230 §8.3.4] [OCPI221 §8.3.1] [OCPI230 §18.1]."
   - id: patch-status
     name: The CPO pushes a partial change (PATCH)
     boundary: cpo-emsp
