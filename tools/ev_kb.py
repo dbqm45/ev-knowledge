@@ -427,6 +427,11 @@ def load_unavailable(root: Path = ROOT) -> list[dict]:
     return out
 
 
+# Errata documents of the registry (F3-12): an errata sheet changes the specification documents of its own package.
+# The ids are those of sources/oca-ocpp.yaml whose file is an errata sheet; tests/test_errata_import.py checks them.
+ERRATA_DOCS = ("16E", "J16E", "201-E", "21-E")
+
+
 # Authority of a registry file (`source.sources.authority_level`, ev_check). The mapping is by file name and is a proposal for the owner to confirm.
 AUTHORITY = {"oca-ocpp": "official_standard", "evrf-ocpi": "official_standard", "hubject-oicp": "official_standard",
              "eclearing-ochp": "official_standard", "oasis-mqtt": "official_standard", "modbus": "official_standard",

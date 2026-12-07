@@ -160,6 +160,8 @@ class Plan:
     entity_sources: list[dict] = field(default_factory=list)
     requirements: list[dict] = field(default_factory=list)
     test_links: list[dict] = field(default_factory=list)          # requirement entity id, test_ref, evidence
+    amendments: list[dict] = field(default_factory=list)          # requirement entity id, errata doc, locator (F3-12)
+    doc_relations: list[tuple[str, str]] = field(default_factory=list)   # errata doc, amended doc of the same package
 
     def counts(self) -> dict[str, int]:
         c: dict[str, int] = {}
@@ -167,7 +169,8 @@ class Plan:
             c[e.kind] = c.get(e.kind, 0) + 1
         c.update({"facets": len(self.facets), "domains": len(self.domains), "domain_skills": len(self.domain_skills),
                   "sources": len(self.sources), "documents": sum(len(s["documents"]) for s in self.sources),
-                  "unavailable": len(self.unavailable), "test_links": len(self.test_links)})
+                  "unavailable": len(self.unavailable), "test_links": len(self.test_links),
+                  "amendments": len(self.amendments)})
         return c
 
     def keys(self) -> dict[str, set[str]]:
@@ -332,6 +335,24 @@ def _plan_entities(plan: Plan) -> None:
                 "paraphrase": e.body.get("text") or "", "kind": e.body.get("kind") or "undefined",
                 "artifacts": [a for a in e.body.get("artifacts") or [] if a in ("code", "story", "design")],
                 "check_hint": e.body.get("check_hint"), "status": "verified" if e.confidence == "verified" else "candidate"})
+            _plan_amendments(plan, e.id, tags, sources)
+
+
+def _plan_amendments(plan: Plan, entity_id: str, tags: list[str], sources: dict) -> None:
+    """F3-12, SP-03: a requirement that cites an errata sheet is amended by the cited errata section. The errata sheet
+    amends the other documents the requirement cites from the same package. Only tags already in the file are used;
+    the kind of change (adds, changes, withdraws) is left for a person to classify."""
+    cited = [ev_kb.split_tag(str(t).strip().strip("[]")) for t in tags]
+    for doc, locator in cited:
+        if doc not in ev_kb.ERRATA_DOCS or not locator:
+            continue
+        plan.amendments.append({"entity": entity_id, "doc": doc, "locator": locator})
+        package = getattr(sources.get(doc), "package", "")
+        for other, _ in cited:
+            src = sources.get(other)
+            if other not in ev_kb.ERRATA_DOCS and src is not None and package and src.package == package:
+                if (doc, other) not in plan.doc_relations:
+                    plan.doc_relations.append((doc, other))
 
 
 def _plan_test_cases(plan: Plan) -> None:
@@ -488,6 +509,28 @@ def apply(conn, plan: Plan) -> dict[str, int]:
                                      "WHERE link_status = 'inferred' AND test_ref LIKE 'oca:%'").fetchall():
             if (rid, ref) not in wanted:
                 conn.execute("DELETE FROM process.requirement_test_links WHERE requirement_id = %s AND test_ref = %s", (rid, ref))
+        # Errata (F3-12): relations between the current documents and the amendments of each requirement. A row a person
+        # classified (adds, changes, withdraws) is kept; unclassified rows the files no longer give are removed.
+        doc_ids = dict(conn.execute(
+            "SELECT DISTINCT ON (d.doc_key) d.doc_key, d.id FROM source.documents d JOIN source.source_versions v "
+            "ON v.id = d.source_version_id WHERE v.status = 'current' ORDER BY d.doc_key, v.fetched_at DESC").fetchall())
+        for errata, doc in plan.doc_relations:
+            if errata in doc_ids and doc in doc_ids:
+                conn.execute("INSERT INTO source.source_relations (from_document_id, to_document_id, relation_type) "
+                             "VALUES (%s, %s, 'amends') ON CONFLICT DO NOTHING", (doc_ids[errata], doc_ids[doc]))
+        wanted_am = set()
+        for a in plan.amendments:
+            if a["doc"] not in doc_ids:
+                continue
+            key = (req_ids[a["entity"]], doc_ids[a["doc"]], a["locator"])
+            wanted_am.add(key)
+            conn.execute("INSERT INTO knowledge.requirement_amendments (requirement_id, document_id, locator, change_type) "
+                         "VALUES (%s, %s, %s, 'unclassified') ON CONFLICT DO NOTHING", key)
+        for key in conn.execute("SELECT requirement_id, document_id, locator FROM knowledge.requirement_amendments "
+                                "WHERE change_type = 'unclassified'").fetchall():
+            if tuple(key) not in wanted_am:
+                conn.execute("DELETE FROM knowledge.requirement_amendments WHERE requirement_id = %s AND document_id = %s "
+                             "AND locator = %s", key)
         conn.execute("UPDATE knowledge.index_builds SET status = 'current' WHERE id = %s", (build,))
     return counts
 
@@ -533,6 +576,11 @@ def verify(conn, plan: Plan) -> list[str]:
         got = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
         if got < want_n:
             problems.append(f"{table}: {got} rows, Git has {want_n}")
+    got = conn.execute("SELECT count(*) FROM knowledge.requirement_amendments a JOIN knowledge.requirements r "
+                       "ON r.id = a.requirement_id JOIN knowledge.entities e ON e.id = r.entity_id "
+                       "WHERE e.build_id = %s", (build,)).fetchone()[0]
+    if got < len(plan.amendments):          # a row a person classified may outlive its tag in Git
+        problems.append(f"knowledge.requirement_amendments: {got} rows for the current build, Git has {len(plan.amendments)}")
     got = conn.execute("SELECT count(*) FROM source.sources").fetchone()[0]
     if got < len(plan.sources):
         problems.append(f"source.sources: {got} rows, Git has {len(plan.sources)}")
