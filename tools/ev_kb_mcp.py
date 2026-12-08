@@ -411,10 +411,13 @@ def ev_process_automaton(process: str, trace: list[str] | None = None, version: 
 
 @server.tool(title="Draft of a new process from the knowledge base", annotations=READ_ONLY)
 @_enveloped
-def ev_process_design(protocol: str, messages: list[str], key: str | None = None,
+def ev_process_design(protocol: str | list[str], messages: list[str], key: str | None = None,
                       name: str | None = None) -> dict[str, Any]:
-    """Draft of a new process (F6-05) from records already in the base: `protocol` is one version (e.g. ocpp-2.0.1)
-    and `messages` the messages in order (Authorize or ocpp-2.0.1/Authorize). Returns one step per request with its
+    """Draft of a new process (F6-05) from records already in the base: `protocol` is one version (e.g. ocpp-2.0.1) or
+    several protocols, one version each (["ocpp-2.0.1", "ocpi-2.3.0"]), and `messages` the messages in order
+    (Authorize or ocpp-2.0.1/Authorize; a name found in two protocols must carry its protocol). Handoffs list the points
+    where the pair of parties changes (station and CSMS, then CPO and eMSP) with reference processes that use both
+    messages. Returns one step per request with its
     expected response, sender, receiver and source tags; a YAML definition ready to import into the company library as
     a draft; a Mermaid diagram; the validation checks of the draft; reference processes using the same messages with
     their variants, quoted conditions and not_specified notes (the branches and exceptions to consider); requirements
@@ -439,7 +442,7 @@ def ev_process_test_cases(process: str, variant: str | None = None) -> dict[str,
 @server.tool(title="Deterministic check of an OCPP message trace", annotations=READ_ONLY)
 @_enveloped
 def ev_check_trace(frames: list, protocol: str, process: str | None = None,
-                   retry: dict | None = None) -> dict[str, Any]:
+                   retry: dict | None = None, clock: dict | None = None) -> dict[str, Any]:
     """Audit rules (F8-02) over a recorded OCPP-J trace: `frames` is a list of frames ([2, id, action, payload],
     [3, id, payload], [4, id, code, description, details]) or of objects {"frame": …, "direction": "to_csms" |
     "to_station", "station": …}; `protocol` is ocpp-1.6, ocpp-2.0.1 or ocpp-2.1; with `process` (e.g. cold-boot) the
@@ -449,10 +452,13 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None,
     With `retry` {"attempts": MessageAttemptsTransactionEvent, "interval": MessageAttemptIntervalTransactionEvent in
     seconds, "message_timeout"?} and a time `ts` on the frames, the E13 retry rules (2.0.1 and 2.1) check resends of a
     failed TransactionEvent: tx_retry_interval, tx_retry_attempts, tx_retry_missing; without it they are reported as
-    not checked. Returns findings with classification and evidence (frame index and SHA-256, source tag); payload
+    not checked. Connection events in the trace ({"event": "disconnected" | "connected", "ts"}) enable tx_offline_flag
+    (a TransactionEvent of an offline window without offline true); `clock` {"time_source": TimeSource list,
+    "tolerance": seconds} enables clock_sync against the BootNotificationResponse currentTime. Returns findings with classification and evidence (frame index and SHA-256, source tag); payload
     values are not returned. Nothing is written and no model is used."""
     from evplatform.audit import rules
-    return rules.as_dict(rules.audit_trace(frames, protocol, process, "trace", ROOT, retry=retry))
+    return rules.as_dict(rules.audit_trace(frames, protocol, process, "trace", ROOT, retry=retry,
+                                                   clock=clock))
 
 
 @server.tool(title="Company process compared with a reference process", annotations=READ_ONLY)

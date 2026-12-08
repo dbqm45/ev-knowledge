@@ -48,6 +48,11 @@ ASSUMPTIONS = [
     "Billing and CDR relevance is found by field names containing meter, cost, tariff, price or cdr, or field types "
     "starting with MeterValue, CostDetails, Price, Tariff or Cdr; it is a pointer for review.",
     "Parts that depend on a document this base cannot check are UNAVAILABLE: neither compliant nor non-compliant.",
+    "A handoff is a point where the pair of parties changes between two consecutive steps (for example station and "
+    "CSMS, then CPO and eMSP); how the parties synchronise there is for the designer. Reference processes that use the "
+    "messages of both steps are listed as examples; with none listed, the base documents no such link.",
+    "Several protocols may be combined, one version of each; a message name found in more than one of them must be "
+    "given with its protocol.",
 ]
 
 
@@ -84,35 +89,69 @@ def _billing(msg: dict) -> list[str]:
     return hits
 
 
-def design(model: dict, protocol: str, messages: list[str], *, key: str | None = None,
+def _protocols(protocol: str | list[str]) -> tuple[list[str], str | None]:
+    """The protocol versions of a design and an error when one family (OCPP, OCPI) is given in two versions."""
+    protos = [p.strip() for p in (protocol.split(",") if isinstance(protocol, str) else protocol or []) if p.strip()]
+    protos = list(dict.fromkeys(protos))
+    fams: dict[str, str] = {}
+    for p in protos:
+        fam = p.split("-")[0]
+        if fam in fams:
+            return protos, (f"{fams[fam]} and {p} are two versions of one protocol; a process uses one version of "
+                            "each protocol (they are not compatible with each other)")
+        fams[fam] = p
+    return protos, None
+
+
+def design(model: dict, protocol: str | list[str], messages: list[str], *, key: str | None = None,
            name: str | None = None) -> dict:
+    """`protocol`: one version (ocpp-2.0.1) or several of different protocols (["ocpp-2.0.1", "ocpi-2.3.0"])."""
     msgs = model["messages"]
-    ids, unknown, other = [], [], []
+    protos, conflict = _protocols(protocol)
+    if not protos:
+        return {"error": "give at least one protocol version", "code": "INVALID_ARGUMENT"}
+    if conflict:
+        return {"error": conflict, "code": "INVALID_ARGUMENT", "protocols": protos}
+    ids, unknown, other, ambiguous = [], [], [], []
     for m in messages or []:
-        mid = m if "/" in m else f"{protocol}/{m}"
-        if mid.split("/")[0] != protocol:
+        if "/" in m:
+            cands = [m]
+        else:
+            cands = [f"{p}/{m}" for p in protos if f"{p}/{m}" in msgs] or [f"{protos[0]}/{m}"]
+        if len(cands) > 1:
+            ambiguous.append({"message": m, "candidates": cands})
+            continue
+        mid = cands[0]
+        if mid.split("/")[0] not in protos:
             other.append(mid)
         elif mid not in msgs:
             unknown.append(mid)
         elif mid not in ids:
             ids.append(mid)
     if not ids:
-        return {"error": f"none of the messages is a {protocol} message of the base", "code": "NOT_FOUND",
-                "unknown_messages": unknown, "other_protocol": other}
+        return {"error": f"none of the messages is a message of {', '.join(protos)} in the base", "code": "NOT_FOUND",
+                "unknown_messages": unknown, "other_protocol": other, "ambiguous": ambiguous}
     responses = {msgs[m].get("expected_response") for m in ids if msgs[m].get("role") == "request"}
     steps: list[dict] = []
+    taken: set[str] = set()
     for mid in ids:
         if mid in responses:                    # carried by the step of its request
             continue
         msg = msgs[mid]
+        proto = mid.split("/")[0]
         pair = [mid] + ([msg["expected_response"]] if msg.get("expected_response") in msgs else [])
-        step = {"id": _slug(msg["name"]), "name": f"{msg['name']} ({msg.get('sender', '?')} to {msg.get('receiver', '?')})",
-                "from": msg.get("sender"), "to": msg.get("receiver"), "protocols": [protocol], "messages": pair,
+        sid = _slug(msg["name"])
+        if sid in taken:
+            sid = f"{sid}-{proto.split('-')[0]}"
+        taken.add(sid)
+        step = {"id": sid, "name": f"{msg['name']} ({msg.get('sender', '?')} to {msg.get('receiver', '?')})",
+                "from": msg.get("sender"), "to": msg.get("receiver"), "protocols": [proto], "messages": pair,
                 "sources": sorted({s for p in pair for s in msgs[p].get("sources") or []})}
         unav = sorted({d for p in pair for d in msgs[p].get("unavailable") or []})
         if unav:
             step["unavailable"] = unav
         steps.append(step)
+    protocol = ", ".join(protos)
     pid = key or f"draft-{_slug(ids[0].split('/')[1])}"
     doc = {"id": pid, "title": name or f"Draft process ({protocol})", "confidence": "draft",
            "steps": steps, "variants": [{"id": "main", "title": "Sequence as designed",
@@ -140,6 +179,18 @@ def design(model: dict, protocol: str, messages: list[str], *, key: str | None =
                 "variants": [v.get("protocol") for v in a.get("variants") or [] if used & set(v.get("messages") or [])]}
                for aid, a in sorted(model["actions"].items())
                if any(used & set(v.get("messages") or []) for v in a.get("variants") or [])]
+    handoffs = []
+    for prev, nxt in zip(steps, steps[1:]):
+        pa, pb = {prev["from"], prev["to"]}, {nxt["from"], nxt["to"]}
+        if pa == pb:
+            continue
+        both = [rid for rid, p in sorted(model["processes"].items())
+                if set(prev["messages"]) & {m for s in p.get("steps") or [] for m in s.get("messages") or []}
+                and set(nxt["messages"]) & {m for s in p.get("steps") or [] for m in s.get("messages") or []}]
+        handoffs.append({"after": prev["id"], "before": nxt["id"], "parties_before": sorted(pa - {None}),
+                         "parties_after": sorted(pb - {None}), "shared_party": sorted((pa & pb) - {None}),
+                         "protocols": sorted(set(prev["protocols"]) | set(nxt["protocols"])),
+                         "reference_processes": both})
     billing = [{"step": s["id"], "message": m, "fields": f, "sources": msgs[m].get("sources") or []}
                for s in steps for m in s["messages"] if (f := _billing(msgs[m]))]
     unavailable = sorted({d for s in steps for d in s.get("unavailable") or []} | unav_ref)
@@ -147,8 +198,8 @@ def design(model: dict, protocol: str, messages: list[str], *, key: str | None =
             "definition_yaml": text, "diagram": pauto.mermaid(graph),
             "validation": pval.validate_graph(graph, model),
             "reference_processes": reference, "requirements": _requirements_for(model, ref_tags),
-            "actions": actions, "billing_and_cdr": billing, "unavailable": unavailable,
-            "unknown_messages": unknown, "other_protocol": other, "assumptions": ASSUMPTIONS,
+            "actions": actions, "handoffs": handoffs, "billing_and_cdr": billing, "unavailable": unavailable,
+            "unknown_messages": unknown, "other_protocol": other, "ambiguous": ambiguous, "assumptions": ASSUMPTIONS,
             "note": "A draft for a person. Nothing is stored or approved; import the YAML with the library to store it "
                     "as a draft version, which a reviewer approves (F6-01)."}
 

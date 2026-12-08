@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import datetime as dt
 import json
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,8 @@ from evplatform.audit import rules
 
 SAMPLES = {"integer": 1, "decimal": 1.5, "number": 1.5, "boolean": True, "datetime": "2026-01-01T00:00:00Z"}
 DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction",
-           "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id", "tx_retry_early")
+           "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id", "tx_retry_early",
+           "tx_offline_unflagged", "clock_off")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -36,9 +38,12 @@ EXPECTED = {
     "tx_restart": ("tx_id_reuse", "sequence"),
     "tx16_wrong_stop_id": ("tx16_stop_id",),
     "tx_retry_early": ("tx_retry_interval", "sequence"),
+    "tx_offline_unflagged": ("tx_offline_flag",),
+    "clock_off": ("clock_sync",),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
+CLOCK = {"time_source": ["Heartbeat"], "tolerance": 5}
 
 
 class Builder:
@@ -124,6 +129,10 @@ def _number_transactions(frames: list[dict]) -> None:
         p["transactionInfo"] = dict(info, transactionId="tx-1")
 
 
+def _stamp(payload: Any) -> float | None:
+    return rules._time(payload.get("timestamp")) if isinstance(payload, dict) else None
+
+
 def _calls(trace: list[dict]) -> list[int]:
     return [i for i, f in enumerate(trace) if f["frame"][0] == 2]
 
@@ -140,6 +149,28 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
         if stop is None or not started:
             return None
         stop["frame"][3]["transactionId"] = (stop["frame"][3].get("transactionId") or 0) + 1
+        return t
+    if defect == "tx_offline_unflagged":
+        stamps = [_stamp(f["frame"][3]) for f in tx]
+        stamps = [s for s in stamps if s is not None]
+        if not stamps:
+            return None
+        lo, hi = min(stamps) - 60, max(stamps) + 60      # the connection was down while the events occurred
+        return [{"event": "disconnected", "ts": lo}, {"event": "connected", "ts": hi}] + t
+    if defect == "clock_off":
+        boot = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "BootNotification"), None)
+        answer = boot and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == boot["frame"][1]), None)
+        if not answer or not isinstance(answer["frame"][2], dict) or "currentTime" not in answer["frame"][2]:
+            return None
+        anchor = rules._time(answer["frame"][2]["currentTime"])
+        later = [f for f in t[t.index(answer) + 1:] if f["frame"][0] == 2 and isinstance(f["frame"][3], dict)
+                 and isinstance(f["frame"][3].get("timestamp"), str)
+                 and (ck.messages.get(f["frame"][2]) or {}).get("sender") == "evse"]
+        if anchor is None or not later:
+            return None
+        for f in t:
+            f["ts"] = anchor                           # all frames at the CSMS time: no drift
+        later[0]["frame"][3]["timestamp"] = dt.datetime.fromtimestamp(anchor + 3600, dt.timezone.utc).isoformat()
         return t
     if defect == "tx_retry_early":
         if not tx:
@@ -246,7 +277,7 @@ def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
                 continue
             clean += 1
             res = rules.audit_trace(trace, protocol, pid, f"{pid}.{v['id']}", root, model, use_schemas=False,
-                                    retry=RETRY)
+                                    retry=RETRY, clock=CLOCK)
             for f in res["findings"]:
                 false_alarms += 1
                 fp += 1
@@ -264,7 +295,7 @@ def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
                 defective += 1
                 detected[d][1] += 1
                 res = rules.audit_trace(bad, protocol, pid, f"{pid}.{v['id']}.{d}", root, model, use_schemas=False,
-                                        retry=RETRY)
+                                        retry=RETRY, clock=CLOCK)
                 found = {f.finding_key.split(":", 1)[0] for f in res["findings"]}
                 for f in res["findings"]:
                     if f.finding_key.split(":", 1)[0] in EXPECTED[d]:
