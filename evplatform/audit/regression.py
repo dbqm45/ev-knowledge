@@ -54,6 +54,11 @@ EXPECTATIONS = {
     "boot_rejected_csms_call": "after rejecting the registration the CSMS initiates no message",
     "boot_rejected_error": "after rejecting the registration the CSMS answers a station message with CALLERROR "
                            "SecurityError",
+    "boot_pending_remote": "while the registration is Pending a remote start or stop of a transaction is refused "
+                           "(OCPP 2.x: the station answers Rejected; OCPP 1.6: the Central System does not send it)",
+    "boot_in_flight": "between a BootNotification and its Accepted or Pending response the station sends no other "
+                      "request, also no queued one",
+    "boot_no_status": "after an Accepted BootNotification the station reports the state of each connector",
     "boot_early_retry": "while not Accepted the station sends the next BootNotification only after the interval, "
                         "unless asked with TriggerMessage",
     "meter_ended_missing": "the Ended TransactionEvent carries every measurand of SampledDataTxEndedMeasurands with "

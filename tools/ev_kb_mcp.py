@@ -460,8 +460,8 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None,
     {"updated_interval": SampledDataTxUpdatedInterval in seconds, "ended_measurands": SampledDataTxEndedMeasurands,
     "tolerance"?: seconds} enables meter_ended_missing (E06.FR.11), meter_periodic_gap (J02.FR.11) and
     meter_value_window (J02.FR.10). Registration rules after a BootNotificationResponse (boot_pending_call,
-    boot_pending_error, boot_rejected_call, boot_rejected_csms_call, boot_rejected_error, boot_early_retry; B02 and
-    B03, 1.6: §4.2) and for OCPP 1.6 the chronological order of transaction-related messages (tx16_order, §3.7) and,
+    boot_pending_error, boot_pending_remote, boot_rejected_call, boot_rejected_csms_call, boot_rejected_error,
+    boot_early_retry, boot_in_flight, boot_no_status; B01, B02 and B03, 1.6: §4.2) and for OCPP 1.6 the chronological order of transaction-related messages (tx16_order, §3.7) and,
     with `retry` (TransactionMessageAttempts, TransactionMessageRetryInterval), tx16_retry_* (§3.7.1). Returns findings with classification and evidence (frame index and SHA-256, source tag); payload
     values are not returned. Nothing is written and no model is used."""
     from evplatform.audit import rules
