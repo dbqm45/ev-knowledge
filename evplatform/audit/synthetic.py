@@ -26,18 +26,20 @@ DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_resp
            "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id", "tx_retry_early",
            "tx_offline_unflagged", "tx_offline_drop_head", "clock_off", "meter_ended_dropped",
            "meter_periodic_missing", "meter_value_outside", "boot_pending_talk", "boot_rejected_talk",
-           "tx16_out_of_order", "boot_status_dropped")
+           "tx16_out_of_order", "boot_status_dropped", "remote_start_no_trigger", "remote_start_wrong_id",
+           "remote_start_wrong_token", "remote_start_unavailable", "remote_stop_rejected", "remote_stop_after_end",
+           "remote_stop_no_trigger", "remote_stop_missing")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
     "bad_enum": ("type",),
-    "wrong_type": ("type",),
+    "wrong_type": ("type", "remote_start_id"),       # a remoteStartId of the wrong type no longer matches
     "unanswered": ("unanswered", "sequence", "boot_in_flight"),       # a BootNotification without its response
     "orphan_response": ("orphan_response", "unanswered", "sequence", "boot_in_flight"),
-    "reversed": ("sequence", "tx_event_type", "tx_id_reuse"),
+    "reversed": ("sequence", "tx_event_type", "tx_id_reuse", "remote_start_trigger", "remote_start_id"),
     "direction": ("direction",),
     "tx_seqno_gap": ("tx_seqno",),
-    "tx_restart": ("tx_id_reuse", "sequence"),
+    "tx_restart": ("tx_id_reuse", "sequence", "remote_start_trigger", "remote_start_id"),   # Started after a remote start
     "tx16_wrong_stop_id": ("tx16_stop_id",),
     "tx_retry_early": ("tx_retry_interval", "sequence"),
     "tx_offline_unflagged": ("tx_offline_flag",),
@@ -51,6 +53,15 @@ EXPECTED = {
                            "boot_early_retry"),
     "tx16_out_of_order": ("tx16_order", "sequence"),
     "boot_status_dropped": ("boot_no_status", "sequence"),
+    # the remote defects add a remote start or stop exchange, which the reference process may not hold
+    "remote_start_no_trigger": ("remote_start_trigger", "sequence"),
+    "remote_start_wrong_id": ("remote_start_id", "sequence"),
+    "remote_start_wrong_token": ("remote_start_token", "sequence"),
+    "remote_start_unavailable": ("remote_start_unavailable", "sequence"),
+    "remote_stop_rejected": ("remote_stop_answer", "sequence"),
+    "remote_stop_after_end": ("remote_stop_answer", "sequence", "unanswered"),
+    "remote_stop_no_trigger": ("remote_stop_trigger", "sequence"),
+    "remote_stop_missing": ("remote_stop_missing", "sequence", "tx16_stop_id"),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
@@ -128,7 +139,28 @@ def clean_trace(ck: rules.Checker, process: dict, variant: dict) -> list[dict]:
         for mid in mids:
             frames.append({"frame": [3, mid, b.payload(rm.get("fields"), rm.get("statuses"))], "direction": None})
     _number_transactions(frames)
+    _remote_starts(frames)
     return frames
+
+
+def _remote_starts(frames: list[dict]) -> None:
+    """The first Started event after an accepted RequestStartTransaction is the remote start: triggerReason
+    RemoteStart, the remoteStartId and the idToken of the request (201-P2 F01.FR.19, F01.FR.25, F01.FR.04)."""
+    answers = {f["frame"][1]: f["frame"][2] for f in frames if f["frame"][0] == 3 and isinstance(f["frame"][2], dict)}
+    for i, f in enumerate(frames):
+        fr = f["frame"]
+        if fr[0] != 2 or fr[2] != "RequestStartTransaction" or (answers.get(fr[1]) or {}).get("status") != "Accepted":
+            continue
+        event = next((x["frame"][3] for x in frames[i + 1:] if x["frame"][0] == 2 and x["frame"][2] == "TransactionEvent"
+                      and x["frame"][3].get("eventType") == "Started"), None)
+        if event is not None:
+            _as_remote_start(event, fr[3])
+
+
+def _as_remote_start(event: dict, request: dict) -> None:
+    event["triggerReason"] = "RemoteStart"
+    event["transactionInfo"] = dict(event.get("transactionInfo") or {}, remoteStartId=request.get("remoteStartId"))
+    event["idToken"] = copy.deepcopy(request.get("idToken"))
 
 
 def _number_transactions(frames: list[dict]) -> None:
@@ -161,6 +193,8 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
     t = copy.deepcopy(trace)
     tx = [f for f in t if f["frame"][0] == 2 and f["frame"][2] == "TransactionEvent"
           and isinstance(f["frame"][3], dict) and "seqNo" in f["frame"][3]]
+    if defect.startswith("remote_"):
+        return _remote_defect(ck, t, tx, defect)
     if defect == "tx16_wrong_stop_id":
         stop = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StopTransaction"
                      and isinstance(f["frame"][3], dict)), None)
@@ -351,6 +385,86 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
                 return t
         return None
     raise ValueError(f"unknown defect {defect}")
+
+
+def _exchange(mid: str, action: str, payload: dict, answer: dict, to: str) -> list[dict]:
+    back = "to_csms" if to == "to_station" else "to_station"
+    return [{"frame": [2, mid, action, payload], "direction": to}, {"frame": [3, mid, answer], "direction": back}]
+
+
+def _remote_defect(ck: rules.Checker, t: list[dict], tx: list[dict], defect: str) -> list[dict] | None:
+    """Remote start and stop defects: an exchange is added where the trace has none (see EXPECTED)."""
+    if ck.protocol == "ocpp-1.6":
+        return _remote_defect_16(t, defect)
+    if defect == "remote_stop_missing":
+        return None
+    started = next((f for f in tx if f["frame"][3].get("eventType") == "Started"), None)
+    ended = next((f for f in tx if f["frame"][3].get("eventType") == "Ended"), None)
+    if started is None or ended is None or started is ended:
+        return None
+    tid = (started["frame"][3].get("transactionInfo") or {}).get("transactionId")
+    if defect.startswith("remote_stop_"):
+        at = t.index(ended) + (2 if defect == "remote_stop_after_end" else 0)
+        answer = "Rejected" if defect == "remote_stop_rejected" else "Accepted"
+        if defect == "remote_stop_no_trigger":          # the Ended event ignores the accepted stop
+            ended["frame"][3]["triggerReason"] = "Authorized"
+        return t[:at] + _exchange("remote-stop", "RequestStopTransaction", {"transactionId": tid},
+                                  {"status": answer}, "to_station") + t[at:]
+    request = {"remoteStartId": 7, "idToken": {"idToken": "remote", "type": "Central"}}
+    added: list[dict] = []
+    if defect == "remote_start_unavailable":
+        request["evseId"] = 1
+        added = _exchange("status-1", "StatusNotification", {"timestamp": "2026-01-01T00:00:00Z",
+                          "connectorStatus": "Unavailable", "evseId": 1, "connectorId": 1}, {}, "to_csms")
+    at = t.index(started)
+    t = t[:at] + added + _exchange("remote-start", "RequestStartTransaction", request, {"status": "Accepted"},
+                                   "to_station") + t[at:]
+    # earlier accepted remote starts of the clean trace are answered Rejected, so the added one is the open one
+    for f in t[:at]:
+        if f["frame"][0] == 2 and f["frame"][2] == "RequestStartTransaction":
+            for x in t:
+                if x["frame"][0] == 3 and x["frame"][1] == f["frame"][1]:
+                    x["frame"][2]["status"] = "Rejected"
+    event = started["frame"][3]
+    _as_remote_start(event, request)
+    if defect == "remote_start_no_trigger":
+        event["triggerReason"] = "Authorized"
+    elif defect == "remote_start_wrong_id":
+        event["transactionInfo"]["remoteStartId"] = 8
+    elif defect == "remote_start_wrong_token":
+        event["idToken"]["idToken"] = "another"
+    return t
+
+
+def _remote_defect_16(t: list[dict], defect: str) -> list[dict] | None:
+    start = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StartTransaction"
+                  and isinstance(f["frame"][3], dict)), None)
+    conf = start and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == start["frame"][1]
+                           and isinstance(f["frame"][2], dict)), None)
+    stop = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StopTransaction"
+                 and isinstance(f["frame"][3], dict)), None)
+    if not conf or stop is None or t.index(stop) < t.index(conf):
+        return None
+    tid = conf["frame"][2].get("transactionId")
+    stop["frame"][3]["transactionId"] = tid
+    if defect == "remote_start_wrong_token":
+        at = t.index(start)
+        return t[:at] + _exchange("remote-start", "RemoteStartTransaction",
+                                  {"idTag": "another", "connectorId": start["frame"][3].get("connectorId")},
+                                  {"status": "Accepted"}, "to_station") + t[at:]
+    if defect == "remote_stop_after_end":
+        reply = next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == stop["frame"][1]), stop)
+        at = t.index(reply) + 1
+        return t[:at] + _exchange("remote-stop", "RemoteStopTransaction", {"transactionId": tid},
+                                  {"status": "Accepted"}, "to_station") + t[at:]
+    if defect == "remote_stop_missing":                  # accepted, then the station talks but never stops
+        at = t.index(stop)
+        rest = [f for f in t[at:] if f["frame"][1] != stop["frame"][1]]
+        if not any(f["frame"][0] == 2 and f.get("direction") == "to_csms" for f in rest):
+            return None
+        return t[:at] + _exchange("remote-stop", "RemoteStopTransaction", {"transactionId": tid},
+                                  {"status": "Accepted"}, "to_station") + rest
+    return None
 
 
 def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
