@@ -517,6 +517,138 @@ class RemoteControl(unittest.TestCase):
         self.assertEqual(self.keys(start_tx("a") + stop, "ocpp-1.6")[0], [])      # the trace ends after the answer
 
 
+class StationState(unittest.TestCase):
+    """Reservations (H01) and availability (G03, G04) of OCPP 2.0.1 and 2.1; OCPP 1.6 §5.13 and §5.2."""
+    TOKEN = {"idToken": "driver", "type": "ISO14443"}
+
+    def keys(self, trace, protocol="ocpp-2.0.1"):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]
+                       if f.finding_key.startswith(("reserve_", "availability_"))}), r
+
+    def tag(self, r, rule):
+        f = next(x for x in r["findings"] if x.finding_key.startswith(rule))
+        return f.evidence[0].source_ref["tag"], f.confidence
+
+    def status(self, mid, value, evse=1, connector=1):
+        return [call(mid, "StatusNotification", {"timestamp": "2026-12-08T10:00:00Z", "connectorStatus": value,
+                                                 "evseId": evse, "connectorId": connector}, 0), result(mid, {}, 0)]
+
+    def reserve(self, answer, evse=1, rid=5):
+        req = {"id": rid, "expiryDateTime": "2026-12-08T12:00:00Z", "idToken": self.TOKEN}
+        if evse is not None:
+            req["evseId"] = evse
+        return [call("rn", "ReserveNow", req, 0, "to_station"), result("rn", {"status": answer}, 0, "to_csms")]
+
+    def heartbeat(self, mid="h"):
+        return [call(mid, "Heartbeat", {}, 0), result(mid, {"currentTime": "2026-12-08T10:00:00Z"}, 0)]
+
+    def event(self, mid, kind, extra=None):
+        p = dict({"eventType": kind, "timestamp": "2026-12-08T10:30:00Z", "triggerReason": "Authorized", "seqNo": 0,
+                  "transactionInfo": {"transactionId": "t1"}}, **(extra or {}))
+        return [call(mid, "TransactionEvent", p, 0), result(mid, {}, 0)]
+
+    def test_reserve_answer(self):
+        for value, want, sec in (("Faulted", "Faulted", "H01.FR.12"), ("Unavailable", "Unavailable", "H01.FR.14"),
+                                 ("Occupied", "Occupied", "H01.FR.11"), ("Reserved", "Occupied", "H01.FR.11")):
+            found, r = self.keys(self.status("s", value) + self.reserve("Accepted"))
+            self.assertIn("reserve_answer", found, value)
+            self.assertEqual(self.tag(r, "reserve_answer"), (f"[201-P2 {sec}]", 0.9))
+            self.assertEqual(self.keys(self.status("s", value) + self.reserve(want))[0], [], value)
+            self.assertEqual(self.keys(self.status("s", value) + self.reserve("Rejected"))[0], [], value)
+        mixed = self.status("s1", "Faulted") + self.status("s2", "Available", connector=2) + self.reserve("Accepted")
+        self.assertEqual(self.keys(mixed)[0], [])
+        again = self.reserve("Accepted") + self.status("s", "Reserved") + self.reserve("Accepted")
+        self.assertEqual(self.keys(again)[0], [])          # the same id replaces the reservation [H01.FR.02]
+        found, r = self.keys(self.status("s", "Faulted") + self.reserve("Accepted"), "ocpp-2.1")
+        self.assertEqual(self.tag(r, "reserve_answer")[0], "[21-P2 H01.FR.12]")
+
+    def test_reserve_reported_and_removed(self):
+        free = self.status("s", "Available") + self.reserve("Accepted")
+        self.assertEqual(self.keys(free + self.status("s2", "Reserved") + self.heartbeat())[0], [])
+        found, r = self.keys(free + self.heartbeat())
+        self.assertEqual((found, self.tag(r, "reserve_status")), (["reserve_status"], ("[201-P2 H01.FR.23]", 0.5)))
+        self.assertEqual(self.keys(free)[0], [])            # the trace ends after the answer
+        reserved = free + self.status("s2", "Reserved")
+        found, r = self.keys(reserved + self.status("s3", "Unavailable") + self.heartbeat())
+        self.assertEqual((found, self.tag(r, "reserve_not_removed")[0]), (["reserve_not_removed"],
+                                                                            "[201-P2 H01.FR.17]"))
+        removed = [call("u", "ReservationStatusUpdate", {"reservationId": 5, "reservationUpdateStatus": "Removed"}, 0),
+                   result("u", {}, 0)]
+        self.assertEqual(self.keys(reserved + self.status("s3", "Faulted") + removed)[0], [])
+
+    def test_reservation_id_in_the_transaction(self):
+        found, r = self.keys(self.reserve("Accepted", evse=None) + self.event("e1", "Started", {"idToken": self.TOKEN}))
+        self.assertEqual((found, self.tag(r, "reserve_id_missing")), (["reserve_id_missing"],
+                                                                     ("[201-P2 H01.FR.15]", 0.7)))
+        good = self.reserve("Accepted", evse=None) + self.event("e1", "Started", {"idToken": self.TOKEN,
+                                                                                  "reservationId": 5})
+        self.assertEqual(self.keys(good)[0], [])
+        other = self.reserve("Accepted", evse=None) + self.event("e1", "Started",
+                                                                 {"idToken": {"idToken": "x", "type": "ISO14443"}})
+        self.assertEqual(self.keys(other)[0], [])
+        late = self.reserve("Accepted", evse=None) + self.event("e1", "Started", {"idToken": self.TOKEN,
+                                                                                  "timestamp": "2026-12-08T13:00:00Z"})
+        self.assertEqual(self.keys(late)[0], [])            # the reservation had expired
+
+    def change(self, kind, answer, evse=1):
+        req = {"operationalStatus": kind}
+        if evse is not None:
+            req["evse"] = {"id": evse}
+        return [call("ca", "ChangeAvailability", req, 0, "to_station"), result("ca", {"status": answer}, 0, "to_csms")]
+
+    def test_availability(self):
+        found, r = self.keys(self.status("s", "Unavailable") + self.change("Inoperative", "Rejected"))
+        self.assertEqual((found, self.tag(r, "availability_answer")), (["availability_answer"],
+                                                                      ("[201-P2 G03.FR.03]", 0.7)))
+        found, r = self.keys(self.status("s", "Available") + self.change("Operative", "Scheduled", None))
+        self.assertEqual(self.tag(r, "availability_answer")[0], "[201-P2 G04.FR.04]")
+        running = self.status("s", "Occupied") + self.event("e1", "Started", {"evse": {"id": 1}})
+        found, r = self.keys(running + self.change("Inoperative", "Accepted"))
+        self.assertEqual((found, self.tag(r, "availability_scheduled")[0]), (["availability_scheduled"],
+                                                                            "[201-P2 G03.FR.05]"))
+        self.assertEqual(self.keys(running + self.change("Inoperative", "Scheduled"))[0], [])
+        self.assertEqual(self.keys(running + self.change("Inoperative", "Accepted", 2))[0], [])   # another EVSE
+        found, r = self.keys(running + self.change("Inoperative", "Accepted", None))
+        self.assertEqual(self.tag(r, "availability_scheduled")[0], "[201-P2 G04.FR.06]")
+        ended = running + self.event("e2", "Ended") + self.change("Inoperative", "Accepted")
+        self.assertEqual(self.keys(ended + self.status("s2", "Unavailable"))[0], [])
+        found, r = self.keys(ended + self.heartbeat())
+        self.assertEqual((found, self.tag(r, "availability_status")), (["availability_status"],
+                                                                      ("[201-P2 G03.FR.04]", 0.5)))
+        self.assertEqual(self.keys(self.change("Inoperative", "Accepted") + self.heartbeat())[0], [])   # unknown
+
+    def test_ocpp16(self):
+        def status(mid, value, connector=1):
+            return [call(mid, "StatusNotification", {"connectorId": connector, "errorCode": "NoError",
+                                                     "status": value}, 0), result(mid, {}, 0)]
+        reserve = [call("rn", "ReserveNow", {"connectorId": 1, "expiryDate": "2026-12-08T12:00:00Z", "idTag": "a",
+                                             "reservationId": 5}, 0, "to_station")]
+        found, r = self.keys(status("s", "Faulted") + reserve + [result("rn", {"status": "Accepted"}, 0, "to_csms")],
+                             "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "reserve_answer")), (["reserve_answer"], ("[16 §5.13]", 0.9)))
+        start = [call("st", "StartTransaction", {"connectorId": 1, "idTag": "a", "meterStart": 0,
+                                                "timestamp": "2026-12-08T10:00:00Z"}, 0),
+                 result("st", {"idTagInfo": {"status": "Accepted"}, "transactionId": 9}, 0)]
+        accepted = reserve + [result("rn", {"status": "Accepted"}, 0, "to_csms")]
+        found, r = self.keys(accepted + start, "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "reserve_id_missing")), (["reserve_id_missing"], ("[16 §5.13]", 0.8)))
+        start[0]["frame"][3]["reservationId"] = 5
+        self.assertEqual(self.keys(accepted + start, "ocpp-1.6")[0], [])
+
+        def change(kind, answer, connector=1):
+            return [call("ca", "ChangeAvailability", {"connectorId": connector, "type": kind}, 0, "to_station"),
+                    result("ca", {"status": answer}, 0, "to_csms")]
+        found, r = self.keys(start + change("Inoperative", "Accepted"), "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "availability_scheduled")), (["availability_scheduled"],
+                                                                         ("[16 §5.2]", 0.7)))
+        found, _ = self.keys(status("s", "Unavailable") + change("Inoperative", "Rejected"), "ocpp-1.6")
+        self.assertEqual(found, ["availability_answer"])
+        heartbeat = [call("h", "Heartbeat", {}, 0), result("h", {"currentTime": "2026-12-08T10:00:00Z"}, 0)]
+        found, _ = self.keys(status("s", "Available") + change("Inoperative", "Accepted") + heartbeat, "ocpp-1.6")
+        self.assertEqual(found, ["availability_status"])
+
+
 class ConnectionAndClock(unittest.TestCase):
     """Offline flag [201-P2 E04.FR.03] and clock synchronisation [201-P2 B01.FR.06]."""
     DOWN = [{"event": "disconnected", "ts": "2026-12-08T10:00:00Z"},

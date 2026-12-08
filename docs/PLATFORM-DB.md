@@ -132,7 +132,18 @@ triggerReason RemoteStop before or in its Ended event, and an Ended event with t
 (`remote_stop_trigger`, [201-P2 F03.FR.02], [201-P2 F03.FR.03]); the same sections in 21-P2. OCPP 1.6: the
 StartTransaction.req after an accepted RemoteStartTransaction.req uses its idTag (`remote_start_token`, [16 §5.11]);
 RemoteStopTransaction is not Accepted for a transaction already stopped in the trace (`remote_stop_answer`) and is
-followed by StopTransaction.req (`remote_stop_missing`, confidence 0.5) [16 §5.12]. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+followed by StopTransaction.req (`remote_stop_missing`, confidence 0.5) [16 §5.12]. Reservations and availability, from the
+connector states the trace reports: a ReserveNow for an EVSE that is all Reserved or Occupied, Faulted or Unavailable
+is answered Occupied, Faulted or Unavailable, or Rejected (`reserve_answer`, [201-P2 H01.FR.11], [201-P2 H01.FR.12],
+[201-P2 H01.FR.14]); an accepted reservation of an Available EVSE is reported as Reserved (`reserve_status`,
+[201-P2 H01.FR.23], confidence 0.5); the transaction of the reserved idToken carries the reservationId
+(`reserve_id_missing`, [201-P2 H01.FR.15]); a reserved EVSE that becomes Faulted or Unavailable is followed by
+ReservationStatusUpdate Removed (`reserve_not_removed`, [201-P2 H01.FR.16], [201-P2 H01.FR.17], confidence 0.5); a
+ChangeAvailability to the current state is Accepted (`availability_answer`, [201-P2 G03.FR.03], [201-P2 G04.FR.04]),
+to Inoperative during a transaction Scheduled (`availability_scheduled`, [201-P2 G03.FR.05], [201-P2 G04.FR.06]), and
+an accepted change is followed by a status report (`availability_status`, [201-P2 G03.FR.04], [201-P2 G04.FR.05],
+confidence 0.5); the same sections in 21-P2; OCPP 1.6: `reserve_answer` and `reserve_id_missing` [16 §5.13], the
+three availability rules [16 §5.2]. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
