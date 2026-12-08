@@ -112,8 +112,13 @@ station CALL other than BootNotification without a TriggerMessage, GetBaseReport
 (`boot_pending_error`, [201-P2 B02.FR.09]); while Rejected a CSMS CALL (`boot_rejected_csms_call`, [201-P2 B03.FR.03]),
 a CSMS answer other than SecurityError (`boot_rejected_error`, [201-P2 B03.FR.07]) and, with frame times, a station
 message before the interval (`boot_rejected_call`, [201-P2 B03.FR.02]); a BootNotification before the interval
-(`boot_early_retry`, [201-P2 B02.FR.04]). OCPP 1.6 states only the silence after Rejected as SHALL
-(`boot_rejected_call`, [16 §4.2]). For OCPP 1.6 the transaction-related messages (StartTransaction, StopTransaction,
+(`boot_early_retry`, [201-P2 B02.FR.04]); while Pending a station answer other than Rejected to RequestStartTransaction
+or RequestStopTransaction (`boot_pending_remote`, [201-P2 B02.FR.05]). From a BootNotification until its response no
+other station request (`boot_in_flight`, [201-P2 B01.FR.08]); after Accepted at least one StatusNotification (2.1: or
+NotifyEvent with AvailabilityState) when the station sends anything else (`boot_no_status`, [201-P2 B01.FR.05],
+[21-P2 B01.FR.05], confidence 0.5, the number of connectors is not known). OCPP 1.6 [16 §4.2]: `boot_in_flight`,
+`boot_rejected_call`, `boot_pending_call` (TriggerMessage is the only instruction) and `boot_pending_remote` (the Central
+System sends RemoteStartTransaction or RemoteStopTransaction while Pending). For OCPP 1.6 the transaction-related messages (StartTransaction, StopTransaction,
 MeterValues with a transactionId) are checked for chronological order (`tx16_order`, [16 §3.7]) and, with `retry`
 (TransactionMessageAttempts, TransactionMessageRetryInterval), for retries (`tx16_retry_*`, [16 §3.7.1], confidence 0.5
 because the section says SHOULD). Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema

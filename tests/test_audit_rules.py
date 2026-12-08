@@ -290,7 +290,18 @@ class Registration(unittest.TestCase):
         trigger = [call("t", "TriggerMessage", {"requestedMessage": "Heartbeat"}, 5, "to_station"),
                    result("t", {"status": "Accepted"}, 6, "to_csms")]
         self.assertEqual(self.keys(boot("Pending", 60) + trigger + hb)[0], [])           # instructed by the CSMS
-        self.assertEqual(self.keys(boot("Accepted", 60) + hb)[0], [])
+        status = [call("n", "StatusNotification", {"timestamp": "2026-12-08T10:00:02Z", "connectorStatus": "Available",
+                                                     "evseId": 1, "connectorId": 1}, 2), result("n", {}, 3)]
+        self.assertEqual(self.keys(boot("Accepted", 60) + status + hb)[0], [])
+        found, r = self.keys(boot("Accepted", 60) + hb)                                # B01.FR.05
+        self.assertEqual((found, r["boot"]["accepted_without_status"]), (["boot_no_status"], 1))
+        self.assertEqual(self.keys(boot("Accepted", 60))[0], [])                       # nothing else in the trace
+        avail = [call("v", "NotifyEvent", {"generatedAt": "2026-12-08T10:00:02Z", "seqNo": 0, "eventData": [
+            {"eventId": 1, "timestamp": "2026-12-08T10:00:02Z", "trigger": "Delta", "actualValue": "Available",
+             "eventNotificationType": "HardWiredNotification", "component": {"name": "Connector"},
+             "variable": {"name": "AvailabilityState"}}]}, 2), result("v", {}, 3)]
+        self.assertEqual(self.keys(boot("Accepted", 60) + avail + hb, "ocpp-2.1")[0], [])   # 21-P2 B01.FR.05
+        self.assertEqual(self.keys(boot("Accepted", 60) + avail + hb)[0], ["boot_no_status"])
         self.assertEqual(self.keys(boot("Pending", 60) + hb, "ocpp-2.1")[0], ["boot_pending_call", "boot_pending_error"])
 
     def test_rejected(self):
@@ -310,7 +321,34 @@ class Registration(unittest.TestCase):
         found, r = self.keys(boot("Rejected", 300) + no_time)
         self.assertEqual((found, r["boot"]["without_time"]), (["boot_rejected_error"], 1))
 
-    def test_ocpp16_only_the_silence(self):
+    def test_in_flight_and_remote_start_while_pending(self):
+        req = boot("Accepted", 60)[0]
+        found, r = self.keys([req, call("h", "Heartbeat", {}, 1), boot("Accepted", 60)[1]])
+        self.assertEqual(found, ["boot_in_flight"])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("boot_in_flight"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[201-P2 B01.FR.08]")
+        start = [call("r", "RequestStartTransaction", {"remoteStartId": 1, "idToken": {"idToken": "A", "type": "ISO14443"}},
+                      5, "to_station")]
+        found, r = self.keys(boot("Pending", 60) + start + [result("r", {"status": "Accepted"}, 6, "to_csms")])
+        self.assertEqual(found, ["boot_pending_remote"])
+        self.assertEqual(self.keys(boot("Pending", 60) + start + [result("r", {"status": "Rejected"}, 6, "to_csms")])[0],
+                         [])                                                             # B02.FR.05
+
+    def test_ocpp16_pending(self):
+        b16 = [call("b", "BootNotification", {"chargePointModel": "M", "chargePointVendor": "V"}, 0),
+               result("b", {"currentTime": "2026-12-08T10:00:00Z", "interval": 300, "status": "Pending"}, 1)]
+        hb = [call("h", "Heartbeat", {}, 10), result("h", {"currentTime": "2026-12-08T10:00:10Z"}, 11)]
+        found, r = self.keys(b16 + hb, "ocpp-1.6")
+        self.assertEqual(found, ["boot_pending_call"])                                   # no SecurityError rule in 1.6
+        self.assertEqual(r["findings"][0].evidence[0].source_ref["tag"], "[16 §4.2]")
+        get_report = [call("g", "GetBaseReport", {"requestId": 1, "reportBase": "FullInventory"}, 5, "to_station")]
+        self.assertEqual(self.keys(b16 + get_report + hb, "ocpp-1.6")[0], ["boot_pending_call"])   # not in 1.6
+        trigger = [call("t", "TriggerMessage", {"requestedMessage": "Heartbeat"}, 5, "to_station")]
+        self.assertEqual(self.keys(b16 + trigger + hb, "ocpp-1.6")[0], [])
+        remote = [call("r", "RemoteStartTransaction", {"idTag": "A"}, 5, "to_station")]
+        self.assertEqual(self.keys(b16 + remote, "ocpp-1.6")[0], ["boot_pending_remote"])
+
+    def test_ocpp16_rejected(self):
         b16 = [call("b", "BootNotification", {"chargePointModel": "M", "chargePointVendor": "V"}, 0),
                result("b", {"currentTime": "2026-12-08T10:00:00Z", "interval": 300, "status": "Rejected"}, 1),
                call("h", "Heartbeat", {}, 10), result("h", {"currentTime": "2026-12-08T10:00:10Z"}, 11)]
@@ -371,7 +409,7 @@ class ConnectionAndClock(unittest.TestCase):
 
     def check(self, trace, clock=None, protocol="ocpp-2.0.1", meter=None):
         r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False, clock=clock, meter=meter)
-        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]}), r
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]} - {"boot_no_status"}), r   # Registration
 
     def test_offline_flag(self):
         flagged = self.DOWN + [ev_tx("a", "2026-12-08T10:10:05Z", "2026-12-08T10:05:00Z", 1, True),
