@@ -53,16 +53,21 @@ Rules:
   `meter_periodic_gap`, two consecutive meter samples of a transaction (Started, MeterValuePeriodic Updated, Ended)
   further apart than the interval [201-P2 J02.FR.11], not judged when the gap overlaps a window without connection,
   where Updated messages may be dropped [201-P2 J02.FR.12]; once per transaction, confidence 0.5;
-- registration status (OCPP 2.0.1 and 2.1), after a BootNotificationResponse until the next one, per station:
-  while Pending, `boot_pending_call`: a station CALL other than BootNotification before the CSMS sent TriggerMessage,
-  GetBaseReport or GetReport [201-P2 B02.FR.02], and `boot_pending_error`: the CSMS answers such a call with anything
-  but CALLERROR SecurityError [201-P2 B02.FR.09]; while Rejected, `boot_rejected_csms_call`: a CSMS CALL
-  [201-P2 B03.FR.03], `boot_rejected_error`: a station CALL answered with anything but CALLERROR SecurityError
-  [201-P2 B03.FR.07], and with frame times `boot_rejected_call`: any station message other than BootNotification
-  before the interval of the response has passed [201-P2 B03.FR.02]; while not Accepted, with frame times,
-  `boot_early_retry`: a BootNotification before the interval without a TriggerMessage [201-P2 B02.FR.04]. OCPP 1.6
-  states only the silence after Rejected as SHALL, so only `boot_rejected_call` applies there [16 §4.2]; an interval
-  of 0 lets the station choose its wait and is not judged;
+- registration (OCPP 2.0.1, 2.1 and 1.6), per station. From a BootNotification until its response,
+  `boot_in_flight`: another station CALL [201-P2 B01.FR.08] [16 §4.2]. After a BootNotificationResponse until the
+  next one: while Pending, `boot_pending_call`: a station CALL other than BootNotification before the CSMS sent
+  TriggerMessage, GetBaseReport or GetReport [201-P2 B02.FR.02] (1.6: TriggerMessage only [16 §4.2]),
+  `boot_pending_error`: the CSMS answers such a call with anything but CALLERROR SecurityError [201-P2 B02.FR.09],
+  `boot_pending_remote`: the station answers RequestStartTransaction or RequestStopTransaction with a status other
+  than Rejected [201-P2 B02.FR.05] (1.6: the Central System sends RemoteStartTransaction or RemoteStopTransaction
+  [16 §4.2]); while Rejected, `boot_rejected_csms_call`: a CSMS CALL [201-P2 B03.FR.03], `boot_rejected_error`: a
+  station CALL answered with anything but CALLERROR SecurityError [201-P2 B03.FR.07], and with frame times
+  `boot_rejected_call`: any station message other than BootNotification before the interval of the response has
+  passed [201-P2 B03.FR.02] [16 §4.2]; while not Accepted, with frame times, `boot_early_retry`: a BootNotification
+  before the interval without a TriggerMessage [201-P2 B02.FR.04]; after Accepted, `boot_no_status`: the station
+  sends other messages but no StatusNotification [201-P2 B01.FR.05] (2.1: or NotifyEvent with AvailabilityState
+  [21-P2 B01.FR.05]); the number of connectors is not known, so one is enough (confidence 0.5). An interval of 0
+  lets the station choose its wait and is not judged;
 - OCPP 1.6 transaction-related messages (StartTransaction, StopTransaction, MeterValues with a transactionId):
   `tx16_order`, a message timestamped earlier than one sent before it by the same station: new messages wait until
   the queue is empty, so delivery is chronological [16 §3.7]; with `retry` (TransactionMessageAttempts and
@@ -101,7 +106,7 @@ RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "
          "clock_sync", "meter_ended_missing", "meter_periodic_gap", "meter_value_window",
          "tx16_order", "tx16_retry_interval", "tx16_retry_attempts", "tx16_retry_missing",
          "boot_pending_call", "boot_pending_error", "boot_rejected_call", "boot_rejected_csms_call",
-         "boot_rejected_error", "boot_early_retry")
+         "boot_rejected_error", "boot_early_retry", "boot_pending_remote", "boot_in_flight", "boot_no_status")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -147,12 +152,24 @@ OFFLINE_QUEUE_MIN = 3
 BOOT_TAGS = {
     "ocpp-2.0.1": {"boot_pending_call": "[201-P2 B02.FR.02]", "boot_pending_error": "[201-P2 B02.FR.09]",
                    "boot_early_retry": "[201-P2 B02.FR.04]", "boot_rejected_call": "[201-P2 B03.FR.02]",
-                   "boot_rejected_csms_call": "[201-P2 B03.FR.03]", "boot_rejected_error": "[201-P2 B03.FR.07]"},
+                   "boot_rejected_csms_call": "[201-P2 B03.FR.03]", "boot_rejected_error": "[201-P2 B03.FR.07]",
+                   "boot_pending_remote": "[201-P2 B02.FR.05]", "boot_in_flight": "[201-P2 B01.FR.08]",
+                   "boot_no_status": "[201-P2 B01.FR.05]"},
     "ocpp-2.1": {"boot_pending_call": "[21-P2 B02.FR.02]", "boot_pending_error": "[21-P2 B02.FR.09]",
                  "boot_early_retry": "[21-P2 B02.FR.04]", "boot_rejected_call": "[21-P2 B03.FR.02]",
-                 "boot_rejected_csms_call": "[21-P2 B03.FR.03]", "boot_rejected_error": "[21-P2 B03.FR.07]"},
-    "ocpp-1.6": {"boot_rejected_call": "[16 §4.2]"}}
-BOOT_INSTRUCTIONS = ("TriggerMessage", "GetBaseReport", "GetReport")      # B02.FR.02: calls allowed while Pending
+                 "boot_rejected_csms_call": "[21-P2 B03.FR.03]", "boot_rejected_error": "[21-P2 B03.FR.07]",
+                 "boot_pending_remote": "[21-P2 B02.FR.05]", "boot_in_flight": "[21-P2 B01.FR.08]",
+                 "boot_no_status": "[21-P2 B01.FR.05]"},
+    # 16 §4.2 (checked 2026-12-08): no other request before Accepted or Pending, while Pending no request unless
+    # asked with TriggerMessage, no RemoteStart/StopTransaction from the Central System, silence after Rejected
+    "ocpp-1.6": {"boot_rejected_call": "[16 §4.2]", "boot_pending_call": "[16 §4.2]",
+                 "boot_pending_remote": "[16 §4.2]", "boot_in_flight": "[16 §4.2]"}}
+# calls of the CSMS that allow a station call while Pending: B02.FR.02; 16 §4.2 names TriggerMessage only
+BOOT_INSTRUCTIONS = {"ocpp-2.0.1": ("TriggerMessage", "GetBaseReport", "GetReport"),
+                     "ocpp-2.1": ("TriggerMessage", "GetBaseReport", "GetReport"), "ocpp-1.6": ("TriggerMessage",)}
+PENDING_REMOTE = {"ocpp-2.0.1": ("RequestStartTransaction", "RequestStopTransaction"),
+                  "ocpp-2.1": ("RequestStartTransaction", "RequestStopTransaction"),
+                  "ocpp-1.6": ("RemoteStartTransaction", "RemoteStopTransaction")}
 TX16_MESSAGES = ("StartTransaction", "StopTransaction", "MeterValues")   # transaction-related messages [16 §3.7]          # below three queued messages there is no intermediate message to drop first
 CONNECTION_EVENTS = ("disconnected", "connected")
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
@@ -727,35 +744,68 @@ def _sender(f: dict, action: str | None, ck: "Checker") -> str | None:
 
 
 def _boot(frames: list[dict], outcome: dict, ck: "Checker", add: Any, tags: dict) -> dict:
-    """Registration status rules after a BootNotificationResponse (see the module docstring)."""
+    """Registration rules around BootNotification (see the module docstring)."""
     boot_calls = {f["frame"][1] for f in frames if isinstance(f["frame"], list) and len(f["frame"]) == 4
                   and f["frame"][0] == 2 and f["frame"][2] == "BootNotification"}
-    state: dict[Any, dict] = {}                        # station → {"status", "interval", "at", "instructed"}
-    res = {"responses": 0, "not_accepted": 0, "without_time": 0}
+    instructions = BOOT_INSTRUCTIONS.get(ck.protocol, ())
+    state: dict[Any, dict] = {}                        # station → {"status", "interval", "at", "instructed", ...}
+    in_flight: dict[Any, str] = {}                     # station → id of a BootNotification without a response yet
+    res = {"responses": 0, "not_accepted": 0, "without_time": 0, "accepted_without_status": 0}
     for f in frames:
         fr, st = f["frame"], f.get("station")
         if not (isinstance(fr, list) and len(fr) >= 3 and isinstance(fr[1], str)):
             continue
+        if fr[0] in (3, 4) and in_flight.get(st) == fr[1]:
+            in_flight.pop(st)
         if fr[0] == 3 and fr[1] in boot_calls and isinstance(fr[2], dict):
             res["responses"] += 1
             status, interval = fr[2].get("status"), fr[2].get("interval")
-            state[st] = {"status": status, "at": f.get("ts"), "instructed": False,
+            state[st] = {"status": status, "at": f.get("ts"), "instructed": False, "frame": f,
+                         "status_sent": False, "later_calls": 0,
                          "interval": interval if isinstance(interval, (int, float)) and not isinstance(interval, bool)
                          else None}
             res["not_accepted"] += status != "Accepted"
             continue
-        s = state.get(st)
-        if s is None or s["status"] not in ("Pending", "Rejected"):
-            continue
         action = fr[2] if fr[0] == 2 and len(fr) == 4 and isinstance(fr[2], str) else None
         who = _sender(f, action, ck) if action else ("station" if f.get("direction") == "to_csms" else
                                                     "csms" if f.get("direction") == "to_station" else None)
+        if action and who == "station":
+            if action == "BootNotification":
+                in_flight[st] = fr[1]
+            elif st in in_flight and "boot_in_flight" in tags:
+                add("boot_in_flight", f, action, None, "is sent while the BootNotification of the station has no "
+                    "Accepted or Pending response yet", tag=tags["boot_in_flight"])
+        s = state.get(st)
+        if s is None:
+            continue
+        if s["status"] == "Accepted":
+            if action and who == "station" and action != "BootNotification":
+                if action == "StatusNotification" or (action == "NotifyEvent" and ck.protocol == "ocpp-2.1"
+                                                      and _availability_event(fr[3])):
+                    s["status_sent"] = True
+                else:
+                    s["later_calls"] += 1
+            continue
+        if s["status"] not in ("Pending", "Rejected"):
+            continue
         if action and who == "csms":
-            if action in BOOT_INSTRUCTIONS:
+            if action in instructions:
                 s["instructed"] = True
             if s["status"] == "Rejected" and "boot_rejected_csms_call" in tags:
                 add("boot_rejected_csms_call", f, action, None, "is sent by the CSMS after it rejected the "
                     "BootNotification of the station", tag=tags["boot_rejected_csms_call"])
+            if s["status"] == "Pending" and action in PENDING_REMOTE.get(ck.protocol, ()) \
+                    and "boot_pending_remote" in tags:
+                if ck.protocol == "ocpp-1.6":
+                    add("boot_pending_remote", f, action, None, "is sent by the Central System while the "
+                        "registration is Pending", tag=tags["boot_pending_remote"])
+                else:
+                    kind, resp = outcome.get(fr[1], (None, None))
+                    answer = resp["frame"][2] if kind == "result" and isinstance(resp["frame"][2], dict) else None
+                    if answer is not None and answer.get("status") != "Rejected":
+                        add("boot_pending_remote", resp, action, "status", "is answered by the station with "
+                            "a status other than Rejected while the registration is Pending",
+                            value=answer.get("status"), tag=tags["boot_pending_remote"])
             continue
         if who != "station":
             continue
@@ -778,8 +828,9 @@ def _boot(frames: list[dict], outcome: dict, ck: "Checker", add: Any, tags: dict
         if action is None:
             continue
         if s["status"] == "Pending" and not s["instructed"] and "boot_pending_call" in tags:
-            add("boot_pending_call", f, action, None, "is sent while the registration is Pending, without a "
-                "TriggerMessage, GetBaseReport or GetReport from the CSMS", tag=tags["boot_pending_call"])
+            add("boot_pending_call", f, action, None, "is sent while the registration is Pending, without "
+                + ("a TriggerMessage" if ck.protocol == "ocpp-1.6" else "a TriggerMessage, GetBaseReport or GetReport")
+                + " from the CSMS", tag=tags["boot_pending_call"])
         rule = {"Pending": "boot_pending_error", "Rejected": "boot_rejected_error"}[s["status"]]
         if rule in tags and (s["status"] == "Rejected" or not s["instructed"]):
             kind, resp = outcome.get(fr[1], (None, None))
@@ -788,7 +839,22 @@ def _boot(frames: list[dict], outcome: dict, ck: "Checker", add: Any, tags: dict
                 add(rule, resp, action, None, f"is answered by the CSMS with "
                     f"{'CALLERROR ' + str(code) if kind == 'error' else 'a CALLRESULT'}, not CALLERROR SecurityError, "
                     f"while the registration is {s['status']}", tag=tags[rule])
+    if "boot_no_status" in tags:
+        for s in state.values():
+            if s["status"] == "Accepted" and not s["status_sent"] and s["later_calls"]:
+                res["accepted_without_status"] += 1
+                add("boot_no_status", s["frame"], "BootNotification", None, "is Accepted, and the station sends "
+                    f"{s['later_calls']} other message(s) in the trace but no "
+                    + ("StatusNotification or NotifyEvent with AvailabilityState" if ck.protocol == "ocpp-2.1"
+                       else "StatusNotification") + " for its connectors", tag=tags["boot_no_status"], confidence=0.5)
     return res
+
+
+def _availability_event(p: Any) -> bool:
+    """A NotifyEvent with the variable AvailabilityState [21-P2 B01.FR.05]."""
+    data = p.get("eventData") if isinstance(p, dict) else None
+    return isinstance(data, list) and any(isinstance(e, dict) and isinstance(e.get("variable"), dict)
+                                          and e["variable"].get("name") == "AvailabilityState" for e in data)
 
 
 def _order_16(events: list[tuple[dict, str, dict]], add: Any) -> dict:
