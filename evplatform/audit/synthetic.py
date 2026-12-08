@@ -30,7 +30,8 @@ DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_resp
            "remote_start_wrong_token", "remote_start_unavailable", "remote_stop_rejected", "remote_stop_after_end",
            "remote_stop_no_trigger", "remote_stop_missing", "reserve_wrong_answer", "reserve_not_reported",
            "reserve_kept", "reserve_id_dropped", "availability_already", "availability_not_scheduled",
-           "availability_unreported")
+           "availability_unreported", "reset_onidle_accepted", "reset_tx_not_reset", "trigger_early",
+           "trigger_boot_accepted", "trigger_unsent", "deauth_mismatch")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -72,6 +73,12 @@ EXPECTED = {
     "availability_already": ("availability_answer", "sequence"),
     "availability_not_scheduled": ("availability_scheduled", "sequence"),
     "availability_unreported": ("availability_status", "sequence"),
+    "reset_onidle_accepted": ("reset_answer", "sequence"),
+    "reset_tx_not_reset": ("reset_tx_end", "sequence", "boot_no_status"),     # 1.6: the reboot is a BootNotification
+    "trigger_early": ("trigger_order", "sequence"),
+    "trigger_boot_accepted": ("trigger_boot", "sequence"),
+    "trigger_unsent": ("trigger_missing", "sequence"),
+    "deauth_mismatch": ("deauth_stop", "sequence"),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
@@ -207,6 +214,8 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
         return _remote_defect(ck, t, tx, defect)
     if defect.startswith(("reserve_", "availability_")):
         return _station_defect(ck, t, tx, defect)
+    if defect.startswith(("reset_", "trigger_", "deauth_")):
+        return _control_defect(ck, t, tx, defect)
     if defect == "tx16_wrong_stop_id":
         stop = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StopTransaction"
                      and isinstance(f["frame"][3], dict)), None)
@@ -549,6 +558,65 @@ def _station_defect(ck: rules.Checker, t: list[dict], tx: list[dict], defect: st
         started["frame"][3]["evse"] = {"id": 9}
         at = t.index(reply) + 1
         return t[:at] + change(9, "Accepted") + t[at:]
+    return None
+
+
+def _control_defect(ck: rules.Checker, t: list[dict], tx: list[dict], defect: str) -> list[dict] | None:
+    """Reset, trigger and deauthorisation defects (see EXPECTED)."""
+    v16 = ck.protocol == "ocpp-1.6"
+
+    def trigger(message: str, answer: str) -> list[dict]:
+        return _exchange("trigger", "TriggerMessage", {"requestedMessage": message}, {"status": answer}, "to_station")
+    if defect == "trigger_early":
+        ask = trigger("Heartbeat", "Accepted")
+        return ask[:1] + _exchange("triggered", "Heartbeat", {}, {"currentTime": "2026-01-01T00:00:00Z"},
+                                   "to_csms") + ask[1:] + t
+    if defect == "trigger_unsent":
+        if v16 or any(f["frame"][0] == 2 and f["frame"][2] == "LogStatusNotification" for f in t) \
+                or not any(f["frame"][0] == 2 and f.get("direction") == "to_csms" for f in t):
+            return None
+        return trigger("LogStatusNotification", "Accepted") + t
+    if defect == "trigger_boot_accepted":
+        boot = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "BootNotification"), None)
+        reply = boot and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == boot["frame"][1]
+                               and isinstance(f["frame"][2], dict)), None)
+        if v16 or not reply or reply["frame"][2].get("status") != "Accepted":
+            return None
+        at = t.index(reply) + 1
+        return t[:at] + trigger("BootNotification", "Accepted") + t[at:]
+    if v16:
+        if defect != "reset_tx_not_reset":
+            return None
+        start = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StartTransaction"), None)
+        conf = start and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == start["frame"][1]
+                               and isinstance(f["frame"][2], dict) and "transactionId" in f["frame"][2]), None)
+        if not conf:
+            return None
+        at = t.index(conf) + 1                         # a soft reset, then the reboot before any StopTransaction
+        stop_ids = {f["frame"][1] for f in t if f["frame"][0] == 2 and f["frame"][2] == "StopTransaction"}
+        rest = [f for f in t[at:] if f["frame"][1] not in stop_ids]
+        return (t[:at] + _exchange("reset", "Reset", {"type": "Soft"}, {"status": "Accepted"}, "to_station")
+                + _exchange("reboot", "BootNotification", {"chargePointModel": "x", "chargePointVendor": "x"},
+                            {"currentTime": "2026-01-01T00:00:00Z", "interval": 300, "status": "Accepted"}, "to_csms")
+                + rest)
+    started = next((f for f in tx if f["frame"][3].get("eventType") == "Started"), None)
+    ended = next((f for f in tx if f["frame"][3].get("eventType") == "Ended"), None)
+    if started is None or ended is None or started is ended:
+        return None
+    at = t.index(ended)
+    if defect == "reset_onidle_accepted":
+        return t[:at] + _exchange("reset", "Reset", {"type": "OnIdle"}, {"status": "Accepted"}, "to_station") + t[at:]
+    if defect == "reset_tx_not_reset":                 # the Ended event keeps the trigger of the clean trace
+        return t[:at] + _exchange("reset", "Reset", {"type": "Immediate"}, {"status": "Accepted"}, "to_station") + t[at:]
+    if defect == "deauth_mismatch":
+        reply = next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == started["frame"][1]
+                      and isinstance(f["frame"][2], dict)), None)
+        if reply is None:
+            return None
+        reply["frame"][2]["idTokenInfo"] = {"status": "Invalid"}
+        ended["frame"][3]["triggerReason"] = "Deauthorized"     # without stoppedReason DeAuthorized
+        ended["frame"][3]["transactionInfo"].pop("stoppedReason", None)
+        return t
     return None
 
 
