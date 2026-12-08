@@ -35,6 +35,15 @@ Rules:
   a CALLERROR before `attempts` is reached and the station goes on with another TransactionEvent without resending
   [201-P2 E13.FR.02]. A message still failing at the end of the trace is not judged. One second of tolerance is allowed
   for clocks and logging. Without the values the result says that the retry rules were not checked;
+- offline transactions (F8-03, OCPP 2.0.1 and 2.1), when the trace holds connection events (`{"event": "disconnected" |
+  "connected", "ts": ..., "station"?: ...}`): `tx_offline_flag`, a TransactionEvent whose `timestamp` lies in a
+  window without connection and that does not carry `offline` true [201-P2 E04.FR.03]. Frames sent inside such a
+  window are counted as an inconsistency of the trace, not reported as a finding;
+- clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
+  of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
+  a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
+  BootNotificationResponse carried forward by the frame times [201-P2 B01.FR.06]. Messages flagged offline and
+  identical resends are skipped; the source gives no tolerance, so the caller does. Reported once per station;
 - `schema`: when the official JSON schemas of the protocol are in the local cache (`tools/schema_check.py extract`) and
   the `jsonschema` package is installed, the payload is validated against them and this rule replaces `required` and
   `type` for that message. Without them the result says that the schemas were not used.
@@ -59,7 +68,7 @@ from evplatform.audit import findings as fm
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
          "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id",
-         "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing")
+         "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing", "tx_offline_flag", "clock_sync")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -74,6 +83,10 @@ RETRY_TAGS = {"ocpp-2.0.1": {"tx_retry_missing": "[201-P2 E13.FR.02]", "tx_retry
               "ocpp-2.1": {"tx_retry_missing": "[21-P2 E13.FR.02]", "tx_retry_interval": "[21-P2 E13.FR.03]",
                            "tx_retry_attempts": "[21-P2 E13.FR.04]"}}
 RETRY_TOLERANCE = 1.0
+# offline flag [E04.FR.03] and clock synchronisation [B01.FR.06], checked in 201-P2 and 21-P2 on 2026-12-08
+STATE_TAGS = {"ocpp-2.0.1": {"tx_offline_flag": "[201-P2 E04.FR.03]", "clock_sync": "[201-P2 B01.FR.06]"},
+              "ocpp-2.1": {"tx_offline_flag": "[21-P2 E04.FR.03]", "clock_sync": "[21-P2 B01.FR.06]"}}
+CONNECTION_EVENTS = ("disconnected", "connected")
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
 SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
 MAX_FRAMES = 2000
@@ -239,15 +252,90 @@ def _time(v: Any) -> float | None:
     return None
 
 
+def _connection_events(trace: list) -> list[dict]:
+    return [{"index": i, "event": item["event"], "ts": _time(item.get("ts", item.get("timestamp"))),
+             "station": item.get("station")}
+            for i, item in enumerate(trace)
+            if isinstance(item, dict) and "frame" not in item and item.get("event") in CONNECTION_EVENTS]
+
+
 def _normalise(trace: list) -> list[dict]:
     out = []
     for i, item in enumerate(trace):
+        if isinstance(item, dict) and "frame" not in item and item.get("event") in CONNECTION_EVENTS:
+            continue                                   # a connection event, read by _connection_events
         if isinstance(item, dict) and "frame" in item:
             out.append({"index": i, "frame": item["frame"], "direction": item.get("direction"),
                         "station": item.get("station"), "ts": _time(item.get("ts", item.get("timestamp")))})
         else:
             out.append({"index": i, "frame": item, "direction": None, "station": None, "ts": None})
     return out
+
+
+def _offline(events: list[tuple[dict, dict]], frames: list[dict], conn_events: list[dict], add: Any,
+             tags: dict) -> dict:
+    """tx_offline_flag over the windows without connection that the trace states (see the module docstring)."""
+    if not conn_events:
+        return {"checked": False, "reason": "the trace holds no connection events (disconnected, connected)"}
+    windows: list[tuple[Any, float, float]] = []          # (station or None, start, end)
+    open_at: dict[Any, float] = {}
+    for e in sorted((e for e in conn_events if e["ts"] is not None), key=lambda e: e["ts"]):
+        if e["event"] == "disconnected":
+            open_at.setdefault(e["station"], e["ts"])
+        elif e["station"] in open_at:
+            windows.append((e["station"], open_at.pop(e["station"]), e["ts"]))
+    windows += [(st, start, float("inf")) for st, start in open_at.items()]
+
+    def offline_at(station: Any, t: float | None) -> bool:
+        return t is not None and any((st is None or st == station) and a <= t < b for st, a, b in windows)
+
+    flagged = 0
+    for f, p in events:
+        if offline_at(f.get("station"), _time(p.get("timestamp"))) and p.get("offline") is not True:
+            flagged += 1
+            add("tx_offline_flag", f, "TransactionEvent", "offline", "occurred while the station was offline "
+                "(connection events of the trace) and is not flagged offline", tag=tags["tx_offline_flag"],
+                confidence=0.7)
+    sent = sum(1 for f in frames if offline_at(f.get("station"), f.get("ts")))
+    return {"checked": True, "windows": len(windows), "not_flagged": flagged, "frames_sent_while_offline": sent}
+
+
+def _clock(boots: list[tuple[dict, dict]], calls: list[tuple[dict, str, Any]], add: Any, tags: dict,
+           clock: dict) -> dict:
+    """clock_sync after a BootNotificationResponse (see the module docstring). `boots`: (response frame, payload);
+    `calls`: (frame, action, payload) of the station, in trace order."""
+    sources, tol = clock.get("time_source"), clock.get("tolerance")
+    if not (isinstance(sources, list) and sources and isinstance(tol, (int, float)) and tol >= 0):
+        return {"checked": False, "reason": "give time_source (the TimeSource list) and tolerance (seconds)"}
+    if sources[0] != "Heartbeat":
+        return {"checked": False, "reason": "B01.FR.06 applies when the station uses Heartbeat for time "
+                                            f"synchronisation; its first time source is {sources[0]}"}
+    anchors: dict[Any, tuple[float, float, int]] = {}
+    for f, p in boots:
+        c = _time(p.get("currentTime")) if isinstance(p, dict) else None
+        if c is not None and f.get("ts") is not None:
+            anchors[f.get("station")] = (c, f["ts"], f["index"])
+    if not anchors:
+        return {"checked": False, "reason": "no BootNotificationResponse with currentTime and a frame time"}
+    seen: set[str] = set()
+    reported: set[Any] = set()
+    compared = 0
+    for f, action, p in calls:
+        a = anchors.get(f.get("station"))
+        stamp = _time(p.get("timestamp")) if isinstance(p, dict) and isinstance(p.get("timestamp"), str) else None
+        if a is None or f["index"] < a[2] or f.get("ts") is None or stamp is None or p.get("offline") is True:
+            continue
+        body = _sha([f.get("station"), action, p])
+        if body in seen:
+            continue                                   # an identical resend keeps the time of the event
+        seen.add(body)
+        compared += 1
+        drift = stamp - (a[0] + (f["ts"] - a[1]))
+        if abs(drift) > tol and f.get("station") not in reported:
+            reported.add(f.get("station"))
+            add("clock_sync", f, action, "timestamp", f"is {drift:+.0f} s from the CSMS time given in the "
+                f"BootNotificationResponse (tolerance {tol} s)", tag=tags["clock_sync"], confidence=0.5)
+    return {"checked": True, "compared": compared, "stations_off": len(reported)}
 
 
 def _retries(events: list[tuple[dict, dict]], outcome: dict, add: Any, tags: dict, retry: dict) -> dict:
@@ -436,7 +524,7 @@ def _transactions_16(events: list[tuple[str, dict, Any]], add: Any) -> dict:
 
 def audit_trace(trace: list, protocol: str, process: str | None = None, trace_name: str = "trace",
                 root: Path = ROOT, model: dict | None = None, use_schemas: bool = True,
-                retry: dict | None = None) -> dict:
+                retry: dict | None = None, clock: dict | None = None) -> dict:
     """Findings (findings.Finding) for one trace, with counts and the sequence result; writes nothing."""
     if not isinstance(trace, list):
         return {"error": "the trace must be a list of frames"}
@@ -453,6 +541,10 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     if str(root / "tools") not in sys.path:
         sys.path.insert(0, str(root / "tools"))
     frames = _normalise(trace)
+    conn_events = _connection_events(trace)
+    boot_ids: set[str] = set()
+    boots: list[tuple[dict, dict]] = []
+    station_calls: list[tuple[dict, str, Any]] = []
     out: list[fm.Finding] = []
     calls: dict[str, dict] = {}
     answered: set[str] = set()
@@ -501,6 +593,10 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
             calls[fr[1]] = {"action": action, "frame": f}
             if action == "TransactionEvent" and isinstance(payload, dict):
                 tx_events.append((f, payload))
+            if action == "BootNotification":
+                boot_ids.add(fr[1])
+            if f.get("direction") != "to_station" and (ck.messages.get(action) or {}).get("sender") == "evse":
+                station_calls.append((f, action, payload))
             if action == "StopTransaction" and isinstance(payload, dict):
                 tx16.append(("stop", f, payload.get("transactionId")))
             names.append(f"{protocol}/{action}")
@@ -518,6 +614,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
                 continue
             answered.add(fr[1])
             outcome.setdefault(fr[1], ("result" if fr[0] == 3 else "error", f))
+            if fr[0] == 3 and fr[1] in boot_ids:
+                boots.append((f, fr[2]))
             if fr[0] == 3 and call["action"] == "StartTransaction" and isinstance(fr[2], dict):
                 tx16.append(("start", f, fr[2].get("transactionId")))
             if fr[0] == 4:
@@ -557,6 +655,11 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         transactions = _transactions_16(tx16, add)
     retries = (_retries(tx_events, outcome, add, RETRY_TAGS[protocol], retry or {}) if protocol in RETRY_TAGS
                else {"checked": False, "reason": f"E13 retry rules apply to OCPP 2.0.1 and 2.1, not {protocol}"})
+    if protocol in STATE_TAGS:
+        offline = _offline(tx_events, frames, conn_events, add, STATE_TAGS[protocol])
+        clock_res = _clock(boots, station_calls, add, STATE_TAGS[protocol], clock or {})
+    else:
+        offline = clock_res = {"checked": False, "reason": f"applies to OCPP 2.0.1 and 2.1, not {protocol}"}
 
     seq = None
     if process:
@@ -572,7 +675,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         rule = x.finding_key.split(":", 1)[0]
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
-            "sequence": seq, "transactions": transactions, "retries": retries, "unchecked_types": sorted(ck.unchecked_types),
+            "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
+            "clock": clock_res, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
@@ -623,12 +727,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--retry-attempts", type=int, help="MessageAttemptsTransactionEvent of the station (E13 rules)")
     ap.add_argument("--retry-interval", type=float, help="MessageAttemptIntervalTransactionEvent in seconds")
     ap.add_argument("--message-timeout", type=float, help="MessageTimeout in seconds (a resend without a response)")
+    ap.add_argument("--time-source", help="TimeSource of the station, comma separated (clock rule B01.FR.06)")
+    ap.add_argument("--clock-tolerance", type=float, help="seconds of clock difference allowed (clock rule)")
     ap.add_argument("--record", action="store_true", help="write an audit run to EV_DB_URL")
     ap.add_argument("--db", default=os.environ.get("EV_DB_URL"))
     a = ap.parse_args(argv)
     retry = {"attempts": a.retry_attempts, "interval": a.retry_interval, "message_timeout": a.message_timeout}
     result = audit_trace(json.loads(a.trace.read_text(encoding="utf-8")), a.protocol, a.process, a.trace.name,
-                         retry=retry)
+                         retry=retry, clock={"time_source": a.time_source.split(",") if a.time_source else None,
+                                             "tolerance": a.clock_tolerance})
     if a.record and "error" not in result:
         if not a.db:
             sys.stderr.write("EV_DB_URL is not set\n")

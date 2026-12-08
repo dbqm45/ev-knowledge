@@ -36,6 +36,10 @@ EXPECTATIONS = {
     "tx_retry_interval": "after a TransactionEvent the CSMS failed to process, the station waits "
                          "MessageAttemptIntervalTransactionEvent times the preceding transmissions before resending it",
     "tx_retry_attempts": "a failing TransactionEvent is sent at most MessageAttemptsTransactionEvent times, then discarded",
+    "tx_offline_flag": "every TransactionEvent of an event that occurred while the station was offline is sent with "
+                       "offline set to true after the connection is restored",
+    "clock_sync": "with Heartbeat as time source, the station sets its clock to the currentTime of the "
+                  "BootNotificationResponse and its messages carry that time",
     "tx_retry_missing": "a failing TransactionEvent is resent until MessageAttemptsTransactionEvent is reached before "
                         "the station goes on with the next one",
 }

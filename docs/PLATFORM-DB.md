@@ -89,7 +89,13 @@ of a TransactionEvent the CSMS failed to process: a resend earlier than the inte
 (`tx_retry_interval`, [201-P2 E13.FR.03]), more transmissions than the attempts (`tx_retry_attempts`,
 [201-P2 E13.FR.04]), and a failure followed by another TransactionEvent without a resend (`tx_retry_missing`,
 [201-P2 E13.FR.02]); without those values they are reported as not checked. An identical repeat of the last message of
-a transaction is a retry, not a new event. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+a transaction is a retry, not a new event. Connection events in the trace (`{"event": "disconnected" | "connected",
+"ts"}`) enable `tx_offline_flag`: a TransactionEvent whose `timestamp` lies in a window without connection and that is
+not sent with `offline` true ([201-P2 E04.FR.03]); frames sent inside such a window are counted as an inconsistency of
+the trace. With `clock` (TimeSource list with Heartbeat first and a tolerance in seconds; CLI `--time-source`,
+`--clock-tolerance`) `clock_sync` compares the `timestamp` of later station messages with the currentTime of the
+BootNotificationResponse carried forward by the frame times ([201-P2 B01.FR.06]); the source gives no tolerance, so the
+caller does. Without these inputs both are reported as not checked. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
@@ -268,8 +274,11 @@ definition that `library.import_version(..., "yaml")` stores as a `draft`; a Mer
 `validate.validate_graph`; the reference processes that use the same messages with their variants, quoted conditions
 and `not_specified` notes (the branches and exceptions to consider); requirements related by shared source tags;
 actions; steps whose messages carry metering, cost or tariff fields (billing and CDR); and the documents this base
-cannot check, for which the parts are UNAVAILABLE. Unknown messages and messages of another protocol are listed, not
-guessed. Nothing is stored or approved.
+cannot check, for which the parts are UNAVAILABLE. Several protocols can be combined, one version of each (OCPP 2.0.1
+and OCPI 2.3.0, never OCPP 2.0.1 and 1.6); a name found in two of them must carry its protocol. `handoffs` lists the
+points where the pair of parties changes between consecutive steps (station and CSMS, then CPO and eMSP), with the
+reference processes that use the messages of both steps; how the parties synchronise there is for the designer.
+Unknown messages and messages of another protocol are listed, not guessed. Nothing is stored or approved.
 
 ## The job runner
 
