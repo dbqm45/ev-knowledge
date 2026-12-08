@@ -11,7 +11,9 @@ definition or migrations), or the repository itself when its root holds one. Per
 - API endpoints from OpenAPI 3.x and Swagger 2.0 files (`openapi.py`) → `architecture.api_endpoints`;
 - tables from SQL migrations in a `migrations` folder, applied in name order (`sql_catalog.py`) →
   `architecture.database_entities` (structure only, no record values);
-- configuration keys with redacted values (`config.py`) → `components.metadata.config`, only with a masker.
+- configuration keys with redacted values (`config.py`) → `components.metadata.config`, only with a masker;
+- dependencies between components inferred from configuration, migrations and manifests (`dependencies.py`, F7-09) →
+  `architecture.component_dependencies`, each with its evidence and the status `inferred`.
 Files that look like secrets stores (`*.pem`, `*.key`, `id_rsa*`, `*.p12`, `secrets*`) are never read. Problems are kept
 as warnings of the component, never guessed away.
 """
@@ -27,10 +29,11 @@ from pathlib import Path
 from typing import Any
 
 from evplatform.system import config as cfg
+from evplatform.system import dependencies as deps
 from evplatform.system import openapi as oa
 from evplatform.system import sql_catalog as sq
 
-INDEXER_VERSION = "catalog-1"
+INDEXER_VERSION = "catalog-2"                     # 2: component dependencies (F7-09)
 BUILD_MARKERS = {"pom.xml": "java", "build.gradle": "java", "build.gradle.kts": "kotlin", "package.json": "javascript",
                  "pyproject.toml": "python", "setup.py": "python", "requirements.txt": "python", "go.mod": "go",
                  "Cargo.toml": "rust", "Gemfile": "ruby", "composer.json": "php", "Dockerfile": None}
@@ -83,7 +86,7 @@ def scan(root: Path, masker: Any = None) -> list[dict]:
                                 "language": next((lang for m, lang in BUILD_MARKERS.items() if lang and (d / m).is_file()), None),
                                 "markers": sorted(m for m in BUILD_MARKERS if (d / m).is_file()),
                                 "endpoints": [], "tables": {}, "enums": {}, "config": [], "warnings": [], "api_files": [],
-                                "migration_files": 0}
+                                "migration_files": 0, "package": deps.package_of(d)}
         migrations: list[Path] = []
         for p in _files(d):
             relp = p.relative_to(root).as_posix()
@@ -146,10 +149,13 @@ def import_snapshot(conn: Any, name: str, root: Path, commit_sha: str, *, masker
                      "VALUES (%s, %s, %s, %s, %s, 'indexing')", (sid, repo_id, commit_sha, branch, INDEXER_VERSION))
     try:
         comps = scan(root, masker)
+        edges = deps.infer(comps)
+        ids: dict[str, str] = {}
         with conn.transaction():
             for c in comps:
                 cid = str(uuid.uuid4())
-                meta = {k: c[k] for k in ("markers", "config", "api_files", "migration_files", "enums")}
+                ids[c["key"]] = cid
+                meta = {k: c[k] for k in ("markers", "config", "api_files", "migration_files", "enums", "package")}
                 meta["warnings"] = list(c["warnings"])            # a copy: duplicates found below are added
                 conn.execute("INSERT INTO architecture.components (id, snapshot_id, stable_key, name, component_type, path, language, metadata) "
                              "VALUES (%s, %s, %s, %s, 'service', %s, %s, %s)",
@@ -170,13 +176,18 @@ def import_snapshot(conn: Any, name: str, root: Path, commit_sha: str, *, masker
                 if c["warnings"] != meta["warnings"]:
                     conn.execute("UPDATE architecture.components SET metadata = %s WHERE id = %s",
                                  (json.dumps({**meta, "warnings": c["warnings"]}), cid))
+            for e in edges:
+                conn.execute("INSERT INTO architecture.component_dependencies (snapshot_id, source_component_id, "
+                             "target_component_id, dependency_type, evidence) VALUES (%s, %s, %s, %s, %s)",
+                             (sid, ids[e["source"]], ids[e["target"]], e["type"],
+                              json.dumps({"link_status": e["link_status"], "items": e["evidence"]})))
             conn.execute("UPDATE architecture.repository_snapshots SET status = 'ready' WHERE id = %s", (sid,))
     except Exception:
         conn.execute("UPDATE architecture.repository_snapshots SET status = 'failed' WHERE id = %s", (sid,))
         raise
     return {"status": "READY", "snapshot_id": sid, "components": len(comps),
             "endpoints": sum(len(c["endpoints"]) for c in comps), "tables": sum(len(c["tables"]) for c in comps),
-            "config_files": sum(len(c["config"]) for c in comps), "warnings": sum(len(c["warnings"]) for c in comps)}
+            "config_files": sum(len(c["config"]) for c in comps), "dependencies": len(edges), "warnings": sum(len(c["warnings"]) for c in comps)}
 
 
 def main(argv: list[str] | None = None) -> int:

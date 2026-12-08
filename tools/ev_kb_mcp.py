@@ -33,6 +33,7 @@ import ev_envelope  # noqa: E402
 import ev_kb  # noqa: E402
 import ev_limits  # noqa: E402
 import ev_policy  # noqa: E402
+import ev_servers  # noqa: E402
 import ev_kb_model  # noqa: E402
 import ev_kb_poufne  # noqa: E402
 import ev_process_check
@@ -560,6 +561,37 @@ def ev_system_compare(repository: str, old_commit: str, new_commit: str | None =
     return _with_db(lambda c: sysq.compare(c, repository, old_commit, new_commit), "catalog snapshots")
 
 
+@server.tool(title="Component map of a company repository", annotations=READ_ONLY)
+@_enveloped
+def ev_system_map(repository: str, commit: str | None = None) -> dict[str, Any]:
+    """Components of a catalog snapshot and the dependencies between them (F7-09): API calls found in configuration,
+    foreign keys to another component's tables, tables defined twice, packages declared in build manifests. Every
+    dependency has its evidence and the status `inferred`: a proposal, not a confirmed fact."""
+    from evplatform.system import queries as sysq
+    return _with_db(lambda c: sysq.component_map(c, repository, commit), "catalog snapshots")
+
+
+@server.tool(title="Profile of a component", annotations=READ_ONLY)
+@_enveloped
+def ev_system_component(repository: str, component: str, commit: str | None = None) -> dict[str, Any]:
+    """One component of a catalog snapshot (F7-09): build markers, endpoints, tables, configuration keys (no values),
+    what it depends on and what depends on it, with evidence."""
+    from evplatform.system import queries as sysq
+    return _with_db(lambda c: sysq.component_profile(c, repository, component, commit), "catalog snapshots")
+
+
+@server.tool(title="Impact of a change in a company repository", annotations=READ_ONLY)
+@_enveloped
+def ev_system_impact(repository: str, component: str | None = None, endpoint: str | None = None,
+                     table: str | None = None, commit: str | None = None, depth: int = 3) -> dict[str, Any]:
+    """Components a change may affect (F7-09); give one of `component`, `endpoint` ("GET /cdrs/{id}" or a path) or
+    `table`. Lists the owners, the components linked to the changed element directly (with how sure the link is) and
+    those that depend on them up to `depth` steps. Machine-generated from inferred dependencies; a reviewer decides."""
+    from evplatform.system import queries as sysq
+    return _with_db(lambda c: sysq.change_impact(c, repository, component, endpoint, table, commit, depth),
+                    "catalog snapshots")
+
+
 @server.tool(title="State of an audit run", annotations=READ_ONLY)
 @_enveloped
 def ev_audit_status(audit_run_id: str) -> dict[str, Any]:
@@ -778,15 +810,30 @@ def transport_security(bind_host: str) -> "TransportSecuritySettings | None":
     return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
 
 
-def remote_server() -> "MCPServer":
-    """The server published over HTTP: the same tools and prompts without LOCAL_ONLY_TOOLS (F5-06), so a remote client
-    cannot even list them. A separate object, because the stdio server keeps every tool."""
-    tools = [t for t in server._tool_manager.list_tools() if t.name not in LOCAL_ONLY_TOOLS]
-    remote = MCPServer(name="ev-intelligence", title="EV Intelligence", description=server_description(),
-                       instructions=INSTRUCTIONS, version="0.2.0", tools=tools)
-    for prompt in server._prompt_manager.list_prompts():
-        remote.add_prompt(prompt)
-    return remote
+def server_for(group: str = "all", *, remote: bool = False) -> "MCPServer":
+    """The server of one tool group (F5-00, tools/ev_servers.py) or of all tools. `remote=True` leaves out
+    LOCAL_ONLY_TOOLS (F5-06), so a remote client cannot even list them. With a tool policy (F5-08) the list holds only
+    the tools the role may call in the environment; each call is still checked. Skill prompts belong to ev-knowledge."""
+    every = server._tool_manager.list_tools()
+    names = set(ev_servers.select([t.name for t in every], group))
+    tools = [t for t in every if t.name in names and not (remote and t.name in LOCAL_ONLY_TOOLS)
+             and POLICY.check(t.name).allowed]
+    if group == "all" and not remote and len(tools) == len(every):
+        return server
+    knowledge = group in ("all", ev_servers.DEFAULT_GROUP)
+    out = MCPServer(name="ev-intelligence" if group == "all" else group, title="EV Intelligence",
+                    description=server_description(), instructions=INSTRUCTIONS if knowledge else ev_servers.INSTRUCTIONS[group],
+                    version="0.2.0", tools=tools)
+    if knowledge:
+        for prompt in server._prompt_manager.list_prompts():
+            out.add_prompt(prompt)
+    return out
+
+
+def remote_server(group: str | None = None) -> "MCPServer":
+    """The server published over HTTP: the tools of the chosen group (EV_KB_SERVER, default all) without
+    LOCAL_ONLY_TOOLS. A separate object, because the stdio server keeps every tool."""
+    return server_for(group or os.environ.get("EV_KB_SERVER", "all"), remote=True)
 
 
 def http_app(token: str | None, bind_host: str = "127.0.0.1"):
@@ -806,11 +853,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--transport", choices=["stdio", "http"], default="stdio")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
+    ap.add_argument("--server", choices=ev_servers.SERVERS, default=os.environ.get("EV_KB_SERVER", "all"),
+                    help="tool group to publish (F5-00); default all")
     a = ap.parse_args(argv)
+    if a.server not in ev_servers.SERVERS:
+        ap.error(f"EV_KB_SERVER must be one of {', '.join(ev_servers.SERVERS)}")
+    os.environ["EV_KB_SERVER"] = a.server
     if a.transport == "stdio":
         global LOCAL_TOOLS
         LOCAL_TOOLS = True
-        server.run("stdio")
+        server_for(a.server).run("stdio")
         return 0
     token = os.environ.get("EV_KB_TOKEN") or None
     local = a.host in ("127.0.0.1", "localhost", "::1")

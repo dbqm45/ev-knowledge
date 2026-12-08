@@ -160,6 +160,19 @@ def status(conn: Any, run_id: str) -> dict:
                           "completed": None, "failed": "see error", "cancelled": None}.get(st)}
 
 
+def recent(conn: Any, limit: int = 20) -> list[dict]:
+    """The newest audit runs with their state and findings by review status (the reports page, F5-14a); reads only."""
+    rows = conn.execute(
+        "SELECT r.id, r.audit_type, r.status, r.scope, r.created_at, r.completed_at, r.error, "
+        "coalesce((SELECT jsonb_object_agg(s, n) FROM (SELECT status s, count(*) n FROM audit.audit_findings f "
+        "WHERE f.audit_run_id = r.id GROUP BY status) x), '{}') "
+        "FROM audit.audit_runs r ORDER BY r.created_at DESC LIMIT %s", (max(1, min(int(limit), 100)),)).fetchall()
+    return [{"audit_run_id": str(i), "audit_type": t, "run_status": st, "protocol": sc.get("protocol"),
+             "process": sc.get("process"), "input": (sc.get("input") or {}).get("name") or sc.get("trace"),
+             "created_at": c.isoformat() if c else None, "completed_at": d.isoformat() if d else None,
+             "error": e, "findings_by_status": f} for i, t, st, sc, c, d, e, f in rows]
+
+
 def cancel(conn: Any, run_id: str, actor: str) -> dict:
     if not actor or not actor.strip():
         raise WorkerError("a cancellation needs the person who makes it")

@@ -170,6 +170,16 @@ with a warning). Record values are never read.
 is given). `compare` lists components, endpoints, tables and columns added, removed and changed between two snapshots.
 Not built yet: the Git connector that fetches a repository (F7-02), code symbols (Tree-sitter) and a real CPMS repository.
 
+`evplatform/system/dependencies.py` (F7-09) infers dependencies between the components of a snapshot at import and
+stores them in `architecture.component_dependencies` with their evidence and the status `inferred`: `calls_api` (a
+configuration URL names another component as host, or its path matches an endpoint of exactly one other component),
+`references_table` (a foreign key to a table only another component defines), `shares_table` (two components define the
+same table) and `declares_dependency` (a `package.json` or `pyproject.toml` lists another component's package). The MCP
+tools `ev_system_map`, `ev_system_component` and `ev_system_impact` read them: impact lists the owners of a changed
+component, endpoint or table, the components linked to it directly (with how sure the link is) and those that depend on
+them up to five steps. `ev_system_compare` also lists dependencies added and removed. The site shows the latest snapshot
+of each repository (Company systems) and the audit runs (Audit runs), rendered per request from the database (F5-14a).
+
 ## The audit worker
 
 `evplatform/audit/worker.py` (plan F5-07a, variant B of D-01) runs a trace audit as a job:
