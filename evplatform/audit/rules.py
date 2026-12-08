@@ -25,6 +25,16 @@ Rules:
 - OCPP 1.6 (F8-03): `tx16_stop_id`, a StopTransaction.req whose transactionId is not one the Central System gave in a
   StartTransaction.conf of the trace, while a transaction started in the trace is still open [16 §6.49]; the 1.6 text
   states no uniqueness of transactionId, so reuse is not checked;
+- retry of transaction-related messages (F8-03, OCPP 2.0.1 and 2.1 E13), only when the caller gives the values of
+  MessageAttemptsTransactionEvent (`attempts`) and MessageAttemptIntervalTransactionEvent (`interval`, seconds) the
+  station used, and frames carry a time (`ts`: ISO 8601 or epoch seconds). A transmission fails when the CSMS answers
+  with a CALLERROR, or when the same message is sent again without a response (the failure is then counted from the
+  request plus `message_timeout`, when given). Repeated transmissions are the same TransactionEvent payload from the
+  same station. `tx_retry_interval`: a resend earlier than `interval` times the number of preceding transmissions
+  [201-P2 E13.FR.03]; `tx_retry_attempts`: more transmissions than `attempts` [201-P2 E13.FR.04]; `tx_retry_missing`:
+  a CALLERROR before `attempts` is reached and the station goes on with another TransactionEvent without resending
+  [201-P2 E13.FR.02]. A message still failing at the end of the trace is not judged. One second of tolerance is allowed
+  for clocks and logging. Without the values the result says that the retry rules were not checked;
 - `schema`: when the official JSON schemas of the protocol are in the local cache (`tools/schema_check.py extract`) and
   the `jsonschema` package is installed, the payload is validated against them and this rule replaces `required` and
   `type` for that message. Without them the result says that the schemas were not used.
@@ -48,7 +58,8 @@ from evplatform.audit import findings as fm
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
-         "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id")
+         "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id",
+         "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -57,6 +68,12 @@ TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P
 TX_TAGS_21 = {"tx_event_type": "[21-P2 Messages §1.84.1]", "tx_id_reuse": "[21-P2 E01.FR.08]",
               "tx_seqno": "[21-P2 E §1.3.2]", "tx_seqno_duplicate": "[21-P2 E §1.3.2.1]"}
 TX_PROTOCOLS = {"ocpp-2.0.1": TX_TAGS, "ocpp-2.1": TX_TAGS_21}
+# E13 requirements, checked in the text of 201-P2 and 21-P2 on 2026-12-08 (the same wording in both)
+RETRY_TAGS = {"ocpp-2.0.1": {"tx_retry_missing": "[201-P2 E13.FR.02]", "tx_retry_interval": "[201-P2 E13.FR.03]",
+                             "tx_retry_attempts": "[201-P2 E13.FR.04]"},
+              "ocpp-2.1": {"tx_retry_missing": "[21-P2 E13.FR.02]", "tx_retry_interval": "[21-P2 E13.FR.03]",
+                           "tx_retry_attempts": "[21-P2 E13.FR.04]"}}
+RETRY_TOLERANCE = 1.0
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
 SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
 MAX_FRAMES = 2000
@@ -68,6 +85,9 @@ ASSUMPTIONS = [
     "the process does not use are ignored; variant conditions are not evaluated.",
     "Transaction rules (OCPP 2.0.1) follow the trace order for event types and check seqNo only for a transaction "
     "whose Started and Ended are both in the trace; a repeated identical message is a retry.",
+    "Retry rules (E13) use the attempts and interval the caller gives (the values the station had); a repeated "
+    "transmission is the same TransactionEvent payload of the same station; a failure is a CALLERROR or a resend "
+    "without a response; one second of tolerance; a message still failing at the end of the trace is not judged.",
     "Findings start as potential_issue with severity informational and status open; a reviewer decides.",
 ]
 
@@ -206,15 +226,88 @@ def _is_datetime(v: str) -> bool:
         return False
 
 
+def _time(v: Any) -> float | None:
+    """Seconds since the epoch from an ISO 8601 string or a number; None when absent or unreadable."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    if isinstance(v, str):
+        try:
+            t = dt.datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)).timestamp()
+    return None
+
+
 def _normalise(trace: list) -> list[dict]:
     out = []
     for i, item in enumerate(trace):
         if isinstance(item, dict) and "frame" in item:
             out.append({"index": i, "frame": item["frame"], "direction": item.get("direction"),
-                        "station": item.get("station")})
+                        "station": item.get("station"), "ts": _time(item.get("ts", item.get("timestamp")))})
         else:
-            out.append({"index": i, "frame": item, "direction": None, "station": None})
+            out.append({"index": i, "frame": item, "direction": None, "station": None, "ts": None})
     return out
+
+
+def _retries(events: list[tuple[dict, dict]], outcome: dict, add: Any, tags: dict, retry: dict) -> dict:
+    """E13 rules over the TransactionEvent calls (see the module docstring). `outcome` maps a message id to
+    ("error" | "result", frame of the response)."""
+    attempts, interval = retry.get("attempts"), retry.get("interval")
+    timeout = retry.get("message_timeout")
+    if not (isinstance(attempts, int) and attempts >= 1 and isinstance(interval, (int, float)) and interval >= 0):
+        return {"checked": False, "reason": "give attempts (MessageAttemptsTransactionEvent) and interval "
+                                            "(MessageAttemptIntervalTransactionEvent) to check the retry rules"}
+    groups: dict[tuple, list[dict]] = {}
+    order: list[tuple] = []
+    for f, p in events:
+        key = (f.get("station"), _sha(p))
+        if key not in groups:
+            order.append(key)
+        groups.setdefault(key, []).append(f)
+    by_station: dict[Any, list[tuple[int, tuple]]] = {}
+    for key in order:
+        by_station.setdefault(key[0], []).append((groups[key][0]["index"], key))
+    no_time = 0
+    retried = 0
+    for n_msg, key in enumerate(order, 1):
+        sends = groups[key]
+        done = next((i for i, f in enumerate(sends) if outcome.get(f.get("id"), (None,))[0] == "result"), None)
+        if done is not None:
+            sends = sends[:done + 1]                   # transmissions until the CSMS accepted it
+        label = f"message {n_msg}"
+        retried += len(sends) > 1
+        if len(sends) > attempts:
+            add("tx_retry_attempts", sends[attempts], "TransactionEvent", label,
+                f"is sent {len(sends)} times; MessageAttemptsTransactionEvent is {attempts}", tag=tags["tx_retry_attempts"])
+        for k in range(1, len(sends)):
+            prev, nxt = sends[k - 1], sends[k]
+            kind, resp = outcome.get(prev.get("id"), (None, None))
+            if kind == "result":
+                continue                               # accepted: the next one is not a retry of a failure
+            if kind == "error":
+                failed_at = resp.get("ts") if resp.get("ts") is not None else prev.get("ts")
+            else:
+                failed_at = prev.get("ts") + (timeout or 0) if prev.get("ts") is not None else None
+            if failed_at is None or nxt.get("ts") is None:
+                no_time += 1
+                continue
+            wait = nxt["ts"] - failed_at
+            need = interval * k
+            if wait + RETRY_TOLERANCE < need:
+                add("tx_retry_interval", nxt, "TransactionEvent", label, f"is resent after {wait:.0f} s; "
+                    f"MessageAttemptIntervalTransactionEvent {interval} s times {k} preceding transmission(s) is "
+                    f"{need:.0f} s", tag=tags["tx_retry_interval"], confidence=0.7)
+        last = sends[-1]
+        kind, _ = outcome.get(last.get("id"), (None, None))
+        if kind == "error" and len(sends) < attempts:
+            later = [i for i, k2 in by_station.get(key[0], []) if i > last["index"] and k2 != key]
+            if later:
+                add("tx_retry_missing", last, "TransactionEvent", label, f"failed (CALLERROR) at transmission "
+                    f"{len(sends)} of {attempts}, and the station went on with another TransactionEvent without "
+                    "resending it", tag=tags["tx_retry_missing"], confidence=0.7)
+    return {"checked": True, "attempts": attempts, "interval": interval, "message_timeout": timeout,
+            "messages": len(order), "resent": retried, "intervals_without_time": no_time}
 
 
 DIRECTIONS = {"to_csms": ("evse", "csms"), "to_station": ("csms", "evse")}
@@ -270,8 +363,13 @@ def _transactions(events: list[tuple[dict, dict]], add: Any, tags: dict = TX_TAG
         if not isinstance(tid, str) or et not in ("Started", "Updated", "Ended"):
             continue                                   # the required and type rules report such a message
         t = by_tx.setdefault((f.get("station"), tid), {"n": len(by_tx) + 1, "events": [], "started": None,
-                                                        "ended": None, "seq": {}, "retries": 0})
+                                                        "ended": None, "seq": {}, "retries": 0, "last": None})
         label = f"transaction {t['n']}"
+        body = _sha(p)
+        if body == t["last"]:                          # the last message again: a retry (E13), not a new event
+            t["retries"] += 1
+            continue
+        t["last"] = body
         if et == "Started" and t["ended"] is not None:
             add("tx_id_reuse", f, "TransactionEvent", label, "starts again with the transactionId of a transaction "
                 "that already ended", tag=tags["tx_id_reuse"])
@@ -287,14 +385,10 @@ def _transactions(events: list[tuple[dict, dict]], add: Any, tags: dict = TX_TAG
             t["ended"] = (f, sq)
         t["events"].append(f)
         if isinstance(sq, int) and not isinstance(sq, bool):
-            body = _sha(p)
-            if sq in t["seq"]:
-                if t["seq"][sq] == body:
-                    t["retries"] += 1
-                else:
-                    add("tx_seqno_duplicate", f, "TransactionEvent", label, f"repeats seqNo {sq} with a different "
-                        "message", tag=tags["tx_seqno_duplicate"])
-            else:
+            if sq in t["seq"] and t["seq"][sq] != body:
+                add("tx_seqno_duplicate", f, "TransactionEvent", label, f"repeats seqNo {sq} with a different "
+                    "message", tag=tags["tx_seqno_duplicate"])
+            elif sq not in t["seq"]:
                 t["seq"][sq] = body
     complete = 0
     for t in by_tx.values():
@@ -341,7 +435,8 @@ def _transactions_16(events: list[tuple[str, dict, Any]], add: Any) -> dict:
 
 
 def audit_trace(trace: list, protocol: str, process: str | None = None, trace_name: str = "trace",
-                root: Path = ROOT, model: dict | None = None, use_schemas: bool = True) -> dict:
+                root: Path = ROOT, model: dict | None = None, use_schemas: bool = True,
+                retry: dict | None = None) -> dict:
     """Findings (findings.Finding) for one trace, with counts and the sequence result; writes nothing."""
     if not isinstance(trace, list):
         return {"error": "the trace must be a list of frames"}
@@ -365,6 +460,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
 
     tx_events: list[tuple[dict, dict]] = []
     tx16: list[tuple[str, dict, Any]] = []          # ("start", frame, transactionId) / ("stop", frame, transactionId)
+    outcome: dict[str, tuple[str, dict]] = {}       # message id -> ("result" | "error", response frame)
 
     def add(rule, f, message, path, what, value=None, kind=None, confidence=0.9, tag=None):
         if rule == "schema":
@@ -421,6 +517,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
                     confidence=0.5)
                 continue
             answered.add(fr[1])
+            outcome.setdefault(fr[1], ("result" if fr[0] == 3 else "error", f))
             if fr[0] == 3 and call["action"] == "StartTransaction" and isinstance(fr[2], dict):
                 tx16.append(("start", f, fr[2].get("transactionId")))
             if fr[0] == 4:
@@ -458,6 +555,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     transactions = _transactions(tx_events, add, TX_PROTOCOLS[protocol]) if protocol in TX_PROTOCOLS else None
     if protocol == "ocpp-1.6":
         transactions = _transactions_16(tx16, add)
+    retries = (_retries(tx_events, outcome, add, RETRY_TAGS[protocol], retry or {}) if protocol in RETRY_TAGS
+               else {"checked": False, "reason": f"E13 retry rules apply to OCPP 2.0.1 and 2.1, not {protocol}"})
 
     seq = None
     if process:
@@ -473,7 +572,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         rule = x.finding_key.split(":", 1)[0]
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
-            "sequence": seq, "transactions": transactions, "unchecked_types": sorted(ck.unchecked_types),
+            "sequence": seq, "transactions": transactions, "retries": retries, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
@@ -521,10 +620,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("trace", type=Path, help="JSON file: a list of frames or of {frame, direction, station}")
     ap.add_argument("--protocol", required=True, choices=PROTOCOLS)
     ap.add_argument("--process")
+    ap.add_argument("--retry-attempts", type=int, help="MessageAttemptsTransactionEvent of the station (E13 rules)")
+    ap.add_argument("--retry-interval", type=float, help="MessageAttemptIntervalTransactionEvent in seconds")
+    ap.add_argument("--message-timeout", type=float, help="MessageTimeout in seconds (a resend without a response)")
     ap.add_argument("--record", action="store_true", help="write an audit run to EV_DB_URL")
     ap.add_argument("--db", default=os.environ.get("EV_DB_URL"))
     a = ap.parse_args(argv)
-    result = audit_trace(json.loads(a.trace.read_text(encoding="utf-8")), a.protocol, a.process, a.trace.name)
+    retry = {"attempts": a.retry_attempts, "interval": a.retry_interval, "message_timeout": a.message_timeout}
+    result = audit_trace(json.loads(a.trace.read_text(encoding="utf-8")), a.protocol, a.process, a.trace.name,
+                         retry=retry)
     if a.record and "error" not in result:
         if not a.db:
             sys.stderr.write("EV_DB_URL is not set\n")

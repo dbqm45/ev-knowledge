@@ -10,7 +10,9 @@ One run does, in order, each step on its own (a failing step is recorded and the
   2. source sync of the sources not checked for `--sync-due` hours (default 24; `evplatform.ingest.sync`);
   3. impact analysis of every new document comparison (F9-01; `evplatform.knowledge.impact.record_pending`);
   4. queued and interrupted audit runs, up to `--max-audits` and within `--budget` seconds (`evplatform.audit.worker`);
-  5. a report of what waits for a person: sources `needs_human`, candidate versions, failed extractions, audit runs
+  5. each finished audit run compared with the previous run of the same scope (F9-02, `evplatform.ops.risks`):
+     new findings and problems back after a rejection are stored for the monthly report and the Audit runs view;
+  6. a report of what waits for a person: sources `needs_human`, candidate versions, failed extractions, audit runs
      awaiting review. Nothing is decided here.
 
 Two runs never overlap: a run that finds another one holding the lock ends at once (`skipped`). Every run is one
@@ -58,6 +60,7 @@ def run(conn: Any, *, sync_due: float | None = 24.0, max_audits: int = 5, budget
     from evplatform.audit import worker
     from evplatform.ingest import sync
     from evplatform.knowledge import impact
+    from evplatform.ops import risks
 
     if not conn.execute("SELECT pg_try_advisory_lock(%s)", (LOCK,)).fetchone()[0]:
         return {"status": "skipped", "reason": "another run holds the lock"}
@@ -86,6 +89,7 @@ def run(conn: Any, *, sync_due: float | None = 24.0, max_audits: int = 5, budget
             return {"runs": done, "stopped_by": "budget" if time.monotonic() - start >= budget else
                     "max_audits" if len(done) >= max_audits else "idle"}
         _step(steps, "audits", audits)
+        _step(steps, "regression", lambda: risks.record_pending(conn))
         _step(steps, "waiting_for_a_person", lambda: waiting_for_a_person(conn))
         failed = [k for k, v in steps.items() if v["status"] == "failed"]
         status = "failed" if failed else "succeeded"

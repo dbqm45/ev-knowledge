@@ -9,6 +9,8 @@ The report covers, for the month (UTC):
   - new document versions fetched, with their status (a candidate is not current until a person approves it);
   - document comparisons with changed sections and the impact analysis (processes, requirements, OCA tests);
   - audit runs created, their findings by severity and review status, and the review decisions taken;
+  - new risks: runs whose comparison with the previous run of the same scope (F9-02) found new findings or problems
+    back after a rejection;
   - company process versions approved;
   - failed jobs by type;
   - what waits for a person now (the same counts as the job runner).
@@ -53,7 +55,7 @@ def _counts(rows: list[tuple]) -> dict:
 
 def build(conn: Any, month: str | None = None) -> dict:
     from evplatform.ingest import queries
-    from evplatform.ops import runner
+    from evplatform.ops import risks, runner
 
     start, end, label = month_bounds(month)
     win = (start, end)
@@ -104,6 +106,7 @@ def build(conn: Any, month: str | None = None) -> dict:
         "audits": {"runs": audit_runs,
                    "findings_by_severity": dict(sorted(sev.items(), key=lambda x: SEVERITY_ORDER.index(x[0]))),
                    "findings_by_status": fstatus, "review_decisions": decisions},
+        "new_risks": risks.between(conn, start, end),
         "company_processes_approved": approved,
         "failed_jobs": failed_jobs,
         "waiting_for_a_person": runner.waiting_for_a_person(conn),
@@ -153,7 +156,17 @@ def to_markdown(r: dict) -> str:
         out.append("No audit run was created.")
     out += ["Review decisions this month: " + (", ".join(f"{k} {v}" for k, v in a["review_decisions"].items())
                                               or "none") + ".", ""]
-    out += ["## Company processes", ""]
+    out += ["## New risks", ""]
+    if r["new_risks"]:
+        for n in r["new_risks"]:
+            items = [f"{x['title']} (`{x['signature']}`)" for x in n["new"]]
+            back = n["stays_after_rejection"]
+            out.append(f"- Run `{n['audit_run_id']}` against `{n['previous']}`: "
+                       + ("new: " + "; ".join(items) if items else "no new finding")
+                       + (f"; back after a rejection: {', '.join(f'`{b}`' for b in back)}" if back else "") + ".")
+    else:
+        out.append("No comparison found a new finding.")
+    out += ["", "## Company processes", ""]
     out += ["Approved versions: " + (", ".join(f"{p['process']} v{p['version']}" for p in r["company_processes_approved"])
                                      or "none") + ".", ""]
     out += ["## Job health", ""]

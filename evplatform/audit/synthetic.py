@@ -22,7 +22,7 @@ from evplatform.audit import rules
 
 SAMPLES = {"integer": 1, "decimal": 1.5, "number": 1.5, "boolean": True, "datetime": "2026-01-01T00:00:00Z"}
 DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction",
-           "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id")
+           "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id", "tx_retry_early")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -35,7 +35,10 @@ EXPECTED = {
     "tx_seqno_gap": ("tx_seqno",),
     "tx_restart": ("tx_id_reuse", "sequence"),
     "tx16_wrong_stop_id": ("tx16_stop_id",),
+    "tx_retry_early": ("tx_retry_interval", "sequence"),
 }
+# the station configuration the retry rules are given in the evaluation (placeholder values, E13)
+RETRY = {"attempts": 3, "interval": 30}
 
 
 class Builder:
@@ -138,6 +141,21 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
             return None
         stop["frame"][3]["transactionId"] = (stop["frame"][3].get("transactionId") or 0) + 1
         return t
+    if defect == "tx_retry_early":
+        if not tx:
+            return None
+        for i, f in enumerate(t):                      # a time on every frame, 100 s apart
+            f["ts"] = i * 100
+        first = tx[0]
+        ans = next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == first["frame"][1]), None)
+        if ans is None:
+            return None
+        resend, answer = copy.deepcopy(first), copy.deepcopy(ans)
+        resend["frame"][1] = answer["frame"][1] = "retry"
+        ans["frame"] = [4, first["frame"][1], "InternalError", "", {}]   # the CSMS fails to process it
+        resend["ts"], answer["ts"] = ans["ts"] + 5, ans["ts"] + 6       # resent after 5 s, not 30 s
+        at = t.index(ans) + 1
+        return t[:at] + [resend, answer] + t[at:]
     if defect == "tx_seqno_gap":
         if len(tx) < 2:
             return None
@@ -227,7 +245,8 @@ def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
             if not _calls(trace):
                 continue
             clean += 1
-            res = rules.audit_trace(trace, protocol, pid, f"{pid}.{v['id']}", root, model, use_schemas=False)
+            res = rules.audit_trace(trace, protocol, pid, f"{pid}.{v['id']}", root, model, use_schemas=False,
+                                    retry=RETRY)
             for f in res["findings"]:
                 false_alarms += 1
                 fp += 1
@@ -244,7 +263,8 @@ def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
                     continue
                 defective += 1
                 detected[d][1] += 1
-                res = rules.audit_trace(bad, protocol, pid, f"{pid}.{v['id']}.{d}", root, model, use_schemas=False)
+                res = rules.audit_trace(bad, protocol, pid, f"{pid}.{v['id']}.{d}", root, model, use_schemas=False,
+                                        retry=RETRY)
                 found = {f.finding_key.split(":", 1)[0] for f in res["findings"]}
                 for f in res["findings"]:
                     if f.finding_key.split(":", 1)[0] in EXPECTED[d]:
