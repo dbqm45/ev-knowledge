@@ -71,6 +71,20 @@ EXPECTATIONS = {
                   "BootNotificationResponse and its messages carry that time",
     "tx_retry_missing": "a failing TransactionEvent is resent until MessageAttemptsTransactionEvent is reached before "
                         "the station goes on with the next one",
+    "remote_start_trigger": "the first transaction event after an accepted RequestStartTransaction has triggerReason "
+                            "RemoteStart",
+    "remote_start_id": "the first transaction event after an accepted RequestStartTransaction carries its "
+                       "remoteStartId in transactionInfo",
+    "remote_start_token": "the transaction started after an accepted remote start uses the idToken (1.6: idTag) of "
+                          "the request",
+    "remote_start_unavailable": "a RequestStartTransaction for an EVSE that is Unavailable or Faulted is answered "
+                                "Rejected",
+    "remote_stop_answer": "a remote stop is answered Accepted for an active transaction and Rejected for one that "
+                          "is not active",
+    "remote_stop_trigger": "after an accepted RequestStopTransaction the transaction sends an event with "
+                           "triggerReason RemoteStop, and an Ended event with that trigger has stoppedReason Remote",
+    "remote_stop_missing": "after an accepted RemoteStopTransaction the station stops the transaction and sends "
+                           "StopTransaction.req",
 }
 NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
         "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "

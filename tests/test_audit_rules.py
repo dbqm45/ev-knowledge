@@ -402,6 +402,121 @@ class TransactionMessages16(unittest.TestCase):
         self.assertFalse(self.keys(early)[1]["retries"]["checked"])
 
 
+class RemoteControl(unittest.TestCase):
+    """Remote start (F01) and stop (F03) of OCPP 2.0.1 and 2.1; OCPP 1.6 §5.11 and §5.12."""
+    TOKEN = {"idToken": "remote", "type": "Central"}
+
+    def keys(self, trace, protocol="ocpp-2.0.1"):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]
+                       if f.finding_key.startswith("remote_")}), r
+
+    def tag(self, r, rule):
+        f = next(x for x in r["findings"] if x.finding_key.startswith(rule))
+        return f.evidence[0].source_ref["tag"], f.confidence
+
+    def event(self, mid, kind, reason, info=None, token=None, evse=None):
+        p = {"eventType": kind, "timestamp": "2026-12-08T10:00:00Z", "triggerReason": reason, "seqNo": 0,
+             "transactionInfo": dict({"transactionId": "t1"}, **(info or {}))}
+        if token:
+            p["idToken"] = token
+        if evse:
+            p["evse"] = {"id": evse}
+        return [call(mid, "TransactionEvent", p, 0), result(mid, {}, 0)]
+
+    def start(self, status="Accepted", evse=None, answer=None):
+        req = {"remoteStartId": 7, "idToken": self.TOKEN}
+        if evse:
+            req["evseId"] = evse
+        return [call("rs", "RequestStartTransaction", req, 0, "to_station"),
+                result("rs", dict({"status": status}, **(answer or {})), 0, "to_csms")]
+
+    def test_remote_start(self):
+        good = self.start() + self.event("e1", "Started", "RemoteStart", {"remoteStartId": 7}, self.TOKEN)
+        found, r = self.keys(good)
+        self.assertEqual((found, r["remote"]["starts"], r["remote"]["starts_unmatched"]), ([], 1, 0))
+        bad = self.start(evse=1) + self.event("e1", "Started", "Authorized", {"remoteStartId": 8},
+                                              {"idToken": "other", "type": "Central"})
+        found, r = self.keys(bad)
+        self.assertEqual(found, ["remote_start_id", "remote_start_token", "remote_start_trigger"])
+        self.assertEqual(self.tag(r, "remote_start_trigger"), ("[201-P2 F01.FR.19]", 0.9))
+        self.assertEqual(self.tag(r, "remote_start_id")[0], "[201-P2 F01.FR.25]")
+        self.assertEqual(self.tag(r, "remote_start_token")[0], "[201-P2 F01.FR.04]")
+        self.assertEqual(self.keys(self.start("Rejected") + bad[2:])[0], [])         # no remote start to follow
+        later = self.start() + self.event("e1", "Started", "RemoteStart", {"remoteStartId": 7})
+        self.assertEqual(self.keys(later)[0], [])          # the idToken may come in a later event [201-P2 E §1.5]
+        other = self.start(evse=2) + self.event("e1", "Started", "Authorized", evse=1)
+        self.assertEqual(self.keys(other)[0], [])          # a local start on another EVSE
+        named = self.start(answer={"transactionId": "t1"}) + self.event("e1", "Updated", "CablePluggedIn")
+        self.assertEqual(self.keys(named)[0], ["remote_start_id", "remote_start_trigger"])   # F01.FR.13
+        found, r = self.keys(self.start() + self.event("e1", "Started", "Authorized"), "ocpp-2.1")
+        self.assertEqual(self.tag(r, "remote_start_trigger"), ("[21-P2 F01.FR.19]", 0.6))
+
+    def test_remote_start_on_an_inoperative_evse(self):
+        def status(mid, value, connector=1):
+            return [call(mid, "StatusNotification", {"timestamp": "2026-12-08T10:00:00Z", "connectorStatus": value,
+                                                     "evseId": 1, "connectorId": connector}, 0), result(mid, {}, 0)]
+        found, r = self.keys(status("s1", "Faulted") + self.start(evse=1))
+        self.assertEqual(found, ["remote_start_unavailable"])
+        self.assertEqual(self.tag(r, "remote_start_unavailable")[0], "[201-P2 F01.FR.23]")
+        self.assertEqual(self.keys(status("s1", "Faulted") + self.start("Rejected", evse=1))[0], [])
+        mixed = status("s1", "Unavailable") + status("s2", "Available", 2) + self.start(evse=1)
+        self.assertEqual(self.keys(mixed)[0], [])          # one connector of the EVSE is still operative
+        self.assertEqual(self.keys(status("s1", "Unavailable") + self.start())[0], [])   # no evseId in the request
+
+    def stop(self, status, tx="t1"):
+        return [call("st", "RequestStopTransaction", {"transactionId": tx}, 0, "to_station"),
+                result("st", {"status": status}, 0, "to_csms")]
+
+    def test_remote_stop(self):
+        started = self.event("e1", "Started", "Authorized")
+        good = started + self.stop("Accepted") + self.event("e2", "Ended", "RemoteStop", {"stoppedReason": "Remote"})
+        found, r = self.keys(good)
+        self.assertEqual((found, r["remote"]["stops"], r["remote"]["stops_unmatched"]), ([], 1, 0))
+        two_step = (started + self.stop("Accepted") + self.event("e2", "Updated", "RemoteStop")
+                    + self.event("e3", "Ended", "EVCommunicationLost", {"stoppedReason": "EVDisconnected"}))
+        self.assertEqual(self.keys(two_step)[0], [])       # TxStopPoint EVConnected [201-P2 F03.FR.02]
+        found, r = self.keys(started + self.stop("Rejected"))
+        self.assertEqual(found, ["remote_stop_answer"])
+        self.assertEqual(self.tag(r, "remote_stop_answer"), ("[201-P2 F03.FR.07]", 0.7))
+        ended = started + self.event("e2", "Ended", "StopAuthorized") + self.stop("Accepted")
+        found, r = self.keys(ended)
+        self.assertEqual(self.tag(r, "remote_stop_answer"), ("[201-P2 F03.FR.08]", 0.8))
+        self.assertEqual(self.keys(self.stop("Rejected") + self.stop("Accepted"))[0], [])   # unknown transaction
+        offline = started + self.stop("Rejected") + self.event("e2", "Ended", "StopAuthorized")
+        offline[-2]["frame"][3]["offline"] = True
+        self.assertEqual(self.keys(offline)[0], [])        # it had ended while the station was offline
+        found, r = self.keys(started + self.stop("Accepted") + self.event("e2", "Ended", "StopAuthorized"))
+        self.assertEqual(found, ["remote_stop_trigger"])
+        self.assertEqual(self.tag(r, "remote_stop_trigger")[0], "[201-P2 F03.FR.02]")
+        found, r = self.keys(started + self.stop("Accepted") + self.event("e2", "Ended", "RemoteStop"))
+        self.assertEqual((found, self.tag(r, "remote_stop_trigger")[0]), (["remote_stop_trigger"],
+                                                                            "[201-P2 F03.FR.03]"))
+
+    def test_ocpp16(self):
+        def start_tx(tag):
+            return [call("s", "StartTransaction", {"connectorId": 1, "idTag": tag, "meterStart": 0,
+                                                   "timestamp": "2026-12-08T10:00:00Z"}, 0),
+                    result("s", {"idTagInfo": {"status": "Accepted"}, "transactionId": 5}, 0)]
+
+        def remote(action, payload, status="Accepted"):
+            return [call("r", action, payload, 0, "to_station"), result("r", {"status": status}, 0, "to_csms")]
+        stop_tx = [call("p", "StopTransaction", {"meterStop": 1, "timestamp": "2026-12-08T10:00:00Z",
+                                                 "transactionId": 5}, 0), result("p", {}, 0)]
+        heartbeat = [call("h", "Heartbeat", {}, 0), result("h", {"currentTime": "2026-12-08T10:00:00Z"}, 0)]
+        rs = remote("RemoteStartTransaction", {"idTag": "remote", "connectorId": 1})
+        self.assertEqual(self.keys(rs + start_tx("remote"), "ocpp-1.6")[0], [])
+        found, r = self.keys(rs + start_tx("other"), "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "remote_start_token")), (["remote_start_token"], ("[16 §5.11]", 0.8)))
+        stop = remote("RemoteStopTransaction", {"transactionId": 5})
+        self.assertEqual(self.keys(start_tx("a") + stop + stop_tx, "ocpp-1.6")[0], [])
+        found, r = self.keys(start_tx("a") + stop_tx + stop, "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "remote_stop_answer")), (["remote_stop_answer"], ("[16 §5.12]", 0.8)))
+        found, r = self.keys(start_tx("a") + stop + heartbeat, "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "remote_stop_missing")), (["remote_stop_missing"], ("[16 §5.12]", 0.5)))
+        self.assertEqual(self.keys(start_tx("a") + stop, "ocpp-1.6")[0], [])      # the trace ends after the answer
+
+
 class ConnectionAndClock(unittest.TestCase):
     """Offline flag [201-P2 E04.FR.03] and clock synchronisation [201-P2 B01.FR.06]."""
     DOWN = [{"event": "disconnected", "ts": "2026-12-08T10:00:00Z"},
