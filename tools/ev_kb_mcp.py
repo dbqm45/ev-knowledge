@@ -391,13 +391,22 @@ def ev_process_coverage(process: str, variant: str | None = None, topics: list[s
 
 @server.tool(title="Process automaton and trace simulation", annotations=READ_ONLY)
 @_enveloped
-def ev_process_automaton(process: str, trace: list[str] | None = None) -> dict[str, Any]:
+def ev_process_automaton(process: str, trace: list[str] | None = None, version: int | None = None) -> dict[str, Any]:
     """Finite automaton of a reference process (F6-03), derived only from its variants: states (a step has happened),
     transitions labelled with variants, branch points with the variant conditions quoted from the file, accepting
     states, and a Mermaid stateDiagram. The assumptions are listed in the result. With `trace` (step ids in order) it
     also simulates the trace against every variant: complete, incomplete (a prefix of some variant) or
-    no_variant_matches, with the first deviation per variant. Describes the reference model, not an implementation."""
-    return ev_process_fsm.cmd_process_automaton(process, trace, ROOT)
+    no_variant_matches, with the first deviation per variant. Describes the reference model, not an implementation.
+
+    A company process of the library (needs EV_DB_URL) is read when `process` is its key: its stored graph as the
+    automaton, a Mermaid diagram, and with `trace` a walk along its transitions (complete, incomplete or deviates with
+    the allowed steps). `version` picks a stored version; default the newest."""
+    if version is None:
+        result = ev_process_fsm.cmd_process_automaton(process, trace, ROOT)
+        if "error" not in result or not os.environ.get("EV_DB_URL"):
+            return result
+    from evplatform.process import automaton as pauto
+    return _with_db(lambda c: pauto.for_version(c, process, version, trace), "company processes")
 
 
 @server.tool(title="Test cases generated from a process", annotations=READ_ONLY)
