@@ -449,12 +449,21 @@ def ev_process_compare(process: str, definition: str, format: str = "mermaid") -
 
 @server.tool(title="Validation of a process definition", annotations=READ_ONLY)
 @_enveloped
-def ev_process_validate(process: str) -> dict[str, Any]:
+def ev_process_validate(process: str, version: int | None = None) -> dict[str, Any]:
     """Deterministic checks of a reference process against the knowledge model: messages exist, message protocols are
     declared by the step, a variant does not mix incompatible versions of OCPP or OCPI, steps have sources, and steps whose
     direction differs from their messages or that depend on unavailable documents are reported as unknown. Each check is
-    pass, fail or unknown with evidence. It never approves anything."""
-    return ev_process_check.cmd_process_validate(process, ROOT)
+    pass, fail or unknown with evidence. It never approves anything.
+
+    A company process of the library (F6-01, needs EV_DB_URL) is checked when `process` is its key: messages exist, one
+    protocol version per path, requests without a named response, unavailable sources, steps without messages,
+    unreachable steps and steps with no end (F6-04). `version` picks a stored version; default the newest."""
+    if version is None:
+        result = ev_process_check.cmd_process_validate(process, ROOT)
+        if "error" not in result or not os.environ.get("EV_DB_URL"):
+            return result
+    from evplatform.process import validate as pval
+    return _with_db(lambda c: pval.validate_version(c, process, version, ROOT), "company processes")
 
 @server.tool(title="OCA test cases", annotations=READ_ONLY)
 @_enveloped

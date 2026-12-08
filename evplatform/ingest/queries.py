@@ -164,17 +164,20 @@ def recent_changes(conn: Any, limit: int = 20) -> list[dict]:
     limit = max(1, min(int(limit), 100))
     rows = conn.execute(
         "SELECT j.id::text, j.status, j.created_at, j.finished_at, j.payload->>'doc', j.payload->>'source', j.result, "
-        "v.version_label, v.status FROM ops.jobs j "
+        "v.version_label, v.status, (SELECT a.result->'summary' FROM ops.jobs a WHERE a.job_type = 'impact.analysis' "
+        "AND a.status = 'succeeded' AND a.payload->>'compare_job' = j.id::text ORDER BY a.finished_at DESC LIMIT 1) "
+        "FROM ops.jobs j "
         "JOIN source.sources s ON s.source_key = j.payload->>'source' AND s.classification = 'public' "
         "LEFT JOIN source.source_versions v ON v.id::text = j.result->>'version_id' "
         "WHERE j.job_type = 'ingest.compare' ORDER BY j.created_at DESC LIMIT %s", (limit,)).fetchall()
     out = []
-    for jid, status, created, finished, doc, source, result, label, vstatus in rows:
+    for jid, status, created, finished, doc, source, result, label, vstatus, impact in rows:
         result = result or {}
         diff = result.get("diff") or {}
         out.append({"job_id": jid, "status": status, "created_at": _iso(created), "finished_at": _iso(finished),
                     "document": doc, "source": source, "version_label": label, "version_status": vstatus,
                     "sections": result.get("sections"), "compared": "diff" in result,
                     **{k: len(diff.get(k, [])) for k in ("added", "removed", "changed", "renumbered")},
-                    "records_to_recheck": list(result.get("records_to_recheck", [])), "note": result.get("note")})
+                    "records_to_recheck": list(result.get("records_to_recheck", [])), "note": result.get("note"),
+                    "impact": impact})          # summary of the impact analysis (F9-01), None until the runner made it
     return out

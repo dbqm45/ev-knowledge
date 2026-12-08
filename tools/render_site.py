@@ -1725,6 +1725,10 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
                    if recs else '<span class="muted">0</span>')
             ver = " ".join(x for x in (_e(c["version_label"] or ""), f'<span class="muted">{_e(c["version_status"] or c["status"])}</span>') if x)
             note = f'{"<br>" if delta else ""}<span class="muted">{_e(c["note"])}</span>' if c["note"] else ""
+            imp = c.get("impact")
+            if imp:
+                note += (f'<br><span class="muted">{L("Impact")}: {imp.get("processes", 0)} {L("processes")}, '
+                         f'{imp.get("requirements", 0)} {L("requirements")}, {imp.get("tests", 0)} {L("OCA tests")}</span>')
             h.append(f'<tr><td>{src_link(c["document"] or "")}</td><td>{ver}</td><td>{_when(c["finished_at"] or c["created_at"])}</td>'
                      f'<td>{_e(c["sections"] if c["sections"] is not None else "—")}</td><td>{delta}{note}</td><td>{rec}</td></tr>')
         h.append("</table></div>")
