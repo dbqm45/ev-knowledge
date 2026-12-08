@@ -25,7 +25,8 @@ SAMPLES = {"integer": 1, "decimal": 1.5, "number": 1.5, "boolean": True, "dateti
 DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction",
            "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id", "tx_retry_early",
            "tx_offline_unflagged", "tx_offline_drop_head", "clock_off", "meter_ended_dropped",
-           "meter_periodic_missing", "meter_value_outside")
+           "meter_periodic_missing", "meter_value_outside", "boot_pending_talk", "boot_rejected_talk",
+           "tx16_out_of_order")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -45,6 +46,10 @@ EXPECTED = {
     "meter_ended_dropped": ("meter_ended_missing",),
     "meter_periodic_missing": ("meter_periodic_gap",),
     "meter_value_outside": ("meter_value_window",),
+    "boot_pending_talk": ("boot_pending_call", "boot_pending_error"),
+    "boot_rejected_talk": ("boot_rejected_call", "boot_rejected_error", "boot_rejected_csms_call",
+                           "boot_early_retry"),
+    "tx16_out_of_order": ("tx16_order", "sequence"),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
@@ -209,6 +214,34 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
         p = starts[0]["frame"][3]                      # two samples, the first two intervals before the event
         p["meterValue"] = [{"timestamp": _iso(base - 2 * step), "sampledValue": [{"value": 1.5}]},
                            {"timestamp": _iso(base), "sampledValue": [{"value": 1.5}]}]
+        return t
+    if defect in ("boot_pending_talk", "boot_rejected_talk"):
+        if defect == "boot_pending_talk" and ck.protocol == "ocpp-1.6":
+            return None                                # 1.6 states the Pending behaviour as SHOULD, no rule
+        boot = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "BootNotification"), None)
+        answer = boot and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == boot["frame"][1]), None)
+        if not answer or not isinstance(answer["frame"][2], dict):
+            return None
+        at = t.index(answer)
+        talk = next((f for f in t[at + 1:] if f["frame"][0] == 2 and f["frame"][2] != "BootNotification"
+                     and (ck.messages.get(f["frame"][2]) or {}).get("sender") == "evse"), None)
+        if talk is None:
+            return None
+        for i, f in enumerate(t):                      # a time on every frame, one second apart
+            f["ts"] = i
+        t[at + 1:] = [f for f in t[at + 1:] if not (f["frame"][0] == 2 and f["frame"][2] in rules.BOOT_INSTRUCTIONS)]
+        status = "Pending" if defect == "boot_pending_talk" else "Rejected"
+        answer["frame"][2].update(status=status, interval=300)   # the station talks anyway
+        return t
+    if defect == "tx16_out_of_order":
+        if ck.protocol != "ocpp-1.6":
+            return None
+        rel = [f for f in t if f["frame"][0] == 2 and f["frame"][2] in ("StartTransaction", "StopTransaction")
+               and isinstance(f["frame"][3], dict)]
+        if len(rel) < 2:
+            return None
+        rel[0]["frame"][3]["timestamp"] = "2026-01-01T10:00:00Z"
+        rel[-1]["frame"][3]["timestamp"] = "2026-01-01T09:00:00Z"     # the stop is stamped before the start
         return t
     if defect == "clock_off":
         boot = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "BootNotification"), None)

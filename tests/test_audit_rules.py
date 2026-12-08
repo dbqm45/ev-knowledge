@@ -229,7 +229,8 @@ class Retries(unittest.TestCase):
         found, r = self.keys(no_time)
         self.assertEqual((found, r["retries"]["intervals_without_time"]), ([], 1))
         self.assertEqual(self.keys([tev("a", 0), fail("a", 1)])[0], [])     # still failing at the end of the trace
-        self.assertFalse(self.keys(early, protocol="ocpp-1.6")[1]["retries"]["checked"])
+        r16 = self.keys(early, protocol="ocpp-1.6")[1]["retries"]       # 1.6: the transaction-related messages
+        self.assertEqual((r16["checked"], r16["messages"]), (True, 0))        # TransactionEvent is not one of them
 
     def test_tags_are_the_e13_requirements(self):
         self.assertEqual(rules.RETRY_TAGS["ocpp-2.0.1"]["tx_retry_interval"], "[201-P2 E13.FR.03]")
@@ -255,6 +256,112 @@ BOOT_T = [{"frame": [2, "b", "BootNotification", {"reason": "PowerUp",
            "direction": "to_csms", "ts": "2026-12-08T10:00:00Z"},
           {"frame": [3, "b", {"currentTime": "2026-12-08T10:00:00Z", "interval": 300, "status": "Accepted"}],
            "direction": "to_station", "ts": "2026-12-08T10:00:01Z"}]
+
+
+def call(mid, action, payload, ts, to="to_csms"):
+    return {"frame": [2, mid, action, payload], "direction": to, "ts": ts}
+
+
+def result(mid, payload, ts, to="to_station"):
+    return {"frame": [3, mid, payload], "direction": to, "ts": ts}
+
+
+def boot(status, interval, ts=0):
+    return [call("b", "BootNotification", {"reason": "PowerUp", "chargingStation": {"model": "M", "vendorName": "V"}},
+                 ts),
+            result("b", {"currentTime": "2026-12-08T10:00:00Z", "interval": interval, "status": status}, ts + 1)]
+
+
+class Registration(unittest.TestCase):
+    """Registration status after BootNotification: B02 (Pending), B03 (Rejected), OCPP 1.6 §4.2."""
+
+    def keys(self, trace, protocol="ocpp-2.0.1"):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"] if f.finding_key.startswith("boot_")}), r
+
+    def test_pending(self):
+        hb = [call("h", "Heartbeat", {}, 10), result("h", {"currentTime": "2026-12-08T10:00:10Z"}, 11)]
+        found, r = self.keys(boot("Pending", 60) + hb)
+        self.assertEqual(found, ["boot_pending_call", "boot_pending_error"])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("boot_pending_error"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[201-P2 B02.FR.09]")
+        refused = [hb[0], {"frame": [4, "h", "SecurityError", "", {}], "direction": "to_station", "ts": 11}]
+        self.assertEqual(self.keys(boot("Pending", 60) + refused)[0], ["boot_pending_call"])
+        trigger = [call("t", "TriggerMessage", {"requestedMessage": "Heartbeat"}, 5, "to_station"),
+                   result("t", {"status": "Accepted"}, 6, "to_csms")]
+        self.assertEqual(self.keys(boot("Pending", 60) + trigger + hb)[0], [])           # instructed by the CSMS
+        self.assertEqual(self.keys(boot("Accepted", 60) + hb)[0], [])
+        self.assertEqual(self.keys(boot("Pending", 60) + hb, "ocpp-2.1")[0], ["boot_pending_call", "boot_pending_error"])
+
+    def test_rejected(self):
+        hb = [call("h", "Heartbeat", {}, 10), result("h", {"currentTime": "2026-12-08T10:00:10Z"}, 11)]
+        found, r = self.keys(boot("Rejected", 300) + hb)
+        self.assertEqual(found, ["boot_rejected_call", "boot_rejected_error"])
+        self.assertEqual(self.keys(boot("Rejected", 300) + [dict(x, ts=x["ts"] + 400) for x in hb])[0],
+                         ["boot_rejected_error"])                                       # after the interval
+        csms = [call("g", "GetVariables", {"getVariableData": []}, 20, "to_station")]
+        self.assertEqual(self.keys(boot("Rejected", 300) + csms)[0], ["boot_rejected_csms_call"])
+        again = [call("b2", "BootNotification", {"reason": "PowerUp",
+                                                 "chargingStation": {"model": "M", "vendorName": "V"}}, 10)]
+        self.assertEqual(self.keys(boot("Rejected", 300) + again)[0], ["boot_early_retry"])
+        self.assertEqual(self.keys(boot("Pending", 300) + again)[0], ["boot_early_retry"])
+        self.assertEqual(self.keys(boot("Rejected", 0) + again)[0], [])                 # the station chooses
+        no_time = [dict(x, ts=None) for x in hb]
+        found, r = self.keys(boot("Rejected", 300) + no_time)
+        self.assertEqual((found, r["boot"]["without_time"]), (["boot_rejected_error"], 1))
+
+    def test_ocpp16_only_the_silence(self):
+        b16 = [call("b", "BootNotification", {"chargePointModel": "M", "chargePointVendor": "V"}, 0),
+               result("b", {"currentTime": "2026-12-08T10:00:00Z", "interval": 300, "status": "Rejected"}, 1),
+               call("h", "Heartbeat", {}, 10), result("h", {"currentTime": "2026-12-08T10:00:10Z"}, 11)]
+        found, r = self.keys(b16, "ocpp-1.6")
+        self.assertEqual(found, ["boot_rejected_call"])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("boot_rejected_call"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[16 §4.2]")
+
+
+class TransactionMessages16(unittest.TestCase):
+    """OCPP 1.6 transaction-related messages: chronological order [16 §3.7], retries [16 §3.7.1]."""
+
+    def keys(self, trace, retry=None):
+        r = rules.audit_trace(trace, "ocpp-1.6", None, "t", ROOT, MODEL, use_schemas=False, retry=retry)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"] if f.finding_key.startswith("tx16_")}), r
+
+    START = call("s", "StartTransaction", {"connectorId": 1, "idTag": "A", "meterStart": 0,
+                                           "timestamp": "2026-12-08T10:00:00Z"}, 0)
+
+    def meter(self, mid, stamp, ts):
+        return call(mid, "MeterValues", {"connectorId": 1, "transactionId": 7, "meterValue": [
+            {"timestamp": stamp, "sampledValue": [{"value": "1"}]}]}, ts)
+
+    def stop(self, mid, stamp, ts):
+        return call(mid, "StopTransaction", {"transactionId": 7, "meterStop": 5, "timestamp": stamp}, ts)
+
+    def test_order(self):
+        good = [self.START, result("s", {"transactionId": 7, "idTagInfo": {"status": "Accepted"}}, 1),
+                self.meter("m", "2026-12-08T10:05:00Z", 2), result("m", {}, 3),
+                self.stop("e", "2026-12-08T10:09:00Z", 4), result("e", {}, 5)]
+        found, r = self.keys(good)
+        self.assertEqual((found, r["order"]["checked"]), ([], 3))
+        late = good[:2] + [self.stop("e", "2026-12-08T10:09:00Z", 2), result("e", {}, 3),
+                           self.meter("m", "2026-12-08T10:05:00Z", 4), result("m", {}, 5)]
+        found, r = self.keys(late)
+        self.assertEqual(found, ["tx16_order"])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("tx16_order"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[16 §3.7]")
+        self.assertFalse(rules.audit_trace(good, "ocpp-2.0.1", None, "t", ROOT, MODEL,
+                                           use_schemas=False)["order"]["checked"])
+
+    def test_retries(self):
+        stop = self.stop("a", "2026-12-08T10:09:00Z", 0)
+        early = [stop, {"frame": [4, "a", "InternalError", "", {}], "direction": "to_station", "ts": 1},
+                 dict(stop, frame=[2, "b"] + stop["frame"][2:], ts=6), result("b", {}, 7)]
+        found, r = self.keys(early, {"attempts": 3, "interval": 60})
+        self.assertEqual(found, ["tx16_retry_interval"])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("tx16_retry_interval"))
+        self.assertEqual((f.evidence[0].source_ref["tag"], f.confidence), ("[16 §3.7.1]", 0.5))
+        self.assertIn("TransactionMessageRetryInterval", f.title)
+        self.assertFalse(self.keys(early)[1]["retries"]["checked"])
 
 
 class ConnectionAndClock(unittest.TestCase):
