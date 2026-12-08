@@ -32,6 +32,7 @@ import ev_answer  # noqa: E402
 import ev_envelope  # noqa: E402
 import ev_kb  # noqa: E402
 import ev_limits  # noqa: E402
+import ev_policy  # noqa: E402
 import ev_kb_model  # noqa: E402
 import ev_kb_poufne  # noqa: E402
 import ev_process_check
@@ -207,10 +208,21 @@ if _use_database_backend() and os.environ.get("EV_DB_URL"):
     enable_database_backend()
 
 
+try:
+    POLICY = ev_policy.load()                                     # F5-08; no file: every tool allowed (local stdio)
+except (ev_policy.PolicyError, OSError, ValueError) as _exc:
+    raise SystemExit(f"invalid tool policy (EV_KB_POLICY): {_exc}")
+
+
 def _enveloped(fn):
-    """Adds the response envelope (tools/ev_envelope.py) to a tool result without removing existing fields."""
+    """Adds the response envelope (tools/ev_envelope.py) to a tool result without removing existing fields. Every call
+    passes the tool policy first (tools/ev_policy.py); a refused call never reaches the tool."""
     @functools.wraps(fn)
     def inner(*args, **kwargs):
+        decision = POLICY.check(fn.__name__)
+        if not decision.allowed:
+            return ev_envelope.build(fn.__name__, POLICY.refuse(fn.__name__, decision), {}, knowledge_version(ROOT),
+                                     local_tools=LOCAL_TOOLS)
         db = _use_database_backend()
         try:
             if db:
@@ -478,12 +490,12 @@ def ev_trace(question: str | None = None, protocol: str | None = None, topic: st
     return ev_trace_questions.cmd_trace(question, protocol, topic, limit, ROOT)
 
 
-def _with_db(fn):
+def _with_db(fn, what: str = "document versions"):
     """Runs `fn(conn)` against the platform database (EV_DB_URL). Without a database the tool says so; it never falls back
     to guessing. The connection is read-only for the session."""
     url = os.environ.get("EV_DB_URL")
     if not url:
-        return {"error": "the platform database is not configured (EV_DB_URL); document versions are stored there",
+        return {"error": f"the platform database is not configured (EV_DB_URL); {what} are stored there",
                 "code": "NOT_CONFIGURED"}
     try:
         import psycopg
@@ -507,6 +519,55 @@ def ev_compare_versions(document: str, old_version: str | None = None, new_versi
     current one. Machine-generated from locators and hashes; returns no document text."""
     from evplatform.ingest import queries
     return _with_db(lambda c: queries.compare_versions(c, document, old_version, new_version))
+
+
+@server.tool(title="Catalog of company system repositories", annotations=READ_ONLY)
+@_enveloped
+def ev_system_catalog(repository: str | None = None, commit: str | None = None) -> dict[str, Any]:
+    """The catalog of imported repository snapshots (F7-05). Without `repository`: the repositories and their snapshot
+    counts. With it: the components of the newest ready snapshot, or of `commit` (a unique prefix is enough), with
+    language, build markers, endpoint and table counts, configuration files and warnings. Read from the database only;
+    configuration values are redacted at import."""
+    from evplatform.system import queries as sysq
+    return _with_db(lambda c: sysq.overview(c, repository, commit), "catalog snapshots")
+
+
+@server.tool(title="API endpoints of a company repository", annotations=READ_ONLY)
+@_enveloped
+def ev_system_endpoints(repository: str, query: str | None = None, commit: str | None = None) -> dict[str, Any]:
+    """API endpoints from the OpenAPI and Swagger files of a catalog snapshot (F7-05): method, path, operationId,
+    parameters, request body, response codes, whether security applies, the file. `query` filters by path or
+    operationId. Newest ready snapshot unless `commit` is given."""
+    from evplatform.system import queries as sysq
+    return _with_db(lambda c: sysq.endpoints(c, repository, query, commit), "catalog snapshots")
+
+
+@server.tool(title="Database tables of a company repository", annotations=READ_ONLY)
+@_enveloped
+def ev_system_entities(repository: str, query: str | None = None, commit: str | None = None) -> dict[str, Any]:
+    """Tables built from the SQL migrations of a catalog snapshot (F7-05): columns with type, nullability, default and
+    references, keys and indexes. Structure only, never record values. `query` filters by table or column name."""
+    from evplatform.system import queries as sysq
+    return _with_db(lambda c: sysq.entities(c, repository, query, commit), "catalog snapshots")
+
+
+@server.tool(title="Two snapshots of a company repository compared", annotations=READ_ONLY)
+@_enveloped
+def ev_system_compare(repository: str, old_commit: str, new_commit: str | None = None) -> dict[str, Any]:
+    """Components, endpoints, tables and columns added, removed and changed between two catalog snapshots of a
+    repository (F7-05, basis of F7-09); `new_commit` defaults to the newest ready snapshot. Machine-generated."""
+    from evplatform.system import queries as sysq
+    return _with_db(lambda c: sysq.compare(c, repository, old_commit, new_commit), "catalog snapshots")
+
+
+@server.tool(title="State of an audit run", annotations=READ_ONLY)
+@_enveloped
+def ev_audit_status(audit_run_id: str) -> dict[str, Any]:
+    """State of an audit run (F5-07a): run status, scope (protocol, process, input name and SHA-256), the job and its
+    last checkpoint, findings by review status and the next step. Runs are created and processed by the audit worker
+    (`python -m evplatform.audit.worker`), never by this tool; completing a run is a reviewer's decision."""
+    from evplatform.audit import worker
+    return _with_db(lambda c: worker.status(c, audit_run_id), "audit runs")
 
 
 @server.tool(title="Recent changes of a document", annotations=READ_ONLY)

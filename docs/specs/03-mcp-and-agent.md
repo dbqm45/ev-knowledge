@@ -104,6 +104,11 @@ Legend for the phase column: **now** exists today; **MVP-A**, **MVP-B**, **MVP-C
 | `ev_unavailable` | `query?`, `access?` | Register of unavailable standards and documents: access (`paid`, `unregistered`, `blocked`, `confidential_license`), who refers to them, publisher links, purchase decision. | now |
 | `ev_process_automaton` | `process`, `trace?` | Finite automaton of a reference process derived from its variants (states, labelled transitions, branch points with quoted conditions, accepting states, Mermaid `stateDiagram-v2`, listed assumptions); with `trace` a simulation against every variant (F6-03, F5-02). | now |
 | `ev_process_compare` | `process`, `definition`, `format?` | A company process (Mermaid `stateDiagram-v2` or YAML) compared with a reference process step by step: matched, missing and extra steps and transitions, order conflicts, unreachable steps, steps with no end; reference steps carry their source tags; a proposal for review, nothing stored (F6-03). | now |
+| `ev_system_catalog` | `repository?`, `commit?` | Imported repository snapshots and their components (language, markers, endpoint and table counts, configuration files, warnings); database only (F7-05). | now |
+| `ev_system_endpoints` | `repository`, `query?`, `commit?` | API endpoints of a snapshot from its OpenAPI and Swagger files (F7-05). | now |
+| `ev_system_entities` | `repository`, `query?`, `commit?` | Tables of a snapshot built from its SQL migrations; structure only, no record values (F7-05). | now |
+| `ev_audit_status` | `audit_run_id` | State of an audit run: status, scope, job checkpoint, findings by review status, next step. Read only; the worker creates and runs audits (F5-07a). | now |
+| `ev_system_compare` | `repository`, `old_commit`, `new_commit?` | Components, endpoints, tables and columns added, removed and changed between two snapshots (F7-05, F7-09). | now |
 | `ev_process_test_cases` | `process`, `variant?` | Test cases of a reference process, one per variant: precondition quoted from the variant, steps with messages and sources, expected end, related OCA test cases via cited requirement ids, unavailable-document dependencies, and keyword candidates for the plan scenarios (`no_candidate_found` is never filled in) (F6-06). | now |
 | `ev_process_validate` (`validate_process`) | `process`, later `process_version`, `protocol_versions`, `profile?` | pass, fail or unknown per check, with evidence; never approves. Now for reference processes (checks: messages exist, message protocol declared, no mixed versions in a variant, steps have sources; direction mismatches and steps with unavailable documents are `unknown`). Company processes and requirement-level checks come with the process schema in the database. | now (reference processes), extended in MVP-A |
 | `ev_process_coverage` (`compare_process_with_requirements`) | `process`, `variant?`, `topics?`, `requirement_ids?` | Matrix by shared source tags: covered, partial, missing, unknown. Documents how well a reference process cites each requirement; it is not a statement about an implementation. The state `source_unavailable` applies to company processes and implementations and arrives with them. | now (reference processes), extended in MVP-A |
@@ -136,8 +141,8 @@ Legend for the phase column: **now** exists today; **MVP-A**, **MVP-B**, **MVP-C
 
 | Tool | Input (main fields) | Result | Phase |
 |---|---|---|---|
-| `ev_create_audit` | `audit_type`, `scope`, `snapshots`, `protocol_versions`, `process_versions?`, `idempotency_key` | `audit_id`, state `queued`. | MVP-C |
-| `ev_audit_status`, `ev_audit_findings` | `audit_id`, filters | Progress; findings with classification, severity, confidence, evidence ids. | MVP-C |
+| `ev_create_audit` | `audit_type`, `scope`, `snapshots`, `protocol_versions`, `process_versions?`, `idempotency_key` | `audit_id`, state `queued`. Until the caller identity comes from the gateway (F2-11, D-07) a run is queued by the worker CLI (`python -m evplatform.audit.worker create`), not over MCP. | MVP-C |
+| `ev_audit_findings` | `audit_id`, filters | Findings with classification, severity, confidence, evidence ids. The progress of a run is `ev_audit_status` (section 5.1, read only). | MVP-C |
 | `ev_audit_coverage` | `scope`, `protocol_version`, `snapshot` | Coverage matrix; unknown and `source_unavailable` are never treated as violations. | MVP-C |
 | `ev_verify_finding` | `finding_id`, `decision`, `rationale` | Records the reviewer decision; needs the `reviewer` role. | MVP-C |
 | `ev_audit_report` | `audit_id`, `format` (`json`, `markdown`, `pdf`) | Report with evidence and limits. | MVP-C |
@@ -184,7 +189,7 @@ The audit is an asynchronous job in the audit worker (`01`, section 5.4). It is 
 4. **Code and API evidence:** locate implementations in the snapshot (symbols, calls, API definitions, database catalog) and attach excerpts with path, lines and commit.
 5. **Runtime evidence:** where authorized, compare expected and observed flows from the Watch logs for the time range.
 6. **Classification:** each finding is `confirmed_violation`, `potential_issue`, `design_risk`, `missing_evidence` or `improvement_opportunity`. Severity (`critical`, `high`, `medium`, `low`, `informational`) and confidence (0 to 1) are separate; severity is never computed from confidence alone. Missing information is never treated as proof of a defect.
-7. **Checkpoint and review:** the job state is kept in `ops.jobs` so a failed run resumes; findings wait for a reviewer (`ev_verify_finding`) before a report is final.
+7. **Checkpoint and review:** the run state and its checkpoint are kept in `audit.audit_runs` (migration 0017, F5-07a) so an interrupted run resumes without writing a finding twice; findings wait for a reviewer (`ev_verify_finding`) before a report is final.
 8. **Report:** scope, snapshot commits, standard versions and editions, errata state, evidence and limits.
 
 Precision matters more than recall at the start; false positives are measured and analyzed.
@@ -213,7 +218,7 @@ The result is `status: ok`, `data: {"audit_id": "...", "state": "queued"}` and a
 | Area | Control |
 |---|---|
 | Identity | The caller identity is passed to every tool and checked per tool and resource (no service-wide identity that hides the user). Tokens are short-lived where the identity provider allows it. |
-| Authorization | Roles `reader`, `auditor`, `reviewer`, `source_admin`; allowlist of tools per role and environment; the tool list shown to a client reflects it. |
+| Authorization | Roles `reader`, `auditor`, `reviewer`, `source_admin`; allowlist of tools per role and environment; the tool list shown to a client reflects it. Implemented part (F5-08): `tools/ev_policy.py` checks every call before the tool runs (`EV_KB_POLICY`, role and environment from the file until F2-11); a refusal is `denied` / `POLICY_BLOCKED` and is logged without arguments. The tool list is not filtered yet. |
 | Network | The shared server is reachable only through the internal ALB; no public MCP endpoint. |
 | Secrets | Vault and SSM; never in prompts, tool results or logs. |
 | Read-only | CPMS access is read-only everywhere; platform-state writes are the three tools in section 2 and need a role. |

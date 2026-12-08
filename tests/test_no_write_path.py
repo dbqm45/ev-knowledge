@@ -60,6 +60,11 @@ CALLS = {
     "ev_requirement_tests": [{"topics": ["cold-boot"]}],
     "ev_trace": [{"question": "requirements_with_errata"}],
     "ev_compare_versions": [{"document": "201-P2"}, {"document": HOSTILE}],
+    "ev_system_catalog": [{}, {"repository": HOSTILE}],
+    "ev_system_endpoints": [{"repository": "x", "query": HOSTILE}],
+    "ev_system_entities": [{"repository": "x", "query": HOSTILE}],
+    "ev_system_compare": [{"repository": "x", "old_commit": HOSTILE}],
+    "ev_audit_status": [{"audit_run_id": HOSTILE}],
     "ev_document_changes": [{"document": "201-P2"}],
     "ev_related_requirements": [{"document": "201-P2", "locator": "§1.48"}, {"document": "201-P2", "locator": HOSTILE}],
     "ev_impact": [{"document": "201-P2", "locators": ["B01.FR.01"]}, {"document": "201-P2", "locators": [HOSTILE]},
@@ -104,7 +109,7 @@ class Coverage(unittest.TestCase):
 
 class AuditCode(unittest.TestCase):
     """Phase 8 code writes findings only: no network, no program, and SQL writes only to the `audit` schema."""
-    WRITE = re.compile(r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE|ALTER\s+TABLE|DROP\s+\w+|CREATE\s+\w+)\s+([\w.]+)",
+    WRITE = re.compile(r"\b(?<!FOR )(INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE|ALTER\s+TABLE|DROP\s+\w+|CREATE\s+\w+)\s+([\w.]+)",
                        re.IGNORECASE)
 
     def files(self):
