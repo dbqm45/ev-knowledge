@@ -143,7 +143,15 @@ ChangeAvailability to the current state is Accepted (`availability_answer`, [201
 to Inoperative during a transaction Scheduled (`availability_scheduled`, [201-P2 G03.FR.05], [201-P2 G04.FR.06]), and
 an accepted change is followed by a status report (`availability_status`, [201-P2 G03.FR.04], [201-P2 G04.FR.05],
 confidence 0.5); the same sections in 21-P2; OCPP 1.6: `reserve_answer` and `reserve_id_missing` [16 §5.13], the
-three availability rules [16 §5.2]. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+three availability rules [16 §5.2]. Reset, trigger message and deauthorisation: a Reset while a transaction runs is
+answered Scheduled when OnIdle and not Scheduled when Immediate (`reset_answer`, [201-P2 B12.FR.01], [201-P2 B12.FR.02]);
+after an accepted Immediate reset the transaction ends with triggerReason ResetCommand and stoppedReason ImmediateReset
+(`reset_tx_end`, [201-P2 B12.FR.04], [201-P2 B12.FR.08]; 1.6: StopTransaction.req before the BootNotification of a soft
+reset, [16 §5.14]); the TriggerMessage response precedes the requested message (`trigger_order`, [201-P2 F06.FR.04],
+[16 §5.17], confidence 0.5); a trigger for BootNotification after Accepted is Rejected (`trigger_boot`,
+[201-P2 F06.FR.17]); an accepted trigger is followed by its message (`trigger_missing`, [201-P2 F06.FR.10], confidence
+0.5); a refused idToken that ends a transaction gives both triggerReason Deauthorized and stoppedReason DeAuthorized
+(`deauth_stop`, [201-P2 E05.FR.10], confidence 0.7); the same sections in 21-P2. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
