@@ -97,6 +97,8 @@ def compare(conn: Any, repository: str, old_commit: str, new_commit: str | None 
 
     oc, oe, ot = load(old[0])
     nc, ne, nt = load(new[0])
+    od = {(e["source"], e["target"], e["type"]) for e in _edges(conn, old[0])}
+    nd = {(e["source"], e["target"], e["type"]) for e in _edges(conn, new[0])}
 
     def strip(s: dict) -> dict:
         return {k: v for k, v in s.items() if k != "file"}
@@ -122,4 +124,140 @@ def compare(conn: Any, repository: str, old_commit: str, new_commit: str | None 
                           "changed": [ep(k) for k in sorted(set(oe) & set(ne)) if strip(oe[k]) != strip(ne[k])]},
             "tables": {"added": [{"component": k[0], "table": k[1]} for k in sorted(set(nt) - set(ot))],
                        "removed": [{"component": k[0], "table": k[1]} for k in sorted(set(ot) - set(nt))],
-                       "changed": col_changes}}
+                       "changed": col_changes},
+            "dependencies": {"added": [{"source": s, "target": t, "type": ty} for s, t, ty in sorted(nd - od)],
+                             "removed": [{"source": s, "target": t, "type": ty} for s, t, ty in sorted(od - nd)]}}
+
+
+INFERRED_NOTE = ("Dependencies are inferred from configuration, migrations and build manifests of the snapshot: each is a "
+                 "proposal with its evidence, not a confirmed fact about the running system.")
+
+
+def _edges(conn: Any, sid: Any) -> list[dict]:
+    rows = conn.execute(
+        "SELECT s.stable_key, t.stable_key, d.dependency_type, d.evidence FROM architecture.component_dependencies d "
+        "JOIN architecture.components s ON s.id = d.source_component_id "
+        "JOIN architecture.components t ON t.id = d.target_component_id WHERE d.snapshot_id = %s "
+        "ORDER BY 1, 2, 3", (sid,)).fetchall()
+    return [{"source": s, "target": t, "type": ty, "link_status": ev.get("link_status", "inferred"),
+             "evidence": ev.get("items", [])} for s, t, ty, ev in rows]
+
+
+def component_map(conn: Any, repository: str, commit: str | None = None) -> dict:
+    """Components of a snapshot as nodes and their inferred dependencies as edges (F7-09)."""
+    snap = _snapshot(conn, repository, commit)
+    if snap is None:
+        return _not_found(repository, commit, conn)
+    base = overview(conn, repository, snap[1])
+    nodes = [{k: c[k] for k in ("component", "name", "language", "endpoints", "tables")} for c in base["components"]]
+    return {"repository": repository, "commit": snap[1], "classification": "machine_generated", "note": INFERRED_NOTE,
+            "components": nodes, "dependencies": _edges(conn, snap[0])}
+
+
+def component_profile(conn: Any, repository: str, component: str, commit: str | None = None) -> dict:
+    """One component: build markers, endpoints, tables, configuration keys (no values), what it depends on and what
+    depends on it."""
+    snap = _snapshot(conn, repository, commit)
+    if snap is None:
+        return _not_found(repository, commit, conn)
+    row = conn.execute("SELECT id, stable_key, name, language, path, metadata FROM architecture.components "
+                       "WHERE snapshot_id = %s AND (stable_key = %s OR name = %s) ORDER BY stable_key LIMIT 1",
+                       (snap[0], component, component)).fetchone()
+    if row is None:
+        known = [k for (k,) in conn.execute("SELECT stable_key FROM architecture.components WHERE snapshot_id = %s "
+                                            "ORDER BY 1", (snap[0],)).fetchall()]
+        return {"error": f"no component {component!r} in commit {snap[1][:12]} of {repository!r}", "code": "NOT_FOUND",
+                "components": known}
+    cid, key, name, lang, path, meta = row
+    eps = conn.execute("SELECT method, path, schema->>'operation_id', (schema->>'secured')::boolean FROM "
+                       "architecture.api_endpoints WHERE component_id = %s ORDER BY path, method", (cid,)).fetchall()
+    tabs = conn.execute("SELECT entity_name, jsonb_array_length(schema_definition->'columns') FROM "
+                        "architecture.database_entities WHERE component_id = %s ORDER BY 1", (cid,)).fetchall()
+    edges = _edges(conn, snap[0])
+    pkg = meta.get("package") or {}
+    return {"repository": repository, "commit": snap[1], "component": key, "name": name, "language": lang, "path": path,
+            "markers": meta.get("markers", []), "package": {"manifest": pkg.get("file"), "name": pkg.get("name")} if pkg else None,
+            "endpoints": [{"method": m, "path": p, "operation_id": o, "secured": s} for m, p, o, s in eps],
+            "tables": [{"table": t, "columns": n} for t, n in tabs],
+            "configuration": [{"file": f["file"], "keys": [e["key"] for e in f["entries"]]} for f in meta.get("config", [])],
+            "depends_on": [e for e in edges if e["source"] == key],
+            "used_by": [e for e in edges if e["target"] == key],
+            "warnings": meta.get("warnings", []), "note": INFERRED_NOTE}
+
+
+def change_impact(conn: Any, repository: str, component: str | None = None, endpoint: str | None = None,
+                  table: str | None = None, commit: str | None = None, depth: int = 3) -> dict:
+    """Which components a change of a component, an endpoint ("GET /cdrs/{id}" or a path) or a table may affect: the
+    owners, the components linked to the changed element directly, and then those that depend on them (up to `depth`
+    steps). Machine-generated from inferred dependencies; a reviewer decides."""
+    if sum(x is not None for x in (component, endpoint, table)) != 1:
+        return {"error": "give exactly one of component, endpoint or table", "code": "INVALID_ARGUMENT"}
+    snap = _snapshot(conn, repository, commit)
+    if snap is None:
+        return _not_found(repository, commit, conn)
+    sid, depth = snap[0], max(1, min(int(depth), 5))
+    edges = _edges(conn, sid)
+    owners: list[str]
+    direct: dict[str, dict] = {}
+    if component is not None:
+        row = conn.execute("SELECT stable_key FROM architecture.components WHERE snapshot_id = %s AND "
+                           "(stable_key = %s OR name = %s) LIMIT 1", (sid, component, component)).fetchone()
+        owners = [row[0]] if row else []
+        changed = {"component": component}
+    elif endpoint is not None:
+        parts = endpoint.strip().split(None, 1)
+        method, path = (parts[0].upper(), parts[1]) if len(parts) == 2 else (None, parts[0] if parts else "")
+        rows = conn.execute("SELECT c.stable_key, e.method, e.path FROM architecture.api_endpoints e JOIN "
+                            "architecture.components c ON c.id = e.component_id WHERE c.snapshot_id = %s AND e.path = %s "
+                            "AND (%s::text IS NULL OR e.method = %s)", (sid, path, method, method)).fetchall()
+        owners = sorted({k for k, _m, _p in rows})
+        eps = {f"{m} {p}" for _k, m, p in rows}
+        for e in edges:
+            if e["type"] != "calls_api" or e["target"] not in owners:
+                continue
+            exact = [i for i in e["evidence"] if i.get("endpoint") in eps]
+            by_host = [i for i in e["evidence"] if "host" in i]
+            if exact:
+                direct[e["source"]] = {"component": e["source"], "via": e, "confidence": "calls_this_endpoint"}
+            elif by_host:
+                direct.setdefault(e["source"], {"component": e["source"], "via": e, "confidence": "calls_the_owner"})
+        changed = {"endpoint": endpoint}
+    else:
+        short = table.split(".")[-1]
+        rows = conn.execute("SELECT c.stable_key FROM architecture.database_entities d JOIN architecture.components c "
+                            "ON c.id = d.component_id WHERE c.snapshot_id = %s AND (d.entity_name = %s OR "
+                            "split_part(d.entity_name, '.', 2) = %s)", (sid, table, short)).fetchall()
+        owners = sorted({k for (k,) in rows})
+        for e in edges:
+            hit = [i for i in e["evidence"] if (i.get("references") or i.get("table") or "").split(".")[-1] == short]
+            if e["type"] == "references_table" and e["target"] in owners and hit:
+                direct[e["source"]] = {"component": e["source"], "via": e, "confidence": "references_this_table"}
+            if e["type"] == "shares_table" and hit:
+                for k in (e["source"], e["target"]):
+                    if k not in owners:
+                        direct[k] = {"component": k, "via": e, "confidence": "defines_the_same_table"}
+        changed = {"table": table}
+    if not owners:
+        return {"error": f"{next(iter(changed.values()))!r} is not in commit {snap[1][:12]} of {repository!r}",
+                "code": "NOT_FOUND"}
+    if component is not None:
+        for e in edges:
+            if e["target"] in owners:
+                direct.setdefault(e["source"], {"component": e["source"], "via": e, "confidence": e["type"]})
+            if e["type"] == "shares_table" and e["source"] in owners:
+                direct.setdefault(e["target"], {"component": e["target"], "via": e, "confidence": e["type"]})
+    seen = set(owners) | set(direct)
+    frontier, indirect = list(direct), []
+    for dist in range(2, depth + 1):
+        nxt = []
+        for k in frontier:
+            for e in edges:
+                if e["target"] == k and e["source"] not in seen and e["type"] != "shares_table":
+                    seen.add(e["source"])
+                    nxt.append(e["source"])
+                    indirect.append({"component": e["source"], "distance": dist, "depends_on": k, "type": e["type"]})
+        frontier = nxt
+    return {"repository": repository, "commit": snap[1], "changed": changed, "owners": owners,
+            "direct": sorted(direct.values(), key=lambda d: d["component"]), "indirect": indirect,
+            "classification": "machine_generated", "note": INFERRED_NOTE + " Unknown callers (outside the snapshot, "
+            "or configured at run time) are not visible here."}

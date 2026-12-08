@@ -129,9 +129,9 @@ class TestRenderSite(unittest.TestCase):
         self.assertLess(len(shell), len(parts["page"]) / 5)
         tag = '<script id="data" type="application/json">'
         data = json.loads(shell[shell.index(tag) + len(tag):].split("</script>")[0])
-        self.assertEqual(data["server"]["dynamic"], ["aktualizacje"])
+        self.assertEqual(data["server"]["dynamic"], ["aktualizacje", "systems", "audits"])
         self.assertIn("proces--ac-charging-rfid", data["server"]["views"])
-        self.assertEqual(set(parts["views"]), set(data["server"]["views"]) - {"aktualizacje"})
+        self.assertEqual(set(parts["views"]), set(data["server"]["views"]) - set(rs.DYNAMIC_VIEWS))
         self.assertTrue(parts["views"]["proces--ac-charging-rfid"].startswith('<section id="proces--ac-charging-rfid">'))
         self.assertIn("fetch(BASE+path", shell)
         self.assertEqual(len(parts["texts"]), len(self.data["files"]))
@@ -155,6 +155,34 @@ class TestRenderSite(unittest.TestCase):
         self.assertIn('<section id="aktualizacje">', page)
         self.assertIn('href="#aktualizacje"', page)
         self.assertIn('id="sync" href="#aktualizacje" hidden', page)       # the indicator needs the server
+
+    def test_systems_and_audits_view_states(self):
+        """F5-14a: the same rule as Knowledge updates; structure only, inferred dependencies said to be proposals."""
+        for view in (rs.view_systems, rs.view_audits):
+            self.assertIn("static file", view(None))
+            self.assertIn("EV_DB_URL", view({"database": "not_configured"}))
+            self.assertIn("did not answer", view({"database": "error"}))
+        self.assertIn("No repository has been imported yet", rs.view_systems({"database": "ok", "repositories": []}))
+        self.assertIn("No audit run yet", rs.view_audits({"database": "ok", "runs": []}))
+        sys_page = rs.view_systems({"database": "ok", "repositories": [{
+            "repository": "csms", "commit": "c" * 40,
+            "components": [{"component": "gateway", "language": "javascript", "endpoints": 1, "tables": 0},
+                           {"component": "<b>", "language": None, "endpoints": 0, "tables": 1}],
+            "dependencies": [{"source": "gateway", "target": "<b>", "type": "calls_api"}]}]})
+        self.assertIn("calls the API of <code>&lt;b&gt;</code>", sys_page)
+        self.assertIn("proposals with evidence", sys_page)
+        self.assertNotIn("<code><b>", sys_page)
+        runs = rs.view_audits({"database": "ok", "runs": [{
+            "audit_run_id": "0123456789", "audit_type": "message_trace", "run_status": "failed", "protocol": "ocpp-2.0.1",
+            "process": None, "input": "trace.json", "created_at": "2026-12-08T10:00:00+00:00", "completed_at": None,
+            "error": "the input trace.json is missing", "findings_by_status": {"open": 2}}]})
+        for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="gap">failed</span>', "open 2",
+                     "01234567"):
+            self.assertIn(text, runs)
+        page = rs.render(self.data)
+        for vid in ("systems", "audits"):
+            self.assertIn(f'<section id="{vid}">', page)
+            self.assertIn(f'href="#{vid}"', page)
 
 
 PL_CHARS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")

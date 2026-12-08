@@ -10,6 +10,7 @@ Views from the server (F5-14, F5-15): `/` serves a small shell with the first sc
 from `/site/views/<id>`, the text of skill files for search from `/site/api/texts`, and the sync state of the sources
 from `/site/api/status`. The Knowledge updates view (`/site/views/aktualizacje`) is rendered per request from the
 platform database (EV_DB_URL, read-only); without a database it says so and the rest of the page works from files.
+Company systems (`/site/views/systems`) and Audit runs (`/site/views/audits`) are rendered the same way (F5-14a).
 """
 from __future__ import annotations
 
@@ -141,10 +142,26 @@ def _db_state(fn: Callable[[Any, Any], dict]) -> dict:
         return {"database": "error"}
 
 
+def _systems(conn: Any) -> dict:
+    from evplatform.system import queries as sysq
+    names = [r["repository"] for r in sysq.overview(conn)["repositories"] if r["snapshots"]][:20]
+    return {"repositories": [m for m in (sysq.component_map(conn, n) for n in names) if "error" not in m]}
+
+
+def _audits(conn: Any) -> dict:
+    from evplatform.audit import worker
+    return {"runs": worker.recent(conn, 30)}
+
+
 def db_state(kind: str) -> dict:
-    """`status`: the summary for the Knowledge synced indicator; `updates`: everything the Knowledge updates view shows."""
+    """`status`: the summary for the Knowledge synced indicator; `updates`: everything the Knowledge updates view shows;
+    `systems` and `audits`: the catalog snapshots and the audit runs (F5-14a)."""
     if kind == "status":
         return _db_state(lambda c, q: {"summary": q.sync_overview(c)["summary"]})
+    if kind == "systems":
+        return _db_state(lambda c, q: _systems(c))
+    if kind == "audits":
+        return _db_state(lambda c, q: _audits(c))
     return _db_state(lambda c, q: {**q.sync_overview(c), "changes": q.recent_changes(c, 20)})
 
 
@@ -185,10 +202,15 @@ class WebSite:
             self._status = (now, json.dumps(state, separators=(",", ":")).encode())
         return self._status[1]
 
-    async def _updates_html(self) -> bytes:
-        state = await asyncio.to_thread(self.db, "updates")
+    async def _dynamic_html(self, view_id: str) -> bytes:
         rs = _render_site()
-        return rs.section_html("aktualizacje", rs.view_updates(state, self.cache.view_ids())).encode("utf-8")
+        if view_id == "systems":
+            html = rs.view_systems(await asyncio.to_thread(self.db, "systems"))
+        elif view_id == "audits":
+            html = rs.view_audits(await asyncio.to_thread(self.db, "audits"))
+        else:
+            html = rs.view_updates(await asyncio.to_thread(self.db, "updates"), self.cache.view_ids())
+        return rs.section_html(view_id, html).encode("utf-8")
 
     async def _send(self, send, status: int, body: bytes, ctype: str, extra: list | None = None) -> None:
         await send({"type": "http.response.start", "status": status,
@@ -223,7 +245,7 @@ class WebSite:
         else:
             view_id = unquote(scope["path"][len(VIEWS_PREFIX):])
             if view_id in _render_site().DYNAMIC_VIEWS:
-                body, key = await self._updates_html(), ""
+                body, key = await self._dynamic_html(view_id), ""
             else:
                 body, key = self.cache.view(view_id), "view:" + view_id
                 if body is None:
