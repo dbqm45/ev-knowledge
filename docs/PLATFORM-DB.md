@@ -221,6 +221,23 @@ retired (review may return to draft); `approved` needs the role `reviewer` and r
 process by id, name or messages and lists missing and extra steps and transitions, order conflicts, unreachable steps
 and steps without an end, each reference step with its source tags; the result is a proposal for review.
 
+`validate.validate_version` (F6-04, MCP `ev_process_validate` with the key of a company process) checks a stored version
+against the knowledge model: every message exists, no path from start to end uses two versions of OCPP or OCPI
+(separate branches may), OCPP requests whose response (`...Response`, `...Conf` in 1.6) no step names (unknown), messages
+that depend on unavailable documents (unknown), steps without messages (unknown; a Mermaid definition has none) and
+unreachable steps or steps with no end (fail). Each check is pass, fail or unknown with evidence; nothing is approved.
+
+## The job runner
+
+`python -m evplatform.ops.runner` (F3-09) is the one entry point for scheduled work: a scheduler (EventBridge Scheduler
+starting an ECS task in phase 10, cron locally) starts it, and one run closes interrupted jobs, syncs the sources not
+checked for `--sync-due` hours, runs the impact analysis of every new document comparison (F9-01:
+`impact.record_pending` stores each as an `ops.jobs` row `impact.analysis`, shown in Knowledge updates), processes queued
+and interrupted audit runs within `--max-audits` and `--budget`, and reports what waits for a person (sources
+`needs_human`, candidate versions, failed extractions, audits awaiting review). A failing step is recorded and the next
+one still runs; a PostgreSQL advisory lock keeps two runs from overlapping; each run is an `ops.jobs` row `ops.run`.
+`--dry-run` lists what would run. Notifications are not sent (F3-08).
+
 ## Fetching sources
 
 `evplatform/ingest/fetcher.py` checks whether a registered document changed. `Policy.from_registry` allows only the hosts

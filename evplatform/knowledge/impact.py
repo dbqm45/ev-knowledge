@@ -171,6 +171,41 @@ def analyse(conn: Any, document: str, locators: list[str] | None = None, job_id:
             "truncated": truncated, "notes": notes}
 
 
+JOB_TYPE = "impact.analysis"
+
+
+def record_pending(conn: Any, limit: int = 20, depth: int = 2) -> dict:
+    """Runs `analyse` for every finished document comparison (`ingest.compare` with a section diff) that has no impact
+    analysis yet, and stores each result as an `ops.jobs` row `impact.analysis` (payload: the comparison job). Called
+    after ingest by the job runner (evplatform/ops/runner.py), so a new version always comes with its impact; a person
+    reviews it. Nothing is sent anywhere (notifications are F3-08)."""
+    import uuid
+
+    rows = conn.execute(
+        "SELECT c.id::text, c.payload->>'doc' FROM ops.jobs c WHERE c.job_type = 'ingest.compare' AND c.status = 'succeeded' "
+        "AND c.result ? 'diff' AND NOT EXISTS (SELECT 1 FROM ops.jobs a WHERE a.job_type = %s "
+        "AND a.payload->>'compare_job' = c.id::text AND a.status = 'succeeded') ORDER BY c.created_at LIMIT %s",
+        (JOB_TYPE, max(1, int(limit)))).fetchall()
+    done = []
+    for compare_job, doc in rows:
+        jid = str(uuid.uuid4())
+        conn.execute("INSERT INTO ops.jobs (id, job_type, status, payload, started_at) VALUES (%s, %s, 'running', %s, now())",
+                     (jid, JOB_TYPE, json.dumps({"compare_job": compare_job, "doc": doc, "depth": depth})))
+        try:
+            out = analyse(conn, doc, job_id=compare_job, depth=depth)
+            if "error" in out:
+                raise ValueError(out["error"])
+        except Exception as exc:                       # noqa: BLE001: the row always ends in a terminal status
+            conn.execute("UPDATE ops.jobs SET status = 'failed', finished_at = now(), error = %s WHERE id = %s",
+                         (f"{type(exc).__name__}: {exc}"[:500], jid))
+            done.append({"document": doc, "compare_job": compare_job, "status": "failed"})
+            continue
+        conn.execute("UPDATE ops.jobs SET status = 'succeeded', finished_at = now(), result = %s WHERE id = %s",
+                     (json.dumps(out), jid))
+        done.append({"document": doc, "compare_job": compare_job, "status": "succeeded", "summary": out["summary"]})
+    return {"analysed": done}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("document")
