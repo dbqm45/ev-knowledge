@@ -24,7 +24,7 @@ from evplatform.audit import rules
 SAMPLES = {"integer": 1, "decimal": 1.5, "number": 1.5, "boolean": True, "datetime": "2026-01-01T00:00:00Z"}
 DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_response", "reversed", "direction",
            "tx_seqno_gap", "tx_restart", "tx16_wrong_stop_id", "tx_retry_early",
-           "tx_offline_unflagged", "clock_off")
+           "tx_offline_unflagged", "tx_offline_drop_head", "clock_off")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -39,6 +39,7 @@ EXPECTED = {
     "tx16_wrong_stop_id": ("tx16_stop_id",),
     "tx_retry_early": ("tx_retry_interval", "sequence"),
     "tx_offline_unflagged": ("tx_offline_flag",),
+    "tx_offline_drop_head": ("tx_offline_drop", "tx_seqno", "sequence"),
     "clock_off": ("clock_sync",),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
@@ -133,6 +134,10 @@ def _stamp(payload: Any) -> float | None:
     return rules._time(payload.get("timestamp")) if isinstance(payload, dict) else None
 
 
+def _iso(t: float) -> str:
+    return dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat()
+
+
 def _calls(trace: list[dict]) -> list[int]:
     return [i for i, f in enumerate(trace) if f["frame"][0] == 2]
 
@@ -157,6 +162,27 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
             return None
         lo, hi = min(stamps) - 60, max(stamps) + 60      # the connection was down while the events occurred
         return [{"event": "disconnected", "ts": lo}, {"event": "connected", "ts": hi}] + t
+    if defect == "tx_offline_drop_head":
+        if len(tx) < 2 or tx[0]["frame"][3].get("eventType") != "Started":
+            return None
+        start = tx[0]
+        ans = next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == start["frame"][1]), None)
+        if ans is None:
+            return None
+        base = 1_765_000_000                           # a fixed time: Started online, three queued, the rest online
+        start["frame"][3]["timestamp"] = _iso(base)
+        for k, f in enumerate(tx[1:]):
+            f["frame"][3]["seqNo"] += 3
+            f["frame"][3]["timestamp"] = _iso(base + 2000 + k)
+        queued = []
+        for q in (2, 3):                               # seqNo 1, the first queued message, was dropped
+            call, reply = copy.deepcopy(start), copy.deepcopy(ans)
+            call["frame"][1] = reply["frame"][1] = f"queued-{q}"
+            call["frame"][3].update(eventType="Updated", seqNo=q, offline=True, timestamp=_iso(base + 100 * q))
+            queued += [call, reply]
+        at = t.index(ans) + 1
+        return ([{"event": "disconnected", "ts": base + 50}, {"event": "connected", "ts": base + 1000}]
+                + t[:at] + queued + t[at:])
     if defect == "clock_off":
         boot = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "BootNotification"), None)
         answer = boot and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == boot["frame"][1]), None)

@@ -1,0 +1,28 @@
+# Monthly freshness review of the knowledge base (plan F9-04, tools/freshness_review.py).
+# Read-only: it writes the review to the job summary and the log, opens no issue and sends no notification
+# (the notification channel is not decided, plan F3-08). Stale entries do not fail the job.
+name: freshness
+
+on:
+  schedule:
+    - cron: "17 5 1 * *"          # the first day of every month, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Freshness review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: python -m pip install pyyaml
+      - name: Review last_verified and retrieved dates
+        run: |
+          python tools/freshness_review.py | tee review.md
+          cat review.md >> "$GITHUB_STEP_SUMMARY"

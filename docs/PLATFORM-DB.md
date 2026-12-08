@@ -92,7 +92,11 @@ of a TransactionEvent the CSMS failed to process: a resend earlier than the inte
 a transaction is a retry, not a new event. Connection events in the trace (`{"event": "disconnected" | "connected",
 "ts"}`) enable `tx_offline_flag`: a TransactionEvent whose `timestamp` lies in a window without connection and that is
 not sent with `offline` true ([201-P2 E04.FR.03]); frames sent inside such a window are counted as an inconsistency of
-the trace. With `clock` (TimeSource list with Heartbeat first and a tolerance in seconds; CLI `--time-source`,
+the trace. The same windows enable `tx_offline_drop`: an offline station low on memory may drop Updated messages
+([201-P2 E12.FR.04]) and then drops intermediate messages first, not from the start of the queue and not by no longer
+queueing ([201-P2 E12.FR.05]); a missing first or last position of a queue of at least three messages between the
+events before and after the window is reported with confidence 0.5, since the trace shows neither the memory state
+nor that a gap was a drop. With `clock` (TimeSource list with Heartbeat first and a tolerance in seconds; CLI `--time-source`,
 `--clock-tolerance`) `clock_sync` compares the `timestamp` of later station messages with the currentTime of the
 BootNotificationResponse carried forward by the frame times ([201-P2 B01.FR.06]); the source gives no tolerance, so the
 caller does. Without these inputs both are reported as not checked. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema

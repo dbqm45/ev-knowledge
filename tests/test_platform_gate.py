@@ -91,6 +91,19 @@ class Workflows(unittest.TestCase):
     def test_pr_title_is_checked(self):
         self.assertIn("scripts/check_commit_message.py", self.read("pr-title.yml"))
 
+    def test_freshness_review_runs_monthly_read_only(self):
+        import yaml
+        text = self.read("freshness.yml")
+        doc = yaml.safe_load(text)
+        triggers = doc.get("on", doc.get(True))                # YAML 1.1 reads the key `on` as true
+        self.assertIn("schedule", triggers)
+        self.assertIn("workflow_dispatch", triggers)
+        cron = triggers["schedule"][0]["cron"].split()
+        self.assertEqual((cron[2], cron[3]), ("1", "*"))         # once a month
+        self.assertEqual(doc["permissions"], {"contents": "read"})
+        self.assertIn("tools/freshness_review.py", text)
+        self.assertNotIn("--fail-on-stale", text)                # stale entries do not fail the job
+
     def test_untrusted_pr_text_is_not_interpolated_into_scripts(self):
         for path in WORKFLOWS.glob("*.yml"):
             text = path.read_text(encoding="utf-8")
