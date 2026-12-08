@@ -105,7 +105,18 @@ SampledDataTxEndedMeasurands, optional tolerance; CLI `--meter-interval`, `--end
 ([201-P2 E06.FR.11]; an absent context or measurand takes the default of SampledValueType, [201-P2 Datatypes §2.41]);
 `meter_value_window`, several meterValue elements of a Started or Updated event outside the sampling interval before
 its timestamp ([201-P2 J02.FR.10]); `meter_periodic_gap`, consecutive meter samples further apart than the interval
-([201-P2 J02.FR.11]), not judged across a window without connection ([201-P2 J02.FR.12]), once per transaction. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+([201-P2 J02.FR.11]), not judged across a window without connection ([201-P2 J02.FR.12]), once per transaction. After a
+BootNotificationResponse that is not Accepted the registration rules apply until the next response: while Pending a
+station CALL other than BootNotification without a TriggerMessage, GetBaseReport or GetReport first
+(`boot_pending_call`, [201-P2 B02.FR.02]) and a CSMS answer to it other than CALLERROR SecurityError
+(`boot_pending_error`, [201-P2 B02.FR.09]); while Rejected a CSMS CALL (`boot_rejected_csms_call`, [201-P2 B03.FR.03]),
+a CSMS answer other than SecurityError (`boot_rejected_error`, [201-P2 B03.FR.07]) and, with frame times, a station
+message before the interval (`boot_rejected_call`, [201-P2 B03.FR.02]); a BootNotification before the interval
+(`boot_early_retry`, [201-P2 B02.FR.04]). OCPP 1.6 states only the silence after Rejected as SHALL
+(`boot_rejected_call`, [16 §4.2]). For OCPP 1.6 the transaction-related messages (StartTransaction, StopTransaction,
+MeterValues with a transactionId) are checked for chronological order (`tx16_order`, [16 §3.7]) and, with `retry`
+(TransactionMessageAttempts, TransactionMessageRetryInterval), for retries (`tx16_retry_*`, [16 §3.7.1], confidence 0.5
+because the section says SHOULD). Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
