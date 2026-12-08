@@ -28,7 +28,9 @@ DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_resp
            "meter_periodic_missing", "meter_value_outside", "boot_pending_talk", "boot_rejected_talk",
            "tx16_out_of_order", "boot_status_dropped", "remote_start_no_trigger", "remote_start_wrong_id",
            "remote_start_wrong_token", "remote_start_unavailable", "remote_stop_rejected", "remote_stop_after_end",
-           "remote_stop_no_trigger", "remote_stop_missing")
+           "remote_stop_no_trigger", "remote_stop_missing", "reserve_wrong_answer", "reserve_not_reported",
+           "reserve_kept", "reserve_id_dropped", "availability_already", "availability_not_scheduled",
+           "availability_unreported")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -62,6 +64,14 @@ EXPECTED = {
     "remote_stop_after_end": ("remote_stop_answer", "sequence", "unanswered"),
     "remote_stop_no_trigger": ("remote_stop_trigger", "sequence"),
     "remote_stop_missing": ("remote_stop_missing", "sequence", "tx16_stop_id"),
+    # the reservation and availability defects add exchanges for EVSE (1.6: connector) 9, which the trace does not use
+    "reserve_wrong_answer": ("reserve_answer", "sequence"),
+    "reserve_not_reported": ("reserve_status", "sequence"),
+    "reserve_kept": ("reserve_not_removed", "sequence"),
+    "reserve_id_dropped": ("reserve_id_missing", "sequence"),
+    "availability_already": ("availability_answer", "sequence"),
+    "availability_not_scheduled": ("availability_scheduled", "sequence"),
+    "availability_unreported": ("availability_status", "sequence"),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
@@ -195,6 +205,8 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
           and isinstance(f["frame"][3], dict) and "seqNo" in f["frame"][3]]
     if defect.startswith("remote_"):
         return _remote_defect(ck, t, tx, defect)
+    if defect.startswith(("reserve_", "availability_")):
+        return _station_defect(ck, t, tx, defect)
     if defect == "tx16_wrong_stop_id":
         stop = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StopTransaction"
                      and isinstance(f["frame"][3], dict)), None)
@@ -464,6 +476,79 @@ def _remote_defect_16(t: list[dict], defect: str) -> list[dict] | None:
             return None
         return t[:at] + _exchange("remote-stop", "RemoteStopTransaction", {"transactionId": tid},
                                   {"status": "Accepted"}, "to_station") + rest
+    return None
+
+
+def _status(mid: str, value: str, v16: bool, where: int = 9) -> list[dict]:
+    payload = ({"connectorId": where, "errorCode": "NoError", "status": value} if v16 else
+               {"timestamp": "2026-01-01T00:00:00Z", "connectorStatus": value, "evseId": where, "connectorId": 1})
+    return _exchange(mid, "StatusNotification", payload, {}, "to_csms")
+
+
+def _station_defect(ck: rules.Checker, t: list[dict], tx: list[dict], defect: str) -> list[dict] | None:
+    """Reservation and availability defects (see EXPECTED); EVSE or connector 9 keeps them apart from the trace."""
+    v16 = ck.protocol == "ocpp-1.6"
+    token = {"idToken": "reserved", "type": "ISO14443"}
+    expiry = "2099-01-01T00:00:00Z"
+
+    def reserve(where: Any, answer: str, tag: Any = None) -> list[dict]:
+        req = ({"connectorId": where, "expiryDate": expiry, "idTag": tag or "reserved", "reservationId": 5} if v16 else
+               dict({"id": 5, "expiryDateTime": expiry, "idToken": tag or token},
+                    **({"evseId": where} if where is not None else {})))
+        return _exchange("reserve", "ReserveNow", req, {"status": answer}, "to_station")
+
+    def change(where: Any, answer: str) -> list[dict]:
+        req = {"connectorId": where, "type": "Inoperative"} if v16 else \
+            {"operationalStatus": "Inoperative", "evse": {"id": where}}
+        return _exchange("availability", "ChangeAvailability", req, {"status": answer}, "to_station")
+
+    talks = any(f["frame"][0] == 2 and f.get("direction") == "to_csms" for f in t)
+    head: list[dict] | None = None
+    if defect == "reserve_wrong_answer":
+        head = _status("st-9", "Faulted", v16) + reserve(9, "Accepted")
+    elif defect == "reserve_not_reported" and not v16 and talks:
+        head = _status("st-9", "Available", v16) + reserve(9, "Accepted")
+    elif defect == "reserve_kept" and not v16:
+        head = (_status("st-9", "Available", v16) + reserve(9, "Accepted") + _status("st-9r", "Reserved", v16)
+                + _status("st-9u", "Unavailable", v16))
+    elif defect == "availability_already":
+        head = _status("st-9", "Unavailable", v16) + change(9, "Rejected")
+    elif defect == "availability_unreported" and talks:
+        head = _status("st-9", "Available", v16) + change(9, "Accepted")
+    if head is not None:
+        return head + t
+    if defect == "reserve_id_dropped":
+        if v16:
+            start = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StartTransaction"
+                          and isinstance(f["frame"][3], dict)), None)
+            if start is None:
+                return None
+            start["frame"][3].pop("reservationId", None)
+            at = t.index(start)
+            return t[:at] + reserve(start["frame"][3].get("connectorId"), "Accepted", start["frame"][3].get("idTag")) + t[at:]
+        started = next((f for f in tx if f["frame"][3].get("eventType") == "Started"), None)
+        if started is None or any("reservationId" in f["frame"][3] for f in tx):
+            return None
+        own = started["frame"][3].setdefault("idToken", copy.deepcopy(token))
+        at = t.index(started)
+        return t[:at] + reserve(None, "Accepted", copy.deepcopy(own)) + t[at:]
+    if defect == "availability_not_scheduled":
+        if v16:
+            start = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StartTransaction"
+                          and isinstance(f["frame"][3], dict)), None)
+            conf = start and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == start["frame"][1]
+                                   and isinstance(f["frame"][2], dict) and "transactionId" in f["frame"][2]), None)
+            if not conf:
+                return None
+            at = t.index(conf) + 1
+            return t[:at] + change(start["frame"][3].get("connectorId"), "Accepted") + t[at:]
+        started = next((f for f in tx if f["frame"][3].get("eventType") == "Started"), None)
+        reply = started and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == started["frame"][1]), None)
+        if not reply or any(f["frame"][3].get("eventType") == "Ended" and t.index(f) < t.index(reply) for f in tx):
+            return None
+        started["frame"][3]["evse"] = {"id": 9}
+        at = t.index(reply) + 1
+        return t[:at] + change(9, "Accepted") + t[at:]
     return None
 
 

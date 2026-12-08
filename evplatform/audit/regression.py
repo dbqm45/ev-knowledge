@@ -85,6 +85,18 @@ EXPECTATIONS = {
                            "triggerReason RemoteStop, and an Ended event with that trigger has stoppedReason Remote",
     "remote_stop_missing": "after an accepted RemoteStopTransaction the station stops the transaction and sends "
                            "StopTransaction.req",
+    "reserve_answer": "a ReserveNow for an EVSE (1.6: connector) that is Faulted, Unavailable, Occupied or Reserved is "
+                      "answered Faulted, Unavailable or Occupied respectively, or Rejected",
+    "reserve_status": "after an accepted ReserveNow for an Available EVSE the station reports its connectors as "
+                      "Reserved",
+    "reserve_id_missing": "a transaction started for the reserved idToken (1.6: idTag) carries the reservationId",
+    "reserve_not_removed": "when a reserved EVSE becomes Faulted or Unavailable the station sends "
+                           "ReservationStatusUpdate Removed",
+    "availability_answer": "a ChangeAvailability to the state the target is already in is answered Accepted",
+    "availability_scheduled": "a ChangeAvailability to Inoperative while a transaction runs on the target is answered "
+                              "Scheduled",
+    "availability_status": "after an accepted availability change the station reports the new state of the changed "
+                           "connectors",
 }
 NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
         "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "
