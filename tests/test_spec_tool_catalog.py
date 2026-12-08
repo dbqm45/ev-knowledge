@@ -1,16 +1,21 @@
 """Keeps the tool catalog of docs/specs/03-mcp-and-agent.md section 5 (plan F2-04) in step with tools/ev_kb_mcp.py
 (stdlib unittest; reads the source text, so the MCP SDK is not needed).
 
-- every tool the server registers has a row in section 5.1 whose phase starts with "now";
+- every tool the server registers has a row in the section of its group (tools/ev_servers.py, F5-00) whose phase
+  starts with "now";
 - every row of section 5 marked "now" names a tool the server registers;
 - every registered tool carries the READ_ONLY annotations (no platform-state write exists yet);
 - the tools the spec calls stdio only are the ones the server hides over HTTP.
 """
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import ev_servers  # noqa: E402
+
 SERVER = ROOT / "tools" / "ev_kb_mcp.py"
 SPEC = ROOT / "docs" / "specs" / "03-mcp-and-agent.md"
 
@@ -54,7 +59,7 @@ class ToolCatalog(unittest.TestCase):
     def test_every_registered_tool_is_in_the_catalog_as_now(self):
         self.assertGreater(len(self.tools), 10)
         wrong = {n: self.catalog.get(n) for n in self.tools
-                 if self.catalog.get(n, ("", ""))[0] != "ev-knowledge" or not self.catalog[n][1].startswith("now")}
+                 if self.catalog.get(n, ("", ""))[0] != ev_servers.group_of(n) or not self.catalog[n][1].startswith("now")}
         self.assertEqual(wrong, {})
 
     def test_every_tool_marked_now_exists(self):

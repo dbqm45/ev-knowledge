@@ -181,6 +181,15 @@ class Web(unittest.TestCase):
         self.assertIn('href="#zrodlo--a"', page)                                  # a source with a view is linked
         self.assertIn("needs a person", page)
 
+    def test_systems_and_audits_views_ask_their_own_state(self):
+        kinds = []
+        site = ev_web.WebSite(None, None, FakeParts(), db=lambda kind: kinds.append(kind) or {"database": "not_configured"})
+        for vid in ("systems", "audits"):
+            body = call(site, f"/site/views/{vid}")["body"].decode()
+            self.assertIn(f'<section id="{vid}">', body)
+            self.assertIn("EV_DB_URL", body)
+        self.assertEqual(kinds, ["systems", "audits"])
+
     def test_status_is_cached_briefly(self):
         calls = []
         site = ev_web.WebSite(None, None, FakeParts(), db=lambda kind: calls.append(kind) or {"database": "ok", "summary": {}})

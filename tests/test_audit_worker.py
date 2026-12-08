@@ -92,6 +92,9 @@ class Worker(unittest.TestCase):
                                     (made["audit_run_id"],)).fetchall():
                 review.review(c, fid, "rev@test", "reject", "synthetic trace made for the worker test")
             self.assertEqual(worker.complete(c, made["audit_run_id"], "rev@test")["status"], "completed")
+            row = next(r for r in worker.recent(c) if r["audit_run_id"] == made["audit_run_id"])
+            self.assertEqual((row["run_status"], row["input"], row["findings_by_status"]),
+                             ("completed", "trace.json", {"rejected": self.expected}))
 
     def test_interrupted_run_resumes_from_its_checkpoint(self):
         with self.conn() as c:

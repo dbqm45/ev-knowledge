@@ -583,6 +583,8 @@ ICONS = {
     "users": ["M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z", "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6", "M16 5.5a3 3 0 0 1 0 5.5", "M18 14.3c1.8.7 3 2.4 3 4.7"],
     "code": ["m8 8-4 4 4 4", "m16 8 4 4-4 4"],
     "menu": ["M4 7h16", "M4 12h16", "M4 17h16"],
+    "server": ["M4 4h16v6H4z", "M4 14h16v6H4z", "M8 7h.01", "M8 17h.01"],
+    "check": ["M5 12l4 4 10-10"],
     "sync": ["M20 11a8 8 0 0 0-14.9-4", "M4 4v4h4", "M4 13a8 8 0 0 0 14.9 4", "M20 20v-4h-4"],
 }
 
@@ -677,6 +679,8 @@ def tree(d: dict) -> str:
          _a("mapa", L("Coverage map", "Mapa pokrycia"), "top", icon="overview"),
          _a("graf", L("Dependency graph", "Graf zależności"), "top js-on", icon="graph"),
          _a("aktualizacje", L("Knowledge updates"), "top", icon="sync"),
+         _a("systems", L("Company systems"), "top", icon="server"),
+         _a("audits", L("Audit runs"), "top", icon="check"),
          '<div class="sb-sep" role="separator"></div>',
          f'<details open><summary>{L("Categories (taxonomy)", "Kategorie (taksonomia)")}</summary>']
     for dom in d["domains"]:
@@ -1659,7 +1663,7 @@ def _kb_prose(node, limit: int = 3000) -> str:
 # A dynamic view: the server (tools/ev_web.py) renders it per request from the platform database (source sync state and
 # ingest runs, `evplatform.ingest.queries`). The static page carries only the explanation; nothing is shown instead of data.
 
-DYNAMIC_VIEWS = ("aktualizacje",)
+DYNAMIC_VIEWS = ("aktualizacje", "systems", "audits")
 SYNC_STATUS = {"ok": "ok", "idle": "idle", "running": "running", "failed": "failed", "needs_human": "needs a person"}
 
 
@@ -1747,6 +1751,91 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
     return _note(crumb, "".join(h))
 
 
+# ───────────────────────────── Company systems and audit runs (F5-14a) ─────────────────────────────
+# Dynamic views like Knowledge updates: the server renders them per request from the platform database (catalog snapshots,
+# evplatform.system.queries; audit runs, evplatform.audit.worker). Structure only: no configuration values, no record
+# values, no trace content.
+
+def _db_message(state: dict | None, what: str) -> str | None:
+    db = (state or {}).get("database")
+    if state is None:
+        return LH(f"This copy of the page is a static file, so it has no {what}. They come from the platform server: run "
+                  "<code>python3 tools/run_app.py</code> with <code>EV_DB_URL</code> set and open the page it serves.")
+    if db == "not_configured":
+        return LH(f"The server runs without the platform database (<code>EV_DB_URL</code> is not set), where the {what} "
+                  "are stored; the rest of the page works from files.")
+    if db != "ok":
+        return _e(L("The platform database did not answer. Try again later; the server log has the details."))
+    return None
+
+
+DEP_TYPES = {"calls_api": "calls the API of", "references_table": "references a table of",
+             "shares_table": "defines the same table as", "declares_dependency": "declares a package of"}
+
+
+def view_systems(state: dict | None = None) -> str:
+    """`state`: {"database", "repositories": [component_map results]} (ev_web.db_state("systems"))."""
+    head = (f'<h1>{L("Company systems")}</h1><p class="muted">'
+            + LH("Catalog snapshots of company repositories, each pinned to a commit: components, endpoints and tables "
+                 "(structure only) and the dependencies between components. Dependencies are inferred from configuration, "
+                 "migrations and build manifests: proposals with evidence, not confirmed facts. Ask "
+                 "<code>ev_system_component</code> or <code>ev_system_impact</code> for the details.") + "</p>")
+    crumb = L("Company systems")
+    msg = _db_message(state, "catalog snapshots")
+    if msg:
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    repos = state.get("repositories") or []
+    if not repos:
+        return _note(crumb, head + f'<p class="muted">{LH("No repository has been imported yet "
+                                                          "(<code>python -m evplatform.system.catalog import</code>).")}</p>')
+    h = [head]
+    for r in repos:
+        h.append(f'<h2>{_e(r["repository"])} <span class="muted">· <code>{_e(r["commit"][:12])}</code></span></h2>')
+        h.append(f'<div class="tbl"><table><tr><th>{L("Component")}</th><th>{L("Language")}</th>'
+                 f'<th>{L("Endpoints")}</th><th>{L("Tables")}</th><th>{L("Depends on")}</th></tr>')
+        out: dict[str, list[str]] = {}
+        for e in r["dependencies"]:
+            out.setdefault(e["source"], []).append(f'{_e(DEP_TYPES.get(e["type"], e["type"]))} <code>{_e(e["target"])}</code>')
+        for c in r["components"]:
+            h.append(f'<tr><td><code>{_e(c["component"])}</code></td><td>{_e(c["language"] or "—")}</td>'
+                     f'<td>{c["endpoints"]}</td><td>{c["tables"]}</td>'
+                     f'<td>{"<br>".join(out.get(c["component"], [])) or "<span class=muted>—</span>"}</td></tr>')
+        h.append("</table></div>")
+    return _note(crumb, "".join(h))
+
+
+RUN_STATUS = {"queued": "queued", "running": "running", "awaiting_review": "awaiting review", "completed": "completed",
+              "failed": "failed", "cancelled": "cancelled"}
+
+
+def view_audits(state: dict | None = None) -> str:
+    """`state`: {"database", "runs": [worker.recent rows]} (ev_web.db_state("audits"))."""
+    head = (f'<h1>{L("Audit runs")}</h1><p class="muted">'
+            + LH("Audit runs of the platform, newest first. The rules are deterministic; every finding is a proposal until "
+                 "a reviewer decides it, and a run is completed only by a reviewer. Runs are queued and processed by the "
+                 "audit worker (<code>python -m evplatform.audit.worker</code>); this page only reads.") + "</p>")
+    crumb = L("Audit runs")
+    msg = _db_message(state, "audit runs")
+    if msg:
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    runs = state.get("runs") or []
+    if not runs:
+        return _note(crumb, head + f'<p class="muted">{L("No audit run yet.")}</p>')
+    h = [head, f'<div class="tbl"><table><tr><th>{L("Created")}</th><th>{L("Scope")}</th><th>{L("Status")}</th>'
+               f'<th>{L("Findings by review status")}</th><th>{L("Run")}</th></tr>']
+    for r in runs:
+        st = _e(RUN_STATUS.get(r["run_status"], r["run_status"]))
+        if r["run_status"] in ("failed", "awaiting_review"):
+            st = f'<span class="gap">{st}</span>'
+        err = f'<br><span class="muted">{_e(_cut(r["error"], 140))}</span>' if r.get("error") else ""
+        scope = " · ".join(_e(x) for x in (r["protocol"], r["process"], r["input"]) if x) or "—"
+        counts = ", ".join(f"{_e(k)} {v}" for k, v in sorted(r["findings_by_status"].items())) or '<span class="muted">0</span>'
+        h.append(f'<tr><td>{_when(r["created_at"])}</td><td>{_e(r["audit_type"])}<br><span class="muted">{scope}</span></td>'
+                 f'<td>{st}{err}</td><td>{counts}</td><td><code>{_e(r["audit_run_id"][:8])}</code></td></tr>')
+    h.append("</table></div>")
+    return _note(crumb, "".join(h))
+
+
 def _views(d: dict) -> list[tuple[str, str]]:
     """Every view of the page as (id, HTML of its <section> content), in page order; "start" is last."""
     linker = Linker({i: type("S", (), {"title": _txt(s["title"], "pl")})() for i, s in d["sources"].items()}, {})
@@ -1760,7 +1849,7 @@ def _views(d: dict) -> list[tuple[str, str]]:
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
     sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
                 ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d)),
-                ("aktualizacje", view_updates(None))]
+                ("aktualizacje", view_updates(None)), ("systems", view_systems(None)), ("audits", view_audits(None))]
     for dom in d["domains"]:
         sections.append((f"dom--{dom['id']}", view_dom(d, dom)))
         sections += [(f"sub--{s['id']}", view_sub(d, dom, s)) for s in dom["subdomains"]]
