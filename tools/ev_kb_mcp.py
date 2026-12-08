@@ -413,6 +413,27 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None) -> d
     return rules.as_dict(rules.audit_trace(frames, protocol, process, "trace", ROOT))
 
 
+@server.tool(title="Company process compared with a reference process", annotations=READ_ONLY)
+@_enveloped
+def ev_process_compare(process: str, definition: str, format: str = "mermaid") -> dict[str, Any]:
+    """Compares a company process with the reference process `process` (e.g. cold-boot) step by step (F6-03).
+    `definition` is the company process as Mermaid stateDiagram-v2 (format "mermaid") or as YAML in the shape of the
+    reference processes (format "yaml"). Steps match by id, then name, then the same messages. Returns matched, missing
+    and extra steps and transitions, order conflicts, unreachable steps and steps with no way to an end; reference steps
+    carry their source tags. A proposal for review, never a verdict on the company process. Nothing is stored."""
+    from evplatform.process import compare as pcompare
+    from evplatform.process import definition as pdef
+    ref = ev_kb_model.load_model(ROOT)["processes"].get(process)
+    if ref is None:
+        return {"error": f"unknown reference process {process!r}", "status": "not_found",
+                "known": sorted(ev_kb_model.load_model(ROOT)["processes"])}
+    try:
+        company = pdef.parse(definition, format)
+    except pdef.DefinitionError as exc:
+        return {"error": str(exc), "status": "error"}
+    return pcompare.compare(company, pdef.of_reference(ref))
+
+
 @server.tool(title="Validation of a process definition", annotations=READ_ONLY)
 @_enveloped
 def ev_process_validate(process: str) -> dict[str, Any]:
