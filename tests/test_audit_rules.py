@@ -262,8 +262,8 @@ class ConnectionAndClock(unittest.TestCase):
     DOWN = [{"event": "disconnected", "ts": "2026-12-08T10:00:00Z"},
             {"event": "connected", "ts": "2026-12-08T10:10:00Z"}]
 
-    def check(self, trace, clock=None, protocol="ocpp-2.0.1"):
-        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False, clock=clock)
+    def check(self, trace, clock=None, protocol="ocpp-2.0.1", meter=None):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False, clock=clock, meter=meter)
         return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]}), r
 
     def test_offline_flag(self):
@@ -316,6 +316,60 @@ class ConnectionAndClock(unittest.TestCase):
         f21 = self.check(self.drop_trace([3, 4, 5]), protocol="ocpp-2.1")[1]["findings"]
         self.assertIn("[21-P2 E12.FR.05]", [x.evidence[0].source_ref["tag"] for x in f21
                                              if x.finding_key.startswith("tx_offline_drop")])
+
+    def test_meter_ended_measurands(self):
+        conf = {"ended_measurands": ["Energy.Active.Import.Register", "SoC"]}
+        def ended(values):
+            p = {"eventType": "Ended", "timestamp": "2026-12-08T10:30:00Z", "triggerReason": "EVDeparted", "seqNo": 2,
+                 "transactionInfo": {"transactionId": "t1"},
+                 "meterValue": [{"timestamp": "2026-12-08T10:30:00Z", "sampledValue": values}]}
+            return [{"frame": [2, "e", "TransactionEvent", p], "direction": "to_csms"}, answer("e", None)]
+        good = ended([{"value": 10, "context": "Transaction.End"},          # absent measurand: energy import
+                      {"value": 80, "context": "Transaction.End", "measurand": "SoC"}])
+        found, r = self.check(good, meter=conf)
+        self.assertEqual((found, r["meter"]["ended_checked"]), ([], 1))
+        found, r = self.check(ended([{"value": 10}, {"value": 80, "measurand": "SoC"}]), meter=conf)  # Sample.Periodic
+        self.assertEqual(found, ["meter_ended_missing"])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("meter_ended_missing"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[201-P2 E06.FR.11]")
+        self.assertFalse(self.check(good)[1]["meter"]["checked"])                # no configuration given
+        self.assertEqual(self.check(good, meter=conf, protocol="ocpp-2.1")[0], [])
+
+    def test_meter_periodic_gap(self):
+        def periodic(mid, stamp, seq, reason="MeterValuePeriodic", et="Updated"):
+            f = ev_tx(mid, stamp, stamp, seq)
+            f["frame"][3].update(triggerReason=reason, eventType=et)
+            return [f, answer(mid, stamp)]
+        start = periodic("s", "2026-12-08T10:00:00Z", 0, "Authorized", "Started")
+        regular = start + periodic("a", "2026-12-08T10:01:00Z", 1) + periodic("b", "2026-12-08T10:02:00Z", 2)
+        found, r = self.check(regular, meter={"updated_interval": 60})
+        self.assertEqual((found, r["meter"]["periodic_gaps"]), ([], 0))
+        gap = start + periodic("a", "2026-12-08T10:01:00Z", 1) + periodic("b", "2026-12-08T10:05:00Z", 2) \
+            + periodic("c", "2026-12-08T10:09:00Z", 3)
+        found, r = self.check(gap, meter={"updated_interval": 60})
+        self.assertEqual(found, ["meter_periodic_gap"])
+        self.assertEqual(r["meter"]["periodic_gaps"], 1)                         # once per transaction
+        f = next(x for x in r["findings"] if x.finding_key.startswith("meter_periodic_gap"))
+        self.assertEqual((f.evidence[0].source_ref["tag"], f.confidence), ("[201-P2 J02.FR.11]", 0.5))
+        self.assertEqual(self.check(gap, meter={"updated_interval": 60, "tolerance": 300})[0], [])
+        offline = [{"event": "disconnected", "ts": "2026-12-08T10:02:00Z"},
+                   {"event": "connected", "ts": "2026-12-08T10:08:00Z"}]
+        found, r = self.check(offline + gap, meter={"updated_interval": 60})
+        self.assertNotIn("meter_periodic_gap", found)                            # Updated may be dropped offline
+
+    def test_meter_value_window(self):
+        f = ev_tx("a", "2026-12-08T10:05:00Z", "2026-12-08T10:05:00Z", 1)
+        f["frame"][3]["meterValue"] = [{"timestamp": "2026-12-08T10:04:30Z", "sampledValue": [{"value": 1}]},
+                                       {"timestamp": "2026-12-08T10:05:00Z", "sampledValue": [{"value": 2}]}]
+        found, r = self.check([f, answer("a", None)], meter={"updated_interval": 60})
+        self.assertEqual((found, r["meter"]["values_outside_window"]), ([], 0))
+        f["frame"][3]["meterValue"][0]["timestamp"] = "2026-12-08T10:03:00Z"
+        found, r = self.check([f, answer("a", None)], meter={"updated_interval": 60})
+        self.assertEqual(found, ["meter_value_window"])
+        g = next(x for x in r["findings"] if x.finding_key.startswith("meter_value_window"))
+        self.assertEqual(g.evidence[0].source_ref["tag"], "[201-P2 J02.FR.10]")
+        f["frame"][3]["eventType"] = "Ended"                                     # Ended may span several intervals
+        self.assertEqual(self.check([f, answer("a", None)], meter={"updated_interval": 60})[0], [])
 
     def test_clock_sync(self):
         conf = {"time_source": ["Heartbeat", "NTP"], "tolerance": 5}

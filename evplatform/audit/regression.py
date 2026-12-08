@@ -40,6 +40,12 @@ EXPECTATIONS = {
                        "offline set to true after the connection is restored",
     "tx_offline_drop": "a station that drops queued Updated messages while offline drops intermediate messages first, "
                        "never the first queued messages and never by no longer queueing",
+    "meter_ended_missing": "the Ended TransactionEvent carries every measurand of SampledDataTxEndedMeasurands with "
+                           "context Transaction.End",
+    "meter_periodic_gap": "with SampledDataTxUpdatedInterval > 0 the station sends an Updated TransactionEvent with "
+                          "triggerReason MeterValuePeriodic at every interval while online",
+    "meter_value_window": "several meterValue elements in a Started or Updated event all lie within the sampling "
+                          "interval before the event timestamp",
     "clock_sync": "with Heartbeat as time source, the station sets its clock to the currentTime of the "
                   "BootNotificationResponse and its messages carry that time",
     "tx_retry_missing": "a failing TransactionEvent is resent until MessageAttemptsTransactionEvent is reached before "
