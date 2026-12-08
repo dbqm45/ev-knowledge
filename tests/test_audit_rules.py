@@ -238,6 +238,76 @@ class Retries(unittest.TestCase):
         self.assertEqual(f.evidence[0].source_ref["tag"], "[201-P2 E13.FR.03]")
 
 
+def ev_tx(mid, ts, stamp, seq, offline=None):
+    p = {"eventType": "Updated", "timestamp": stamp, "triggerReason": "MeterValuePeriodic", "seqNo": seq,
+         "transactionInfo": {"transactionId": "t1"}}
+    if offline is not None:
+        p["offline"] = offline
+    return {"frame": [2, mid, "TransactionEvent", p], "direction": "to_csms", "ts": ts}
+
+
+def answer(mid, ts):
+    return {"frame": [3, mid, {}], "direction": "to_station", "ts": ts}
+
+
+BOOT_T = [{"frame": [2, "b", "BootNotification", {"reason": "PowerUp",
+                                                  "chargingStation": {"model": "M", "vendorName": "V"}}],
+           "direction": "to_csms", "ts": "2026-12-08T10:00:00Z"},
+          {"frame": [3, "b", {"currentTime": "2026-12-08T10:00:00Z", "interval": 300, "status": "Accepted"}],
+           "direction": "to_station", "ts": "2026-12-08T10:00:01Z"}]
+
+
+class ConnectionAndClock(unittest.TestCase):
+    """Offline flag [201-P2 E04.FR.03] and clock synchronisation [201-P2 B01.FR.06]."""
+    DOWN = [{"event": "disconnected", "ts": "2026-12-08T10:00:00Z"},
+            {"event": "connected", "ts": "2026-12-08T10:10:00Z"}]
+
+    def check(self, trace, clock=None, protocol="ocpp-2.0.1"):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False, clock=clock)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]}), r
+
+    def test_offline_flag(self):
+        flagged = self.DOWN + [ev_tx("a", "2026-12-08T10:10:05Z", "2026-12-08T10:05:00Z", 1, True),
+                               answer("a", "2026-12-08T10:10:06Z")]
+        found, r = self.check(flagged)
+        self.assertEqual(found, [])
+        self.assertEqual(r["offline"], {"checked": True, "windows": 1, "not_flagged": 0, "frames_sent_while_offline": 0})
+        self.assertEqual(r["frames"], 2)                                      # connection events are not frames
+        bare = self.DOWN + [ev_tx("a", "2026-12-08T10:10:05Z", "2026-12-08T10:05:00Z", 1),
+                            answer("a", "2026-12-08T10:10:06Z")]
+        found, r = self.check(bare)
+        self.assertEqual(found, ["tx_offline_flag"])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("tx_offline_flag"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[201-P2 E04.FR.03]")
+        after = self.DOWN + [ev_tx("a", "2026-12-08T10:10:05Z", "2026-12-08T10:10:04Z", 1),
+                             answer("a", "2026-12-08T10:10:06Z")]
+        self.assertEqual(self.check(after)[0], [])                            # occurred after the reconnection
+        sent = self.check([self.DOWN[0], ev_tx("a", "2026-12-08T10:01:00Z", "2026-12-08T10:01:00Z", 1, True),
+                           answer("a", "2026-12-08T10:01:01Z")])[1]
+        self.assertEqual(sent["offline"]["frames_sent_while_offline"], 2)     # the trace contradicts itself
+        self.assertFalse(self.check(bare[2:])[1]["offline"]["checked"])
+
+    def test_clock_sync(self):
+        conf = {"time_source": ["Heartbeat", "NTP"], "tolerance": 5}
+        good = BOOT_T + [ev_tx("a", "2026-12-08T10:05:00Z", "2026-12-08T10:05:02Z", 1),
+                         answer("a", "2026-12-08T10:05:01Z")]
+        found, r = self.check(good, conf)
+        self.assertEqual((found, r["clock"]["compared"]), ([], 1))         # BootNotification itself has no timestamp
+        off = BOOT_T + [ev_tx("a", "2026-12-08T10:05:00Z", "2026-12-08T11:05:00Z", 1),
+                        answer("a", "2026-12-08T10:05:01Z"),
+                        ev_tx("c", "2026-12-08T10:06:00Z", "2026-12-08T11:06:00Z", 2),
+                        answer("c", "2026-12-08T10:06:01Z")]
+        found, r = self.check(off, conf)
+        self.assertEqual(found, ["clock_sync"])
+        self.assertEqual(sum(1 for f in r["findings"] if f.finding_key.startswith("clock_sync")), 1)   # once
+        self.assertEqual(self.check(off, {**conf, "time_source": ["NTP", "Heartbeat"]})[0], [])
+        self.assertFalse(self.check(off)[1]["clock"]["checked"])
+        queued = BOOT_T + [ev_tx("a", "2026-12-08T10:05:00Z", "2026-12-08T09:00:00Z", 1, True),
+                           answer("a", "2026-12-08T10:05:01Z")]
+        self.assertEqual(self.check(queued, conf)[0], [])                       # offline events keep their time
+        self.assertFalse(self.check(off, conf, protocol="ocpp-1.6")[1]["clock"]["checked"])
+
+
 class Synthetic(unittest.TestCase):
     def test_no_false_alarms_and_every_defect_found(self):
         for protocol in ("ocpp-2.0.1", "ocpp-1.6"):

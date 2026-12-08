@@ -78,6 +78,34 @@ class Design(unittest.TestCase):
         self.assertNotIn("authorize", {b["step"] for b in r["billing_and_cdr"]})
         self.assertTrue(any(a["action"] for a in r["actions"]))
 
+    def test_several_protocols_and_handoffs(self):
+        r = pd.design(MODEL, ["ocpp-2.0.1", "ocpi-2.3.0"], ["Authorize", "TransactionEvent", "PostCdr",
+                                                             "ocpi-2.2.1/PutTariff"])
+        self.assertEqual([(s["id"], s["protocols"]) for s in r["steps"]],
+                         [("authorize", ["ocpp-2.0.1"]), ("transaction-event", ["ocpp-2.0.1"]),
+                          ("post-cdr", ["ocpi-2.3.0"])])
+        self.assertEqual(r["other_protocol"], ["ocpi-2.2.1/PutTariff"])      # another version of OCPI
+        self.assertEqual(len(r["handoffs"]), 1)
+        h = r["handoffs"][0]
+        self.assertEqual((h["after"], h["before"], h["parties_before"], h["parties_after"]),
+                         ("transaction-event", "post-cdr", ["csms", "evse"], ["cpo", "emsp"]))
+        for rid in h["reference_processes"]:                                  # each uses messages of both steps
+            used = {m for s in MODEL["processes"][rid]["steps"] for m in s.get("messages") or []}
+            self.assertTrue(used & set(r["steps"][1]["messages"]) and used & set(r["steps"][2]["messages"]))
+        checks = {c["check"]: c["result"] for c in r["validation"]["checks"]}
+        self.assertEqual(checks["one_version_per_path"], "pass")
+        same = pd.design(MODEL, "ocpp-2.0.1", ["Authorize", "TransactionEvent"])
+        self.assertEqual(same["handoffs"], [])                                # one pair of parties throughout
+
+    def test_two_versions_of_one_protocol_are_refused(self):
+        r = pd.design(MODEL, "ocpp-2.0.1,ocpp-1.6", ["Authorize"])
+        self.assertEqual(r["code"], "INVALID_ARGUMENT")
+        self.assertIn("two versions of one protocol", r["error"])
+        both = pd.design(MODEL, ["ocpp-2.0.1", "ocpi-2.3.0"], ["Authorize", "ReserveNow", "ocpi-2.3.0/ReserveNow"])
+        self.assertEqual(both["ambiguous"], [{"message": "ReserveNow",                 # a name of both protocols
+                                              "candidates": ["ocpp-2.0.1/ReserveNow", "ocpi-2.3.0/ReserveNow"]}])
+        self.assertIn("ocpi-2.3.0/ReserveNow", [m for st in both["steps"] for m in st["messages"]])
+
     def test_nothing_known(self):
         r = pd.design(MODEL, "ocpp-2.0.1", ["Nope"])
         self.assertEqual(r["code"], "NOT_FOUND")
