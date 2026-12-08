@@ -106,6 +106,17 @@ EXPECTATIONS = {
     "trigger_missing": "a message the station accepted to send with TriggerMessage is sent",
     "deauth_stop": "a transaction stopped because the CSMS did not accept its idToken ends with triggerReason "
                    "Deauthorized and stoppedReason DeAuthorized",
+    "variables_count": "GetVariables and SetVariables are answered with one result for every requested element",
+    "variables_match": "every result names a requested component and variable with the requested attributeType "
+                       "(Actual when the request has none)",
+    "variables_value": "a GetVariableResult with UnknownComponent, UnknownVariable or NotSupportedAttributeType "
+                       "carries no attributeValue",
+    "report_request_id": "every NotifyReport for a GetBaseReport carries its requestId",
+    "report_not_supported": "after a GetBaseReport answered NotSupported the station sends no NotifyReport for it",
+    "firmware_request_id": "a FirmwareStatusNotification other than Idle carries the requestId of the update",
+    "firmware_trigger": "a triggered FirmwareStatusNotification is Idle after Installed, else the last sent status",
+    "config_keys": "GetConfiguration.conf lists every requested key in configurationKey or unknownKey and no other",
+    "config_answer": "ChangeConfiguration of an unknown key is answered NotSupported and of a readonly key Rejected",
 }
 NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
         "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "
