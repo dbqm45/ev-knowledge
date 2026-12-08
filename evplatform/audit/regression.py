@@ -40,6 +40,22 @@ EXPECTATIONS = {
                        "offline set to true after the connection is restored",
     "tx_offline_drop": "a station that drops queued Updated messages while offline drops intermediate messages first, "
                        "never the first queued messages and never by no longer queueing",
+    "tx16_order": "transaction-related messages (StartTransaction, StopTransaction, MeterValues) are delivered in "
+                  "chronological order; a new one waits until the queue is empty",
+    "tx16_retry_interval": "a transaction-related message the Central System failed to process is resent after "
+                           "TransactionMessageRetryInterval times the preceding transmissions",
+    "tx16_retry_attempts": "a failing transaction-related message is sent at most TransactionMessageAttempts times",
+    "tx16_retry_missing": "a failing transaction-related message is resent until TransactionMessageAttempts is reached "
+                          "before the next one",
+    "boot_pending_call": "while the registration is Pending the station sends no CALL but BootNotification unless "
+                         "the CSMS asked with TriggerMessage, GetBaseReport or GetReport",
+    "boot_pending_error": "while the registration is Pending the CSMS answers such a CALL with CALLERROR SecurityError",
+    "boot_rejected_call": "after a Rejected registration the station sends nothing until the retry interval has passed",
+    "boot_rejected_csms_call": "after rejecting the registration the CSMS initiates no message",
+    "boot_rejected_error": "after rejecting the registration the CSMS answers a station message with CALLERROR "
+                           "SecurityError",
+    "boot_early_retry": "while not Accepted the station sends the next BootNotification only after the interval, "
+                        "unless asked with TriggerMessage",
     "meter_ended_missing": "the Ended TransactionEvent carries every measurand of SampledDataTxEndedMeasurands with "
                            "context Transaction.End",
     "meter_periodic_gap": "with SampledDataTxUpdatedInterval > 0 the station sends an Updated TransactionEvent with "
