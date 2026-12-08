@@ -106,6 +106,10 @@ def provenance_of(result: Any, sources: dict) -> tuple[list[dict], bool]:
 def _status(tool: str, result: dict, local_tools: bool) -> tuple[str, str | None]:
     if "error" in result:
         text = str(result["error"]).lower()
+        if result.get("code") == "POLICY_BLOCKED":                  # refused by the tool policy (tools/ev_policy.py)
+            return "denied", "POLICY_BLOCKED"
+        if result.get("code") == "NOT_FOUND":
+            return "not_found", "NOT_FOUND"
         if tool in ("ev_compare", "ev_confidential_check") and not local_tools:
             return "denied", "POLICY_BLOCKED"
         if text.startswith("nieznan") or text.startswith("unknown"):
