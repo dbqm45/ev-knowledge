@@ -694,7 +694,7 @@ components:
       type: string
       description: Stable error codes of the envelope (`docs/specs/03-mcp-and-agent.md` §4).
       enum: [INVALID_ARGUMENT, NOT_AUTHORIZED, NOT_FOUND, SOURCE_STALE, RATE_LIMITED, UPSTREAM_UNAVAILABLE, PARSE_FAILED,
-             POLICY_BLOCKED, SOURCE_UNAVAILABLE]
+             POLICY_BLOCKED, SOURCE_UNAVAILABLE, NOT_CONFIGURED]
     Problem:
       type: object
       required: [type, title, status, code, trace_id]

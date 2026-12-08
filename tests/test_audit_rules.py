@@ -271,7 +271,8 @@ class ConnectionAndClock(unittest.TestCase):
                                answer("a", "2026-12-08T10:10:06Z")]
         found, r = self.check(flagged)
         self.assertEqual(found, [])
-        self.assertEqual(r["offline"], {"checked": True, "windows": 1, "not_flagged": 0, "frames_sent_while_offline": 0})
+        self.assertEqual(r["offline"], {"checked": True, "windows": 1, "not_flagged": 0, "frames_sent_while_offline": 0,
+                                        "queues_checked": 0, "drops_out_of_order": 0})
         self.assertEqual(r["frames"], 2)                                      # connection events are not frames
         bare = self.DOWN + [ev_tx("a", "2026-12-08T10:10:05Z", "2026-12-08T10:05:00Z", 1),
                             answer("a", "2026-12-08T10:10:06Z")]
@@ -286,6 +287,35 @@ class ConnectionAndClock(unittest.TestCase):
                            answer("a", "2026-12-08T10:01:01Z")])[1]
         self.assertEqual(sent["offline"]["frames_sent_while_offline"], 2)     # the trace contradicts itself
         self.assertFalse(self.check(bare[2:])[1]["offline"]["checked"])
+
+    def drop_trace(self, kept):
+        """seqNo 0 online, 1 to 5 queued while offline (those in `kept` sent), 6 online after the reconnection."""
+        out = self.DOWN + [ev_tx("s0", "2026-12-08T09:59:00Z", "2026-12-08T09:59:00Z", 0),
+                           answer("s0", "2026-12-08T09:59:01Z")]
+        for q in kept:
+            out += [ev_tx(f"q{q}", f"2026-12-08T10:10:0{q}Z", f"2026-12-08T10:0{q}:00Z", q, True),
+                    answer(f"q{q}", f"2026-12-08T10:10:0{q}Z")]
+        return out + [ev_tx("s6", "2026-12-08T10:11:00Z", "2026-12-08T10:11:00Z", 6),
+                      answer("s6", "2026-12-08T10:11:01Z")]
+
+    def test_offline_drop_order(self):
+        found, r = self.check(self.drop_trace([1, 2, 3, 4, 5]))
+        self.assertEqual((found, r["offline"]["queues_checked"]), ([], 1))
+        self.assertEqual(self.check(self.drop_trace([1, 3, 5]))[0], [])          # intermediate messages dropped
+        for kept in ([3, 4, 5], [1, 2, 3]):                                       # from the start, then the end
+            found, r = self.check(self.drop_trace(kept))
+            self.assertEqual(found, ["tx_offline_drop"], kept)
+            self.assertEqual(r["offline"]["drops_out_of_order"], 1)
+            f = next(x for x in r["findings"] if x.finding_key.startswith("tx_offline_drop"))
+            self.assertEqual((f.evidence[0].source_ref["tag"], f.confidence), ("[201-P2 E12.FR.05]", 0.5))
+        short = self.check(self.drop_trace([2])[:6] + [ev_tx("s3", "2026-12-08T10:11:00Z",
+                                                            "2026-12-08T10:11:00Z", 3)])[1]
+        self.assertEqual(short["offline"]["queues_checked"], 0)                   # fewer than three positions
+        tail = self.check(self.drop_trace([1, 2, 3])[:-2])[1]
+        self.assertEqual(tail["offline"]["queues_checked"], 0)                    # the queue end is not in the trace
+        f21 = self.check(self.drop_trace([3, 4, 5]), protocol="ocpp-2.1")[1]["findings"]
+        self.assertIn("[21-P2 E12.FR.05]", [x.evidence[0].source_ref["tag"] for x in f21
+                                             if x.finding_key.startswith("tx_offline_drop")])
 
     def test_clock_sync(self):
         conf = {"time_source": ["Heartbeat", "NTP"], "tolerance": 5}
