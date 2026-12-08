@@ -153,6 +153,34 @@ SHA-256 must match) under a new job that names the failed one in `retry_of`. Con
   into flat keys with redacted values. It needs a `Masker` (no default key, F7-08); a key ending with a secret word
   (`password`, `secret`, `token`, `api_key`, ...) loses its value, and so does the password of a URL or connection string.
 
+## Catalog snapshots of company repositories
+
+`evplatform/system/catalog.py` (plan F7-05) stores what the parsers above read from one repository at one commit:
+`python -m evplatform.system.catalog import ROOT --name NAME --commit SHA [--masking-env ENV]`. Components are the
+top-level directories with a build marker (`pyproject.toml`, `package.json`, `pom.xml`, `go.mod`, ...; the root when there
+is none); `node_modules`, `.git`, build and vendor directories are skipped, and key and secret files (`.pem`, `.key`,
+`.env.*` with values, keystores) are never opened. A snapshot goes `indexing` → `ready` (or `failed`, which the next
+import redoes) in `architecture.repository_snapshots`; importing a commit that is already ready changes nothing.
+Endpoints go to `architecture.api_endpoints` and tables with columns to `architecture.database_entities`; configuration
+keys are kept in `components.metadata` only after redaction by the masker (no masker key: configuration is skipped
+with a warning). Record values are never read.
+
+`evplatform/system/queries.py` reads the catalog for the MCP tools `ev_system_catalog`, `ev_system_endpoints`,
+`ev_system_entities` and `ev_system_compare` (read-only session; newest ready snapshot unless a commit or a unique prefix
+is given). `compare` lists components, endpoints, tables and columns added, removed and changed between two snapshots.
+Not built yet: the Git connector that fetches a repository (F7-02), code symbols (Tree-sitter) and a real CPMS repository.
+
+## The audit worker
+
+`evplatform/audit/worker.py` (plan F5-07a, variant B of D-01) runs a trace audit as a job:
+`create TRACE --protocol P [--process X] --by USER` queues a run in `audit.audit_runs` with the input's name and
+SHA-256 (not its content), `run` claims the oldest queued run (or one whose checkpoint is older than an hour) with
+`FOR UPDATE SKIP LOCKED`, refuses an input whose SHA-256 changed, writes the findings in batches with a checkpoint after
+each, proposes regression tests (F8-07) and leaves the run `awaiting_review`. A run whose worker died resumes from its
+checkpoint and does not write a finding twice. `complete` needs the role `reviewer` and no open finding; `cancel` needs
+the person who cancels. Migration 0017 adds `created_at`, `heartbeat_at`, `checkpoint` and `error` to `audit.audit_runs`,
+so the worker writes only to the `audit` schema. MCP `ev_audit_status` shows a run; no MCP tool starts or completes one.
+
 ## A common event model for logs
 
 `evplatform/events/model.py` (plan F7-06) gives every log source the same event: time (UTC, or none when the source has
