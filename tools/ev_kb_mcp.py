@@ -409,6 +409,22 @@ def ev_process_automaton(process: str, trace: list[str] | None = None, version: 
     return _with_db(lambda c: pauto.for_version(c, process, version, trace), "company processes")
 
 
+@server.tool(title="Draft of a new process from the knowledge base", annotations=READ_ONLY)
+@_enveloped
+def ev_process_design(protocol: str, messages: list[str], key: str | None = None,
+                      name: str | None = None) -> dict[str, Any]:
+    """Draft of a new process (F6-05) from records already in the base: `protocol` is one version (e.g. ocpp-2.0.1)
+    and `messages` the messages in order (Authorize or ocpp-2.0.1/Authorize). Returns one step per request with its
+    expected response, sender, receiver and source tags; a YAML definition ready to import into the company library as
+    a draft; a Mermaid diagram; the validation checks of the draft; reference processes using the same messages with
+    their variants, quoted conditions and not_specified notes (the branches and exceptions to consider); requirements
+    related by shared source tags; actions; steps carrying metering, cost or tariff fields (billing and CDR); and the
+    documents this base cannot check (those parts are UNAVAILABLE). Unknown messages and messages of another protocol
+    are listed, not guessed. A proposal: nothing is stored or approved."""
+    from evplatform.process import design as pdesign
+    return pdesign.design(ev_kb_model.load_model(ROOT), protocol, messages, key=key, name=name)
+
+
 @server.tool(title="Test cases generated from a process", annotations=READ_ONLY)
 @_enveloped
 def ev_process_test_cases(process: str, variant: str | None = None) -> dict[str, Any]:
