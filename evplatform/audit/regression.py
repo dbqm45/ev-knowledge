@@ -97,6 +97,15 @@ EXPECTATIONS = {
                               "Scheduled",
     "availability_status": "after an accepted availability change the station reports the new state of the changed "
                            "connectors",
+    "reset_answer": "a Reset while a transaction runs is answered Scheduled when OnIdle and Accepted or Rejected when "
+                    "Immediate",
+    "reset_tx_end": "after an accepted Immediate reset each running transaction ends with triggerReason ResetCommand "
+                    "and stoppedReason ImmediateReset (1.6: a soft reset sends StopTransaction.req before the reboot)",
+    "trigger_order": "the station sends the TriggerMessage response before the requested message",
+    "trigger_boot": "a TriggerMessage for BootNotification after an Accepted BootNotification is answered Rejected",
+    "trigger_missing": "a message the station accepted to send with TriggerMessage is sent",
+    "deauth_stop": "a transaction stopped because the CSMS did not accept its idToken ends with triggerReason "
+                   "Deauthorized and stoppedReason DeAuthorized",
 }
 NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
         "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "
