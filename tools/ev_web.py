@@ -10,7 +10,8 @@ Views from the server (F5-14, F5-15): `/` serves a small shell with the first sc
 from `/site/views/<id>`, the text of skill files for search from `/site/api/texts`, and the sync state of the sources
 from `/site/api/status`. The Knowledge updates view (`/site/views/aktualizacje`) is rendered per request from the
 platform database (EV_DB_URL, read-only); without a database it says so and the rest of the page works from files.
-Company systems (`/site/views/systems`) and Audit runs (`/site/views/audits`) are rendered the same way (F5-14a).
+Company systems (`/site/views/systems`), Audit runs (`/site/views/audits`) and Company processes
+(`/site/views/company-processes`) are rendered the same way (F5-14a, F6-01).
 """
 from __future__ import annotations
 
@@ -153,6 +154,11 @@ def _audits(conn: Any) -> dict:
     return {"runs": worker.recent(conn, 30)}
 
 
+def _company_processes(conn: Any) -> dict:
+    from evplatform.process import library
+    return {"processes": library.overview(conn, CODE_ROOT)}
+
+
 def db_state(kind: str) -> dict:
     """`status`: the summary for the Knowledge synced indicator; `updates`: everything the Knowledge updates view shows;
     `systems` and `audits`: the catalog snapshots and the audit runs (F5-14a)."""
@@ -162,6 +168,8 @@ def db_state(kind: str) -> dict:
         return _db_state(lambda c, q: _systems(c))
     if kind == "audits":
         return _db_state(lambda c, q: _audits(c))
+    if kind == "company-processes":
+        return _db_state(lambda c, q: _company_processes(c))
     return _db_state(lambda c, q: {**q.sync_overview(c), "changes": q.recent_changes(c, 20)})
 
 
@@ -208,6 +216,8 @@ class WebSite:
             html = rs.view_systems(await asyncio.to_thread(self.db, "systems"))
         elif view_id == "audits":
             html = rs.view_audits(await asyncio.to_thread(self.db, "audits"))
+        elif view_id == "company-processes":
+            html = rs.view_company_processes(await asyncio.to_thread(self.db, "company-processes"))
         else:
             html = rs.view_updates(await asyncio.to_thread(self.db, "updates"), self.cache.view_ids())
         return rs.section_html(view_id, html).encode("utf-8")

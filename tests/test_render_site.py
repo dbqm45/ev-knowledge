@@ -129,7 +129,7 @@ class TestRenderSite(unittest.TestCase):
         self.assertLess(len(shell), len(parts["page"]) / 5)
         tag = '<script id="data" type="application/json">'
         data = json.loads(shell[shell.index(tag) + len(tag):].split("</script>")[0])
-        self.assertEqual(data["server"]["dynamic"], ["aktualizacje", "systems", "audits"])
+        self.assertEqual(data["server"]["dynamic"], ["aktualizacje", "systems", "audits", "company-processes"])
         self.assertIn("proces--ac-charging-rfid", data["server"]["views"])
         self.assertEqual(set(parts["views"]), set(data["server"]["views"]) - set(rs.DYNAMIC_VIEWS))
         self.assertTrue(parts["views"]["proces--ac-charging-rfid"].startswith('<section id="proces--ac-charging-rfid">'))
@@ -158,7 +158,7 @@ class TestRenderSite(unittest.TestCase):
 
     def test_systems_and_audits_view_states(self):
         """F5-14a: the same rule as Knowledge updates; structure only, inferred dependencies said to be proposals."""
-        for view in (rs.view_systems, rs.view_audits):
+        for view in (rs.view_systems, rs.view_audits, rs.view_company_processes):
             self.assertIn("static file", view(None))
             self.assertIn("EV_DB_URL", view({"database": "not_configured"}))
             self.assertIn("did not answer", view({"database": "error"}))
@@ -179,8 +179,20 @@ class TestRenderSite(unittest.TestCase):
         for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="gap">failed</span>', "open 2",
                      "01234567"):
             self.assertIn(text, runs)
+        procs = rs.view_company_processes({"database": "ok", "processes": [{
+            "process": "acme-boot", "name": "ACME <boot>", "domain": "charging", "owner_team": None,
+            "validation": {"version": 2, "summary": {"pass": 3, "fail": 1, "unknown": 2}, "failed": ["structure"]},
+            "versions": [{"version": 2, "status": "review", "valid_from": None, "steps": 4, "format": "mermaid",
+                          "imported_by": "author@test"},
+                         {"version": 1, "status": "approved", "valid_from": None, "steps": 3, "format": "yaml",
+                          "imported_by": None}]}]})
+        for text in ("ACME &lt;boot&gt;", '<span class="gap">in review</span>', "v1 <span class=\"muted\">approved</span>",
+                     '<span class="gap">1 fail</span>', "structure", "approve nothing"):
+            self.assertIn(text, procs)
+        self.assertIn("No company process has been imported yet",
+                      rs.view_company_processes({"database": "ok", "processes": []}))
         page = rs.render(self.data)
-        for vid in ("systems", "audits"):
+        for vid in ("systems", "audits", "company-processes"):
             self.assertIn(f'<section id="{vid}">', page)
             self.assertIn(f'href="#{vid}"', page)
 

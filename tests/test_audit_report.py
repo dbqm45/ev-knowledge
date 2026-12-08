@@ -80,6 +80,31 @@ class Report(unittest.TestCase):
         md = rp.to_markdown(r)
         for head in ("# Audit report", "## Summary", "## Findings", "## Limitations", "Proposed test (proposed)"):
             self.assertIn(head, md)
+        self._check_pdf(r)
+
+    def _check_pdf(self, r):
+        try:
+            import reportlab  # noqa: F401
+        except ImportError:
+            with self.assertRaises(rp.MissingDependency) as e:
+                rp.to_pdf(r)
+            self.assertIn("reportlab", str(e.exception))
+            return
+        import base64
+        import re
+        import zlib
+        pdf = rp.to_pdf(r)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertEqual(pdf, rp.to_pdf(r))                # invariant output: the same report gives the same bytes
+        text = pdf
+        for raw in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+            try:                                           # ReportLab streams: ASCII85, then Flate
+                text += zlib.decompress(base64.a85decode(raw.strip(), adobe=True))
+            except (ValueError, zlib.error):
+                text += raw
+        self.assertNotIn(SECRET_ID.encode(), text)         # the frame stays a hash in the PDF too
+        for head in (b"Summary", b"Findings", b"Limitations"):
+            self.assertIn(head, text)
 
     def test_coverage_run_report_lists_unavailable_documents(self):
         with self.conn() as c:
@@ -90,6 +115,7 @@ class Report(unittest.TestCase):
         self.assertEqual(r["coverage"]["by_status"].get("source_unavailable"), 1)
         self.assertTrue(r["unavailable_documents"])
         self.assertIn("Depends on documents the base cannot check", rp.to_markdown(r))
+        self._check_pdf(r)
 
     def test_compare_two_runs(self):
         boot = {"frame": [2, "1", "BootNotification", {"reason": "PowerUp"}], "direction": "to_csms"}

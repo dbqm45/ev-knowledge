@@ -123,3 +123,31 @@ def compare_with_reference(conn: Any, version_id: str, reference: str, root: Pat
     if ref is None:
         raise LibraryError(f"unknown reference process {reference!r}")
     return cmp.compare(_graph_from_json(row[0]), pdef.of_reference(ref))
+
+
+def overview(conn: Any, root: Path = ROOT, limit: int = 50) -> list[dict]:
+    """Company processes with their versions (newest first) and the F6-04 checks of the newest version, for the site
+    (F5-14a); reads only."""
+    from evplatform.process import validate as pval
+    if str(root / "tools") not in sys.path:
+        sys.path.insert(0, str(root / "tools"))
+    import ev_kb_model
+    model = None
+    out = []
+    for pid, key, name, domain, team in conn.execute(
+            "SELECT id, stable_key, name, domain, owner_team FROM process.processes WHERE scope = 'company' "
+            "ORDER BY stable_key LIMIT %s", (max(1, min(int(limit), 200)),)).fetchall():
+        rows = conn.execute("SELECT version, status, valid_from, definition FROM process.process_versions "
+                            "WHERE process_id = %s ORDER BY version DESC", (pid,)).fetchall()
+        check = None
+        if rows:
+            model = model or ev_kb_model.load_model(root)
+            d = rows[0][3]
+            check = pval.validate_graph({**d, "transitions": [tuple(t) for t in d["transitions"]]}, model)
+            check = {"version": rows[0][0], "summary": check["summary"],
+                     "failed": [c["check"] for c in check["checks"] if c["result"] == "fail"]}
+        out.append({"process": key, "name": name, "domain": domain, "owner_team": team, "validation": check,
+                    "versions": [{"version": v, "status": s, "valid_from": f.isoformat() if f else None,
+                                  "steps": len(d["steps"]), "format": d.get("_meta", {}).get("format"),
+                                  "imported_by": d.get("_meta", {}).get("imported_by")} for v, s, f, d in rows]})
+    return out
