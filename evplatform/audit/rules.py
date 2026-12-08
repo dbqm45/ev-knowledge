@@ -53,6 +53,21 @@ Rules:
   `meter_periodic_gap`, two consecutive meter samples of a transaction (Started, MeterValuePeriodic Updated, Ended)
   further apart than the interval [201-P2 J02.FR.11], not judged when the gap overlaps a window without connection,
   where Updated messages may be dropped [201-P2 J02.FR.12]; once per transaction, confidence 0.5;
+- registration status (OCPP 2.0.1 and 2.1), after a BootNotificationResponse until the next one, per station:
+  while Pending, `boot_pending_call`: a station CALL other than BootNotification before the CSMS sent TriggerMessage,
+  GetBaseReport or GetReport [201-P2 B02.FR.02], and `boot_pending_error`: the CSMS answers such a call with anything
+  but CALLERROR SecurityError [201-P2 B02.FR.09]; while Rejected, `boot_rejected_csms_call`: a CSMS CALL
+  [201-P2 B03.FR.03], `boot_rejected_error`: a station CALL answered with anything but CALLERROR SecurityError
+  [201-P2 B03.FR.07], and with frame times `boot_rejected_call`: any station message other than BootNotification
+  before the interval of the response has passed [201-P2 B03.FR.02]; while not Accepted, with frame times,
+  `boot_early_retry`: a BootNotification before the interval without a TriggerMessage [201-P2 B02.FR.04]. OCPP 1.6
+  states only the silence after Rejected as SHALL, so only `boot_rejected_call` applies there [16 §4.2]; an interval
+  of 0 lets the station choose its wait and is not judged;
+- OCPP 1.6 transaction-related messages (StartTransaction, StopTransaction, MeterValues with a transactionId):
+  `tx16_order`, a message timestamped earlier than one sent before it by the same station: new messages wait until
+  the queue is empty, so delivery is chronological [16 §3.7]; with `retry` (TransactionMessageAttempts and
+  TransactionMessageRetryInterval) the retry rules of E13 as `tx16_retry_interval`, `tx16_retry_attempts` and
+  `tx16_retry_missing` [16 §3.7.1], with confidence 0.5 because that section says SHOULD;
 - clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
   of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
   a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
@@ -83,11 +98,17 @@ ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
          "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id",
          "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing", "tx_offline_flag", "tx_offline_drop",
-         "clock_sync", "meter_ended_missing", "meter_periodic_gap", "meter_value_window")
+         "clock_sync", "meter_ended_missing", "meter_periodic_gap", "meter_value_window",
+         "tx16_order", "tx16_retry_interval", "tx16_retry_attempts", "tx16_retry_missing",
+         "boot_pending_call", "boot_pending_error", "boot_rejected_call", "boot_rejected_csms_call",
+         "boot_rejected_error", "boot_early_retry")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
-           "tx16_stop_id": "[16 §6.49]"}                      # 16: OCPP 1.6 Edition 2, checked on 2026-12-07
+           "tx16_stop_id": "[16 §6.49]",
+           # 16 §3.7 and §3.7.1 (transaction-related messages), checked in the text on 2026-12-08
+           "tx16_order": "[16 §3.7]", "tx16_retry_interval": "[16 §3.7.1]", "tx16_retry_attempts": "[16 §3.7.1]",
+           "tx16_retry_missing": "[16 §3.7.1]"}                      # 16: OCPP 1.6 Edition 2, checked on 2026-12-07
 # the same requirements in OCPP 2.1 Edition 2, Part 2, checked in its text on 2026-12-07
 TX_TAGS_21 = {"tx_event_type": "[21-P2 Messages §1.84.1]", "tx_id_reuse": "[21-P2 E01.FR.08]",
               "tx_seqno": "[21-P2 E §1.3.2]", "tx_seqno_duplicate": "[21-P2 E §1.3.2.1]"}
@@ -98,6 +119,14 @@ RETRY_TAGS = {"ocpp-2.0.1": {"tx_retry_missing": "[201-P2 E13.FR.02]", "tx_retry
               "ocpp-2.1": {"tx_retry_missing": "[21-P2 E13.FR.02]", "tx_retry_interval": "[21-P2 E13.FR.03]",
                            "tx_retry_attempts": "[21-P2 E13.FR.04]"}}
 RETRY_TOLERANCE = 1.0
+RETRY_E13 = {"message": "TransactionEvent", "attempts_key": "MessageAttemptsTransactionEvent",
+             "interval_key": "MessageAttemptIntervalTransactionEvent", "confidence": (0.9, 0.7, 0.7),
+             "rules": {"attempts": "tx_retry_attempts", "interval": "tx_retry_interval", "missing": "tx_retry_missing"}}
+# OCPP 1.6 transaction-related messages [16 §3.7.1]: the wording is SHOULD, so the findings carry a lower confidence
+RETRY_16 = {"message": "transaction-related message", "attempts_key": "TransactionMessageAttempts",
+            "interval_key": "TransactionMessageRetryInterval", "confidence": (0.5, 0.5, 0.5),
+            "rules": {"attempts": "tx16_retry_attempts", "interval": "tx16_retry_interval",
+                      "missing": "tx16_retry_missing"}}
 # offline flag [E04.FR.03] and clock synchronisation [B01.FR.06], checked in 201-P2 and 21-P2 on 2026-12-08;
 # order of dropped offline messages [E12.FR.05], checked in both texts on 2026-12-08 (the same wording)
 STATE_TAGS = {"ocpp-2.0.1": {"tx_offline_flag": "[201-P2 E04.FR.03]", "tx_offline_drop": "[201-P2 E12.FR.05]",
@@ -112,7 +141,19 @@ METER_TAGS = {"ocpp-2.0.1": {"meter_ended_missing": "[201-P2 E06.FR.11]", "meter
                            "meter_value_window": "[21-P2 J02.FR.10]"}}
 DEFAULT_CONTEXT, DEFAULT_MEASURAND = "Sample.Periodic", "Energy.Active.Import.Register"
 METER_TOLERANCE = 1.0
-OFFLINE_QUEUE_MIN = 3          # below three queued messages there is no intermediate message to drop first
+OFFLINE_QUEUE_MIN = 3
+# registration status after BootNotification: B02 (Pending) and B03 (Rejected), checked in 201-P2 and 21-P2 on
+# 2026-12-08 (the same wording); OCPP 1.6 states only the Rejected silence as SHALL [16 §4.2]
+BOOT_TAGS = {
+    "ocpp-2.0.1": {"boot_pending_call": "[201-P2 B02.FR.02]", "boot_pending_error": "[201-P2 B02.FR.09]",
+                   "boot_early_retry": "[201-P2 B02.FR.04]", "boot_rejected_call": "[201-P2 B03.FR.02]",
+                   "boot_rejected_csms_call": "[201-P2 B03.FR.03]", "boot_rejected_error": "[201-P2 B03.FR.07]"},
+    "ocpp-2.1": {"boot_pending_call": "[21-P2 B02.FR.02]", "boot_pending_error": "[21-P2 B02.FR.09]",
+                 "boot_early_retry": "[21-P2 B02.FR.04]", "boot_rejected_call": "[21-P2 B03.FR.02]",
+                 "boot_rejected_csms_call": "[21-P2 B03.FR.03]", "boot_rejected_error": "[21-P2 B03.FR.07]"},
+    "ocpp-1.6": {"boot_rejected_call": "[16 §4.2]"}}
+BOOT_INSTRUCTIONS = ("TriggerMessage", "GetBaseReport", "GetReport")      # B02.FR.02: calls allowed while Pending
+TX16_MESSAGES = ("StartTransaction", "StopTransaction", "MeterValues")   # transaction-related messages [16 §3.7]          # below three queued messages there is no intermediate message to drop first
 CONNECTION_EVENTS = ("disconnected", "connected")
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
 SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
@@ -488,18 +529,23 @@ def _clock(boots: list[tuple[dict, dict]], calls: list[tuple[dict, str, Any]], a
     return {"checked": True, "compared": compared, "stations_off": len(reported)}
 
 
-def _retries(events: list[tuple[dict, dict]], outcome: dict, add: Any, tags: dict, retry: dict) -> dict:
-    """E13 rules over the TransactionEvent calls (see the module docstring). `outcome` maps a message id to
+def _retries(events: list[tuple[dict, dict]], outcome: dict, add: Any, tags: dict, retry: dict,
+             spec: dict | None = None) -> dict:
+    """E13 rules over the TransactionEvent calls, or with `spec` = RETRY_16 the OCPP 1.6 rules over the
+    transaction-related messages (see the module docstring). `outcome` maps a message id to
     ("error" | "result", frame of the response)."""
+    spec = spec or RETRY_E13
+    msg, akey, ikey, conf = spec["message"], spec["attempts_key"], spec["interval_key"], spec["confidence"]
+    r_att, r_int, r_mis = (spec["rules"][k] for k in ("attempts", "interval", "missing"))
     attempts, interval = retry.get("attempts"), retry.get("interval")
     timeout = retry.get("message_timeout")
     if not (isinstance(attempts, int) and attempts >= 1 and isinstance(interval, (int, float)) and interval >= 0):
-        return {"checked": False, "reason": "give attempts (MessageAttemptsTransactionEvent) and interval "
-                                            "(MessageAttemptIntervalTransactionEvent) to check the retry rules"}
+        return {"checked": False, "reason": f"give attempts ({akey}) and interval ({ikey}) to check the "
+                                            "retry rules"}
     groups: dict[tuple, list[dict]] = {}
     order: list[tuple] = []
     for f, p in events:
-        key = (f.get("station"), _sha(p))
+        key = (f.get("station"), _sha([f["frame"][2], p]))
         if key not in groups:
             order.append(key)
         groups.setdefault(key, []).append(f)
@@ -516,8 +562,8 @@ def _retries(events: list[tuple[dict, dict]], outcome: dict, add: Any, tags: dic
         label = f"message {n_msg}"
         retried += len(sends) > 1
         if len(sends) > attempts:
-            add("tx_retry_attempts", sends[attempts], "TransactionEvent", label,
-                f"is sent {len(sends)} times; MessageAttemptsTransactionEvent is {attempts}", tag=tags["tx_retry_attempts"])
+            add(r_att, sends[attempts], sends[0]["frame"][2], label,
+                f"is sent {len(sends)} times; {akey} is {attempts}", tag=tags[r_att], confidence=conf[0])
         for k in range(1, len(sends)):
             prev, nxt = sends[k - 1], sends[k]
             kind, resp = outcome.get(prev.get("id"), (None, None))
@@ -533,17 +579,17 @@ def _retries(events: list[tuple[dict, dict]], outcome: dict, add: Any, tags: dic
             wait = nxt["ts"] - failed_at
             need = interval * k
             if wait + RETRY_TOLERANCE < need:
-                add("tx_retry_interval", nxt, "TransactionEvent", label, f"is resent after {wait:.0f} s; "
-                    f"MessageAttemptIntervalTransactionEvent {interval} s times {k} preceding transmission(s) is "
-                    f"{need:.0f} s", tag=tags["tx_retry_interval"], confidence=0.7)
+                add(r_int, nxt, nxt["frame"][2], label, f"is resent after {wait:.0f} s; "
+                    f"{ikey} {interval} s times {k} preceding transmission(s) is "
+                    f"{need:.0f} s", tag=tags[r_int], confidence=conf[1])
         last = sends[-1]
         kind, _ = outcome.get(last.get("id"), (None, None))
         if kind == "error" and len(sends) < attempts:
             later = [i for i, k2 in by_station.get(key[0], []) if i > last["index"] and k2 != key]
             if later:
-                add("tx_retry_missing", last, "TransactionEvent", label, f"failed (CALLERROR) at transmission "
-                    f"{len(sends)} of {attempts}, and the station went on with another TransactionEvent without "
-                    "resending it", tag=tags["tx_retry_missing"], confidence=0.7)
+                add(r_mis, last, last["frame"][2], label, f"failed (CALLERROR) at transmission "
+                    f"{len(sends)} of {attempts}, and the station went on with another {msg} without "
+                    "resending it", tag=tags[r_mis], confidence=conf[2])
     return {"checked": True, "attempts": attempts, "interval": interval, "message_timeout": timeout,
             "messages": len(order), "resent": retried, "intervals_without_time": no_time}
 
@@ -672,6 +718,107 @@ def _transactions_16(events: list[tuple[str, dict, Any]], add: Any) -> dict:
     return {"transactions_started": len(given), "stops": stops, "open_at_end": len(open_ids)}
 
 
+def _sender(f: dict, action: str | None, ck: "Checker") -> str | None:
+    """'station' or 'csms' for a CALL: the direction of the frame, else the sender of the message in the base."""
+    if f.get("direction") in DIRECTIONS:
+        return "station" if f["direction"] == "to_csms" else "csms"
+    who = (ck.messages.get(action or "") or {}).get("sender")
+    return {"evse": "station", "csms": "csms"}.get(who)
+
+
+def _boot(frames: list[dict], outcome: dict, ck: "Checker", add: Any, tags: dict) -> dict:
+    """Registration status rules after a BootNotificationResponse (see the module docstring)."""
+    boot_calls = {f["frame"][1] for f in frames if isinstance(f["frame"], list) and len(f["frame"]) == 4
+                  and f["frame"][0] == 2 and f["frame"][2] == "BootNotification"}
+    state: dict[Any, dict] = {}                        # station → {"status", "interval", "at", "instructed"}
+    res = {"responses": 0, "not_accepted": 0, "without_time": 0}
+    for f in frames:
+        fr, st = f["frame"], f.get("station")
+        if not (isinstance(fr, list) and len(fr) >= 3 and isinstance(fr[1], str)):
+            continue
+        if fr[0] == 3 and fr[1] in boot_calls and isinstance(fr[2], dict):
+            res["responses"] += 1
+            status, interval = fr[2].get("status"), fr[2].get("interval")
+            state[st] = {"status": status, "at": f.get("ts"), "instructed": False,
+                         "interval": interval if isinstance(interval, (int, float)) and not isinstance(interval, bool)
+                         else None}
+            res["not_accepted"] += status != "Accepted"
+            continue
+        s = state.get(st)
+        if s is None or s["status"] not in ("Pending", "Rejected"):
+            continue
+        action = fr[2] if fr[0] == 2 and len(fr) == 4 and isinstance(fr[2], str) else None
+        who = _sender(f, action, ck) if action else ("station" if f.get("direction") == "to_csms" else
+                                                    "csms" if f.get("direction") == "to_station" else None)
+        if action and who == "csms":
+            if action in BOOT_INSTRUCTIONS:
+                s["instructed"] = True
+            if s["status"] == "Rejected" and "boot_rejected_csms_call" in tags:
+                add("boot_rejected_csms_call", f, action, None, "is sent by the CSMS after it rejected the "
+                    "BootNotification of the station", tag=tags["boot_rejected_csms_call"])
+            continue
+        if who != "station":
+            continue
+        ts, waited = f.get("ts"), None
+        if ts is not None and s["at"] is not None and s["interval"]:
+            waited = ts - s["at"]
+        early = waited is not None and waited + RETRY_TOLERANCE < s["interval"]
+        if action == "BootNotification":
+            if early and not s["instructed"] and "boot_early_retry" in tags:
+                add("boot_early_retry", f, action, None, f"is sent again {waited:.0f} s after a {s['status']} response "
+                    f"with interval {s['interval']} s, without a TriggerMessage", tag=tags["boot_early_retry"])
+            continue
+        if s["status"] == "Rejected":
+            if waited is None and s["interval"]:
+                res["without_time"] += 1
+            elif early:
+                add("boot_rejected_call", f, action or "response", None, f"is sent {waited:.0f} s after the "
+                    f"BootNotification was rejected, before the retry interval of {s['interval']} s",
+                    tag=tags["boot_rejected_call"])
+        if action is None:
+            continue
+        if s["status"] == "Pending" and not s["instructed"] and "boot_pending_call" in tags:
+            add("boot_pending_call", f, action, None, "is sent while the registration is Pending, without a "
+                "TriggerMessage, GetBaseReport or GetReport from the CSMS", tag=tags["boot_pending_call"])
+        rule = {"Pending": "boot_pending_error", "Rejected": "boot_rejected_error"}[s["status"]]
+        if rule in tags and (s["status"] == "Rejected" or not s["instructed"]):
+            kind, resp = outcome.get(fr[1], (None, None))
+            code = resp["frame"][2] if kind == "error" and len(resp["frame"]) > 2 else None
+            if kind is not None and code != "SecurityError":
+                add(rule, resp, action, None, f"is answered by the CSMS with "
+                    f"{'CALLERROR ' + str(code) if kind == 'error' else 'a CALLRESULT'}, not CALLERROR SecurityError, "
+                    f"while the registration is {s['status']}", tag=tags[rule])
+    return res
+
+
+def _order_16(events: list[tuple[dict, str, dict]], add: Any) -> dict:
+    """tx16_order: transaction-related messages in chronological order (see the module docstring)."""
+    latest: dict[Any, float] = {}
+    seen: set[str] = set()
+    checked = late = 0
+    for f, action, p in events:
+        body = _sha([f.get("station"), action, p])
+        if body in seen:
+            continue                                   # an identical resend keeps its place in the queue
+        seen.add(body)
+        if action == "MeterValues":
+            stamps = [_time(mv.get("timestamp")) for mv in p.get("meterValue") or [] if isinstance(mv, dict)]
+            stamps = [t for t in stamps if t is not None]
+            t = max(stamps) if stamps else None
+        else:
+            t = _time(p.get("timestamp"))
+        if t is None:
+            continue
+        checked += 1
+        before = latest.get(f.get("station"))
+        if before is not None and t + RETRY_TOLERANCE < before:
+            late += 1
+            add("tx16_order", f, action, "timestamp", f"is sent after a transaction-related message timestamped "
+                f"{before - t:.0f} s later: not in chronological order", tag=TX_TAGS["tx16_order"], confidence=0.7)
+        latest[f.get("station")] = max(t, before if before is not None else t)
+    return {"checked": checked, "out_of_order": late}
+
+
 def audit_trace(trace: list, protocol: str, process: str | None = None, trace_name: str = "trace",
                 root: Path = ROOT, model: dict | None = None, use_schemas: bool = True,
                 retry: dict | None = None, clock: dict | None = None, meter: dict | None = None) -> dict:
@@ -702,6 +849,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
 
     tx_events: list[tuple[dict, dict]] = []
     tx16: list[tuple[str, dict, Any]] = []          # ("start", frame, transactionId) / ("stop", frame, transactionId)
+    tx16_related: list[tuple[dict, str, dict]] = []  # transaction-related calls of OCPP 1.6 [16 §3.7]
     outcome: dict[str, tuple[str, dict]] = {}       # message id -> ("result" | "error", response frame)
 
     def add(rule, f, message, path, what, value=None, kind=None, confidence=0.9, tag=None):
@@ -749,6 +897,9 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
                 station_calls.append((f, action, payload))
             if action == "StopTransaction" and isinstance(payload, dict):
                 tx16.append(("stop", f, payload.get("transactionId")))
+            if protocol == "ocpp-1.6" and action in TX16_MESSAGES and isinstance(payload, dict) \
+                    and (action != "MeterValues" or payload.get("transactionId") is not None):
+                tx16_related.append((f, action, payload))
             names.append(f"{protocol}/{action}")
             m = ck.messages.get(action)
             if m is None:
@@ -803,8 +954,13 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     transactions = _transactions(tx_events, add, TX_PROTOCOLS[protocol]) if protocol in TX_PROTOCOLS else None
     if protocol == "ocpp-1.6":
         transactions = _transactions_16(tx16, add)
-    retries = (_retries(tx_events, outcome, add, RETRY_TAGS[protocol], retry or {}) if protocol in RETRY_TAGS
-               else {"checked": False, "reason": f"E13 retry rules apply to OCPP 2.0.1 and 2.1, not {protocol}"})
+        order16 = _order_16(tx16_related, add)
+        retries = _retries([(f, p) for f, _, p in tx16_related], outcome, add, TX_TAGS, retry or {}, RETRY_16)
+    else:
+        retries = _retries(tx_events, outcome, add, RETRY_TAGS[protocol], retry or {})
+    if protocol != "ocpp-1.6":
+        order16 = {"checked": False, "reason": "the chronological order rule [16 §3.7] is the OCPP 1.6 rule"}
+    boot = _boot(frames, outcome, ck, add, BOOT_TAGS[protocol])
     if protocol in STATE_TAGS:
         offline = _offline(tx_events, frames, conn_events, add, STATE_TAGS[protocol])
         clock_res = _clock(boots, station_calls, add, STATE_TAGS[protocol], clock or {})
@@ -828,7 +984,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
             "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
-            "clock": clock_res, "meter": meter_res, "unchecked_types": sorted(ck.unchecked_types),
+            "clock": clock_res, "meter": meter_res, "boot": boot, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
