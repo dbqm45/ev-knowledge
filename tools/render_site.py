@@ -681,6 +681,7 @@ def tree(d: dict) -> str:
          _a("aktualizacje", L("Knowledge updates"), "top", icon="sync"),
          _a("systems", L("Company systems"), "top", icon="server"),
          _a("audits", L("Audit runs"), "top", icon="check"),
+         _a("company-processes", L("Company processes"), "top", icon="flow"),
          '<div class="sb-sep" role="separator"></div>',
          f'<details open><summary>{L("Categories (taxonomy)", "Kategorie (taksonomia)")}</summary>']
     for dom in d["domains"]:
@@ -1663,7 +1664,7 @@ def _kb_prose(node, limit: int = 3000) -> str:
 # A dynamic view: the server (tools/ev_web.py) renders it per request from the platform database (source sync state and
 # ingest runs, `evplatform.ingest.queries`). The static page carries only the explanation; nothing is shown instead of data.
 
-DYNAMIC_VIEWS = ("aktualizacje", "systems", "audits")
+DYNAMIC_VIEWS = ("aktualizacje", "systems", "audits", "company-processes")
 SYNC_STATUS = {"ok": "ok", "idle": "idle", "running": "running", "failed": "failed", "needs_human": "needs a person"}
 
 
@@ -1840,6 +1841,47 @@ def view_audits(state: dict | None = None) -> str:
     return _note(crumb, "".join(h))
 
 
+PROCESS_STATUS = {"draft": "draft", "review": "in review", "approved": "approved", "retired": "retired"}
+
+
+def view_company_processes(state: dict | None = None) -> str:
+    """`state`: {"database", "processes": [library.overview rows]} (ev_web.db_state("company-processes"))."""
+    head = (f'<h1>{L("Company processes")}</h1><p class="muted">'
+            + LH("Processes of the company library with their versions. A version is a draft until a reviewer approves "
+                 "it; the checks of the newest version compare it with the knowledge model (pass, fail, unknown) and "
+                 "approve nothing. Ask <code>ev_process_validate</code>, <code>ev_process_automaton</code> or "
+                 "<code>ev_process_compare</code> for the details.") + "</p>")
+    crumb = L("Company processes")
+    msg = _db_message(state, "company processes")
+    if msg:
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    procs = state.get("processes") or []
+    if not procs:
+        return _note(crumb, head + f'<p class="muted">{LH("No company process has been imported yet "
+                                                          "(<code>evplatform.process.library</code>).")}</p>')
+    h = [head, f'<div class="tbl"><table><tr><th>{L("Process")}</th><th>{L("Domain")}</th><th>{L("Versions")}</th>'
+               f'<th>{L("Checks of the newest version")}</th></tr>']
+    for p in procs:
+        vers = "<br>".join(
+            f'v{v["version"]} <span class="{"gap" if v["status"] == "review" else "muted"}">'
+            f'{_e(PROCESS_STATUS.get(v["status"], v["status"]))}</span> · {v["steps"]} {L("steps")}'
+            + (f' · {_e(v["imported_by"])}' if v.get("imported_by") else "") for v in p["versions"][:10])
+        val = p.get("validation")
+        if val:
+            sm = val["summary"]
+            chk = (f'v{val["version"]}: {sm["pass"]} pass · '
+                   + (f'<span class="gap">{sm["fail"]} fail</span>' if sm["fail"] else f'{sm["fail"]} fail')
+                   + f' · {sm["unknown"]} unknown'
+                   + (f'<br><span class="muted">{_e(", ".join(val["failed"]))}</span>' if val["failed"] else ""))
+        else:
+            chk = '<span class="muted">—</span>'
+        team = f'<br><span class="muted">{_e(p["owner_team"])}</span>' if p.get("owner_team") else ""
+        h.append(f'<tr><td><code>{_e(p["process"])}</code><br>{_e(p["name"])}</td><td>{_e(p["domain"])}{team}</td>'
+                 f'<td>{vers}</td><td>{chk}</td></tr>')
+    h.append("</table></div>")
+    return _note(crumb, "".join(h))
+
+
 def _views(d: dict) -> list[tuple[str, str]]:
     """Every view of the page as (id, HTML of its <section> content), in page order; "start" is last."""
     linker = Linker({i: type("S", (), {"title": _txt(s["title"], "pl")})() for i, s in d["sources"].items()}, {})
@@ -1853,7 +1895,8 @@ def _views(d: dict) -> list[tuple[str, str]]:
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
     sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
                 ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d)),
-                ("aktualizacje", view_updates(None)), ("systems", view_systems(None)), ("audits", view_audits(None))]
+                ("aktualizacje", view_updates(None)), ("systems", view_systems(None)), ("audits", view_audits(None)),
+                ("company-processes", view_company_processes(None))]
     for dom in d["domains"]:
         sections.append((f"dom--{dom['id']}", view_dom(d, dom)))
         sections += [(f"sub--{s['id']}", view_sub(d, dom, s)) for s in dom["subdomains"]]

@@ -1,2 +1,4 @@
 # Database layer of the EV Intelligence platform (evplatform). Tests of the SQL also use pglast (optional, installed in CI).
 psycopg[binary]>=3.2,<4
+# PDF audit reports (evplatform/audit/report.py --format pdf); JSON and Markdown work without it.
+reportlab>=4.0
