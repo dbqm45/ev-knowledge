@@ -73,6 +73,22 @@ Rules:
   the queue is empty, so delivery is chronological [16 §3.7]; with `retry` (TransactionMessageAttempts and
   TransactionMessageRetryInterval) the retry rules of E13 as `tx16_retry_interval`, `tx16_retry_attempts` and
   `tx16_retry_missing` [16 §3.7.1], with confidence 0.5 because that section says SHOULD;
+- remote start and stop (OCPP 2.0.1 and 2.1, F01 and F03; 1.6 §5.11 and §5.12), per station. The transaction event
+  of an accepted RequestStartTransaction is the first one for the transactionId of the response [201-P2 F01.FR.13],
+  else the first Started event (or one carrying the remoteStartId) on the requested EVSE (confidence 0.6 without an
+  EVSE or transactionId): `remote_start_trigger`, its triggerReason is not RemoteStart [201-P2 F01.FR.19];
+  `remote_start_id`, it lacks the remoteStartId of the request [201-P2 F01.FR.25]; `remote_start_token`, it carries an
+  idToken other than the one of the request [201-P2 F01.FR.04] (an absent idToken may follow later and is not
+  judged); `remote_start_unavailable`, Accepted while every connector of the requested EVSE last reported Unavailable
+  or Faulted in the trace [201-P2 F01.FR.23]; `remote_stop_answer`, Rejected for a transaction active in the trace
+  [201-P2 F03.FR.07] (not judged when a later Ended of it is flagged offline; confidence 0.7) or Accepted for one that
+  already ended in the trace [201-P2 F03.FR.08]; `remote_stop_trigger`, after Accepted the transaction ends without an
+  event with triggerReason RemoteStop [201-P2 F03.FR.02], or an Ended event with triggerReason RemoteStop has a
+  stoppedReason other than Remote [201-P2 F03.FR.03]. A transaction the trace does not show is not judged. OCPP 1.6:
+  `remote_start_token`, the StartTransaction.req after an accepted RemoteStartTransaction.req (on its connector, if
+  given; else confidence 0.5) uses another idTag [16 §5.11]; `remote_stop_answer`, Accepted for a transaction whose
+  StopTransaction.req is already in the trace, and `remote_stop_missing`, Accepted and the station sends later messages
+  but no StopTransaction.req for it (confidence 0.5) [16 §5.12];
 - clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
   of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
   a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
@@ -106,7 +122,9 @@ RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "
          "clock_sync", "meter_ended_missing", "meter_periodic_gap", "meter_value_window",
          "tx16_order", "tx16_retry_interval", "tx16_retry_attempts", "tx16_retry_missing",
          "boot_pending_call", "boot_pending_error", "boot_rejected_call", "boot_rejected_csms_call",
-         "boot_rejected_error", "boot_early_retry", "boot_pending_remote", "boot_in_flight", "boot_no_status")
+         "boot_rejected_error", "boot_early_retry", "boot_pending_remote", "boot_in_flight", "boot_no_status",
+         "remote_start_trigger", "remote_start_id", "remote_start_token", "remote_start_unavailable",
+         "remote_stop_answer", "remote_stop_trigger", "remote_stop_missing")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -170,6 +188,20 @@ BOOT_INSTRUCTIONS = {"ocpp-2.0.1": ("TriggerMessage", "GetBaseReport", "GetRepor
 PENDING_REMOTE = {"ocpp-2.0.1": ("RequestStartTransaction", "RequestStopTransaction"),
                   "ocpp-2.1": ("RequestStartTransaction", "RequestStopTransaction"),
                   "ocpp-1.6": ("RemoteStartTransaction", "RemoteStopTransaction")}
+# remote start (F01) and remote stop (F03), checked in 201-P2 and 21-P2 on 2026-12-08 (the same wording);
+# OCPP 1.6 Remote Start Transaction [16 §5.11] and Remote Stop Transaction [16 §5.12], checked on 2026-12-08
+REMOTE_TAGS = {
+    "ocpp-2.0.1": {"remote_start_trigger": "[201-P2 F01.FR.19]", "remote_start_id": "[201-P2 F01.FR.25]",
+                   "remote_start_token": "[201-P2 F01.FR.04]", "remote_start_unavailable": "[201-P2 F01.FR.23]",
+                   "remote_stop_accept": "[201-P2 F03.FR.07]", "remote_stop_reject": "[201-P2 F03.FR.08]",
+                   "remote_stop_updated": "[201-P2 F03.FR.02]", "remote_stop_ended": "[201-P2 F03.FR.03]"},
+    "ocpp-2.1": {"remote_start_trigger": "[21-P2 F01.FR.19]", "remote_start_id": "[21-P2 F01.FR.25]",
+                 "remote_start_token": "[21-P2 F01.FR.04]", "remote_start_unavailable": "[21-P2 F01.FR.23]",
+                 "remote_stop_accept": "[21-P2 F03.FR.07]", "remote_stop_reject": "[21-P2 F03.FR.08]",
+                 "remote_stop_updated": "[21-P2 F03.FR.02]", "remote_stop_ended": "[21-P2 F03.FR.03]"},
+    "ocpp-1.6": {"remote_start_token": "[16 §5.11]", "remote_stop_reject": "[16 §5.12]",
+                 "remote_stop_missing": "[16 §5.12]"}}
+INOPERATIVE = ("Unavailable", "Faulted")
 TX16_MESSAGES = ("StartTransaction", "StopTransaction", "MeterValues")   # transaction-related messages [16 §3.7]          # below three queued messages there is no intermediate message to drop first
 CONNECTION_EVENTS = ("disconnected", "connected")
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
@@ -850,6 +882,151 @@ def _boot(frames: list[dict], outcome: dict, ck: "Checker", add: Any, tags: dict
     return res
 
 
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _remote(frames: list[dict], protocol: str, ck: "Checker", add: Any, tags: dict) -> dict:
+    """Remote start and stop rules (see the module docstring), per station, in the order of the trace."""
+    v16 = protocol == "ocpp-1.6"
+    start_msg, stop_msg = ("RemoteStartTransaction", "RemoteStopTransaction") if v16 else \
+        ("RequestStartTransaction", "RequestStopTransaction")
+    calls: dict[str, tuple[str, dict]] = {}
+    # transactions of the trace: (station, transactionId) -> "active" | "ended", and an Ended flagged offline later
+    later_offline_end: set[tuple[Any, Any]] = set()
+    if not v16:
+        for f in frames:
+            fr = f["frame"]
+            if isinstance(fr, list) and len(fr) == 4 and fr[0] == 2 and fr[2] == "TransactionEvent" \
+                    and isinstance(fr[3], dict) and fr[3].get("eventType") == "Ended" and fr[3].get("offline") is True:
+                later_offline_end.add((f.get("station"), (fr[3].get("transactionInfo") or {}).get("transactionId")))
+    tx_state: dict[tuple[Any, Any], str] = {}
+    status: dict[tuple[Any, Any], dict] = {}           # (station, evseId) -> {connectorId: connectorStatus}
+    starts: list[dict] = []                            # accepted remote starts waiting for their transaction event
+    stops: list[dict] = []                             # accepted remote stops waiting for the stop
+    res = {"starts": 0, "stops": 0, "starts_unmatched": 0, "stops_unmatched": 0}
+    for f in frames:
+        fr, st = f["frame"], f.get("station")
+        if not (isinstance(fr, list) and len(fr) >= 3 and isinstance(fr[1], str)):
+            continue
+        if fr[0] == 2 and len(fr) == 4 and isinstance(fr[2], str) and isinstance(fr[3], dict):
+            action, p = fr[2], fr[3]
+            calls[fr[1]] = (action, p)
+            if action == "StatusNotification" and not v16 and p.get("evseId") is not None:
+                status.setdefault((st, p.get("evseId")), {})[p.get("connectorId")] = p.get("connectorStatus")
+            elif action == "TransactionEvent" and not v16:
+                _remote_event(f, p, st, starts, stops, tx_state, add, tags)
+            elif action == "StartTransaction" and v16:
+                waiting = next((s for s in starts if s["station"] == st and not s["done"]
+                                and s["connector"] in (None, p.get("connectorId"))), None)
+                if waiting is not None:
+                    waiting["done"] = True
+                    if p.get("idTag") != waiting["token"]:
+                        add("remote_start_token", f, action, "idTag", "is not the idTag of the accepted "
+                            "RemoteStartTransaction.req before it", tag=tags["remote_start_token"],
+                            confidence=0.8 if waiting["connector"] is not None else 0.5)
+            elif action == "StopTransaction" and v16:
+                tx_state[(st, p.get("transactionId"))] = "ended"
+                for s in stops:
+                    if s["station"] == st and s["tx"] == p.get("transactionId"):
+                        s["done"] = True
+            if v16 and _sender(f, action, ck) == "station":
+                for s in stops:
+                    s["later_calls"] += s["station"] == st and not s["done"]
+            continue
+        if fr[0] != 3 or fr[1] not in calls or not isinstance(fr[2], dict):
+            continue
+        action, req = calls[fr[1]]
+        answer = fr[2].get("status")
+        if action == "StartTransaction" and v16 and fr[2].get("transactionId") is not None:
+            tx_state[(st, fr[2]["transactionId"])] = "active"
+        elif action == start_msg and answer == "Accepted":
+            res["starts"] += 1
+            evse = req.get("connectorId") if v16 else req.get("evseId")
+            seen = status.get((st, evse)) or {}
+            if not v16 and evse is not None and seen and all(x in INOPERATIVE for x in seen.values()):
+                add("remote_start_unavailable", f, action + "Response", "status", "is Accepted although the "
+                    f"EVSE {evse} last reported {'/'.join(sorted(set(seen.values())))} in the trace (Rejected is "
+                    "required)", value=answer, tag=tags["remote_start_unavailable"])
+            token = req.get("idTag") if v16 else req.get("idToken")
+            starts.append({"station": st, "connector": evse, "token": token, "id": req.get("remoteStartId"),
+                           "tx": fr[2].get("transactionId"), "done": False})
+        elif action == stop_msg and answer in ("Accepted", "Rejected"):
+            res["stops"] += 1
+            key = (st, req.get("transactionId"))
+            known = tx_state.get(key)
+            if known == "ended" and answer == "Accepted":
+                add("remote_stop_answer", f, action + ("Conf" if v16 else "Response"), "status", "is Accepted for a "
+                    "transaction that already ended in the trace (Rejected is required)", value=answer,
+                    tag=tags["remote_stop_reject"], confidence=0.8)
+            elif known == "active" and answer == "Rejected" and not v16 and key not in later_offline_end:
+                add("remote_stop_answer", f, action + "Response", "status", "is Rejected for a transaction that is "
+                    "active in the trace (Accepted is required)", value=answer, tag=tags["remote_stop_accept"],
+                    confidence=0.7)
+            elif known == "active" and answer == "Accepted":
+                stops.append({"station": st, "tx": req.get("transactionId"), "frame": f, "done": False,
+                              "later_calls": 0})
+    res["starts_unmatched"] = sum(not s["done"] for s in starts)
+    res["stops_unmatched"] = sum(not s["done"] for s in stops)
+    if v16:
+        for s in stops:
+            if not s["done"] and s["later_calls"]:
+                add("remote_stop_missing", s["frame"], "RemoteStopTransactionConf", "status", "is Accepted, and the "
+                    f"station sends {s['later_calls']} later message(s) but no StopTransaction.req for the "
+                    "transaction", tag=tags["remote_stop_missing"], confidence=0.5)
+    return res
+
+
+def _remote_event(f: dict, p: dict, st: Any, starts: list[dict], stops: list[dict],
+                  tx_state: dict[tuple[Any, Any], str], add: Any, tags: dict) -> None:
+    """A TransactionEvent against the accepted remote starts and stops of its station (OCPP 2.0.1 and 2.1)."""
+    info = p.get("transactionInfo") if isinstance(p.get("transactionInfo"), dict) else {}
+    tid, kind = info.get("transactionId"), p.get("eventType")
+    evse = p.get("evse", {}).get("id") if isinstance(p.get("evse"), dict) else None
+    for s in starts:
+        if s["station"] != st or s["done"]:
+            continue
+        if s["tx"] is not None:
+            match = tid == s["tx"]                     # the transaction named in the response [F01.FR.13]
+        else:
+            match = (kind == "Started" or (s["id"] is not None and info.get("remoteStartId") == s["id"])) \
+                and (s["connector"] is None or evse is None or evse == s["connector"])
+        if not match:
+            continue
+        s["done"] = True
+        sure = 0.9 if s["tx"] is not None or s["connector"] is not None else 0.6
+        if p.get("triggerReason") != "RemoteStart":
+            add("remote_start_trigger", f, "TransactionEvent", "triggerReason", "is not RemoteStart in the first "
+                "transaction event after an accepted RequestStartTransaction", value=p.get("triggerReason"),
+                tag=tags["remote_start_trigger"], confidence=sure)
+        if s["id"] is not None and info.get("remoteStartId") != s["id"]:
+            add("remote_start_id", f, "TransactionEvent", "transactionInfo.remoteStartId", "does not carry the "
+                "remoteStartId of the accepted RequestStartTransaction", tag=tags["remote_start_id"],
+                confidence=sure if s["tx"] is not None else 0.6)
+        token = p.get("idToken")
+        if isinstance(token, dict) and isinstance(s["token"], dict) and \
+                (token.get("idToken"), token.get("type")) != (s["token"].get("idToken"), s["token"].get("type")):
+            add("remote_start_token", f, "TransactionEvent", "idToken", "is not the idToken of the accepted "
+                "RequestStartTransaction", tag=tags["remote_start_token"], confidence=sure)
+        break
+    for s in stops:
+        if s["station"] != st or s["done"] or tid != s["tx"]:
+            continue
+        if p.get("triggerReason") == "RemoteStop":
+            s["done"] = True
+        elif kind == "Ended":
+            s["done"] = True
+            add("remote_stop_trigger", f, "TransactionEvent", "triggerReason", "ends a transaction after an accepted "
+                "RequestStopTransaction without any event with triggerReason RemoteStop", value=p.get("triggerReason"),
+                tag=tags["remote_stop_updated"], confidence=0.7)
+    if kind == "Ended" and p.get("triggerReason") == "RemoteStop" and info.get("stoppedReason") != "Remote":
+        add("remote_stop_trigger", f, "TransactionEvent", "transactionInfo.stoppedReason", "is not Remote in an Ended "
+            "event with triggerReason RemoteStop (an absent value means Local)", value=info.get("stoppedReason"),
+            tag=tags["remote_stop_ended"])
+    if tid is not None:
+        tx_state[(st, tid)] = "ended" if kind == "Ended" or tx_state.get((st, tid)) == "ended" else "active"
+
+
 def _availability_event(p: Any) -> bool:
     """A NotifyEvent with the variable AvailabilityState [21-P2 B01.FR.05]."""
     data = p.get("eventData") if isinstance(p, dict) else None
@@ -1027,6 +1204,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     if protocol != "ocpp-1.6":
         order16 = {"checked": False, "reason": "the chronological order rule [16 §3.7] is the OCPP 1.6 rule"}
     boot = _boot(frames, outcome, ck, add, BOOT_TAGS[protocol])
+    remote = _remote(frames, protocol, ck, add, REMOTE_TAGS[protocol])
     if protocol in STATE_TAGS:
         offline = _offline(tx_events, frames, conn_events, add, STATE_TAGS[protocol])
         clock_res = _clock(boots, station_calls, add, STATE_TAGS[protocol], clock or {})
@@ -1050,7 +1228,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
             "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
-            "clock": clock_res, "meter": meter_res, "boot": boot, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
+            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}

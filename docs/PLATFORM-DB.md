@@ -121,7 +121,18 @@ NotifyEvent with AvailabilityState) when the station sends anything else (`boot_
 System sends RemoteStartTransaction or RemoteStopTransaction while Pending). For OCPP 1.6 the transaction-related messages (StartTransaction, StopTransaction,
 MeterValues with a transactionId) are checked for chronological order (`tx16_order`, [16 §3.7]) and, with `retry`
 (TransactionMessageAttempts, TransactionMessageRetryInterval), for retries (`tx16_retry_*`, [16 §3.7.1], confidence 0.5
-because the section says SHOULD). Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+because the section says SHOULD). Remote start and stop (OCPP 2.0.1 and 2.1): the first transaction event of an
+accepted RequestStartTransaction (for the transactionId of the response, else the first Started event on the requested
+EVSE) has triggerReason RemoteStart (`remote_start_trigger`, [201-P2 F01.FR.19]), the remoteStartId of the request
+(`remote_start_id`, [201-P2 F01.FR.25]) and no other idToken than the request (`remote_start_token`, [201-P2 F01.FR.04]);
+an EVSE whose connectors all last reported Unavailable or Faulted is not started remotely (`remote_start_unavailable`,
+[201-P2 F01.FR.23]); RequestStopTransaction is Accepted for a transaction active in the trace and Rejected for one that
+ended (`remote_stop_answer`, [201-P2 F03.FR.07], [201-P2 F03.FR.08]); after Accepted the transaction has an event with
+triggerReason RemoteStop before or in its Ended event, and an Ended event with that trigger has stoppedReason Remote
+(`remote_stop_trigger`, [201-P2 F03.FR.02], [201-P2 F03.FR.03]); the same sections in 21-P2. OCPP 1.6: the
+StartTransaction.req after an accepted RemoteStartTransaction.req uses its idTag (`remote_start_token`, [16 §5.11]);
+RemoteStopTransaction is not Accepted for a transaction already stopped in the trace (`remote_stop_answer`) and is
+followed by StopTransaction.req (`remote_stop_missing`, confidence 0.5) [16 §5.12]. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
