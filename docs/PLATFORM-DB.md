@@ -243,6 +243,27 @@ The site view Company processes (`ev_web`, rendered per request from the databas
 lists every company process with its domain, owner team, versions (status, valid from, steps, format, who imported)
 and the checks of the newest version that did not pass. It shows structure and verdicts only, never document text.
 
+## Monthly report
+
+`python -m evplatform.ops.monthly [--month YYYY-MM] [--format markdown|json] [--out FILE] [--record]` (F3-08) writes
+the report of one calendar month (UTC; default the previous full month) in English: source checks by outcome and the
+public sources needing a person, new document versions with their status, document comparisons with changed sections
+and the impact analysis, audit runs created with their findings by severity and review status, review decisions, company
+process versions approved, failed jobs by type and what waits for a person now. It holds counts, keys, labels and
+statuses only, never document text, code, logs or finding descriptions. Nothing is sent: the channel (Git issue, Jira,
+e-mail) is not decided. `--record` stores the report as one `ops.jobs` row `report.monthly`.
+
+## Designing a new process
+
+`design.design(model, protocol, messages)` (F6-05, MCP `ev_process_design`) drafts a process from records already in
+the base: one step per request with its expected response, sender, receiver and source tags, in the order given; a YAML
+definition that `library.import_version(..., "yaml")` stores as a `draft`; a Mermaid diagram; the checks of
+`validate.validate_graph`; the reference processes that use the same messages with their variants, quoted conditions
+and `not_specified` notes (the branches and exceptions to consider); requirements related by shared source tags;
+actions; steps whose messages carry metering, cost or tariff fields (billing and CDR); and the documents this base
+cannot check, for which the parts are UNAVAILABLE. Unknown messages and messages of another protocol are listed, not
+guessed. Nothing is stored or approved.
+
 ## The job runner
 
 `python -m evplatform.ops.runner` (F3-09) is the one entry point for scheduled work: a scheduler (EventBridge Scheduler
