@@ -26,7 +26,7 @@ OK_STATE = {"database": "ok",
                          "finished_at": "2026-12-01T10:00:00+00:00", "document": "a", "source": "a",
                          "version_label": "1.1", "version_status": "candidate", "sections": 4, "compared": True,
                          "added": 0, "removed": 0, "changed": 1, "renumbered": 0, "records_to_recheck": ["record:x"],
-                         "note": None}]}
+                         "note": None, "impact": {"processes": 2, "requirements": 3, "tests": 5}}]}
 
 
 class FakeParts(ev_web.SiteCache):
@@ -180,6 +180,7 @@ class Web(unittest.TestCase):
         self.assertIn("record:x", page)
         self.assertIn('href="#zrodlo--a"', page)                                  # a source with a view is linked
         self.assertIn("needs a person", page)
+        self.assertIn("Impact: 2 processes, 3 requirements, 5 OCA tests", page)              # F9-01
 
     def test_systems_and_audits_views_ask_their_own_state(self):
         kinds = []
