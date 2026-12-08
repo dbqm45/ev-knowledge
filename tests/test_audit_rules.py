@@ -742,6 +742,104 @@ class StationControl(unittest.TestCase):
         self.assertEqual((found, self.tag(r, "trigger_order")), (["trigger_order"], ("[16 §5.17]", 0.5)))
 
 
+class DeviceModel(unittest.TestCase):
+    """GetVariables and SetVariables (B05, B06), GetBaseReport (B07), firmware status (L01); OCPP 1.6 §5.3, §5.8."""
+
+    def keys(self, trace, protocol="ocpp-2.0.1"):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]
+                       if f.finding_key.startswith(("variables_", "report_", "firmware_", "config_"))}), r
+
+    def tag(self, r, rule):
+        f = next(x for x in r["findings"] if x.finding_key.startswith(rule))
+        return f.evidence[0].source_ref["tag"], f.confidence
+
+    @staticmethod
+    def cv(name="OCPPCommCtrlr", variable="HeartbeatInterval", **extra):
+        return dict({"component": {"name": name}, "variable": {"name": variable}}, **extra)
+
+    def exchange(self, action, asked, results):
+        lists = rules.VARIABLE_LISTS[action]
+        return [call("v", action, {lists[0]: asked}, 0, "to_station"),
+                result("v", {lists[1]: results}, 0, "to_csms")]
+
+    def test_variables(self):
+        ok = self.exchange("GetVariables", [self.cv()], [self.cv(attributeStatus="Accepted", attributeValue="60")])
+        self.assertEqual(self.keys(ok)[0], [])
+        found, r = self.keys(self.exchange("GetVariables", [self.cv(), self.cv(variable="WebSocketPingInterval")],
+                                           [self.cv(attributeStatus="Accepted", attributeValue="60")]))
+        self.assertEqual((found, self.tag(r, "variables_count")), (["variables_count"], ("[201-P2 B06.FR.01]", 0.9)))
+        found, r = self.keys(self.exchange("SetVariables", [self.cv(attributeValue="60")],
+                                           [self.cv(variable="Other", attributeStatus="Accepted")]))
+        self.assertEqual((found, self.tag(r, "variables_match")[0]), (["variables_match"], "[201-P2 B05.FR.02]"))
+        found, r = self.keys(self.exchange("SetVariables", [self.cv(attributeValue="60", attributeType="Target")],
+                                           [self.cv(attributeStatus="Accepted")]))
+        self.assertEqual(self.tag(r, "variables_match")[0], "[201-P2 B05.FR.03]")
+        found, r = self.keys(self.exchange("GetVariables", [self.cv()], [self.cv(attributeStatus="Accepted",
+                                                                                attributeType="Target")]), "ocpp-2.1")
+        self.assertEqual(self.tag(r, "variables_match")[0], "[21-P2 B06.FR.11]")
+        self.assertEqual(self.keys(self.exchange("GetVariables", [self.cv()], [self.cv(
+            attributeStatus="Accepted", attributeType="Actual", attributeValue="60")]))[0], [])   # Actual by default
+        found, r = self.keys(self.exchange("GetVariables", [self.cv()], [self.cv(attributeStatus="UnknownVariable",
+                                                                                attributeValue="")]))
+        self.assertEqual((found, self.tag(r, "variables_value")[0]), (["variables_value"], "[201-P2 B06.FR.07]"))
+
+    def test_reports(self):
+        def base(status, rid=3):
+            return [call("g", "GetBaseReport", {"requestId": rid, "reportBase": "FullInventory"}, 0, "to_station"),
+                    result("g", {"status": status}, 0, "to_csms")]
+
+        def notify(rid, mid="n"):
+            return [call(mid, "NotifyReport", {"requestId": rid, "generatedAt": "2026-12-08T10:00:00Z",
+                                               "seqNo": 0}, 0), result(mid, {}, 0)]
+        self.assertEqual(self.keys(base("Accepted") + notify(3))[0], [])
+        found, r = self.keys(base("NotSupported") + notify(3))
+        self.assertEqual((found, self.tag(r, "report_not_supported")), (["report_not_supported"],
+                                                                       ("[201-P2 B07.FR.05]", 0.9)))
+        found, r = self.keys(base("Accepted") + notify(4))
+        self.assertEqual((found, self.tag(r, "report_request_id")), (["report_request_id"],
+                                                                    ("[201-P2 B07.FR.04]", 0.7)))
+        self.assertEqual(self.keys(notify(4))[0], [])      # no GetBaseReport waiting in the trace
+
+    def test_firmware(self):
+        def status(value, rid=None, mid="f"):
+            p = dict({"status": value}, **({"requestId": rid} if rid is not None else {}))
+            return [call(mid, "FirmwareStatusNotification", p, 0), result(mid, {}, 0)]
+        found, r = self.keys(status("Downloading"))
+        self.assertEqual((found, self.tag(r, "firmware_request_id")), (["firmware_request_id"],
+                                                                      ("[201-P2 L01.FR.20]", 0.9)))
+        self.assertEqual(self.keys(status("Idle") + status("Downloading", 7, "g"))[0], [])
+        trig = [call("t", "TriggerMessage", {"requestedMessage": "FirmwareStatusNotification"}, 0, "to_station"),
+                result("t", {"status": "Accepted"}, 0, "to_csms")]
+        self.assertEqual(self.keys(status("Installed", 7) + trig + status("Idle", mid="g"))[0], [])
+        found, r = self.keys(status("Installed", 7) + trig + status("Installed", 7, "g"))
+        self.assertEqual((found, self.tag(r, "firmware_trigger")), (["firmware_trigger"], ("[201-P2 L01.FR.25]", 0.7)))
+        found, r = self.keys(status("Downloading", 7) + trig + status("Idle", mid="g"))
+        self.assertEqual(self.tag(r, "firmware_trigger"), ("[201-P2 L01.FR.26]", 0.5))
+        self.assertEqual(self.keys(trig + status("Idle", mid="g"))[0], [])    # no earlier status in the trace
+
+    def test_ocpp16_configuration(self):
+        def get(keys, known, unknown):
+            return [call("g", "GetConfiguration", {"key": keys} if keys else {}, 0, "to_station"),
+                    result("g", {"configurationKey": known, "unknownKey": unknown}, 0, "to_csms")]
+
+        def change(key, status):
+            return [call("c", "ChangeConfiguration", {"key": key, "value": "1"}, 0, "to_station"),
+                    result("c", {"status": status}, 0, "to_csms")]
+        kv = {"key": "HeartbeatInterval", "readonly": False, "value": "60"}
+        self.assertEqual(self.keys(get(["HeartbeatInterval", "X"], [kv], ["X"]), "ocpp-1.6")[0], [])
+        self.assertEqual(self.keys(get([], [kv], []), "ocpp-1.6")[0], [])
+        found, r = self.keys(get(["HeartbeatInterval"], [kv, dict(kv, key="Other")], []), "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "config_keys")), (["config_keys"], ("[16 §5.8]", 0.8)))
+        found, r = self.keys(get(["HeartbeatInterval", "X"], [kv], []), "ocpp-1.6")
+        self.assertEqual(self.tag(r, "config_keys"), ("[16 §5.8]", 0.5))
+        found, r = self.keys(get(["X"], [], ["X"]) + change("X", "Rejected"), "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "config_answer")), (["config_answer"], ("[16 §5.3]", 0.7)))
+        fixed = get(["HeartbeatInterval"], [dict(kv, readonly=True)], [])
+        self.assertEqual(self.keys(fixed + change("HeartbeatInterval", "Accepted"), "ocpp-1.6")[0], ["config_answer"])
+        self.assertEqual(self.keys(fixed + change("HeartbeatInterval", "Rejected"), "ocpp-1.6")[0], [])
+
+
 class ConnectionAndClock(unittest.TestCase):
     """Offline flag [201-P2 E04.FR.03] and clock synchronisation [201-P2 B01.FR.06]."""
     DOWN = [{"event": "disconnected", "ts": "2026-12-08T10:00:00Z"},

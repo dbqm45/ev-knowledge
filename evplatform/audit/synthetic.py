@@ -31,7 +31,9 @@ DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_resp
            "remote_stop_no_trigger", "remote_stop_missing", "reserve_wrong_answer", "reserve_not_reported",
            "reserve_kept", "reserve_id_dropped", "availability_already", "availability_not_scheduled",
            "availability_unreported", "reset_onidle_accepted", "reset_tx_not_reset", "trigger_early",
-           "trigger_boot_accepted", "trigger_unsent", "deauth_mismatch")
+           "trigger_boot_accepted", "trigger_unsent", "deauth_mismatch", "variables_wrong_count",
+           "variables_wrong_type", "variables_value_kept", "report_after_not_supported", "firmware_no_request_id",
+           "firmware_trigger_stale", "config_extra_key", "config_readonly_changed")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -79,6 +81,16 @@ EXPECTED = {
     "trigger_boot_accepted": ("trigger_boot", "sequence"),
     "trigger_unsent": ("trigger_missing", "sequence"),
     "deauth_mismatch": ("deauth_stop", "sequence"),
+    # GetVariables, SetVariables, GetBaseReport, NotifyReport (2.0.1) and GetConfiguration, ChangeConfiguration (1.6)
+    # are not in the base yet, so they also give unknown_action
+    "variables_wrong_count": ("variables_count", "unknown_action", "sequence"),
+    "variables_wrong_type": ("variables_match", "unknown_action", "sequence"),
+    "variables_value_kept": ("variables_value", "unknown_action", "sequence"),
+    "report_after_not_supported": ("report_not_supported", "unknown_action", "sequence"),
+    "firmware_no_request_id": ("firmware_request_id", "sequence"),
+    "firmware_trigger_stale": ("firmware_trigger", "sequence"),
+    "config_extra_key": ("config_keys", "unknown_action", "sequence"),
+    "config_readonly_changed": ("config_answer", "unknown_action", "sequence"),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
@@ -157,7 +169,20 @@ def clean_trace(ck: rules.Checker, process: dict, variant: dict) -> list[dict]:
             frames.append({"frame": [3, mid, b.payload(rm.get("fields"), rm.get("statuses"))], "direction": None})
     _number_transactions(frames)
     _remote_starts(frames)
+    if ck.protocol != "ocpp-1.6":                  # 1.6 FirmwareStatusNotification has only a status
+        _firmware_requests(frames)
     return frames
+
+
+def _firmware_requests(frames: list[dict]) -> None:
+    """A FirmwareStatusNotification other than Idle carries the requestId of the update (201-P2 L01.FR.20)."""
+    rid = next((f["frame"][3].get("requestId") for f in frames if f["frame"][0] == 2
+                and f["frame"][2] in ("UpdateFirmware", "PublishFirmware") and isinstance(f["frame"][3], dict)), 1)
+    for f in frames:
+        fr = f["frame"]
+        if fr[0] == 2 and fr[2] == "FirmwareStatusNotification" and isinstance(fr[3], dict) \
+                and fr[3].get("status") != "Idle":
+            fr[3]["requestId"] = rid if rid is not None else 1
 
 
 def _remote_starts(frames: list[dict]) -> None:
@@ -216,6 +241,9 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
         return _station_defect(ck, t, tx, defect)
     if defect.startswith(("reset_", "trigger_", "deauth_")):
         return _control_defect(ck, t, tx, defect)
+    if defect.startswith(("variables_", "report_", "firmware_", "config_")):
+        head = _device_defect(ck.protocol, defect)
+        return head + t if head else None
     if defect == "tx16_wrong_stop_id":
         stop = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "StopTransaction"
                      and isinstance(f["frame"][3], dict)), None)
@@ -617,6 +645,51 @@ def _control_defect(ck: rules.Checker, t: list[dict], tx: list[dict], defect: st
         ended["frame"][3]["triggerReason"] = "Deauthorized"     # without stoppedReason DeAuthorized
         ended["frame"][3]["transactionInfo"].pop("stoppedReason", None)
         return t
+    return None
+
+
+def _device_defect(protocol: str, defect: str) -> list[dict] | None:
+    """Device model, firmware and configuration defects (see EXPECTED): exchanges added at the start of the trace."""
+    def cv(**extra: Any) -> dict:
+        return dict({"component": {"name": "OCPPCommCtrlr"}, "variable": {"name": "HeartbeatInterval"}}, **extra)
+
+    def firmware(mid: str, status: str, rid: Any = 7) -> list[dict]:
+        payload = dict({"status": status}, **({"requestId": rid} if rid is not None else {}))
+        return _exchange(mid, "FirmwareStatusNotification", payload, {}, "to_csms")
+    if protocol == "ocpp-1.6":
+        kv = {"key": "HeartbeatInterval", "readonly": True, "value": "60"}
+        if defect == "config_extra_key":
+            return _exchange("config", "GetConfiguration", {"key": ["HeartbeatInterval"]},
+                             {"configurationKey": [dict(kv, readonly=False), dict(kv, key="Extra")]}, "to_station")
+        if defect == "config_readonly_changed":
+            return (_exchange("config", "GetConfiguration", {"key": ["HeartbeatInterval"]}, {"configurationKey": [kv]},
+                              "to_station")
+                    + _exchange("change", "ChangeConfiguration", {"key": "HeartbeatInterval", "value": "30"},
+                                {"status": "Accepted"}, "to_station"))
+        return None
+    if defect == "variables_wrong_count":
+        return _exchange("variables", "GetVariables", {"getVariableData": [cv(), cv(variable={"name": "Other"})]},
+                         {"getVariableResult": [cv(attributeStatus="Accepted", attributeValue="60")]}, "to_station")
+    if defect == "variables_wrong_type":
+        return _exchange("variables", "SetVariables", {"setVariableData": [cv(attributeType="Target",
+                                                                              attributeValue="60")]},
+                         {"setVariableResult": [cv(attributeStatus="Accepted")]}, "to_station")
+    if defect == "variables_value_kept":
+        return _exchange("variables", "GetVariables", {"getVariableData": [cv()]},
+                         {"getVariableResult": [cv(attributeStatus="UnknownComponent", attributeValue="")]},
+                         "to_station")
+    if defect == "report_after_not_supported":
+        return (_exchange("report", "GetBaseReport", {"requestId": 3, "reportBase": "FullInventory"},
+                          {"status": "NotSupported"}, "to_station")
+                + _exchange("notify", "NotifyReport", {"requestId": 3, "generatedAt": "2026-01-01T00:00:00Z",
+                                                       "seqNo": 0}, {}, "to_csms"))
+    if defect == "firmware_no_request_id":
+        return firmware("fw", "Downloading", None)
+    if defect == "firmware_trigger_stale":
+        return (firmware("fw-1", "Installed") + _exchange("trigger", "TriggerMessage",
+                                                          {"requestedMessage": "FirmwareStatusNotification"},
+                                                          {"status": "Accepted"}, "to_station")
+                + firmware("fw-2", "Installed"))
     return None
 
 

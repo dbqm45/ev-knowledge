@@ -121,6 +121,24 @@ Rules:
   not accept in a TransactionEventResponse ends with only one of triggerReason Deauthorized and stoppedReason
   DeAuthorized [201-P2 E05.FR.10] (confidence 0.7; StopTxOnInvalidId and TxStopPoint are not in the trace, so an end
   without either is not judged);
+- device model, firmware and configuration (OCPP 2.0.1 and 2.1, B05, B06, B07, L01; 1.6 §5.3 and §5.8), from the
+  request and response alone (GetVariables, SetVariables, GetBaseReport and NotifyReport are not in the base yet, so
+  their fields are not checked otherwise): `variables_count`, a response with another number of results than requested
+  elements [201-P2 B05.FR.01] [201-P2 B06.FR.01]; `variables_match`, a result whose component and variable the request
+  does not hold [201-P2 B05.FR.02] [201-P2 B06.FR.02] or whose attributeType differs from the request
+  [201-P2 B05.FR.03] [201-P2 B06.FR.03], Actual when the request has none [201-P2 B05.FR.12] [201-P2 B06.FR.11] (an
+  absent attributeType is Actual [201-P2 Datatypes §2.25]); `variables_value`, an attributeValue with UnknownComponent,
+  UnknownVariable or NotSupportedAttributeType [201-P2 B06.FR.06] [201-P2 B06.FR.07] [201-P2 B06.FR.08];
+  `report_not_supported`, a NotifyReport with the requestId of a GetBaseReport answered NotSupported
+  [201-P2 B07.FR.05]; `report_request_id`, a NotifyReport whose requestId no GetBaseReport or GetReport of the trace
+  has while an accepted GetBaseReport waits for its report [201-P2 B07.FR.04] (confidence 0.7);
+  `firmware_request_id`, a FirmwareStatusNotification other than Idle without requestId [201-P2 L01.FR.20];
+  `firmware_trigger`, the notification after an accepted trigger is not Idle after Installed [201-P2 L01.FR.25]
+  (confidence 0.7) or not the last sent status [201-P2 L01.FR.26] (confidence 0.5: progress may have moved on); 1.6:
+  `config_keys`, GetConfiguration.conf with keys the request did not ask for (confidence 0.8) or requested keys in
+  neither list (confidence 0.5, the station MAY limit the number) [16 §5.8], `config_answer`, ChangeConfiguration of a
+  key earlier listed as unknown not answered NotSupported, or of a readonly key answered Accepted or RebootRequired
+  [16 §5.3] (confidence 0.7);
 - clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
   of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
   a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
@@ -159,7 +177,9 @@ RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "
          "remote_stop_answer", "remote_stop_trigger", "remote_stop_missing",
          "reserve_answer", "reserve_status", "reserve_id_missing", "reserve_not_removed",
          "availability_answer", "availability_scheduled", "availability_status",
-         "reset_answer", "reset_tx_end", "trigger_order", "trigger_boot", "trigger_missing", "deauth_stop")
+         "reset_answer", "reset_tx_end", "trigger_order", "trigger_boot", "trigger_missing", "deauth_stop",
+         "variables_count", "variables_match", "variables_value", "report_request_id", "report_not_supported",
+         "firmware_request_id", "firmware_trigger", "config_keys", "config_answer")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -254,6 +274,21 @@ CONTROL_SECTIONS = {"reset_answer:OnIdle": "B12.FR.01", "reset_answer:Immediate"
                     "trigger_order": "F06.FR.04", "trigger_boot": "F06.FR.17", "trigger_missing": "F06.FR.10",
                     "deauth_stop": "E05.FR.10"}
 CONTROL_16 = {"reset_tx_end": "[16 §5.14]", "trigger_order": "[16 §5.17]"}
+# device model and firmware: B05 (SetVariables), B06 (GetVariables), B07 (GetBaseReport), L01 (firmware status),
+# checked in 201-P2 and 21-P2 on 2026-12-08 (the same wording); OCPP 1.6 Change Configuration [16 §5.3] and Get
+# Configuration [16 §5.8]
+DEVICE_SECTIONS = {"variables_count:SetVariables": "B05.FR.01", "variables_count:GetVariables": "B06.FR.01",
+                   "variables_match:SetVariables": "B05.FR.02", "variables_match:GetVariables": "B06.FR.02",
+                   "variables_type:SetVariables": "B05.FR.03", "variables_type:GetVariables": "B06.FR.03",
+                   "variables_actual:SetVariables": "B05.FR.12", "variables_actual:GetVariables": "B06.FR.11",
+                   "variables_value:UnknownComponent": "B06.FR.06", "variables_value:UnknownVariable": "B06.FR.07",
+                   "variables_value:NotSupportedAttributeType": "B06.FR.08",
+                   "report_request_id": "B07.FR.04", "report_not_supported": "B07.FR.05",
+                   "firmware_request_id": "L01.FR.20", "firmware_trigger:Installed": "L01.FR.25",
+                   "firmware_trigger:other": "L01.FR.26"}
+DEVICE_16 = {"config_keys": "[16 §5.8]", "config_answer": "[16 §5.3]"}
+VARIABLE_LISTS = {"GetVariables": ("getVariableData", "getVariableResult"),
+                  "SetVariables": ("setVariableData", "setVariableResult")}
 # MessageTriggerEnumType [201-P2 Enumerations §3.54]: the Sign... values trigger a SignCertificate
 TRIGGERED = {"SignChargingStationCertificate": "SignCertificate", "SignV2GCertificate": "SignCertificate",
              "SignCombinedCertificate": "SignCertificate"}
@@ -1422,6 +1457,154 @@ def _control_ended(f: dict, p: dict, info: dict, key: tuple, resets: list[dict],
             value=info.get("stoppedReason"), tag=tag("deauth_stop"), confidence=0.7)
 
 
+def _cv_key(e: dict) -> tuple:
+    """Component and variable of a GetVariableData, SetVariableData or result element (with instance and EVSE)."""
+    c = e.get("component") if isinstance(e.get("component"), dict) else {}
+    v = e.get("variable") if isinstance(e.get("variable"), dict) else {}
+    evse = c.get("evse") if isinstance(c.get("evse"), dict) else {}
+    return (c.get("name"), c.get("instance"), evse.get("id"), evse.get("connectorId"), v.get("name"), v.get("instance"))
+
+
+def _device(frames: list[dict], protocol: str, add: Any) -> dict:
+    """Device model, firmware status and configuration rules (see the module docstring)."""
+    v16 = protocol == "ocpp-1.6"
+
+    def tag(key: str) -> str:
+        if v16:
+            return DEVICE_16[key]
+        return f"[{STATION_DOCS[protocol]} {DEVICE_SECTIONS[key]}]"
+    calls: dict[str, tuple[str, dict]] = {}
+    report_ids: set = set()                          # requestId of every GetBaseReport and GetReport of the trace
+    not_supported: set = set()
+    waiting_reports: set = set()                     # accepted GetBaseReport requestIds without a NotifyReport yet
+    last_firmware: dict[Any, Any] = {}
+    firmware_triggers: dict[Any, Any] = {}           # station -> the status the triggered notification must carry
+    readonly: dict[tuple[Any, Any], bool] = {}
+    unknown_keys: set = set()
+    res = {"variable_exchanges": 0, "reports": 0, "configuration_exchanges": 0}
+    for f in frames:
+        fr, st = f["frame"], f.get("station")
+        if not (isinstance(fr, list) and len(fr) >= 3 and isinstance(fr[1], str)):
+            continue
+        if fr[0] == 2 and len(fr) == 4 and isinstance(fr[2], str) and isinstance(fr[3], dict):
+            action, p = fr[2], fr[3]
+            calls[fr[1]] = (action, p)
+            if v16:
+                continue
+            if action in ("GetBaseReport", "GetReport"):
+                report_ids.add((st, p.get("requestId")))
+            elif action == "NotifyReport":
+                rid = (st, p.get("requestId"))
+                if rid in not_supported:
+                    add("report_not_supported", f, action, "requestId", "is sent for a GetBaseReport the station "
+                        "answered NotSupported", tag=tag("report_not_supported"))
+                elif rid not in report_ids and any(w[0] == st for w in waiting_reports):
+                    add("report_request_id", f, action, "requestId", "matches no GetBaseReport or GetReport of the "
+                        "trace while an accepted GetBaseReport has no NotifyReport yet", tag=tag("report_request_id"),
+                        confidence=0.7)
+                waiting_reports.discard(rid)
+            elif action == "FirmwareStatusNotification":
+                status = p.get("status")
+                if status != "Idle" and p.get("requestId") is None:
+                    add("firmware_request_id", f, action, "requestId", f"is missing with status {status}",
+                        tag=tag("firmware_request_id"))
+                if st in firmware_triggers:
+                    want, key = firmware_triggers.pop(st)
+                    if status != want:
+                        add("firmware_trigger", f, action, "status", f"is not {want} in the notification sent after "
+                            "a TriggerMessage for FirmwareStatusNotification", value=status, tag=tag(key),
+                            confidence=0.7 if want == "Idle" else 0.5)
+                last_firmware[st] = status
+            elif action == "TriggerMessage" and p.get("requestedMessage") == "FirmwareStatusNotification" \
+                    and st in last_firmware:
+                last = last_firmware[st]
+                firmware_triggers[st] = ("Idle", "firmware_trigger:Installed") if last == "Installed" else \
+                    (last, "firmware_trigger:other")
+            continue
+        if fr[0] not in (3, 4) or fr[1] not in calls:
+            continue
+        action, req = calls[fr[1]]
+        if fr[0] == 4:
+            if action == "TriggerMessage" and req.get("requestedMessage") == "FirmwareStatusNotification":
+                firmware_triggers.pop(st, None)
+            continue
+        answer = fr[2] if isinstance(fr[2], dict) else {}
+        if action == "TriggerMessage" and answer.get("status") != "Accepted":
+            if req.get("requestedMessage") == "FirmwareStatusNotification":
+                firmware_triggers.pop(st, None)
+        elif action in VARIABLE_LISTS and not v16:
+            res["variable_exchanges"] += 1
+            _variables(f, action, req, answer, add, tag)
+        elif action == "GetBaseReport" and not v16:
+            res["reports"] += 1
+            if answer.get("status") == "NotSupported":
+                not_supported.add((st, req.get("requestId")))
+            elif answer.get("status") == "Accepted":
+                waiting_reports.add((st, req.get("requestId")))
+        elif action == "GetConfiguration" and v16:
+            res["configuration_exchanges"] += 1
+            _configuration(f, st, req, answer, readonly, unknown_keys, add, tag)
+        elif action == "ChangeConfiguration" and v16:
+            res["configuration_exchanges"] += 1
+            key, status = (st, req.get("key")), answer.get("status")
+            if key in unknown_keys and status != "NotSupported":
+                add("config_answer", f, "ChangeConfigurationConf", "status", "is not NotSupported for a key the "
+                    "station listed as unknown in GetConfiguration.conf", value=status, tag=tag("config_answer"),
+                    confidence=0.7)
+            elif readonly.get(key) is True and status in ("Accepted", "RebootRequired"):
+                add("config_answer", f, "ChangeConfigurationConf", "status", "accepts a change of a key the station "
+                    "reported as readonly in GetConfiguration.conf (Rejected is required)", value=status,
+                    tag=tag("config_answer"), confidence=0.7)
+    return res
+
+
+def _variables(f: dict, action: str, req: dict, answer: dict, add: Any, tag: Any) -> None:
+    asked_name, result_name = VARIABLE_LISTS[action]
+    asked = [e for e in req.get(asked_name) or [] if isinstance(e, dict)]
+    results = [e for e in answer.get(result_name) or [] if isinstance(e, dict)]
+    response = action + "Response"
+    if len(asked) != len(results):
+        add("variables_count", f, response, result_name, f"has {len(results)} element(s) for {len(asked)} requested",
+            tag=tag("variables_count:" + action))
+    for i, r in enumerate(results):
+        same = [e for e in asked if _cv_key(e) == _cv_key(r)]
+        where = f"{result_name}.{i}"
+        if not same:
+            add("variables_match", f, response, where, "names a component and variable the request does not hold",
+                tag=tag("variables_match:" + action))
+            continue
+        kinds = {e.get("attributeType") or "Actual" for e in same}      # absent means Actual [Datatypes §2.25]
+        if (r.get("attributeType") or "Actual") not in kinds:
+            key = "variables_type:" if any(e.get("attributeType") for e in same) else "variables_actual:"
+            add("variables_match", f, response, where + ".attributeType", "is not the attributeType of the request",
+                value=r.get("attributeType"), tag=tag(key + action))
+        status = r.get("attributeStatus")
+        if action == "GetVariables" and status in ("UnknownComponent", "UnknownVariable",
+                                                   "NotSupportedAttributeType") and "attributeValue" in r:
+            add("variables_value", f, response, where + ".attributeValue", f"is present with attributeStatus "
+                f"{status} (it SHALL be omitted)", tag=tag("variables_value:" + status))
+
+
+def _configuration(f: dict, st: Any, req: dict, answer: dict, readonly: dict, unknown_keys: set, add: Any,
+                   tag: Any) -> None:
+    pairs = [e for e in answer.get("configurationKey") or [] if isinstance(e, dict)]
+    unknown = [k for k in answer.get("unknownKey") or [] if isinstance(k, str)]
+    for e in pairs:
+        readonly[(st, e.get("key"))] = e.get("readonly")
+    unknown_keys.update((st, k) for k in unknown)
+    asked = {k for k in req.get("key") or [] if isinstance(k, str)}
+    if not asked:
+        return                                         # all settings are returned
+    given = {e.get("key") for e in pairs} | set(unknown)
+    if given - asked:
+        add("config_keys", f, "GetConfigurationConf", "configurationKey", f"returns {len(given - asked)} key(s) the "
+            "request did not ask for", tag=tag("config_keys"), confidence=0.8)
+    if asked - given:
+        add("config_keys", f, "GetConfigurationConf", "unknownKey", f"leaves {len(asked - given)} requested key(s) "
+            "out of both configurationKey and unknownKey (the station MAY limit the number of keys)",
+            tag=tag("config_keys"), confidence=0.5)
+
+
 def _availability_event(p: Any) -> bool:
     """A NotifyEvent with the variable AvailabilityState [21-P2 B01.FR.05]."""
     data = p.get("eventData") if isinstance(p, dict) else None
@@ -1602,6 +1785,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     remote = _remote(frames, protocol, ck, add, REMOTE_TAGS[protocol])
     station_state = _station_state(frames, protocol, ck, add)
     control = _control(frames, protocol, ck, add)
+    device = _device(frames, protocol, add)
     if protocol in STATE_TAGS:
         offline = _offline(tx_events, frames, conn_events, add, STATE_TAGS[protocol])
         clock_res = _clock(boots, station_calls, add, STATE_TAGS[protocol], clock or {})
@@ -1625,7 +1809,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
             "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
-            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "station_state": station_state, "control": control, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
+            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "station_state": station_state, "control": control, "device": device, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
