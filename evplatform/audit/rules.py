@@ -89,6 +89,23 @@ Rules:
   given; else confidence 0.5) uses another idTag [16 §5.11]; `remote_stop_answer`, Accepted for a transaction whose
   StopTransaction.req is already in the trace, and `remote_stop_missing`, Accepted and the station sends later messages
   but no StopTransaction.req for it (confidence 0.5) [16 §5.12];
+- reservations and availability (OCPP 2.0.1 and 2.1, H01, G03 for an EVSE or connector, G04 for the station; 1.6
+  §5.13 and §5.2), per station, from the states StatusNotification (2.x also NotifyEvent AvailabilityState) reported
+  in the trace. `reserve_answer`: a ReserveNow for an EVSE whose connectors all last reported Reserved or Occupied,
+  Faulted, or Unavailable is not answered Occupied [201-P2 H01.FR.11], Faulted [201-P2 H01.FR.12] or Unavailable
+  [201-P2 H01.FR.14] (Rejected is allowed, reservations may be switched off [201-P2 H01.FR.01]; a request whose id
+  replaces an open reservation is not judged [201-P2 H01.FR.02]; 1.6: a Reserved, Faulted or Unavailable connector
+  [16 §5.13]); `reserve_status`, an accepted reservation of an Available EVSE, later station messages and no
+  connector of it reported Reserved [201-P2 H01.FR.23] (confidence 0.5); `reserve_id_missing`, the transaction started
+  for the reserved idToken before expiry carries no reservationId [201-P2 H01.FR.15] (confidence 0.7; 1.6: the
+  StartTransaction.req, [16 §5.13]); `reserve_not_removed`, a reserved EVSE becomes Faulted or Unavailable and no
+  ReservationStatusUpdate Removed follows in the trace [201-P2 H01.FR.16] [201-P2 H01.FR.17] (confidence 0.5);
+  `availability_answer`, a ChangeAvailability to the state the target already has in the trace is not answered
+  Accepted [201-P2 G03.FR.03] [201-P2 G04.FR.04]; `availability_scheduled`, Inoperative requested while a
+  transaction runs on the target and answered Accepted instead of Scheduled [201-P2 G03.FR.05] [201-P2 G04.FR.06];
+  `availability_status`, an accepted change, later station messages and no status report for the target
+  [201-P2 G03.FR.04] [201-P2 G04.FR.05] (confidence 0.5); 1.6: the same three [16 §5.2]. Faulted counts as already
+  inoperative only for reservations; states the trace does not show are not judged;
 - clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
   of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
   a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
@@ -124,7 +141,9 @@ RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "
          "boot_pending_call", "boot_pending_error", "boot_rejected_call", "boot_rejected_csms_call",
          "boot_rejected_error", "boot_early_retry", "boot_pending_remote", "boot_in_flight", "boot_no_status",
          "remote_start_trigger", "remote_start_id", "remote_start_token", "remote_start_unavailable",
-         "remote_stop_answer", "remote_stop_trigger", "remote_stop_missing")
+         "remote_stop_answer", "remote_stop_trigger", "remote_stop_missing",
+         "reserve_answer", "reserve_status", "reserve_id_missing", "reserve_not_removed",
+         "availability_answer", "availability_scheduled", "availability_status")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -202,6 +221,17 @@ REMOTE_TAGS = {
     "ocpp-1.6": {"remote_start_token": "[16 §5.11]", "remote_stop_reject": "[16 §5.12]",
                  "remote_stop_missing": "[16 §5.12]"}}
 INOPERATIVE = ("Unavailable", "Faulted")
+# reservation (H01) and availability (G03 for an EVSE or connector, G04 for the station), checked in 201-P2 and 21-P2
+# on 2026-12-08 (the same wording); OCPP 1.6 Reserve Now [16 §5.13] and Change Availability [16 §5.2]
+STATION_SECTIONS = {
+    "reserve_answer:Occupied": "H01.FR.11", "reserve_answer:Faulted": "H01.FR.12",
+    "reserve_answer:Unavailable": "H01.FR.14", "reserve_status": "H01.FR.23", "reserve_id_missing": "H01.FR.15",
+    "reserve_not_removed:Faulted": "H01.FR.16", "reserve_not_removed:Unavailable": "H01.FR.17",
+    "availability_answer:evse": "G03.FR.03", "availability_answer:station": "G04.FR.04",
+    "availability_scheduled:evse": "G03.FR.05", "availability_scheduled:station": "G04.FR.06",
+    "availability_status:evse": "G03.FR.04", "availability_status:station": "G04.FR.05"}
+STATION_DOCS = {"ocpp-2.0.1": "201-P2", "ocpp-2.1": "21-P2"}
+STATION_16 = {"reserve": "[16 §5.13]", "availability": "[16 §5.2]"}
 TX16_MESSAGES = ("StartTransaction", "StopTransaction", "MeterValues")   # transaction-related messages [16 §3.7]          # below three queued messages there is no intermediate message to drop first
 CONNECTION_EVENTS = ("disconnected", "connected")
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
@@ -1027,6 +1057,208 @@ def _remote_event(f: dict, p: dict, st: Any, starts: list[dict], stops: list[dic
         tx_state[(st, tid)] = "ended" if kind == "Ended" or tx_state.get((st, tid)) == "ended" else "active"
 
 
+def _station_tag(protocol: str, key: str) -> str:
+    if protocol == "ocpp-1.6":
+        return STATION_16[key.split("_", 1)[0]]
+    return f"[{STATION_DOCS[protocol]} {STATION_SECTIONS[key]}]"
+
+
+def _station_state(frames: list[dict], protocol: str, ck: "Checker", add: Any) -> dict:
+    """Reservation and availability rules (see the module docstring), per station, in the order of the trace."""
+    v16 = protocol == "ocpp-1.6"
+    tag = lambda key: _station_tag(protocol, key)               # noqa: E731
+    calls: dict[str, tuple[str, dict]] = {}
+    status: dict[tuple[Any, Any], dict] = {}         # (station, evse; 1.6: connector) -> {connector: status}
+    tx_where: dict[tuple[Any, Any], Any] = {}        # active transaction -> evse (1.6: connector), None if unknown
+    tx_reserved: set[tuple[Any, Any]] = set()        # transactions that carried a reservationId
+    starts16: dict[str, dict] = {}                   # StartTransaction call id -> payload
+    reservations: list[dict] = []
+    changes: list[dict] = []                         # accepted availability changes waiting for a status report
+    candidates: list[tuple[dict, dict, Any]] = []    # (reservation, frame, transactionId) for reserve_id_missing
+    res = {"reservations": 0, "availability_changes": 0}
+    operative_16 = ("Available", "Preparing", "Charging", "SuspendedEVSE", "SuspendedEV", "Finishing", "Reserved")
+
+    def known(st: Any, evse: Any, connector: Any = None) -> list:
+        if evse is None:
+            return [x for (s2, _), m in status.items() if s2 == st for x in m.values()]
+        m = status.get((st, evse)) or {}
+        if connector is not None:
+            return [m[connector]] if connector in m else []
+        return list(m.values())
+
+    def reported(st: Any, evse: Any, value: Any, at: dict) -> None:
+        for c in changes:
+            if not c["done"] and c["station"] == st and (c["evse"] is None or c["evse"] == evse):
+                c["done"] = True
+        for r in reservations:
+            if r["station"] != st or r["evse"] != evse or r["done"]:
+                continue
+            if value == "Reserved":
+                r["expect_reserved"] = False
+            elif not v16 and r["remove"] is None and known(st, evse) and all(x in INOPERATIVE for x in known(st, evse)):
+                t, end = _time((at["frame"][3] or {}).get("timestamp")), r["expiry"]
+                if t is None or end is None or t <= end:
+                    r["remove"] = (at, value)
+
+    for f in frames:
+        fr, st = f["frame"], f.get("station")
+        if not (isinstance(fr, list) and len(fr) >= 3 and isinstance(fr[1], str)):
+            continue
+        if fr[0] == 2 and len(fr) == 4 and isinstance(fr[2], str) and isinstance(fr[3], dict):
+            action, p = fr[2], fr[3]
+            calls[fr[1]] = (action, p)
+            if _sender(f, action, ck) == "station":
+                for x in reservations + changes:
+                    x["later"] += x["station"] == st
+            if action == "StatusNotification":
+                evse = p.get("connectorId") if v16 else p.get("evseId")
+                value = p.get("status") if v16 else p.get("connectorStatus")
+                if evse is not None and not (v16 and evse == 0):
+                    status.setdefault((st, evse), {})[p.get("connectorId")] = value
+                    reported(st, evse, value, f)
+            elif action == "NotifyEvent" and not v16:
+                for e in p.get("eventData") or []:
+                    if isinstance(e, dict) and (e.get("variable") or {}).get("name") == "AvailabilityState":
+                        where = ((e.get("component") or {}).get("evse") or {})
+                        reported(st, where.get("id"), e.get("actualValue"), f)
+            elif action == "ReservationStatusUpdate":
+                for r in reservations:
+                    if r["station"] == st and r["id"] == p.get("reservationId"):
+                        r["done"] = True
+                        r["removed"] = p.get("reservationUpdateStatus") == "Removed"
+            elif action == "TransactionEvent" and not v16:
+                info = p.get("transactionInfo") if isinstance(p.get("transactionInfo"), dict) else {}
+                key = (st, info.get("transactionId"))
+                if isinstance(p.get("evse"), dict) and p["evse"].get("id") is not None:
+                    tx_where[key] = p["evse"]["id"]
+                else:
+                    tx_where.setdefault(key, None)
+                if p.get("eventType") == "Ended":
+                    tx_where.pop(key, None)
+                if p.get("reservationId") is not None:
+                    tx_reserved.add(key)
+                    for r in reservations:
+                        if r["station"] == st and r["id"] == p.get("reservationId"):
+                            r["done"] = True
+                token = p.get("idToken")
+                for r in reservations:
+                    if r["station"] != st or r["done"] or not isinstance(token, dict) or not isinstance(r["token"], dict):
+                        continue
+                    t = _time(p.get("timestamp"))
+                    if (token.get("idToken"), token.get("type")) == (r["token"].get("idToken"), r["token"].get("type")) \
+                            and (r["evse"] is None or tx_where.get(key) in (None, r["evse"])) \
+                            and (t is None or r["expiry"] is None or t <= r["expiry"]):
+                        r["done"] = True
+                        candidates.append((r, f, key))
+                        break
+            elif action == "StartTransaction" and v16:
+                starts16[fr[1]] = p
+                for r in reservations:
+                    t = _time(p.get("timestamp"))
+                    if r["station"] == st and not r["done"] and p.get("idTag") == r["token"] \
+                            and r["evse"] in (0, p.get("connectorId")) \
+                            and (t is None or r["expiry"] is None or t <= r["expiry"]):
+                        r["done"] = True
+                        if p.get("reservationId") != r["id"]:
+                            add("reserve_id_missing", f, action, "reservationId", "is not the reservationId of the "
+                                "reservation accepted for this idTag", tag=tag("reserve_id_missing"), confidence=0.8)
+                        break
+            elif action == "StopTransaction" and v16:
+                tx_where = {k: v for k, v in tx_where.items() if k != (st, p.get("transactionId"))}
+            continue
+        if fr[0] != 3 or fr[1] not in calls or not isinstance(fr[2], dict):
+            continue
+        action, req = calls[fr[1]]
+        answer = fr[2].get("status")
+        if action == "StartTransaction" and v16 and fr[2].get("transactionId") is not None:
+            tx_where[(st, fr[2]["transactionId"])] = req.get("connectorId")
+        elif action == "ReserveNow":
+            _reserve_now(f, st, req, answer, v16, reservations, known, add, tag, res)
+        elif action == "ChangeAvailability":
+            _change_availability(f, st, req, answer, v16, operative_16, tx_where, changes, known, add, tag, res)
+    for r, f, key in candidates:
+        if key not in tx_reserved:
+            add("reserve_id_missing", f, "TransactionEvent", "reservationId", "is missing: the transaction of the "
+                "reserved idToken carries no reservationId in the trace", tag=tag("reserve_id_missing"), confidence=0.7)
+    for r in reservations:
+        if r["expect_reserved"] and not r["done"] and r["later"]:
+            add("reserve_status", r["frame"], "ReserveNowResponse", "status", "is Accepted for an Available EVSE, and "
+                f"the station sends {r['later']} later message(s) but reports no connector of it as Reserved",
+                tag=tag("reserve_status"), confidence=0.5)
+        if r["remove"] is not None and not r.get("removed"):
+            at, value = r["remove"]
+            add("reserve_not_removed", at, "StatusNotification", None, f"reports the reserved EVSE {r['evse']} as "
+                f"{value}, and the trace holds no ReservationStatusUpdate Removed for reservation {r['id']}",
+                tag=tag(f"reserve_not_removed:{value}"), confidence=0.5)
+    for c in changes:
+        if not c["done"] and c["later"]:
+            add("availability_status", c["frame"], "ChangeAvailability" + ("Conf" if v16 else "Response"), "status",
+                f"is Accepted and changes the availability, and the station sends {c['later']} later message(s) but "
+                "no StatusNotification" + ("" if v16 else " or NotifyEvent AvailabilityState") + " for it",
+                tag=tag("availability_status:" + c["scope"]), confidence=0.5)
+    res["reservations_open"] = sum(not r["done"] for r in reservations)
+    return res
+
+
+def _reserve_now(f: dict, st: Any, req: dict, answer: Any, v16: bool, reservations: list[dict], known: Any,
+                 add: Any, tag: Any, res: dict) -> None:
+    rid = req.get("reservationId") if v16 else req.get("id")
+    evse = req.get("connectorId") if v16 else req.get("evseId")
+    replaced = any(r["station"] == st and r["id"] == rid and not r["done"] for r in reservations)
+    seen = known(st, evse) if evse not in (None, 0) else []
+    expect = None
+    if seen and not replaced:                         # a reservation with the same id is replaced [H01.FR.02]
+        busy = ("Reserved",) if v16 else ("Reserved", "Occupied")
+        for want, group in (("Occupied", busy), ("Faulted", ("Faulted",)), ("Unavailable", ("Unavailable",))):
+            if all(x in group for x in seen):
+                expect = want
+    if expect and answer not in (expect, "Rejected"):  # Rejected: reservations may be switched off [H01.FR.01]
+        add("reserve_answer", f, "ReserveNow" + ("Conf" if v16 else "Response"), "status", f"is not {expect}: "
+            f"the targeted {'connector' if v16 else 'EVSE'} {evse} last reported {'/'.join(sorted(set(seen)))}",
+            value=answer, tag=tag(f"reserve_answer:{expect}"))
+    if answer != "Accepted":
+        return
+    res["reservations"] += 1
+    for r in reservations:
+        if r["station"] == st and r["id"] == rid:
+            r["done"] = True
+    reservations.append({"station": st, "id": rid, "evse": evse, "frame": f, "done": False, "later": 0,
+                         "token": req.get("idTag") if v16 else req.get("idToken"), "remove": None,
+                         "expiry": _time(req.get("expiryDate") if v16 else req.get("expiryDateTime")),
+                         "expect_reserved": not v16 and evse is not None and bool(seen)
+                         and all(x == "Available" for x in seen)})
+
+
+def _change_availability(f: dict, st: Any, req: dict, answer: Any, v16: bool, operative_16: tuple,
+                         tx_where: dict, changes: list[dict], known: Any, add: Any, tag: Any, res: dict) -> None:
+    if v16:
+        kind, evse, connector = req.get("type"), req.get("connectorId"), None
+        evse = None if evse == 0 else evse
+    else:
+        where = req.get("evse") if isinstance(req.get("evse"), dict) else {}
+        kind, evse, connector = req.get("operationalStatus"), where.get("id"), where.get("connectorId")
+    scope = "station" if evse is None else "evse"
+    seen = known(st, evse, connector)
+    response = "ChangeAvailability" + ("Conf" if v16 else "Response")
+    operative = (lambda x: x in operative_16) if v16 else (lambda x: x not in INOPERATIVE)
+    already = bool(seen) and ((kind == "Inoperative" and all(x == "Unavailable" for x in seen))
+                              or (kind == "Operative" and all(operative(x) for x in seen)))
+    if already:
+        if answer != "Accepted":
+            add("availability_answer", f, response, "status", f"is not Accepted although the target is already "
+                f"{kind} in the trace", value=answer, tag=tag("availability_answer:" + scope), confidence=0.7)
+        return
+    busy = [k for k, w in tx_where.items() if k[0] == st and (evse is None or w == evse)]
+    if kind == "Inoperative" and busy and answer == "Accepted":
+        add("availability_scheduled", f, response, "status", "is Accepted although a transaction is in progress "
+            "on the target in the trace (Scheduled is required)", value=answer,
+            tag=tag("availability_scheduled:" + scope), confidence=0.7)
+        return
+    if answer == "Accepted" and seen and not busy:
+        res["availability_changes"] += 1
+        changes.append({"station": st, "evse": evse, "scope": scope, "frame": f, "done": False, "later": 0})
+
+
 def _availability_event(p: Any) -> bool:
     """A NotifyEvent with the variable AvailabilityState [21-P2 B01.FR.05]."""
     data = p.get("eventData") if isinstance(p, dict) else None
@@ -1205,6 +1437,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         order16 = {"checked": False, "reason": "the chronological order rule [16 §3.7] is the OCPP 1.6 rule"}
     boot = _boot(frames, outcome, ck, add, BOOT_TAGS[protocol])
     remote = _remote(frames, protocol, ck, add, REMOTE_TAGS[protocol])
+    station_state = _station_state(frames, protocol, ck, add)
     if protocol in STATE_TAGS:
         offline = _offline(tx_events, frames, conn_events, add, STATE_TAGS[protocol])
         clock_res = _clock(boots, station_calls, add, STATE_TAGS[protocol], clock or {})
@@ -1228,7 +1461,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
             "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
-            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
+            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "station_state": station_state, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
