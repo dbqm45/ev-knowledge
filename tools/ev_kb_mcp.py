@@ -453,7 +453,8 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None,
     seconds, "message_timeout"?} and a time `ts` on the frames, the E13 retry rules (2.0.1 and 2.1) check resends of a
     failed TransactionEvent: tx_retry_interval, tx_retry_attempts, tx_retry_missing; without it they are reported as
     not checked. Connection events in the trace ({"event": "disconnected" | "connected", "ts"}) enable tx_offline_flag
-    (a TransactionEvent of an offline window without offline true); `clock` {"time_source": TimeSource list,
+    (a TransactionEvent of an offline window without offline true) and tx_offline_drop (queued Updated messages
+    missing from the start or the end of the offline queue, E12.FR.05); `clock` {"time_source": TimeSource list,
     "tolerance": seconds} enables clock_sync against the BootNotificationResponse currentTime. Returns findings with classification and evidence (frame index and SHA-256, source tag); payload
     values are not returned. Nothing is written and no model is used."""
     from evplatform.audit import rules

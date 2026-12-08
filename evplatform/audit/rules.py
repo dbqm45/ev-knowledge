@@ -38,7 +38,12 @@ Rules:
 - offline transactions (F8-03, OCPP 2.0.1 and 2.1), when the trace holds connection events (`{"event": "disconnected" |
   "connected", "ts": ..., "station"?: ...}`): `tx_offline_flag`, a TransactionEvent whose `timestamp` lies in a
   window without connection and that does not carry `offline` true [201-P2 E04.FR.03]. Frames sent inside such a
-  window are counted as an inconsistency of the trace, not reported as a finding;
+  window are counted as an inconsistency of the trace, not reported as a finding. `tx_offline_drop`: a station that
+  is offline and low on memory MAY leave out queued Updated messages [201-P2 E12.FR.04], and then SHALL leave out intermediate
+  messages first, not from the start and not by no longer adding messages to the queue [201-P2 E12.FR.05]. The queue
+  of a transaction in a window runs from the seqNo after the last event before the window to the seqNo before the
+  first event after it (or the Ended event in the window), at least three positions; a missing first or last
+  position is reported (confidence 0.5: the trace shows neither the memory state nor that the gap was a drop);
 - clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
   of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
   a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
@@ -68,7 +73,8 @@ from evplatform.audit import findings as fm
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
          "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id",
-         "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing", "tx_offline_flag", "clock_sync")
+         "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing", "tx_offline_flag", "tx_offline_drop",
+         "clock_sync")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -83,9 +89,13 @@ RETRY_TAGS = {"ocpp-2.0.1": {"tx_retry_missing": "[201-P2 E13.FR.02]", "tx_retry
               "ocpp-2.1": {"tx_retry_missing": "[21-P2 E13.FR.02]", "tx_retry_interval": "[21-P2 E13.FR.03]",
                            "tx_retry_attempts": "[21-P2 E13.FR.04]"}}
 RETRY_TOLERANCE = 1.0
-# offline flag [E04.FR.03] and clock synchronisation [B01.FR.06], checked in 201-P2 and 21-P2 on 2026-12-08
-STATE_TAGS = {"ocpp-2.0.1": {"tx_offline_flag": "[201-P2 E04.FR.03]", "clock_sync": "[201-P2 B01.FR.06]"},
-              "ocpp-2.1": {"tx_offline_flag": "[21-P2 E04.FR.03]", "clock_sync": "[21-P2 B01.FR.06]"}}
+# offline flag [E04.FR.03] and clock synchronisation [B01.FR.06], checked in 201-P2 and 21-P2 on 2026-12-08;
+# order of dropped offline messages [E12.FR.05], checked in both texts on 2026-12-08 (the same wording)
+STATE_TAGS = {"ocpp-2.0.1": {"tx_offline_flag": "[201-P2 E04.FR.03]", "tx_offline_drop": "[201-P2 E12.FR.05]",
+                             "clock_sync": "[201-P2 B01.FR.06]"},
+              "ocpp-2.1": {"tx_offline_flag": "[21-P2 E04.FR.03]", "tx_offline_drop": "[21-P2 E12.FR.05]",
+                           "clock_sync": "[21-P2 B01.FR.06]"}}
+OFFLINE_QUEUE_MIN = 3          # below three queued messages there is no intermediate message to drop first
 CONNECTION_EVENTS = ("disconnected", "connected")
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
 SCHEMA_DOCS = {"ocpp-1.6": "S16", "ocpp-2.0.1": "201-P3", "ocpp-2.1": "21-P3"}     # registry ids of the schema sets
@@ -297,7 +307,46 @@ def _offline(events: list[tuple[dict, dict]], frames: list[dict], conn_events: l
                 "(connection events of the trace) and is not flagged offline", tag=tags["tx_offline_flag"],
                 confidence=0.7)
     sent = sum(1 for f in frames if offline_at(f.get("station"), f.get("ts")))
-    return {"checked": True, "windows": len(windows), "not_flagged": flagged, "frames_sent_while_offline": sent}
+    queues, drops = _offline_drops(events, windows, add, tags)
+    return {"checked": True, "windows": len(windows), "not_flagged": flagged, "frames_sent_while_offline": sent,
+            "queues_checked": queues, "drops_out_of_order": drops}
+
+
+def _offline_drops(events: list[tuple[dict, dict]], windows: list[tuple[Any, float, float]], add: Any,
+                   tags: dict) -> tuple[int, int]:
+    """tx_offline_drop: the order in which queued Updated messages were dropped (see the module docstring)."""
+    by_tx: dict[tuple, list] = {}
+    for f, p in events:
+        info = p.get("transactionInfo") if isinstance(p.get("transactionInfo"), dict) else {}
+        sq, t = p.get("seqNo"), _time(p.get("timestamp"))
+        if isinstance(info.get("transactionId"), str) and isinstance(sq, int) and not isinstance(sq, bool) \
+                and t is not None:
+            by_tx.setdefault((f.get("station"), info["transactionId"]), []).append((f, sq, t, p.get("eventType")))
+    queues = drops = 0
+    for (station, _), evs in by_tx.items():
+        present = {sq for _, sq, _, _ in evs}
+        for st, a, b in windows:
+            if st is not None and st != station:
+                continue
+            before = [sq for _, sq, t, _ in evs if t < a]
+            inside = [(f, sq, et) for f, sq, t, et in evs if a <= t < b]
+            after = sorted((sq, f) for f, sq, t, _ in evs if t >= b)
+            low = max(before) if before else min((sq for _, sq, et in inside if et == "Started"), default=None)
+            ended = [(sq, f) for f, sq, et in inside if et == "Ended"]
+            high = after[0] if after else (min(ended) if ended else None)
+            if low is None or high is None or high[0] - low - 1 < OFFLINE_QUEUE_MIN:
+                continue
+            queues += 1
+            first, last = low + 1, high[0] - 1
+            where = [w for w, gone in (("the first", first not in present), ("the last", last not in present)) if gone]
+            if where:
+                drops += 1
+                add("tx_offline_drop", high[1], "TransactionEvent", f"seqNo {first}-{last}",
+                    f"misses {' and '.join(where)} of the messages queued while offline (seqNo {first} to {last}); "
+                    "if the station dropped them, it dropped from the "
+                    + ("start" if first not in present else "end") + " of the queue, not intermediate messages first",
+                    tag=tags["tx_offline_drop"], confidence=0.5)
+    return queues, drops
 
 
 def _clock(boots: list[tuple[dict, dict]], calls: list[tuple[dict, str, Any]], add: Any, tags: dict,
