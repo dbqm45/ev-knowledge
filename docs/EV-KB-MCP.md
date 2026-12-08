@@ -94,6 +94,7 @@ Gotowe pliki wdrożenia (Docker, Caddy z HTTPS) i procedura: `docs/DEPLOY.md`. Z
    Poza localhost serwer nie wystartuje bez `EV_KB_TOKEN` (co najmniej 32 znaki). Tryb bezstanowy z odpowiedziami JSON
    (`stateless_http`, `json_response`), więc można uruchomić kilka instancji za load balancerem.
    Limity: `EV_KB_RATE_LIMIT` (żądań na minutę na adres klienta, domyślnie 120, 0 wyłącza; po przekroczeniu HTTP 429 z `Retry-After`) i `EV_KB_MAX_RESPONSE` (największa odpowiedź narzędzia w bajtach, domyślnie 200000; większa daje `RESPONSE_TOO_LARGE`).
+   Tool policy (F5-08): `EV_KB_POLICY=policy.yaml` enables an allowlist of tools per role and environment (`tools/ev_policy.py`, format in its docstring; `EV_KB_ROLE` and `EV_KB_ENV` override the file). An invalid file stops the server at start; a role or environment the file does not define allows nothing. A refused call returns status `denied`, code `POLICY_BLOCKED` and the reason, and is logged as a JSON line to stderr and `EV_KB_POLICY_LOG` (without arguments). Without `EV_KB_POLICY` every tool is allowed, as for the local stdio server.
 2. Połączenie przychodzi **z infrastruktury Anthropic, nie z Twojego komputera**. Serwer musi być osiągalny z
    publicznego internetu. Serwer w sieci firmowej, za VPN albo za firewallem się nie połączy.
 3. W claude.ai: **Customize > Connectors > Add custom connector**, adres serwera, potem uwierzytelnienie:
