@@ -649,6 +649,99 @@ class StationState(unittest.TestCase):
         self.assertEqual(found, ["availability_status"])
 
 
+class StationControl(unittest.TestCase):
+    """Reset with a transaction (B12), TriggerMessage (F06), deauthorisation (E05); OCPP 1.6 §5.14 and §5.17."""
+
+    def keys(self, trace, protocol="ocpp-2.0.1"):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"]
+                       if f.finding_key.startswith(("reset_", "trigger_", "deauth_"))}), r
+
+    def tag(self, r, rule):
+        f = next(x for x in r["findings"] if x.finding_key.startswith(rule))
+        return f.evidence[0].source_ref["tag"], f.confidence
+
+    def event(self, mid, kind, reason="Authorized", info=None, evse=None, answer=None):
+        p = {"eventType": kind, "timestamp": "2026-12-08T10:00:00Z", "triggerReason": reason, "seqNo": 0,
+             "transactionInfo": dict({"transactionId": "t1"}, **(info or {}))}
+        if evse:
+            p["evse"] = {"id": evse}
+        return [call(mid, "TransactionEvent", p, 0), result(mid, answer or {}, 0)]
+
+    def reset(self, kind, answer, evse=None):
+        req = dict({"type": kind}, **({"evseId": evse} if evse else {}))
+        return [call("r", "Reset", req, 0, "to_station"), result("r", {"status": answer}, 0, "to_csms")]
+
+    def heartbeat(self, mid="h"):
+        return [call(mid, "Heartbeat", {}, 0), result(mid, {"currentTime": "2026-12-08T10:00:00Z"}, 0)]
+
+    def test_reset(self):
+        started = self.event("e1", "Started", evse=1)
+        found, r = self.keys(started + self.reset("OnIdle", "Accepted"))
+        self.assertEqual((found, self.tag(r, "reset_answer")), (["reset_answer"], ("[201-P2 B12.FR.01]", 0.8)))
+        self.assertEqual(self.keys(started + self.reset("OnIdle", "Scheduled"))[0], [])
+        self.assertEqual(self.keys(self.reset("OnIdle", "Accepted"))[0], [])          # no transaction
+        self.assertEqual(self.keys(started + self.reset("OnIdle", "Accepted", evse=2))[0], [])   # another EVSE
+        found, r = self.keys(started + self.reset("Immediate", "Scheduled"))
+        self.assertEqual(self.tag(r, "reset_answer")[0], "[201-P2 B12.FR.02]")
+        good = started + self.reset("Immediate", "Accepted") + self.event(
+            "e2", "Ended", "ResetCommand", {"stoppedReason": "ImmediateReset"})
+        self.assertEqual(self.keys(good)[0], [])
+        found, r = self.keys(started + self.reset("Immediate", "Accepted") + self.event("e2", "Ended"))
+        self.assertEqual((found, self.tag(r, "reset_tx_end")), (["reset_tx_end"], ("[201-P2 B12.FR.04]", 0.8)))
+        found, r = self.keys(started + self.reset("Immediate", "Accepted", evse=1) + self.event(
+            "e2", "Ended", "ResetCommand"), "ocpp-2.1")
+        self.assertEqual(self.tag(r, "reset_tx_end")[0], "[21-P2 B12.FR.08]")
+
+    def trigger(self, message, answer, mid="tm"):
+        return [call(mid, "TriggerMessage", {"requestedMessage": message}, 0, "to_station"),
+                result(mid, {"status": answer}, 0, "to_csms")]
+
+    def test_trigger(self):
+        early = self.trigger("Heartbeat", "Accepted")
+        early = early[:1] + self.heartbeat() + early[1:]
+        found, r = self.keys(early)
+        self.assertEqual((found, self.tag(r, "trigger_order")), (["trigger_order"], ("[201-P2 F06.FR.04]", 0.5)))
+        self.assertEqual(self.keys(self.trigger("Heartbeat", "Accepted") + self.heartbeat())[0], [])
+        status = [call("s", "StatusNotification", {"timestamp": "2026-12-08T10:00:00Z", "connectorStatus":
+                                                   "Available", "evseId": 1, "connectorId": 1}, 0), result("s", {}, 0)]
+        found, r = self.keys(self.trigger("LogStatusNotification", "Accepted") + status)
+        self.assertEqual((found, self.tag(r, "trigger_missing")), (["trigger_missing"], ("[201-P2 F06.FR.10]", 0.5)))
+        self.assertEqual(self.keys(self.trigger("LogStatusNotification", "Rejected") + status)[0], [])
+        self.assertEqual(self.keys(self.trigger("LogStatusNotification", "Accepted"))[0], [])   # trace ends
+        self.assertEqual(self.keys(self.trigger("TransactionEvent", "Accepted") + status)[0], [])   # no transaction
+        found, r = self.keys(BOOT + self.trigger("BootNotification", "Accepted"))
+        self.assertEqual((found, self.tag(r, "trigger_boot")), (["trigger_boot"], ("[201-P2 F06.FR.17]", 0.9)))
+        self.assertEqual(self.keys(BOOT + self.trigger("BootNotification", "Rejected"))[0], [])
+
+    def test_deauthorised(self):
+        refused = self.event("e1", "Started", answer={"idTokenInfo": {"status": "Invalid"}})
+        good = refused + self.event("e2", "Ended", "Deauthorized", {"stoppedReason": "DeAuthorized"})
+        self.assertEqual(self.keys(good)[0], [])
+        found, r = self.keys(refused + self.event("e2", "Ended", "Deauthorized"))
+        self.assertEqual((found, self.tag(r, "deauth_stop")), (["deauth_stop"], ("[201-P2 E05.FR.10]", 0.7)))
+        self.assertEqual(self.keys(refused + self.event("e2", "Ended", "EVDeparted"))[0], [])   # StopTxOnInvalidId
+        accepted = self.event("e1", "Started", answer={"idTokenInfo": {"status": "Accepted"}})
+        self.assertEqual(self.keys(accepted + self.event("e2", "Ended", "Deauthorized"))[0], [])
+
+    def test_ocpp16(self):
+        start = [call("st", "StartTransaction", {"connectorId": 1, "idTag": "a", "meterStart": 0,
+                                                "timestamp": "2026-12-08T10:00:00Z"}, 0),
+                 result("st", {"idTagInfo": {"status": "Accepted"}, "transactionId": 9}, 0)]
+        stop = [call("sp", "StopTransaction", {"meterStop": 1, "timestamp": "2026-12-08T10:00:00Z",
+                                               "transactionId": 9}, 0), result("sp", {}, 0)]
+        boot16 = [call("b", "BootNotification", {"chargePointModel": "M", "chargePointVendor": "V"}, 0),
+                  result("b", {"currentTime": "2026-12-08T10:00:00Z", "interval": 300, "status": "Accepted"}, 0)]
+        soft = self.reset("Soft", "Accepted")
+        self.assertEqual(self.keys(start + soft + stop + boot16, "ocpp-1.6")[0], [])
+        found, r = self.keys(start + soft + boot16, "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "reset_tx_end")), (["reset_tx_end"], ("[16 §5.14]", 0.7)))
+        self.assertEqual(self.keys(start + self.reset("Hard", "Accepted") + boot16, "ocpp-1.6")[0], [])
+        early = self.trigger("Heartbeat", "Accepted")
+        found, r = self.keys(early[:1] + self.heartbeat() + early[1:], "ocpp-1.6")
+        self.assertEqual((found, self.tag(r, "trigger_order")), (["trigger_order"], ("[16 §5.17]", 0.5)))
+
+
 class ConnectionAndClock(unittest.TestCase):
     """Offline flag [201-P2 E04.FR.03] and clock synchronisation [201-P2 B01.FR.06]."""
     DOWN = [{"event": "disconnected", "ts": "2026-12-08T10:00:00Z"},

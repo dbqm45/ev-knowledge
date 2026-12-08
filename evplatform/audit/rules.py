@@ -106,6 +106,21 @@ Rules:
   `availability_status`, an accepted change, later station messages and no status report for the target
   [201-P2 G03.FR.04] [201-P2 G04.FR.05] (confidence 0.5); 1.6: the same three [16 §5.2]. Faulted counts as already
   inoperative only for reservations; states the trace does not show are not judged;
+- reset, trigger message and deauthorisation (OCPP 2.0.1 and 2.1, B12, F06, E05; 1.6 §5.14 and §5.17), per station:
+  `reset_answer`, a Reset while a transaction runs on its target in the trace answered Accepted when OnIdle
+  [201-P2 B12.FR.01] or Scheduled when Immediate [201-P2 B12.FR.02] (Rejected is allowed [201-P2 B12.FR.10]);
+  `reset_tx_end`, after an accepted Immediate reset a running transaction ends without triggerReason ResetCommand and
+  stoppedReason ImmediateReset [201-P2 B12.FR.04] [201-P2 B12.FR.08] (1.6: after an accepted soft reset the station
+  sends BootNotification before StopTransaction.req for a running transaction, confidence 0.7 [16 §5.14]; a hard
+  reset need not stop transactions); `trigger_order`, the requested message sent before the TriggerMessage response
+  [201-P2 F06.FR.04] [16 §5.17] (confidence 0.5: it may be a message of normal operation); `trigger_boot`, a trigger
+  for BootNotification not answered Rejected after an Accepted BootNotification [201-P2 F06.FR.17];
+  `trigger_missing`, an accepted trigger whose message never follows while the station sends others
+  [201-P2 F06.FR.10] (confidence 0.5; a TransactionEvent only with a running transaction; a message of normal
+  operation counts, so triggerReason Trigger is not required); `deauth_stop`, a transaction whose idToken the CSMS did
+  not accept in a TransactionEventResponse ends with only one of triggerReason Deauthorized and stoppedReason
+  DeAuthorized [201-P2 E05.FR.10] (confidence 0.7; StopTxOnInvalidId and TxStopPoint are not in the trace, so an end
+  without either is not judged);
 - clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
   of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
   a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
@@ -143,7 +158,8 @@ RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "
          "remote_start_trigger", "remote_start_id", "remote_start_token", "remote_start_unavailable",
          "remote_stop_answer", "remote_stop_trigger", "remote_stop_missing",
          "reserve_answer", "reserve_status", "reserve_id_missing", "reserve_not_removed",
-         "availability_answer", "availability_scheduled", "availability_status")
+         "availability_answer", "availability_scheduled", "availability_status",
+         "reset_answer", "reset_tx_end", "trigger_order", "trigger_boot", "trigger_missing", "deauth_stop")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -231,6 +247,16 @@ STATION_SECTIONS = {
     "availability_scheduled:evse": "G03.FR.05", "availability_scheduled:station": "G04.FR.06",
     "availability_status:evse": "G03.FR.04", "availability_status:station": "G04.FR.05"}
 STATION_DOCS = {"ocpp-2.0.1": "201-P2", "ocpp-2.1": "21-P2"}
+# reset with a transaction (B12), trigger message (F06) and deauthorisation (E05), checked in 201-P2 and 21-P2 on
+# 2026-12-08 (the same wording); OCPP 1.6 Reset [16 §5.14] and Trigger Message [16 §5.17]
+CONTROL_SECTIONS = {"reset_answer:OnIdle": "B12.FR.01", "reset_answer:Immediate": "B12.FR.02",
+                    "reset_tx_end:station": "B12.FR.04", "reset_tx_end:evse": "B12.FR.08",
+                    "trigger_order": "F06.FR.04", "trigger_boot": "F06.FR.17", "trigger_missing": "F06.FR.10",
+                    "deauth_stop": "E05.FR.10"}
+CONTROL_16 = {"reset_tx_end": "[16 §5.14]", "trigger_order": "[16 §5.17]"}
+# MessageTriggerEnumType [201-P2 Enumerations §3.54]: the Sign... values trigger a SignCertificate
+TRIGGERED = {"SignChargingStationCertificate": "SignCertificate", "SignV2GCertificate": "SignCertificate",
+             "SignCombinedCertificate": "SignCertificate"}
 STATION_16 = {"reserve": "[16 §5.13]", "availability": "[16 §5.2]"}
 TX16_MESSAGES = ("StartTransaction", "StopTransaction", "MeterValues")   # transaction-related messages [16 §3.7]          # below three queued messages there is no intermediate message to drop first
 CONNECTION_EVENTS = ("disconnected", "connected")
@@ -1259,6 +1285,143 @@ def _change_availability(f: dict, st: Any, req: dict, answer: Any, v16: bool, op
         changes.append({"station": st, "evse": evse, "scope": scope, "frame": f, "done": False, "later": 0})
 
 
+def _control(frames: list[dict], protocol: str, ck: "Checker", add: Any) -> dict:
+    """Reset with a transaction, trigger message and deauthorisation rules (see the module docstring)."""
+    v16 = protocol == "ocpp-1.6"
+
+    def tag(key: str) -> str | None:
+        if v16:
+            return CONTROL_16.get(key.split(":", 1)[0])
+        return f"[{STATION_DOCS[protocol]} {CONTROL_SECTIONS[key]}]"
+    calls: dict[str, tuple[str, dict, dict]] = {}
+    active: dict[tuple[Any, Any], Any] = {}          # (station, transactionId) -> evse (1.6: connector) or None
+    resets: list[dict] = []                          # accepted resets waiting for the end of their transactions
+    open_triggers: dict[str, dict] = {}              # TriggerMessage id -> trigger, until its response
+    triggers: list[dict] = []                        # accepted triggers waiting for the requested message
+    boot_status: dict[Any, Any] = {}
+    deauth: dict[tuple[Any, Any], dict] = {}         # transaction -> frame of the response with a refused idToken
+    res = {"resets": 0, "triggers": 0, "deauthorised": 0}
+    for f in frames:
+        fr, st = f["frame"], f.get("station")
+        if not (isinstance(fr, list) and len(fr) >= 3 and isinstance(fr[1], str)):
+            continue
+        if fr[0] == 2 and len(fr) == 4 and isinstance(fr[2], str) and isinstance(fr[3], dict):
+            action, p = fr[2], fr[3]
+            calls[fr[1]] = (action, p, f)
+            if action == "TriggerMessage":
+                open_triggers[fr[1]] = {"station": st, "message": TRIGGERED.get(p.get("requestedMessage"),
+                                                                                p.get("requestedMessage"))}
+                continue
+            if _sender(f, action, ck) != "station":
+                continue
+            for t in open_triggers.values():
+                if t["station"] == st and t["message"] == action and "trigger_order" not in t:
+                    t["trigger_order"] = True
+                    add("trigger_order", f, action, None, "is sent before the response to the TriggerMessage that "
+                        "requested it", tag=tag("trigger_order"), confidence=0.5)
+            for t in triggers:
+                if t["station"] == st and not t["done"]:
+                    t["done"] = t["message"] == action
+                    t["later"] += not t["done"]
+            if action == "TransactionEvent" and not v16:
+                info = p.get("transactionInfo") if isinstance(p.get("transactionInfo"), dict) else {}
+                key = (st, info.get("transactionId"))
+                where = p["evse"].get("id") if isinstance(p.get("evse"), dict) else None
+                active[key] = where if where is not None else active.get(key)
+                if p.get("eventType") == "Ended":
+                    active.pop(key, None)
+                    _control_ended(f, p, info, key, resets, deauth, add, tag)
+            elif action == "StopTransaction" and v16:
+                key = (st, p.get("transactionId"))
+                active.pop(key, None)
+                for r in resets:
+                    r["open"].discard(key)
+            elif action == "BootNotification" and v16:
+                for r in resets:
+                    if r["station"] == st and r["open"]:
+                        add("reset_tx_end", f, action, None, "is sent after an accepted soft Reset before a "
+                            f"StopTransaction.req for {len(r['open'])} ongoing transaction(s)",
+                            tag=tag("reset_tx_end"), confidence=0.7)
+                        r["open"] = set()
+            continue
+        if fr[0] not in (3, 4) or fr[1] not in calls:
+            continue
+        action, req, cf = calls[fr[1]]
+        served = action == "TriggerMessage" and "trigger_order" in open_triggers.pop(fr[1], {})
+        if fr[0] != 3 or not isinstance(fr[2], dict):
+            continue
+        answer = fr[2].get("status")
+        if action == "BootNotification":
+            boot_status[st] = answer
+        elif action == "StartTransaction" and v16 and fr[2].get("transactionId") is not None:
+            active[(st, fr[2]["transactionId"])] = req.get("connectorId")
+        elif action == "TransactionEvent" and not v16:
+            status = (fr[2].get("idTokenInfo") or {}).get("status") if isinstance(fr[2].get("idTokenInfo"), dict) else None
+            info = req.get("transactionInfo") if isinstance(req.get("transactionInfo"), dict) else {}
+            key = (cf.get("station"), info.get("transactionId"))
+            if status not in (None, "Accepted") and key in active:
+                res["deauthorised"] += 1
+                deauth.setdefault(key, f)
+        elif action == "Reset":
+            _control_reset(f, st, req, answer, v16, active, resets, add, tag, res)
+        elif action == "TriggerMessage":
+            message = TRIGGERED.get(req.get("requestedMessage"), req.get("requestedMessage"))
+            if message == "BootNotification" and not v16 and boot_status.get(st) == "Accepted" \
+                    and answer != "Rejected":
+                add("trigger_boot", f, "TriggerMessageResponse", "status", "is not Rejected for a BootNotification "
+                    "although the last BootNotification of the station was Accepted", value=answer,
+                    tag=tag("trigger_boot"))
+            elif answer == "Accepted" and not v16 and not served and message in ck.messages \
+                    and (message != "TransactionEvent" or any(k[0] == st for k in active)):
+                res["triggers"] += 1
+                triggers.append({"station": st, "message": message, "frame": f, "done": False, "later": 0})
+    for t in triggers:
+        if not t["done"] and t["later"]:
+            add("trigger_missing", t["frame"], "TriggerMessageResponse", "status", f"is Accepted, and the station "
+                f"sends {t['later']} later message(s) but no {t['message']}", tag=tag("trigger_missing"),
+                confidence=0.5)
+    return res
+
+
+def _control_reset(f: dict, st: Any, req: dict, answer: Any, v16: bool, active: dict, resets: list[dict],
+                   add: Any, tag: Any, res: dict) -> None:
+    kind, evse = req.get("type"), req.get("evseId")
+    targets = {k for k, w in active.items() if k[0] == st and (evse is None or w == evse)}
+    if v16:
+        if kind == "Soft" and answer == "Accepted" and targets:
+            res["resets"] += 1
+            resets.append({"station": st, "open": set(targets)})
+        return
+    if not targets:
+        return
+    if kind == "OnIdle" and answer == "Accepted":
+        add("reset_answer", f, "ResetResponse", "status", "is Accepted for an OnIdle reset while a transaction is "
+            "in progress in the trace (Scheduled is required)", value=answer, tag=tag("reset_answer:OnIdle"),
+            confidence=0.8)
+    elif kind == "Immediate" and answer == "Scheduled":
+        add("reset_answer", f, "ResetResponse", "status", "is Scheduled for an Immediate reset while a transaction "
+            "is in progress (Accepted, or Rejected when the station cannot reset now)", value=answer,
+            tag=tag("reset_answer:Immediate"), confidence=0.8)
+    elif kind == "Immediate" and answer == "Accepted":
+        res["resets"] += 1
+        resets.append({"station": st, "open": set(targets), "scope": "station" if evse is None else "evse"})
+
+
+def _control_ended(f: dict, p: dict, info: dict, key: tuple, resets: list[dict], deauth: dict, add: Any,
+                   tag: Any) -> None:
+    for r in resets:
+        if key in r["open"]:
+            r["open"].discard(key)
+            if p.get("triggerReason") != "ResetCommand" or info.get("stoppedReason") != "ImmediateReset":
+                add("reset_tx_end", f, "TransactionEvent", "triggerReason", "ends a transaction after an accepted "
+                    "Immediate reset without triggerReason ResetCommand and stoppedReason ImmediateReset",
+                    value=p.get("triggerReason"), tag=tag("reset_tx_end:" + r["scope"]), confidence=0.8)
+    if key in deauth and (p.get("triggerReason") == "Deauthorized") != (info.get("stoppedReason") == "DeAuthorized"):
+        add("deauth_stop", f, "TransactionEvent", "transactionInfo.stoppedReason", "ends a transaction whose idToken "
+            "the CSMS did not accept with only one of triggerReason Deauthorized and stoppedReason DeAuthorized",
+            value=info.get("stoppedReason"), tag=tag("deauth_stop"), confidence=0.7)
+
+
 def _availability_event(p: Any) -> bool:
     """A NotifyEvent with the variable AvailabilityState [21-P2 B01.FR.05]."""
     data = p.get("eventData") if isinstance(p, dict) else None
@@ -1438,6 +1601,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
     boot = _boot(frames, outcome, ck, add, BOOT_TAGS[protocol])
     remote = _remote(frames, protocol, ck, add, REMOTE_TAGS[protocol])
     station_state = _station_state(frames, protocol, ck, add)
+    control = _control(frames, protocol, ck, add)
     if protocol in STATE_TAGS:
         offline = _offline(tx_events, frames, conn_events, add, STATE_TAGS[protocol])
         clock_res = _clock(boots, station_calls, add, STATE_TAGS[protocol], clock or {})
@@ -1461,7 +1625,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
             "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
-            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "station_state": station_state, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
+            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "station_state": station_state, "control": control, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
