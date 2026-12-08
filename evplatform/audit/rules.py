@@ -44,6 +44,15 @@ Rules:
   of a transaction in a window runs from the seqNo after the last event before the window to the seqNo before the
   first event after it (or the Ended event in the window), at least three positions; a missing first or last
   position is reported (confidence 0.5: the trace shows neither the memory state nor that the gap was a drop);
+- meter values (F8-03 and F6-06, OCPP 2.0.1 and 2.1), when the caller gives `meter` {"updated_interval":
+  SampledDataTxUpdatedInterval in seconds, "ended_measurands": SampledDataTxEndedMeasurands, "tolerance"?: seconds,
+  default 1}: `meter_ended_missing`, an Ended TransactionEvent without each configured measurand with context
+  Transaction.End [201-P2 E06.FR.11] (an absent context is Sample.Periodic and an absent measurand
+  Energy.Active.Import.Register [201-P2 Datatypes §2.41]); `meter_value_window`, a Started or Updated event with several
+  meterValue elements, one of them outside (event timestamp - interval, event timestamp] [201-P2 J02.FR.10];
+  `meter_periodic_gap`, two consecutive meter samples of a transaction (Started, MeterValuePeriodic Updated, Ended)
+  further apart than the interval [201-P2 J02.FR.11], not judged when the gap overlaps a window without connection,
+  where Updated messages may be dropped [201-P2 J02.FR.12]; once per transaction, confidence 0.5;
 - clock synchronisation (F8-03, OCPP 2.0.1 and 2.1), when the caller gives `clock` {"time_source": the TimeSource list
   of the station, "tolerance": seconds} with Heartbeat as the first time source, and frames carry a time: `clock_sync`,
   a station message whose `timestamp` differs by more than the tolerance from the currentTime of the
@@ -74,7 +83,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
          "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id",
          "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing", "tx_offline_flag", "tx_offline_drop",
-         "clock_sync")
+         "clock_sync", "meter_ended_missing", "meter_periodic_gap", "meter_value_window")
 # sections checked in the text of 201-P2 (OCPP 2.0.1 Edition 4, Part 2) on 2026-12-07
 TX_TAGS = {"tx_event_type": "[201-P2 Messages §1.60.1]", "tx_id_reuse": "[201-P2 E01.FR.08]",
            "tx_seqno": "[201-P2 E §1.3.2]", "tx_seqno_duplicate": "[201-P2 E §1.3.2.1]",
@@ -95,6 +104,14 @@ STATE_TAGS = {"ocpp-2.0.1": {"tx_offline_flag": "[201-P2 E04.FR.03]", "tx_offlin
                              "clock_sync": "[201-P2 B01.FR.06]"},
               "ocpp-2.1": {"tx_offline_flag": "[21-P2 E04.FR.03]", "tx_offline_drop": "[21-P2 E12.FR.05]",
                            "clock_sync": "[21-P2 B01.FR.06]"}}
+# meter values [E06.FR.11], [J02.FR.10], [J02.FR.11]; the defaults of SampledValueType [Datatypes §2.41] (2.1: §2.87);
+# checked in 201-P2 and 21-P2 on 2026-12-08 (the same wording)
+METER_TAGS = {"ocpp-2.0.1": {"meter_ended_missing": "[201-P2 E06.FR.11]", "meter_periodic_gap": "[201-P2 J02.FR.11]",
+                             "meter_value_window": "[201-P2 J02.FR.10]"},
+              "ocpp-2.1": {"meter_ended_missing": "[21-P2 E06.FR.11]", "meter_periodic_gap": "[21-P2 J02.FR.11]",
+                           "meter_value_window": "[21-P2 J02.FR.10]"}}
+DEFAULT_CONTEXT, DEFAULT_MEASURAND = "Sample.Periodic", "Energy.Active.Import.Register"
+METER_TOLERANCE = 1.0
 OFFLINE_QUEUE_MIN = 3          # below three queued messages there is no intermediate message to drop first
 CONNECTION_EVENTS = ("disconnected", "connected")
 PROTOCOLS = ("ocpp-1.6", "ocpp-2.0.1", "ocpp-2.1")
@@ -282,19 +299,103 @@ def _normalise(trace: list) -> list[dict]:
     return out
 
 
-def _offline(events: list[tuple[dict, dict]], frames: list[dict], conn_events: list[dict], add: Any,
-             tags: dict) -> dict:
-    """tx_offline_flag over the windows without connection that the trace states (see the module docstring)."""
-    if not conn_events:
-        return {"checked": False, "reason": "the trace holds no connection events (disconnected, connected)"}
-    windows: list[tuple[Any, float, float]] = []          # (station or None, start, end)
+def _windows(conn_events: list[dict]) -> list[tuple[Any, float, float]]:
+    """The windows without connection: (station or None, start, end), end infinite when not reconnected."""
+    windows: list[tuple[Any, float, float]] = []
     open_at: dict[Any, float] = {}
     for e in sorted((e for e in conn_events if e["ts"] is not None), key=lambda e: e["ts"]):
         if e["event"] == "disconnected":
             open_at.setdefault(e["station"], e["ts"])
         elif e["station"] in open_at:
             windows.append((e["station"], open_at.pop(e["station"]), e["ts"]))
-    windows += [(st, start, float("inf")) for st, start in open_at.items()]
+    return windows + [(st, start, float("inf")) for st, start in open_at.items()]
+
+
+def _sampled(p: dict) -> list[tuple[float | None, list[dict]]]:
+    """(timestamp, sampledValue list) of each meterValue element of a TransactionEvent payload."""
+    out = []
+    for mv in p.get("meterValue") or [] if isinstance(p.get("meterValue"), list) else []:
+        if isinstance(mv, dict):
+            values = [v for v in mv.get("sampledValue") or [] if isinstance(v, dict)]
+            out.append((_time(mv.get("timestamp")), values))
+    return out
+
+
+def _meter(events: list[tuple[dict, dict]], conn_events: list[dict], add: Any, tags: dict, meter: dict) -> dict:
+    """Meter value rules over the TransactionEvents, given the SampledDataCtrlr configuration of the station
+    (see the module docstring)."""
+    interval, ended = meter.get("updated_interval"), meter.get("ended_measurands")
+    tol = meter.get("tolerance")
+    tol = float(tol) if isinstance(tol, (int, float)) and not isinstance(tol, bool) and tol >= 0 else METER_TOLERANCE
+    if not (isinstance(interval, (int, float)) and not isinstance(interval, bool) and interval > 0):
+        interval = None
+    ended = [m for m in ended if isinstance(m, str) and m] if isinstance(ended, list) else []
+    if interval is None and not ended:
+        return {"checked": False, "reason": "give `meter` {\"updated_interval\": SampledDataTxUpdatedInterval in "
+                "seconds, \"ended_measurands\": SampledDataTxEndedMeasurands} to check the meter value rules"}
+    windows = _windows(conn_events)
+    by_tx: dict[tuple, list] = {}
+    seen: set[str] = set()
+    for f, p in events:
+        info = p.get("transactionInfo") if isinstance(p.get("transactionInfo"), dict) else {}
+        body = _sha([f.get("station"), p])
+        if not isinstance(info.get("transactionId"), str) or body in seen:
+            continue                                   # an identical resend is a retry, not a new event
+        seen.add(body)
+        by_tx.setdefault((f.get("station"), info["transactionId"]), []).append((f, p))
+    res = {"checked": True, "updated_interval": interval, "ended_measurands": ended, "tolerance": tol,
+           "ended_checked": 0, "ended_missing": 0, "periodic_gaps": 0, "values_outside_window": 0}
+    for (station, _), evs in by_tx.items():
+        if ended:
+            for f, p in evs:
+                if p.get("eventType") != "Ended":
+                    continue
+                res["ended_checked"] += 1
+                present = {v.get("measurand", DEFAULT_MEASURAND) for _, values in _sampled(p) for v in values
+                           if v.get("context", DEFAULT_CONTEXT) == "Transaction.End"}
+                missing = [m for m in ended if m not in present]
+                if missing:
+                    res["ended_missing"] += 1
+                    add("meter_ended_missing", f, "TransactionEvent", "meterValue", "is Ended without the configured "
+                        f"measurand(s) {', '.join(missing)} with context Transaction.End", tag=tags["meter_ended_missing"],
+                        confidence=0.7)
+        if interval is None:
+            continue
+        for f, p in evs:                               # J02.FR.10: several meterValue elements in Started or Updated
+            ts, mvs = _time(p.get("timestamp")), _sampled(p)
+            if p.get("eventType") not in ("Started", "Updated") or len(mvs) < 2 or ts is None:
+                continue
+            outside = [t for t, _ in mvs if t is None or not (ts - interval - tol < t <= ts + tol)]
+            if outside:
+                res["values_outside_window"] += 1
+                add("meter_value_window", f, "TransactionEvent", "meterValue", f"has {len(outside)} of {len(mvs)} "
+                    f"meterValue elements outside the sampling interval before its timestamp ({interval:g} s)",
+                    tag=tags["meter_value_window"], confidence=0.7)
+        points = sorted(((t, f, p.get("eventType")) for f, p in evs
+                         if (t := _time(p.get("timestamp"))) is not None
+                         and (p.get("eventType") in ("Started", "Ended") or p.get("triggerReason") == "MeterValuePeriodic")),
+                        key=lambda x: (x[0], x[1]["index"]))
+        for (a, _, ea), (b, fb, eb) in zip(points, points[1:]):
+            if ea == "Ended" or eb == "Started":
+                continue
+            if b - a <= interval + tol:
+                continue
+            if any((st is None or st == station) and wa < b and a < wb for st, wa, wb in windows):
+                continue                               # offline: Updated messages may be dropped (J02.FR.12)
+            res["periodic_gaps"] += 1
+            add("meter_periodic_gap", fb, "TransactionEvent", "timestamp", f"follows the previous meter sample after "
+                f"{b - a:.0f} s, longer than SampledDataTxUpdatedInterval ({interval:g} s) with no "
+                "MeterValuePeriodic event between", tag=tags["meter_periodic_gap"], confidence=0.5)
+            break                                      # once per transaction
+    return res
+
+
+def _offline(events: list[tuple[dict, dict]], frames: list[dict], conn_events: list[dict], add: Any,
+             tags: dict) -> dict:
+    """tx_offline_flag over the windows without connection that the trace states (see the module docstring)."""
+    if not conn_events:
+        return {"checked": False, "reason": "the trace holds no connection events (disconnected, connected)"}
+    windows = _windows(conn_events)
 
     def offline_at(station: Any, t: float | None) -> bool:
         return t is not None and any((st is None or st == station) and a <= t < b for st, a, b in windows)
@@ -573,7 +674,7 @@ def _transactions_16(events: list[tuple[str, dict, Any]], add: Any) -> dict:
 
 def audit_trace(trace: list, protocol: str, process: str | None = None, trace_name: str = "trace",
                 root: Path = ROOT, model: dict | None = None, use_schemas: bool = True,
-                retry: dict | None = None, clock: dict | None = None) -> dict:
+                retry: dict | None = None, clock: dict | None = None, meter: dict | None = None) -> dict:
     """Findings (findings.Finding) for one trace, with counts and the sequence result; writes nothing."""
     if not isinstance(trace, list):
         return {"error": "the trace must be a list of frames"}
@@ -709,6 +810,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         clock_res = _clock(boots, station_calls, add, STATE_TAGS[protocol], clock or {})
     else:
         offline = clock_res = {"checked": False, "reason": f"applies to OCPP 2.0.1 and 2.1, not {protocol}"}
+    meter_res = (_meter(tx_events, conn_events, add, METER_TAGS[protocol], meter or {}) if protocol in METER_TAGS
+                 else {"checked": False, "reason": f"applies to OCPP 2.0.1 and 2.1, not {protocol}"})
 
     seq = None
     if process:
@@ -725,7 +828,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
             "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
-            "clock": clock_res, "unchecked_types": sorted(ck.unchecked_types),
+            "clock": clock_res, "meter": meter_res, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
@@ -778,13 +881,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--message-timeout", type=float, help="MessageTimeout in seconds (a resend without a response)")
     ap.add_argument("--time-source", help="TimeSource of the station, comma separated (clock rule B01.FR.06)")
     ap.add_argument("--clock-tolerance", type=float, help="seconds of clock difference allowed (clock rule)")
+    ap.add_argument("--meter-interval", type=float, help="SampledDataTxUpdatedInterval in seconds (meter rules)")
+    ap.add_argument("--ended-measurands", help="SampledDataTxEndedMeasurands, comma separated (meter rules)")
+    ap.add_argument("--meter-tolerance", type=float, help="seconds allowed around the interval (default 1)")
     ap.add_argument("--record", action="store_true", help="write an audit run to EV_DB_URL")
     ap.add_argument("--db", default=os.environ.get("EV_DB_URL"))
     a = ap.parse_args(argv)
     retry = {"attempts": a.retry_attempts, "interval": a.retry_interval, "message_timeout": a.message_timeout}
     result = audit_trace(json.loads(a.trace.read_text(encoding="utf-8")), a.protocol, a.process, a.trace.name,
                          retry=retry, clock={"time_source": a.time_source.split(",") if a.time_source else None,
-                                             "tolerance": a.clock_tolerance})
+                                             "tolerance": a.clock_tolerance},
+                         meter={"updated_interval": a.meter_interval, "tolerance": a.meter_tolerance,
+                                "ended_measurands": a.ended_measurands.split(",") if a.ended_measurands else None})
     if a.record and "error" not in result:
         if not a.db:
             sys.stderr.write("EV_DB_URL is not set\n")
