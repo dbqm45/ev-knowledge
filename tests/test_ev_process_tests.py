@@ -61,6 +61,24 @@ def test_known_candidates_and_no_false_positives():
         assert cand(pid, "invalid_token") == [], pid
 
 
+def test_trace_rules_name_existing_rules_of_the_process_protocols():
+    from evplatform.audit import rules
+    for pid in PROCESSES:
+        cov = {s["scenario"]: s for s in gen.cmd_process_test_cases(pid)["scenario_coverage"]}
+        for s in cov.values():
+            for r in s.get("trace_rules") or []:
+                assert r["rule"] in rules.RULES, (pid, r)
+                assert set(r["protocols"]) <= set(rules.PROTOCOLS)
+    ac = {s["scenario"]: s for s in gen.cmd_process_test_cases("ac-charging-rfid")["scenario_coverage"]}
+    meter = ac["missing_final_meter_value"]
+    assert meter["status"] == "no_candidate_found" and meter["variants"] == []     # still no variant is invented
+    assert [r["rule"] for r in meter["trace_rules"]] == ["meter_ended_missing"]
+    assert "tx_id_reuse" in [r["rule"] for r in ac["restart_during_transaction"]["trace_rules"]]
+    assert "trace_rules" not in ac["delayed_cdr"]                                   # OCPI, phase 7
+    boot = {s["scenario"]: s for s in gen.cmd_process_test_cases("cold-boot")["scenario_coverage"]}
+    assert "trace_rules" not in boot["missing_final_meter_value"]                    # no TransactionEvent in it
+
+
 def test_single_variant_and_errors():
     r = gen.cmd_process_test_cases("cold-boot", "rejected")
     assert [c["variant"] for c in r["test_cases"]] == ["rejected"]

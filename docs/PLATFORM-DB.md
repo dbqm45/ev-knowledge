@@ -99,7 +99,13 @@ events before and after the window is reported with confidence 0.5, since the tr
 nor that a gap was a drop. With `clock` (TimeSource list with Heartbeat first and a tolerance in seconds; CLI `--time-source`,
 `--clock-tolerance`) `clock_sync` compares the `timestamp` of later station messages with the currentTime of the
 BootNotificationResponse carried forward by the frame times ([201-P2 B01.FR.06]); the source gives no tolerance, so the
-caller does. Without these inputs both are reported as not checked. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+caller does. Without these inputs both are reported as not checked. With `meter` (SampledDataTxUpdatedInterval in seconds,
+SampledDataTxEndedMeasurands, optional tolerance; CLI `--meter-interval`, `--ended-measurands`, `--meter-tolerance`):
+`meter_ended_missing`, an Ended event without each configured measurand with context Transaction.End
+([201-P2 E06.FR.11]; an absent context or measurand takes the default of SampledValueType, [201-P2 Datatypes §2.41]);
+`meter_value_window`, several meterValue elements of a Started or Updated event outside the sampling interval before
+its timestamp ([201-P2 J02.FR.10]); `meter_periodic_gap`, consecutive meter samples further apart than the interval
+([201-P2 J02.FR.11]), not judged across a window without connection ([201-P2 J02.FR.12]), once per transaction. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and

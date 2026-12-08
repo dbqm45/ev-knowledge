@@ -442,7 +442,8 @@ def ev_process_test_cases(process: str, variant: str | None = None) -> dict[str,
 @server.tool(title="Deterministic check of an OCPP message trace", annotations=READ_ONLY)
 @_enveloped
 def ev_check_trace(frames: list, protocol: str, process: str | None = None,
-                   retry: dict | None = None, clock: dict | None = None) -> dict[str, Any]:
+                   retry: dict | None = None, clock: dict | None = None,
+                   meter: dict | None = None) -> dict[str, Any]:
     """Audit rules (F8-02) over a recorded OCPP-J trace: `frames` is a list of frames ([2, id, action, payload],
     [3, id, payload], [4, id, code, description, details]) or of objects {"frame": …, "direction": "to_csms" |
     "to_station", "station": …}; `protocol` is ocpp-1.6, ocpp-2.0.1 or ocpp-2.1; with `process` (e.g. cold-boot) the
@@ -455,11 +456,14 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None,
     not checked. Connection events in the trace ({"event": "disconnected" | "connected", "ts"}) enable tx_offline_flag
     (a TransactionEvent of an offline window without offline true) and tx_offline_drop (queued Updated messages
     missing from the start or the end of the offline queue, E12.FR.05); `clock` {"time_source": TimeSource list,
-    "tolerance": seconds} enables clock_sync against the BootNotificationResponse currentTime. Returns findings with classification and evidence (frame index and SHA-256, source tag); payload
+    "tolerance": seconds} enables clock_sync against the BootNotificationResponse currentTime; `meter`
+    {"updated_interval": SampledDataTxUpdatedInterval in seconds, "ended_measurands": SampledDataTxEndedMeasurands,
+    "tolerance"?: seconds} enables meter_ended_missing (E06.FR.11), meter_periodic_gap (J02.FR.11) and
+    meter_value_window (J02.FR.10). Returns findings with classification and evidence (frame index and SHA-256, source tag); payload
     values are not returned. Nothing is written and no model is used."""
     from evplatform.audit import rules
     return rules.as_dict(rules.audit_trace(frames, protocol, process, "trace", ROOT, retry=retry,
-                                                   clock=clock))
+                                                   clock=clock, meter=meter))
 
 
 @server.tool(title="Company process compared with a reference process", annotations=READ_ONLY)

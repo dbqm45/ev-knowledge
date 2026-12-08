@@ -37,6 +37,41 @@ SCENARIOS = {
 }
 
 
+# Rules of the trace audit (evplatform/audit/rules.py) that check a scenario in a recorded OCPP-J trace of the system
+# under audit, with what the caller must give to ev_check_trace. A rule only checks what the trace shows; it does not
+# turn a scenario into a modelled variant of the process.
+TRACE_RULES = {
+    "normal_flow": [("sequence", "the process id")],
+    "charger_offline": [("tx_offline_flag", "connection events in the trace"),
+                        ("tx_offline_drop", "connection events in the trace")],
+    "duplicate_event": [("tx_seqno_duplicate", None), ("tx_retry_interval", "retry"), ("tx_retry_attempts", "retry")],
+    "missing_final_meter_value": [("meter_ended_missing", "meter.ended_measurands")],
+    "restart_during_transaction": [("tx_id_reuse", None), ("tx_seqno", None)],
+}
+
+
+def _trace_rules(scenario: str, protocols: set[str], transactions: bool) -> list[dict]:
+    """The rules for `scenario` that apply to the protocols of the process; transaction and meter rules only when the
+    process sends TransactionEvent."""
+    import sys
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from evplatform.audit import rules
+    by_rule: dict[str, set[str]] = {}
+    for proto, tags in list(rules.TX_PROTOCOLS.items()) + list(rules.RETRY_TAGS.items()) \
+            + list(rules.STATE_TAGS.items()) + list(rules.METER_TAGS.items()):
+        for rule in tags:
+            by_rule.setdefault(rule, set()).add(proto)
+    out = []
+    for rule, needs in TRACE_RULES.get(scenario, []):
+        if rule.startswith(("tx_", "meter_")) and not transactions:
+            continue
+        protos = sorted((by_rule.get(rule) or set(rules.PROTOCOLS)) & protocols)
+        if protos:
+            out.append({"rule": rule, "protocols": protos, **({"needs": needs} if needs else {})})
+    return out
+
+
 def _fr_ids(tags: list) -> list[tuple[str, str]]:
     out = []
     for raw in tags or []:
@@ -99,17 +134,25 @@ def cmd_process_test_cases(process: str, variant: str | None = None, root: Path 
             case["not_specified"] = [x for x in [v.get("not_specified")] + [s.get("not_specified") for s in seq] if x]
         cases.append(case)
     text = {v.get("id"): " ".join(str(v.get(k) or "") for k in ("id", "title", "condition")).lower() for v in variants}
+    messages = [m for st in steps.values() for m in st.get("messages") or [] if "/" in m]
+    protocols = {m.split("/", 1)[0] for m in messages}
+    transactions = any(m.split("/", 1)[1] == "TransactionEvent" for m in messages)
     coverage = []
     for name, rx in SCENARIOS.items():
         if rx is None:
             matched = [variants[0].get("id")] if variants else []
         else:
             matched = [vid for vid, t in text.items() if re.search(rx, t)]
-        coverage.append({"scenario": name, "status": "candidates" if matched else "no_candidate_found",
-                         "variants": matched})
+        entry = {"scenario": name, "status": "candidates" if matched else "no_candidate_found", "variants": matched}
+        checks = _trace_rules(name, protocols, transactions)
+        if checks:
+            entry["trace_rules"] = checks
+        coverage.append(entry)
     return {"process": process, "basis": "one test case per variant of the process automaton (ev_process_automaton)",
             "assumptions": ev_process_fsm.ASSUMPTIONS, "count": len(cases), "test_cases": cases,
             "scenario_coverage": coverage,
             "note": ("Related OCA test cases are inferred from shared requirement ids. Scenario candidates are keyword hints "
                      "for a person to confirm; no_candidate_found means no variant was matched, not that the scenario "
-                     "cannot happen. Do not describe the behaviour of a scenario the process does not model.")}
+                     "cannot happen. Do not describe the behaviour of a scenario the process does not model. trace_rules name the "
+                     "rules of ev_check_trace that check the scenario in a recorded trace of the system under audit; "
+                     "they do not add a variant to the process.")}
