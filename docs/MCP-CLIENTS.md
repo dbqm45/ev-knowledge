@@ -78,6 +78,11 @@ Any client that supports MCP over stdio or Streamable HTTP with custom headers w
 
 ## Checking a connection
 
+`tests/test_mcp_clients.py` runs two different clients against the server with no model on either side: the official
+MCP SDK over stdio and plain JSON-RPC over Streamable HTTP (standard library only, bearer token). Both must list the
+same tools (the HTTP server leaves out only the local tools) and get the same results for the same calls. Checking the
+tools with several models is plan F5-20 and needs the owner's consent to the cost (D-10).
+
 1. Ask the client to list the server's tools. A healthy server lists the `ev_*` tools.
 2. Call `ev_route` with a task such as "start a remote transaction with OCPP 2.0.1" and check that the result names a skill.
 3. Call `ev_message` with `name: Reset`, `protocol: ocpp-2.0.1` and check that fields and statuses come back with source tags.
