@@ -179,16 +179,34 @@ class TestRenderSite(unittest.TestCase):
         for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="gap">failed</span>', "open 2",
                      "01234567"):
             self.assertIn(text, runs)
-        procs = rs.view_company_processes({"database": "ok", "processes": [{
-            "process": "acme-boot", "name": "ACME <boot>", "domain": "charging", "owner_team": None,
+        more = rs.view_audits({"database": "ok", "runs": [{
+            "audit_run_id": "abcdef0123", "audit_type": "message_trace", "run_status": "awaiting_review",
+            "protocol": "ocpp-2.0.1", "process": "plug-and-charge", "input": "t.json", "created_at": None,
+            "completed_at": None, "error": None, "findings_by_status": {"open": 1}, "unavailable": ["ISO 15118"],
+            "skills": ["ev-ocpp-expert"], "since_previous": {"previous": "x", "new": 2, "gone": 0, "stays": 1,
+                                                              "back_after_rejection": 1}},
+            {"audit_run_id": "fedcba9876", "audit_type": "message_trace", "run_status": "completed",
+             "protocol": None, "process": None, "input": None, "created_at": None, "completed_at": None, "error": None,
+             "findings_by_status": {}, "unavailable": [], "skills": [], "since_previous": {"previous": None}}]})
+        for text in ('<span class="gap">2 new</span>', "1 staying", "1 back after a rejection", "First run of this scope",
+                     '<a href="#niedostepne"><span class="gap">ISO 15118</span></a>', 'href="#skill--ev-ocpp-expert"'):
+            self.assertIn(text, more)
+        procs = rs.view_company_processes({"database": "ok", "domains": [
+            {"domain": "D03", "name": "Charging", "processes": 1, "approved": 1, "skills": ["ev-ocpp-expert"]},
+            {"domain": "D06", "name": "Roaming", "processes": 0, "approved": 0, "skills": []}], "processes": [{
+            "process": "acme-boot", "name": "ACME <boot>", "domain": "D03.02", "owner_team": None,
+            "domain_top": "D03", "domain_name": "Sessions", "domain_level": 2,
             "validation": {"version": 2, "summary": {"pass": 3, "fail": 1, "unknown": 2}, "failed": ["structure"]},
             "versions": [{"version": 2, "status": "review", "valid_from": None, "steps": 4, "format": "mermaid",
                           "imported_by": "author@test"},
                          {"version": 1, "status": "approved", "valid_from": None, "steps": 3, "format": "yaml",
                           "imported_by": None}]}]})
         for text in ("ACME &lt;boot&gt;", '<span class="gap">in review</span>', "v1 <span class=\"muted\">approved</span>",
-                     '<span class="gap">1 fail</span>', "structure", "approve nothing"):
+                     '<span class="gap">1 fail</span>', "structure", "approve nothing", "Coverage per domain",
+                     '<a href="#dom--D03">D03 Charging</a>', '<a href="#sub--D03.02">D03.02 Sessions</a>',
+                     '<tr data-dom="D03">', '<option value="D03">D03 Charging (1)</option>'):
             self.assertIn(text, procs)
+        self.assertNotIn('<option value="D06">', procs)                  # only domains with a process are offered
         self.assertIn("No company process has been imported yet",
                       rs.view_company_processes({"database": "ok", "processes": []}))
         page = rs.render(self.data)

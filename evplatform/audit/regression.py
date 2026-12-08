@@ -33,6 +33,11 @@ EXPECTATIONS = {
     "tx_seqno": "every seqNo between Started and Ended of a transaction is sent, and Ended has the greater seqNo",
     "tx_seqno_duplicate": "seqNo grows by 1 after each TransactionEvent; a retry repeats the same message",
     "tx16_stop_id": "StopTransaction carries the transactionId received in the StartTransaction.conf",
+    "tx_retry_interval": "after a TransactionEvent the CSMS failed to process, the station waits "
+                         "MessageAttemptIntervalTransactionEvent times the preceding transmissions before resending it",
+    "tx_retry_attempts": "a failing TransactionEvent is sent at most MessageAttemptsTransactionEvent times, then discarded",
+    "tx_retry_missing": "a failing TransactionEvent is resent until MessageAttemptsTransactionEvent is reached before "
+                        "the station goes on with the next one",
 }
 NOTE = ("A proposal, not a test: a person confirms it, writes the test in the system under audit and runs it in its "
         "CI/CD. OCA test cases are linked through the reference process and shared requirement ids, an inference to "

@@ -1827,7 +1827,7 @@ def view_audits(state: dict | None = None) -> str:
     if not runs:
         return _note(crumb, head + f'<p class="muted">{L("No audit run yet.")}</p>')
     h = [head, f'<div class="tbl"><table><tr><th>{L("Created")}</th><th>{L("Scope")}</th><th>{L("Status")}</th>'
-               f'<th>{L("Findings by review status")}</th><th>{L("Run")}</th></tr>']
+               f'<th>{L("Findings by review status")}</th><th>{L("Not checkable here")}</th><th>{L("Run")}</th></tr>']
     for r in runs:
         st = _e(RUN_STATUS.get(r["run_status"], r["run_status"]))
         if r["run_status"] in ("failed", "awaiting_review"):
@@ -1835,8 +1835,22 @@ def view_audits(state: dict | None = None) -> str:
         err = f'<br><span class="muted">{_e(_cut(r["error"], 140))}</span>' if r.get("error") else ""
         scope = " · ".join(_e(x) for x in (r["protocol"], r["process"], r["input"]) if x) or "—"
         counts = ", ".join(f"{_e(k)} {v}" for k, v in sorted(r["findings_by_status"].items())) or '<span class="muted">0</span>'
-        h.append(f'<tr><td>{_when(r["created_at"])}</td><td>{_e(r["audit_type"])}<br><span class="muted">{scope}</span></td>'
-                 f'<td>{st}{err}</td><td>{counts}</td><td><code>{_e(r["audit_run_id"][:8])}</code></td></tr>')
+        sp = r.get("since_previous")
+        if sp and sp.get("previous"):
+            counts += (f'<br><span class="muted">{L("Since the previous run of this scope")}: </span>'
+                       + (f'<span class="gap">{sp["new"]} {L("new")}</span>' if sp["new"] else f'0 {L("new")}')
+                       + f', {sp["gone"]} {L("gone")}, {sp["stays"]} {L("staying")}'
+                       + (f', <span class="gap">{sp["back_after_rejection"]} {L("back after a rejection")}</span>'
+                          if sp.get("back_after_rejection") else ""))
+        elif sp is not None:
+            counts += f'<br><span class="muted">{L("First run of this scope")}</span>'
+        unav = ", ".join(_e(x) for x in r.get("unavailable") or [])
+        unav = (f'<a href="#niedostepne"><span class="gap">{unav}</span></a>' if unav
+                else f'<span class="muted">{L("none")}</span>')
+        sk = " ".join(f'<a class="skill" href="#skill--{_e(s)}"><code>{_e(s)}</code></a>' for s in r.get("skills") or [])
+        h.append(f'<tr><td>{_when(r["created_at"])}</td><td>{_e(r["audit_type"])}<br><span class="muted">{scope}</span>'
+                 + (f"<br>{sk}" if sk else "") + f'</td><td>{st}{err}</td><td>{counts}</td><td>{unav}</td>'
+                 f'<td><code>{_e(r["audit_run_id"][:8])}</code></td></tr>')
     h.append("</table></div>")
     return _note(crumb, "".join(h))
 
@@ -1859,8 +1873,24 @@ def view_company_processes(state: dict | None = None) -> str:
     if not procs:
         return _note(crumb, head + f'<p class="muted">{LH("No company process has been imported yet "
                                                           "(<code>evplatform.process.library</code>).")}</p>')
-    h = [head, f'<div class="tbl"><table><tr><th>{L("Process")}</th><th>{L("Domain")}</th><th>{L("Versions")}</th>'
-               f'<th>{L("Checks of the newest version")}</th></tr>']
+    doms = state.get("domains") or []
+    h = [head]
+    if doms:
+        h.append(f'<h2>{L("Coverage per domain")}</h2><div class="tbl"><table><tr><th>{L("Domain")}</th>'
+                 f'<th>{L("Company processes")}</th><th>{L("With an approved version")}</th><th>{L("Skills")}</th></tr>')
+        for dm in doms:
+            sk = " ".join(f'<a class="skill" href="#skill--{_e(s)}"><code>{_e(s)}</code></a>' for s in dm["skills"])
+            n = dm["processes"]
+            h.append(f'<tr><td><a href="#dom--{_e(dm["domain"])}">{_e(dm["domain"])} {_e(dm["name"])}</a></td>'
+                     f'<td>{n if n else "<span class=muted>0</span>"}</td><td>{dm["approved"]}</td><td>{sk or "—"}</td></tr>')
+        h.append("</table></div>")
+        opts = "".join(f'<option value="{_e(dm["domain"])}">{_e(dm["domain"])} {_e(dm["name"])} ({dm["processes"]})</option>'
+                       for dm in doms if dm["processes"])
+        h.append(f'<p><label>{L("Domain")}: <select onchange="for(const r of this.closest(\'section\')'
+                 f'.querySelectorAll(\'tr[data-dom]\'))r.hidden=!!this.value&&r.dataset.dom!==this.value">'
+                 f'<option value="">{L("all")}</option>{opts}</select></label></p>')
+    h.append(f'<div class="tbl"><table><tr><th>{L("Process")}</th><th>{L("Domain")}</th><th>{L("Versions")}</th>'
+             f'<th>{L("Checks of the newest version")}</th></tr>')
     for p in procs:
         vers = "<br>".join(
             f'v{v["version"]} <span class="{"gap" if v["status"] == "review" else "muted"}">'
@@ -1876,7 +1906,10 @@ def view_company_processes(state: dict | None = None) -> str:
         else:
             chk = '<span class="muted">—</span>'
         team = f'<br><span class="muted">{_e(p["owner_team"])}</span>' if p.get("owner_team") else ""
-        h.append(f'<tr><td><code>{_e(p["process"])}</code><br>{_e(p["name"])}</td><td>{_e(p["domain"])}{team}</td>'
+        anchor = ("sub--" if p.get("domain_level") == 2 else "dom--") + p["domain"]
+        dname = f' {_e(p["domain_name"])}' if p.get("domain_name") else ""
+        h.append(f'<tr data-dom="{_e(p.get("domain_top") or p["domain"])}"><td><code>{_e(p["process"])}</code><br>'
+                 f'{_e(p["name"])}</td><td><a href="#{_e(anchor)}">{_e(p["domain"])}{dname}</a>{team}</td>'
                  f'<td>{vers}</td><td>{chk}</td></tr>')
     h.append("</table></div>")
     return _note(crumb, "".join(h))
