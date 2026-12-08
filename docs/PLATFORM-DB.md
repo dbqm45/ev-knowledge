@@ -95,7 +95,10 @@ CI/CD of the system under audit decide.
 
 `python -m evplatform.audit.report AUDIT_RUN_ID --format markdown` (F8-06) prints the report of a run: scope, code
 snapshots with commit SHA, protocol versions, coverage, findings with evidence references (never excerpts), the review
-history, proposed tests, documents the base cannot check and the limitations. It writes nothing; PDF is not produced.
+history, proposed tests, documents the base cannot check and the limitations. It writes nothing. `--format pdf --out
+FILE` writes the same content as PDF with reportlab (in `evplatform/requirements.txt`); without that package the command
+says so and exits with 3, and JSON and Markdown work as before. The PDF is built with fixed metadata, so the same report
+gives the same bytes.
 
 `python -m evplatform.audit.compare EARLIER_RUN LATER_RUN` (F9-02, local part) compares two runs: findings are matched by
 signature (rule, message and field path for a trace; the finding key otherwise), so the same problem in another trace
@@ -226,6 +229,19 @@ against the knowledge model: every message exists, no path from start to end use
 (separate branches may), OCPP requests whose response (`...Response`, `...Conf` in 1.6) no step names (unknown), messages
 that depend on unavailable documents (unknown), steps without messages (unknown; a Mermaid definition has none) and
 unreachable steps or steps with no end (fail). Each check is pass, fail or unknown with evidence; nothing is approved.
+
+`automaton.for_version` (F5-02, MCP `ev_process_automaton` with the key of a company process and an optional
+`version`) turns a stored version into a finite automaton: the states are the steps, the transitions are the edges with
+their labels, the accepting states are the steps with a transition to the end, and the branch points list their next
+steps. It also gives a Mermaid `stateDiagram-v2` and, with a trace of step ids, a simulation: `complete` (and whether
+the process may continue), `incomplete` with the possible next steps, or `deviates` at the first move that is not a
+transition, with the steps allowed there; step ids unknown to the version are listed. The assumptions are listed in the
+result (a move is allowed only where the stored definition has a transition; Mermaid holds no branch conditions).
+Nothing is stored.
+
+The site view Company processes (`ev_web`, rendered per request from the database, like Company systems and Audit runs)
+lists every company process with its domain, owner team, versions (status, valid from, steps, format, who imported)
+and the checks of the newest version that did not pass. It shows structure and verdicts only, never document text.
 
 ## The job runner
 

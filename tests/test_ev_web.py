@@ -185,11 +185,11 @@ class Web(unittest.TestCase):
     def test_systems_and_audits_views_ask_their_own_state(self):
         kinds = []
         site = ev_web.WebSite(None, None, FakeParts(), db=lambda kind: kinds.append(kind) or {"database": "not_configured"})
-        for vid in ("systems", "audits"):
+        for vid in ("systems", "audits", "company-processes"):
             body = call(site, f"/site/views/{vid}")["body"].decode()
             self.assertIn(f'<section id="{vid}">', body)
             self.assertIn("EV_DB_URL", body)
-        self.assertEqual(kinds, ["systems", "audits"])
+        self.assertEqual(kinds, ["systems", "audits", "company-processes"])
 
     def test_status_is_cached_briefly(self):
         calls = []

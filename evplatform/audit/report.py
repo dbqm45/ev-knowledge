@@ -1,9 +1,10 @@
-"""Audit report (plan F8-06): one audit run as JSON and Markdown.
+"""Audit report (plan F8-06): one audit run as JSON, Markdown or PDF.
 
 The report is read from the database and changes nothing. It gives the scope, the code snapshots (commit SHA) and the
 protocol versions linked to the run, the coverage summary, every finding with its evidence, its review history and the
 proposed regression tests, the documents the base cannot check and the limits of the run. Evidence is reported as
-references (locator, SHA-256), never as excerpts of code, logs or standards. PDF output is not part of this module.
+references (locator, SHA-256), never as excerpts of code, logs or standards. PDF output uses the optional package reportlab (evplatform/requirements.txt);
+without it, to_pdf raises MissingDependency with the package name and JSON and Markdown work as before.
 """
 from __future__ import annotations
 
@@ -183,22 +184,141 @@ def to_markdown(r: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+class MissingDependency(RuntimeError):
+    """An optional package needed for one output format is not installed."""
+
+
+def _esc(v: Any) -> str:
+    from xml.sax.saxutils import escape
+    return escape(str(v if v is not None else ""))
+
+
+def to_pdf(r: dict) -> bytes:
+    """The report as PDF bytes; the same content as to_markdown. Raises MissingDependency without reportlab."""
+    try:
+        from io import BytesIO
+
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.lib.units import mm
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    except ImportError as e:  # pragma: no cover - depends on the environment
+        raise MissingDependency("PDF output needs the package reportlab (pip install reportlab); "
+                                "JSON and Markdown output work without it") from e
+    st = getSampleStyleSheet()
+    small = st["BodyText"].clone("small", fontSize=7.5, leading=9)
+    run, s = r["audit_run"], r["summary"]
+    story: list[Any] = []
+
+    def para(text: str, style: Any = None) -> None:
+        story.append(Paragraph(text, style or st["BodyText"]))
+
+    def table(rows: list[list[Any]], widths: list[float] | None = None) -> None:
+        data = [[Paragraph(_esc(c), small) for c in row] for row in rows]
+        t = Table(data, colWidths=widths, repeatRows=1)
+        t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                               ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
+                               ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        story.append(t)
+        story.append(Spacer(1, 3 * mm))
+
+    para(f"Audit report {_esc(run['id'])}", st["Title"])
+    scope = {k: v for k, v in (run["scope"] or {}).items() if k != "assumptions"}
+    for label, value in (("Type", run["type"]), ("Status", run["status"]),
+                         ("Started", run["started_at"] or "-"), ("Completed", run["completed_at"] or "-"),
+                         ("Requested by", run["requested_by"] or "-"),
+                         ("Scope", json.dumps(scope, ensure_ascii=False)[:400])):
+        para(f"<b>{label}:</b> {_esc(value)}")
+    if r["unavailable_documents"]:
+        para("<b>Depends on documents the base cannot check:</b> " + _esc(", ".join(r["unavailable_documents"])))
+    para("Snapshots and standards", st["Heading2"])
+    table([["Repository", "Commit SHA", "Branch"]]
+          + [[x["repository"], x["commit_sha"], x["branch"] or "-"] for x in r["snapshots"]]
+          if r["snapshots"] else [["No code snapshot."]])
+    if r["protocol_versions"]:
+        table([["Protocol", "Version", "Edition", "Errata"]]
+              + [[x["protocol"], x["version"], x["edition"] or "-",
+                  "applied" if x["errata_applied"] else "not applied"] for x in r["protocol_versions"]])
+    if r["standards_cited"]:
+        para("<b>Cited:</b> " + _esc(", ".join(r["standards_cited"])))
+    para("Summary", st["Heading2"])
+    para(f"{s['findings']} findings, {s['awaiting_review']} awaiting review, {s['proposed_tests']} proposed tests.")
+    table([["Severity", "Count"]] + [[k, v] for k, v in sorted(s["by_severity"].items(),
+                                                              key=lambda x: SEVERITY_ORDER.index(x[0]))])
+    table([["Classification", "Count"]] + [[k, v] for k, v in sorted(s["by_classification"].items())])
+    if r["coverage"]:
+        para("Requirement coverage", st["Heading2"])
+        table([["Status", "Requirements"]] + [[k, v] for k, v in sorted(r["coverage"]["by_status"].items())])
+    para("Findings", st["Heading2"])
+    if not r["findings"]:
+        para("No findings.")
+    for f in r["findings"]:
+        para(_esc(f["title"]), st["Heading3"])
+        para(f"<font name='Courier'>{_esc(f['key'])}</font>: {_esc(f['classification'])}, severity "
+             f"{_esc(f['severity'])}, status {_esc(f['status'])}, confidence {_esc(f['confidence'])}, "
+             f"evidence level {_esc(f['evidence_level'])}")
+        para(_esc(f["description"]))
+        if f["evidence"]:
+            table([["Evidence", "Reference", "Locator", "SHA-256", ""]]
+                  + [[e["type"],
+                      (e["source_ref"].get("tag") or json.dumps(e["source_ref"], ensure_ascii=False,
+                                                                 sort_keys=True))[:160],
+                      json.dumps(e["locator"], sort_keys=True, ensure_ascii=False)[:200],
+                      (e["excerpt_hash"] or "-")[:12], e["supports_or_refutes"]] for e in f["evidence"]],
+                  [22 * mm, 55 * mm, 55 * mm, 22 * mm, 20 * mm])
+        for v in f["reviews"]:
+            para(f"Review {_esc(v['decided_at'])}: {_esc(v['decision'])} by {_esc(v['reviewer'])}: "
+                 f"{_esc(v['rationale'])}")
+        for t in f["proposed_tests"]:
+            oca = f" (OCA: {', '.join(t['oca_test_cases'])})" if t["oca_test_cases"] else ""
+            para(f"Proposed test ({_esc(t['status'])}): {_esc(t['expect'])}{_esc(oca)}")
+        for m in f["remediation"]:
+            para(f"Remediation ({_esc(m['status'])}): {_esc(m['recommendation'])}")
+    para("Limitations", st["Heading2"])
+    for x in r["limitations"]:
+        para("&bull; " + _esc(x))
+    buf = BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, title=f"Audit report {run['id']}", invariant=1,
+                      leftMargin=15 * mm, rightMargin=15 * mm).build(story)
+    return buf.getvalue()
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     import os
 
-    ap = argparse.ArgumentParser(description="Report of one audit run as JSON or Markdown (F8-06).")
+    ap = argparse.ArgumentParser(description="Report of one audit run as JSON, Markdown or PDF (F8-06).")
     ap.add_argument("audit_run_id")
-    ap.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    ap.add_argument("--format", choices=("json", "markdown", "pdf"), default="markdown")
+    ap.add_argument("--out", help="file to write; required for pdf, the other formats print to stdout without it")
     ap.add_argument("--db", default=os.environ.get("EV_DB_URL"))
     a = ap.parse_args(argv)
+    if a.format == "pdf" and not a.out:
+        sys.stderr.write("--format pdf needs --out FILE\n")
+        return 2
     if not a.db:
         sys.stderr.write("EV_DB_URL is not set\n")
         return 2
     import psycopg
     with psycopg.connect(a.db, autocommit=True) as conn:
         r = build(conn, a.audit_run_id)
-    print(json.dumps(r, ensure_ascii=False, indent=2) if a.format == "json" else to_markdown(r), end="")
+    if a.format == "pdf":
+        try:
+            data = to_pdf(r)
+        except MissingDependency as e:
+            sys.stderr.write(f"{e}\n")
+            return 3
+        with open(a.out, "wb") as fh:
+            fh.write(data)
+        print(f"wrote {a.out} ({len(data)} bytes)")
+        return 0
+    text = json.dumps(r, ensure_ascii=False, indent=2) if a.format == "json" else to_markdown(r)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return 0
+    print(text, end="")
     return 0
 
 
