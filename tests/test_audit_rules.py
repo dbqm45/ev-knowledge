@@ -175,6 +175,69 @@ class Transactions16(unittest.TestCase):
         self.assertEqual(self.k(start16("1", 7) + stop16("2", 7) + stop16("3", 3)), [])
 
 
+def tev(mid, ts, seq=3, station="cs1"):
+    return {"frame": [2, mid, "TransactionEvent", {"eventType": "Updated", "timestamp": "2026-12-08T10:00:00Z",
+                                                   "triggerReason": "MeterValuePeriodic", "seqNo": seq,
+                                                   "transactionInfo": {"transactionId": "t1"}}],
+            "direction": "to_csms", "station": station, "ts": ts}
+
+
+def fail(mid, ts):
+    return {"frame": [4, mid, "InternalError", "", {}], "direction": "to_station", "station": "cs1", "ts": ts}
+
+
+def accept(mid, ts):
+    return {"frame": [3, mid, {}], "direction": "to_station", "station": "cs1", "ts": ts}
+
+
+class Retries(unittest.TestCase):
+    """E13 retry rules [201-P2 E13.FR.02] to [201-P2 E13.FR.04], with MessageAttempts 3 and MessageAttemptInterval 30."""
+    CONF = {"attempts": 3, "interval": 30}
+
+    def keys(self, trace, conf=CONF, protocol="ocpp-2.0.1"):
+        r = rules.audit_trace(trace, protocol, None, "t", ROOT, MODEL, use_schemas=False, retry=conf)
+        return sorted({f.finding_key.split(":", 1)[0] for f in r["findings"] if f.finding_key.startswith("tx_retry")}), r
+
+    def test_retries_as_the_text_says(self):
+        # the example of E13: wait 60 s, resend, wait 120 s, resend; ISO 8601 times work as well as seconds
+        good = [tev("a", "2026-12-08T10:00:00Z"), fail("a", "2026-12-08T10:00:01Z"),
+                tev("b", "2026-12-08T10:00:31Z"), fail("b", "2026-12-08T10:00:32Z"),
+                tev("c", "2026-12-08T10:01:32Z"), accept("c", "2026-12-08T10:01:33Z")]
+        found, r = self.keys(good)
+        self.assertEqual(found, [])
+        self.assertEqual((r["retries"]["checked"], r["retries"]["resent"]), (True, 1))
+        self.assertEqual(r["transactions"]["retries"], 2)            # resends are retries, not new events
+
+    def test_each_rule(self):
+        early = [tev("a", 0), fail("a", 1), tev("b", 31), fail("b", 32), tev("c", 60), accept("c", 61)]
+        self.assertEqual(self.keys(early)[0], ["tx_retry_interval"])          # 28 s, 60 s needed
+        too_many = [tev("a", 0), fail("a", 1), tev("b", 40), fail("b", 41), tev("c", 110), fail("c", 111),
+                    tev("d", 300), accept("d", 301)]
+        self.assertEqual(self.keys(too_many)[0], ["tx_retry_attempts"])
+        gave_up = [tev("a", 0), fail("a", 1), tev("n", 5, seq=4), accept("n", 6)]
+        self.assertEqual(self.keys(gave_up)[0], ["tx_retry_missing"])
+        def no_answer(at):                                                  # failed after MessageTimeout 15 s
+            return self.keys([tev("a", 0), tev("b", at), accept("b", at + 1)], {**self.CONF, "message_timeout": 15})[0]
+        self.assertEqual(no_answer(40), ["tx_retry_interval"])                  # 25 s after the timeout
+        self.assertEqual(no_answer(50), [])                                     # 35 s after the timeout
+
+    def test_not_judged_without_values_time_or_end(self):
+        early = [tev("a", 0), fail("a", 1), tev("b", 5), accept("b", 6)]
+        found, r = self.keys(early, {})
+        self.assertEqual((found, r["retries"]["checked"]), ([], False))
+        no_time = [dict(x, ts=None) for x in early]
+        found, r = self.keys(no_time)
+        self.assertEqual((found, r["retries"]["intervals_without_time"]), ([], 1))
+        self.assertEqual(self.keys([tev("a", 0), fail("a", 1)])[0], [])     # still failing at the end of the trace
+        self.assertFalse(self.keys(early, protocol="ocpp-1.6")[1]["retries"]["checked"])
+
+    def test_tags_are_the_e13_requirements(self):
+        self.assertEqual(rules.RETRY_TAGS["ocpp-2.0.1"]["tx_retry_interval"], "[201-P2 E13.FR.03]")
+        _, r = self.keys([tev("a", 0), fail("a", 1), tev("b", 5), accept("b", 6)])
+        f = next(x for x in r["findings"] if x.finding_key.startswith("tx_retry_interval"))
+        self.assertEqual(f.evidence[0].source_ref["tag"], "[201-P2 E13.FR.03]")
+
+
 class Synthetic(unittest.TestCase):
     def test_no_false_alarms_and_every_defect_found(self):
         for protocol in ("ocpp-2.0.1", "ocpp-1.6"):

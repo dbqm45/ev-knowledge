@@ -82,7 +82,14 @@ reference process. For OCPP 2.0.1 it also checks the transaction lifecycle (F8-0
 (`tx_event_type`), a transactionId used again (`tx_id_reuse`), missing or repeated seqNo (`tx_seqno`,
 `tx_seqno_duplicate`), each citing the section of 201-P2 it follows; for OCPP 2.1 the same rules cite 21-P2, whose
 text is the same (`[21-P2 Messages §1.84.1]`, `[21-P2 E01.FR.08]`, `[21-P2 E §1.3.2]`, `[21-P2 E §1.3.2.1]`). For OCPP 1.6 it checks that a StopTransaction
-carries a transactionId given in a StartTransaction.conf (`tx16_stop_id`, [16 §6.49]). Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+carries a transactionId given in a StartTransaction.conf (`tx16_stop_id`, [16 §6.49]). With the station's
+MessageAttemptsTransactionEvent and MessageAttemptIntervalTransactionEvent (`retry`, CLI `--retry-attempts`,
+`--retry-interval`, `--message-timeout`) and a time `ts` on the frames, the E13 rules of 2.0.1 and 2.1 check the resends
+of a TransactionEvent the CSMS failed to process: a resend earlier than the interval times the preceding transmissions
+(`tx_retry_interval`, [201-P2 E13.FR.03]), more transmissions than the attempts (`tx_retry_attempts`,
+[201-P2 E13.FR.04]), and a failure followed by another TransactionEvent without a resend (`tx_retry_missing`,
+[201-P2 E13.FR.02]); without those values they are reported as not checked. An identical repeat of the last message of
+a transaction is a retry, not a new event. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and
@@ -270,7 +277,10 @@ guessed. Nothing is stored or approved.
 starting an ECS task in phase 10, cron locally) starts it, and one run closes interrupted jobs, syncs the sources not
 checked for `--sync-due` hours, runs the impact analysis of every new document comparison (F9-01:
 `impact.record_pending` stores each as an `ops.jobs` row `impact.analysis`, shown in Knowledge updates), processes queued
-and interrupted audit runs within `--max-audits` and `--budget`, and reports what waits for a person (sources
+and interrupted audit runs within `--max-audits` and `--budget`, compares each finished audit run with the previous run
+of the same scope (F9-02, `risks.record_pending`: one `ops.jobs` row `audit.regression` per run with the new
+signatures and those back after a rejection; the scope key is the audit type, protocol, process and repository or
+component, not the input file; shown in the Audit runs view and the New risks section of the monthly report), and reports what waits for a person (sources
 `needs_human`, candidate versions, failed extractions, audits awaiting review). A failing step is recorded and the next
 one still runs; a PostgreSQL advisory lock keeps two runs from overlapping; each run is an `ops.jobs` row `ops.run`.
 `--dry-run` lists what would run. Notifications are not sent (F3-08).

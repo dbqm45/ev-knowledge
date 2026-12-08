@@ -78,7 +78,7 @@ class Runner(unittest.TestCase):
             out = runner.run(c, sync_due=0, transport=refused, pause=0)
             self.assertEqual(out["status"], "succeeded", out)
             st = out["steps"]
-            self.assertEqual(list(st), ["close_interrupted", "source_sync", "impact", "audits", "waiting_for_a_person"])
+            self.assertEqual(list(st), ["close_interrupted", "source_sync", "impact", "audits", "regression", "waiting_for_a_person"])
             self.assertGreater(st["source_sync"]["result"]["counts"]["failed"], 0)   # the fake refuses every fetch
             analysed = st["impact"]["result"]["analysed"]
             self.assertEqual([(a["document"], a["status"]) for a in analysed], [("201-P2", "succeeded")])

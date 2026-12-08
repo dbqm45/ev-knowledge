@@ -149,14 +149,68 @@ def _systems(conn: Any) -> dict:
     return {"repositories": [m for m in (sysq.component_map(conn, n) for n in names) if "error" not in m]}
 
 
+def _skills_for_protocol(protocol: str | None) -> list[str]:
+    """Skills of the taxonomy whose name names the protocol family (OCPP, OCPI), for the links of the Audit runs view."""
+    if not protocol:
+        return []
+    import yaml
+    family = protocol.split("-")[0].upper()
+    skills = (yaml.safe_load((CODE_ROOT / "taxonomy" / "taxonomy.yaml").read_text(encoding="utf-8")) or {}).get("skills") or {}
+    return sorted(k for k, v in skills.items() if family in str((v or {}).get("name", "")).upper().split())
+
+
+def _run_unavailable(conn: Any, run: dict, processes: dict) -> list[str]:
+    """Documents the base cannot check that a run depends on: from its coverage evidence and from the steps of the
+    reference process it checked against."""
+    docs = {d for (d,) in conn.execute(
+        "SELECT DISTINCT jsonb_array_elements_text(coalesce(evidence->'unavailable', '[]'::jsonb)) "
+        "FROM audit.requirement_coverage WHERE audit_run_id = %s", (run["audit_run_id"],)).fetchall()}
+    proc = processes.get(run.get("process") or "")
+    if proc:
+        docs |= {d for s in proc.get("steps") or [] for d in s.get("unavailable") or []}
+    return sorted(docs)
+
+
 def _audits(conn: Any) -> dict:
     from evplatform.audit import worker
-    return {"runs": worker.recent(conn, 30)}
+    from evplatform.ops import risks
+    runs = worker.recent(conn, 30)
+    compared = risks.for_runs(conn, [r["audit_run_id"] for r in runs])
+    import ev_kb_model
+    processes = ev_kb_model.load_model(CODE_ROOT)["processes"]
+    for r in runs:
+        r["unavailable"] = _run_unavailable(conn, r, processes)
+        r["skills"] = _skills_for_protocol(r.get("protocol"))
+        c = compared.get(r["audit_run_id"])
+        if c is not None:
+            r["since_previous"] = ({"previous": c["previous"], **{k: c["summary"][k] for k in ("new", "gone", "stays")},
+                                    "back_after_rejection": len(c.get("stays_after_rejection") or [])}
+                                   if c.get("previous") else {"previous": None})
+    return {"runs": runs}
 
 
 def _company_processes(conn: Any) -> dict:
     from evplatform.process import library
-    return {"processes": library.overview(conn, CODE_ROOT)}
+    procs = library.overview(conn, CODE_ROOT)
+    doms = conn.execute("SELECT key, parent_key, name, level FROM taxonomy.domains ORDER BY key").fetchall()
+    top = {k: (p or k) for k, p, _, _ in doms}
+    names = {k: n for k, _, n, _ in doms}
+    skills: dict[str, list[str]] = {}
+    for k, s in conn.execute("SELECT domain_key, skill_name FROM taxonomy.domain_skills ORDER BY 1, 2").fetchall():
+        skills.setdefault(k, []).append(s)
+    for p in procs:
+        p["domain_top"] = top.get(p["domain"], p["domain"])
+        p["domain_name"] = names.get(p["domain"])
+        p["domain_level"] = 2 if p["domain_top"] != p["domain"] else 1
+    coverage = []
+    for k, parent, n, level in doms:
+        if level != 1:
+            continue
+        mine = [p for p in procs if p["domain_top"] == k]
+        coverage.append({"domain": k, "name": n, "processes": len(mine),
+                         "approved": sum(1 for p in mine if any(v["status"] == "approved" for v in p["versions"])),
+                         "skills": skills.get(k, [])})
+    return {"processes": procs, "domains": coverage}
 
 
 def db_state(kind: str) -> dict:
