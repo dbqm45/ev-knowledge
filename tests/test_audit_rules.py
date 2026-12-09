@@ -1000,6 +1000,50 @@ class ConnectionAndClock(unittest.TestCase):
         self.assertFalse(self.check(off, conf, protocol="ocpp-1.6")[1]["clock"]["checked"])
 
 
+class MeterRegister(unittest.TestCase):
+    """meter_register_decrease: register values of a transaction never go down (J02.FR.16, 16 §7.31)."""
+
+    def found(self, trace, protocol="ocpp-2.0.1"):
+        r = run(trace, protocol)
+        return [f for f in r["findings"] if f.finding_key.startswith("meter_register_decrease")], r
+
+    def event(self, mid, event, seq, values, stamp="2026-12-09T10:00:00Z"):
+        f = tx(mid, event, seq)
+        f["frame"][3]["meterValue"] = [{"timestamp": stamp, "sampledValue": values}]
+        return [f, ok(mid)]
+
+    def test_ocpp_20(self):
+        trace = (self.event("a", "Started", 0, [{"value": 5}], "2026-12-09T10:00:00Z")
+                 + self.event("b", "Updated", 1, [{"value": 7, "unitOfMeasure": {"unit": "kWh"}}],
+                              "2026-12-09T10:01:00Z")
+                 + self.event("c", "Ended", 2, [{"value": 7.5, "unitOfMeasure": {"unit": "Wh", "multiplier": 3}},
+                                                {"value": 3, "measurand": "SoC"}], "2026-12-09T10:02:00Z"))
+        found, r = self.found(trace)
+        self.assertEqual((found, r["register"]["decreases"]), ([], 0))          # 5 Wh, 7000 Wh, 7500 Wh
+        down = trace[:4] + self.event("c", "Ended", 2, [{"value": 6900}], "2026-12-09T10:02:00Z")
+        found, r = self.found(down)
+        self.assertEqual(len(found), 1)
+        self.assertEqual((found[0].evidence[0].source_ref["tag"], found[0].confidence), ("[201-P2 J02.FR.16]", 0.7))
+        self.assertEqual(self.found(down, "ocpp-2.1")[0][0].evidence[0].source_ref["tag"], "[21-P2 J02.FR.16]")
+        other_phase = trace[:4] + self.event("c", "Ended", 2, [{"value": 1, "phase": "L1"}], "2026-12-09T10:02:00Z")
+        self.assertEqual(self.found(other_phase)[0], [])                       # another series
+        earlier = trace[:4] + self.event("c", "Ended", 2, [{"value": 1}], "2026-12-09T09:59:00Z")
+        self.assertEqual(self.found(earlier)[0], [])                           # ordered by sample time, not frames
+
+    def test_ocpp_16(self):
+        mv = {"frame": [2, "m", "MeterValues", {"connectorId": 1, "transactionId": 7, "meterValue": [
+            {"timestamp": "2026-01-01T00:30:00Z", "sampledValue": [{"value": "0.004", "unit": "kWh"}]}]}],
+              "direction": "to_csms"}
+        good = start16("s", 7) + [mv, ok("m")] + stop16("e", 7)                # 0, 4 and 10 Wh
+        found, r = self.found(good, "ocpp-1.6")
+        self.assertEqual((found, r["register"]["series"]), ([], 1))
+        bad = start16("s", 7) + [mv, ok("m")] + stop16("e", 7)
+        bad[-2]["frame"][3]["meterStop"] = 3
+        found, _ = self.found(bad, "ocpp-1.6")
+        self.assertEqual([(f.evidence[0].source_ref["tag"], f.title.split(" ")[1]) for f in found],
+                         [("[16 §7.31]", "StopTransaction")])
+
+
 class Synthetic(unittest.TestCase):
     def test_no_false_alarms_and_every_defect_found(self):
         for protocol in ("ocpp-2.0.1", "ocpp-1.6"):
