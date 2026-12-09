@@ -1,0 +1,20 @@
+name: StopSession
+protocol: ocpi-2.2.1
+title: 'Command STOP_SESSION: the eMSP asks the CPO to stop a session (OCPI 2.2.1)'
+role: request
+sender: emsp
+receiver: cpo
+expected_response: ocpi-2.2.1/CommandResponse
+fields:
+- name: response_url
+  required: true
+  type: URL
+- name: session_id
+  required: true
+  type: CiString(36)
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §13.3.6]'
+confidence: verified
+last_verified: '2026-12-09'

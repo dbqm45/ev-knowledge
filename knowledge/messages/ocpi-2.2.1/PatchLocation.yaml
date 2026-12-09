@@ -1,0 +1,32 @@
+name: PatchLocation
+protocol: ocpi-2.2.1
+title: 'PATCH Locations: the CPO sends the eMSP a partial change of a location, EVSE or connector (e.g. status) (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+- name: location_id
+  required: true
+  type: CiString(36)
+- name: evse_uid
+  required: false
+  type: CiString(36)
+- name: connector_id
+  required: false
+  type: CiString(36)
+- name: last_updated
+  required: true
+  type: DateTime
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §8.2.2]'
+- '[OCPI221 §8.2.2.3]'
+confidence: verified
+last_verified: '2026-12-09'

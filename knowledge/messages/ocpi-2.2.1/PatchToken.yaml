@@ -1,0 +1,20 @@
+name: PatchToken
+protocol: ocpi-2.2.1
+title: PATCH Tokens, the eMSP sends partial changes of a Token object to the CPO (OCPI 2.2.1)
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: last_updated
+  required: true
+  type: DateTime
+- name: valid
+  required: false
+  type: boolean
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §12.2.1.3]'
+- '[OCPI221 §12.1.1]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,0 +1,27 @@
+name: ChargingProfileResponse
+protocol: ocpi-2.2.1
+title: 'ChargingProfileResponse: synchronous answer of the CPO to a GET, PUT or DELETE on chargingprofiles (OCPI 2.2.1)'
+role: response
+sender: cpo
+receiver: emsp
+statuses:
+- ACCEPTED
+- NOT_SUPPORTED
+- REJECTED
+- TOO_OFTEN
+- UNKNOWN_SESSION
+fields:
+- name: result
+  required: true
+  type: ChargingProfileResponseType
+- name: timeout
+  required: true
+  type: int
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §14.5.1]'
+- '[OCPI221 §14.6.5]'
+- '[OCPI221 §14.4.1.1]'
+confidence: verified
+last_verified: '2026-12-09'

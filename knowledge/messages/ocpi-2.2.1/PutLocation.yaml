@@ -1,0 +1,31 @@
+name: PutLocation
+protocol: ocpi-2.2.1
+title: 'PUT Locations: the CPO sends the eMSP a new or replaced location, EVSE or connector (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+- name: location_id
+  required: true
+  type: CiString(36)
+- name: evse_uid
+  required: false
+  type: CiString(36)
+- name: connector_id
+  required: false
+  type: CiString(36)
+not_specified:
+- 'Version difference: in OCPI 2.2.1 the Location object has no parking_places and help_phone [OCPI221 §8.3.1], the EVSE object no parking and accepted_service_providers [OCPI221 §8.3.2], the Connector object no capabilities [OCPI221 §8.3.3], and there is no Parking object; OCPI 2.3.0 adds them [OCPI230 §8.3.1] [OCPI230 §8.3.2] [OCPI230 §8.3.3] [OCPI230 §8.3.4].'
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §8.2.2]'
+- '[OCPI221 §8.2.2.2]'
+- '[OCPI221 §8.3.1]'
+confidence: verified
+last_verified: '2026-12-09'

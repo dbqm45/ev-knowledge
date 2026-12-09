@@ -1,0 +1,16 @@
+name: GetVersionDetails
+protocol: ocpi-2.2.1
+title: 'GET version details: fetch the list of endpoints (modules) of an OCPI version (OCPI 2.2.1)'
+role: request
+sender: emsp
+receiver: cpo
+not_specified:
+- 'Request fields: none, as in the source.'
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §6.2]'
+- '[OCPI221 §6.2.2]'
+- '[OCPI221 §6.2.3]'
+- '[OCPI221 §6.2.4]'
+confidence: verified
+last_verified: '2026-12-09'

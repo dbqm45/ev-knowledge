@@ -495,8 +495,8 @@ def ev_ocpi_partner(version: str = "2.3.0", versions: list | None = None, detail
 
 @server.tool(title="Recorded OCPI exchange checked", annotations=READ_ONLY)
 @_enveloped
-def ev_check_ocpi_exchange(records: list, endpoints: list | None = None) -> dict[str, Any]:
-    """Deterministic rules over a recorded OCPI 2.3.0 exchange (F7-11). `records`: HTTP requests and responses,
+def ev_check_ocpi_exchange(records: list, endpoints: list | None = None, version: str = "2.3.0") -> dict[str, Any]:
+    """Deterministic rules over a recorded OCPI 2.3.0 or 2.2.1 exchange (`version`, F7-11). `records`: HTTP requests and responses,
     each {"method", "url", "request"?, "status"?, "response"?, "headers"?}; `endpoints`: the Endpoint objects of the
     version details of both parties, which map a URL to a module and interface role. Findings: a method the
     interface table gives as n/a, Content-Type of a request with a body, the response envelope (status_code,
@@ -505,15 +505,16 @@ def ev_check_ocpi_exchange(records: list, endpoints: list | None = None) -> dict
     CommandResponse and CommandResult, of credentials and authorization answers. Each finding has a source tag
     and a confidence; payload values are not returned. Nothing is written and no model is used."""
     from evplatform.roaming import exchange
-    return exchange.audit_exchange(records, endpoints)
+    return exchange.audit_exchange(records, endpoints, version=version)
 
 
 @server.tool(title="OCPI CDRs checked and reconciled with OCPP transactions", annotations=READ_ONLY)
 @_enveloped
 def ev_reconcile_cdr(records: list, endpoints: list | None = None, frames: list | None = None,
                      protocol: str = "ocpp-2.0.1", links: list | None = None,
-                     energy_tolerance_wh: float | None = None, time_tolerance_s: float | None = None) -> dict[str, Any]:
-    """CDRs of a recorded OCPI 2.3.0 exchange (`records`, `endpoints` as in ev_check_ocpi_exchange): dimensions
+                     energy_tolerance_wh: float | None = None, time_tolerance_s: float | None = None,
+                     version: str = "2.3.0") -> dict[str, Any]:
+    """CDRs of a recorded OCPI 2.3.0 or 2.2.1 (`version`) exchange (`records`, `endpoints` as in ev_check_ocpi_exchange): dimensions
     that SHALL only be used in Sessions and ids longer than 36 characters of non-credit CDRs. With an OCPP trace
     (`frames`, `protocol`) and `links` ([{"transaction_id", "cdr_id"}], given by the caller: no standard links them)
     the CDR is reconciled with the transaction: total_energy against the register difference and against the
@@ -521,7 +522,8 @@ def ev_reconcile_cdr(records: list, endpoints: list | None = None, frames: list 
     `time_tolerance_s`). The source states no such equality, so these findings are derived (Wniosek) with
     confidence 0.5. Nothing is written and no model is used."""
     from evplatform.roaming import reconcile
-    return reconcile.reconcile(records, endpoints, frames, protocol, links, energy_tolerance_wh, time_tolerance_s)
+    return reconcile.reconcile(records, endpoints, frames, protocol, links, energy_tolerance_wh, time_tolerance_s,
+                               version)
 
 
 @server.tool(title="Company process compared with a reference process", annotations=READ_ONLY)

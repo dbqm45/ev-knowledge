@@ -1,0 +1,26 @@
+name: SetChargingProfile
+protocol: ocpi-2.2.1
+title: 'PUT chargingprofiles: the Sender (eMSP or SCSP) sets or replaces a charging profile on an ongoing session (OCPI 2.2.1)'
+role: request
+sender: emsp
+receiver: cpo
+expected_response: ocpi-2.2.1/ChargingProfileResponse
+fields:
+- name: session_id
+  required: true
+  type: CiString(36)
+- name: charging_profile
+  required: true
+  type: ChargingProfile
+- name: response_url
+  required: true
+  type: URL
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §14.4.1.2]'
+- '[OCPI221 §14.4.1.3]'
+- '[OCPI221 §14.5.5]'
+- '[OCPI221 §14]'
+confidence: verified
+last_verified: '2026-12-09'
