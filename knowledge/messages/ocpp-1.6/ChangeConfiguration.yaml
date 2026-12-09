@@ -1,0 +1,21 @@
+name: ChangeConfiguration
+protocol: ocpp-1.6
+title: ChangeConfiguration.req, the Central System changes one configuration setting of the Charge Point
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/ChangeConfigurationConf
+fields:
+- name: key
+  required: true
+  type: CiString50Type
+  note: Name of the setting to change [16 §6.9]
+- name: value
+  required: true
+  type: CiString500Type
+  note: New value as a string [16 §6.9]
+sources:
+- '[16 §6.9]'
+- '[16 §5.3]'
+confidence: verified
+last_verified: '2026-12-09'

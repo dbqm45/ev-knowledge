@@ -763,6 +763,28 @@ class DeviceModel(unittest.TestCase):
         return [call("v", action, {lists[0]: asked}, 0, "to_station"),
                 result("v", {lists[1]: results}, 0, "to_csms")]
 
+    def test_messages_are_in_the_base(self):
+        """The device model and configuration messages have definitions, so their fields are checked (2026-12-09)."""
+        for protocol, names in (("ocpp-2.0.1", ("GetVariables", "GetVariablesResponse", "SetVariables",
+                                                "SetVariablesResponse", "GetBaseReport", "GetBaseReportResponse",
+                                                "GetReport", "GetReportResponse", "NotifyReport",
+                                                "NotifyReportResponse")),
+                                ("ocpp-1.6", ("GetConfiguration", "GetConfigurationConf", "ChangeConfiguration",
+                                              "ChangeConfigurationConf"))):
+            for name in names:
+                self.assertIn(f"{protocol}/{name}", MODEL["messages"])
+        ok = self.exchange("GetVariables", [self.cv()], [self.cv(attributeStatus="Accepted", attributeValue="60")])
+        r = rules.audit_trace(ok, "ocpp-2.0.1", None, "t", ROOT, MODEL, use_schemas=False)
+        self.assertEqual([f.finding_key for f in r["findings"]], [])
+        missing = rules.audit_trace([call("b", "GetBaseReport", {"requestId": 1}, 0, "to_station"),
+                                     result("b", {"status": "Accepted"}, 0, "to_csms")],
+                                    "ocpp-2.0.1", None, "t", ROOT, MODEL, use_schemas=False)
+        self.assertIn("required", {f.finding_key.split(":", 1)[0] for f in missing["findings"]})
+        conf = rules.audit_trace([call("c", "ChangeConfiguration", {"key": "HeartbeatInterval"}, 0, "to_station"),
+                                  result("c", {"status": "Accepted"}, 0, "to_csms")],
+                                 "ocpp-1.6", None, "t", ROOT, MODEL, use_schemas=False)
+        self.assertIn("required", {f.finding_key.split(":", 1)[0] for f in conf["findings"]})
+
     def test_variables(self):
         ok = self.exchange("GetVariables", [self.cv()], [self.cv(attributeStatus="Accepted", attributeValue="60")])
         self.assertEqual(self.keys(ok)[0], [])
