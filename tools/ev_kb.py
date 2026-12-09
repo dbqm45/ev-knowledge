@@ -252,6 +252,20 @@ def _block_pattern(letter: str) -> re.Pattern:
     return re.compile(r"^" + letter + r"\.\s+[A-Z][A-Za-z]")
 
 
+def _definition_patterns(uc: str) -> list[re.Pattern]:
+    """Where an OCPP 2.x use case or requirement is defined, not only mentioned, strongest first: the heading „K13 -
+    Reset / Release External Charging Limit” of a use case, or the row of the requirements table that starts with
+    „K11.FR.04”. A row is laid out in columns: the ID stands alone on its line or a gap of two or more spaces follows
+    somewhere after it. The text extraction sometimes collapses that gap to one space, so the second pattern takes any
+    line that starts with the ID, except a prose line that wraps onto it („K11.FR.04 and K13.FR.03)”, „A02.FR.28) AND
+    …”). A mention inside a sentence („See K11 - …”) does not start the line."""
+    if ".FR." in uc:
+        e = re.escape(uc)
+        return [re.compile(r"^\s*" + e + r"(?:\s*$|\s{2,}\S|\s\S.*?\s{2,}\S)"),
+                re.compile(r"^\s*" + e + r"(?:\s*$|\s+(?!(?:and|or)\b)\S)")]
+    return [re.compile(r"^\s*" + re.escape(uc) + r"\s+-\s+\S")]
+
+
 def locate(rest: str, text: str) -> list[PartResult]:
     """Rozbija lokalizator (np. '§10.3.1, §11.4.2', 'art. 5 ust. 4', 'I03.FR.04') i szuka każdej części."""
     lines = text.splitlines()
@@ -347,7 +361,10 @@ def locate(rest: str, text: str) -> list[PartResult]:
             if m:
                 checked = True
                 for uc in [g for g in m.groups() if g]:
-                    found = _find_line(lines, re.compile(r"(?<![\w.])" + re.escape(uc) + r"(?![\w])"))
+                    found = next((f for pat in _definition_patterns(uc) if (f := _find_line(lines, pat)) is not None),
+                                 None)
+                    if found is None:               # no heading or requirement row: the first mention
+                        found = _find_line(lines, re.compile(r"(?<![\w.])" + re.escape(uc) + r"(?![\w])"))
                     if found is None:
                         break
         # Sekcja numerowana: §10.3.1, §8.4.5–8.4.6, App. §3.1.17, E §1.3.2
