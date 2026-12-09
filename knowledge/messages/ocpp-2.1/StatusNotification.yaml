@@ -1,0 +1,26 @@
+name: StatusNotification
+protocol: ocpp-2.1
+title: StatusNotificationRequest, the station reports the status of a connector (the source says it might be removed in a future version and replaced by Device Management Monitoring events)
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/StatusNotificationResponse
+fields:
+- name: timestamp
+  required: true
+  type: dateTime
+- name: connectorStatus
+  required: true
+  type: ConnectorStatusEnumType
+  note: In 2.1, after an Accepted boot, the station sends NotifyEventRequest with variable AvailabilityState for each connector; sending StatusNotificationRequest instead is still allowed but deprecated
+- name: evseId
+  required: true
+  type: integer
+- name: connectorId
+  required: true
+  type: integer
+sources:
+- '[21-P2 §1.83]'
+- '[21-P2 B01.FR.05]'
+confidence: verified
+last_verified: '2026-12-09'

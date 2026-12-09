@@ -1,0 +1,18 @@
+name: GetLocalListVersionResponse
+protocol: ocpp-2.1
+title: GetLocalListVersionResponse, the version of the Local Authorization List
+role: response
+sender: evse
+receiver: csms
+fields:
+- name: versionNumber
+  required: true
+  type: integer
+  note: 0 means that no Local Authorization List exists (not enabled, or no update received from the CSMS yet); a list emptied by the CSMS has a version above 0
+schema_file: GetLocalListVersionResponse.json
+sources:
+- '[21-P2 §1.32]'
+- '[21-P2 D02]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

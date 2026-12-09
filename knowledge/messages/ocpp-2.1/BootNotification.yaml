@@ -1,0 +1,24 @@
+name: BootNotification
+protocol: ocpp-2.1
+title: BootNotificationRequest, the Charging Station announces itself to the CSMS after a boot or reset
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/BootNotificationResponse
+fields:
+- name: reason
+  required: true
+  type: BootReasonEnumType
+  note: 'why the message is sent; values in the schema: ApplicationReset, FirmwareUpdate, LocalReset, PowerUp, RemoteReset, ScheduledReset, Triggered, Unknown, Watchdog'
+- name: chargingStation
+  required: true
+  type: ChargingStationType
+  note: identifies the Charging Station
+schema_file: BootNotificationRequest.json
+sources:
+- '[21-P2 Messages §1.5]'
+- '[21-P2 Enumerations §3.6]'
+- '[21-P2 B01]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

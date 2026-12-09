@@ -1,0 +1,25 @@
+name: CancelReservationResponse
+protocol: ocpp-2.1
+title: CancelReservationResponse, whether the reservation was cancelled
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+fields:
+- name: status
+  required: true
+  type: CancelReservationStatusEnumType
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: CancelReservationResponse.json
+sources:
+- '[21-P2 Messages §1.6]'
+- '[21-P2 Enumerations §3.7]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

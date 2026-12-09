@@ -1,0 +1,16 @@
+name: Heartbeat
+protocol: ocpp-2.1
+title: HeartbeatRequest, periodic message from the Charging Station to the CSMS
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/HeartbeatResponse
+not_specified:
+- Request fields. The source states that no fields are defined.
+schema_file: HeartbeatRequest.json
+sources:
+- '[21-P2 §1.40]'
+- '[21-P2 G02]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'
