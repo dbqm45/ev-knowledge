@@ -77,6 +77,8 @@ CALLS = {
                        {"frames": [[2, "x", HOSTILE, {"idTag": HOSTILE}]], "protocol": "ocpp-1.6"}],
     "ev_check_ocpi_exchange": [{"records": [{"method": "PUT", "url": HOSTILE, "request": {"uid": HOSTILE}}],
                                 "endpoints": [{"identifier": "tokens", "role": "RECEIVER", "url": HOSTILE}]}],
+    "ev_reconcile_cdr": [{"records": [{"method": "POST", "url": HOSTILE, "request": {"id": HOSTILE}}],
+                          "links": [{"transaction_id": HOSTILE, "cdr_id": HOSTILE}]}],
     "ev_ocpi_partner": [{}, {"version": "2.2.1", "details": {"version": HOSTILE, "endpoints": [{"identifier": HOSTILE}]}}],
     "ev_graph": [{"kind": "message", "key": "ocpp-2.0.1/Reset"}, {"kind": "message", "key": HOSTILE}],
     "ev_compare": [{}],

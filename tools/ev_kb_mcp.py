@@ -508,6 +508,22 @@ def ev_check_ocpi_exchange(records: list, endpoints: list | None = None) -> dict
     return exchange.audit_exchange(records, endpoints)
 
 
+@server.tool(title="OCPI CDRs checked and reconciled with OCPP transactions", annotations=READ_ONLY)
+@_enveloped
+def ev_reconcile_cdr(records: list, endpoints: list | None = None, frames: list | None = None,
+                     protocol: str = "ocpp-2.0.1", links: list | None = None,
+                     energy_tolerance_wh: float | None = None, time_tolerance_s: float | None = None) -> dict[str, Any]:
+    """CDRs of a recorded OCPI 2.3.0 exchange (`records`, `endpoints` as in ev_check_ocpi_exchange): dimensions
+    that SHALL only be used in Sessions and ids longer than 36 characters of non-credit CDRs. With an OCPP trace
+    (`frames`, `protocol`) and `links` ([{"transaction_id", "cdr_id"}], given by the caller: no standard links them)
+    the CDR is reconciled with the transaction: total_energy against the register difference and against the
+    ENERGY dimensions (with `energy_tolerance_wh`), start and end against the transaction times (with
+    `time_tolerance_s`). The source states no such equality, so these findings are derived (Wniosek) with
+    confidence 0.5. Nothing is written and no model is used."""
+    from evplatform.roaming import reconcile
+    return reconcile.reconcile(records, endpoints, frames, protocol, links, energy_tolerance_wh, time_tolerance_s)
+
+
 @server.tool(title="Company process compared with a reference process", annotations=READ_ONLY)
 @_enveloped
 def ev_process_compare(process: str, definition: str, format: str = "mermaid") -> dict[str, Any]:
