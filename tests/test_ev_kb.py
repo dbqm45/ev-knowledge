@@ -174,6 +174,13 @@ class TestLocate(unittest.TestCase):
         self.assertIn("charging session", parts[0].excerpt)
         self.assertEqual(self.status("§11.9"), ["SECTION_NOT_FOUND"])   # tylko w spisie treści
 
+    def test_top_level_chapter_is_not_a_page_number(self):
+        doc = "\n".join(["16", "OCPI 2.3.0", "12 tonnes)", "12. Tokens module", "16. Payments module", "Module"])
+        parts = ev_kb.locate("§16", doc)
+        self.assertEqual((parts[0].status, parts[0].line), ("OK", 5))       # not the page number on line 1
+        self.assertEqual(ev_kb.locate("§12", doc)[0].line, 4)               # not a number inside a sentence
+        self.assertEqual(ev_kb.locate("§2", SAMPLE)[0].status, "OK")        # "Chapter 2." still counts
+
     def test_handbook_paragraph_codes(self):
         doc = "\n".join(["S.2.4.3. Selection of Unit Price. .......... 3-155", "x",
                           "     S.2.4.3. Selection of Unit Price. – When", "T.2.2. EVSE Accuracy Test Tolerances"])

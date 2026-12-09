@@ -470,6 +470,29 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None,
                                                    clock=clock, meter=meter))
 
 
+@server.tool(title="OCPI module matrix and partner profile check", annotations=READ_ONLY)
+@_enveloped
+def ev_ocpi_partner(version: str = "2.3.0", versions: list | None = None, details: dict | None = None,
+                    roles: list[str] | None = None, custom_agreed: list[str] | None = None,
+                    compare_with: str | None = None) -> dict[str, Any]:
+    """OCPI roaming (F7-11). Without `versions` and `details`: the module matrix of OCPI `version` (2.2.1 or 2.3.0):
+    module id, type, data owner, Sender and Receiver interfaces with the roles that typically implement them, each
+    with a source tag, and known discrepancies between the module list and the chapters. With `compare_with` (the
+    other version) also the modules added, removed and changed. With a partner's answers, `versions` (the Version
+    list of its Versions endpoint) and `details` (its version details object), findings: missing or deprecated
+    versions, endpoint fields, roles other than SENDER and RECEIVER, modules not of this version without
+    `custom_agreed`, duplicate endpoints, a missing credentials endpoint. `roles` (e.g. ["CPO"]) lists the interfaces
+    such a role typically implements and whether the partner offers them; a missing one is not a finding.
+    Nothing is written and no model is used."""
+    from evplatform.roaming import ocpi
+    if versions is None and details is None:
+        out = ocpi.matrix(version)
+        if compare_with and "error" not in out:
+            out["comparison"] = ocpi.compare_matrix(*sorted([version, compare_with]))
+        return out
+    return ocpi.check_partner(version, versions, details, roles, custom_agreed)
+
+
 @server.tool(title="Company process compared with a reference process", annotations=READ_ONLY)
 @_enveloped
 def ev_process_compare(process: str, definition: str, format: str = "mermaid") -> dict[str, Any]:
