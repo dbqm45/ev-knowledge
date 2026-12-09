@@ -493,6 +493,21 @@ def ev_ocpi_partner(version: str = "2.3.0", versions: list | None = None, detail
     return ocpi.check_partner(version, versions, details, roles, custom_agreed)
 
 
+@server.tool(title="Recorded OCPI exchange checked", annotations=READ_ONLY)
+@_enveloped
+def ev_check_ocpi_exchange(records: list, endpoints: list | None = None) -> dict[str, Any]:
+    """Deterministic rules over a recorded OCPI 2.3.0 exchange (F7-11). `records`: HTTP requests and responses,
+    each {"method", "url", "request"?, "status"?, "response"?, "headers"?}; `endpoints`: the Endpoint objects of the
+    version details of both parties, which map a URL to a module and interface role. Findings: a method the
+    interface table gives as n/a, Content-Type of a request with a body, the response envelope (status_code,
+    timestamp), unknown or custom-range status codes, HTTP errors for requests that reached the OCPI layer, PATCH
+    without last_updated, and required fields of pushed Tokens, Sessions, Tariffs and CDRs, of commands, their
+    CommandResponse and CommandResult, of credentials and authorization answers. Each finding has a source tag
+    and a confidence; payload values are not returned. Nothing is written and no model is used."""
+    from evplatform.roaming import exchange
+    return exchange.audit_exchange(records, endpoints)
+
+
 @server.tool(title="Company process compared with a reference process", annotations=READ_ONLY)
 @_enveloped
 def ev_process_compare(process: str, definition: str, format: str = "mermaid") -> dict[str, Any]:
