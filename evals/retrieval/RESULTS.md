@@ -81,5 +81,12 @@ rewrites the baseline on purpose and the diff is reviewed in the pull request:
     python -m evplatform.knowledge.benchmark --check-baseline
     python -m evplatform.knowledge.benchmark --write-baseline
 
+Baseline changes:
+
+- 2026-12-09, owner approved: the 40 OCPI 2.2.1 messages (English titles with "credentials" and "registration") rank
+  above the expected requirement file for Q09 "OCPI credentials registration handshake" (rank 1 to 3) in the `files`
+  arm. Tuning set, `files` arm: MRR 0.363 to 0.338, nDCG@5 0.294 to 0.282; recall@5, the misses, the held-out set and
+  the `database` arm are unchanged.
+
 A change of model, prompt or embedding (also named in F9-05) is not covered: the platform calls no model in retrieval
 today, and answer metrics need one (D-10).
