@@ -1,5 +1,5 @@
 id: firmware-update
-title: "Aktualizacja oprogramowania sprzętowego stacji (OCPP 2.0.1: L01 i L02)"
+title: "Aktualizacja oprogramowania sprzętowego stacji (OCPP 2.0.1 i 2.1: L01 i L02)"
 summary: "Od zlecenia UpdateFirmware przez sprawdzenie certyfikatu, pobranie, weryfikację podpisu, oczekiwanie na koniec transakcji i instalację do końcowego statusu Installed albo błędu. Wariant bezpieczny (L01) wymaga certyfikatu podpisu oprogramowania, wariant niezabezpieczony (L02) nie. Poza zakresem: publikacja oprogramowania na kontrolerze lokalnym (L03, L04, proces firmware-publish-local) i aktualizacja w OCPP 1.6 (proces firmware-update-16)."
 confidence: verified
 last_verified: 2026-12-03
@@ -10,44 +10,44 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/UpdateFirmware, ocpp-2.0.1/UpdateFirmwareResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/UpdateFirmware, ocpp-2.0.1/UpdateFirmwareResponse, ocpp-2.1/UpdateFirmware, ocpp-2.1/UpdateFirmwareResponse]
     description: "CSMS wysyła UpdateFirmwareRequest z requestId, adresem pliku, czasem pobrania (retrieveDateTime), opcjonalnie czasem instalacji, liczbą ponowień i odstępem. W aktualizacji bezpiecznej dołącza certyfikat podpisu oprogramowania. Stacja odpowiada statusem Accepted, Rejected, AcceptedCanceled, InvalidCertificate albo RevokedCertificate."
-    sources: ["[201-P2 L01]", "[201-P2 L02]", "[201-P2 L01.FR.10]", "[201-P2 L01.FR.11]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L02]", "[21-P2 L02]", "[201-P2 L01.FR.10]", "[21-P2 L01.FR.10]", "[201-P2 L01.FR.11]", "[21-P2 L01.FR.11]"]
   - id: verify-certificate
     name: The station verifies the signing certificate
     boundary: evse-local
     from: evse
     to: evse
     description: "Stacja sprawdza certyfikat podpisu oprogramowania względem certyfikatu głównego producenta, zanim przyjmie żądanie. Producent nie używa certyfikatów pośrednich jako certyfikatu podpisu oprogramowania w stacji."
-    sources: ["[201-P2 L01]", "[201-P2 L01.FR.21]", "[201-P2 L01.FR.12]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L01.FR.21]", "[21-P2 L01.FR.21]", "[201-P2 L01.FR.12]", "[21-P2 L01.FR.12]"]
   - id: invalid-certificate
     name: Invalid signing certificate
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/UpdateFirmwareResponse, ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/UpdateFirmwareResponse, ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse, ocpp-2.1/UpdateFirmwareResponse, ocpp-2.1/SecurityEventNotification, ocpp-2.1/SecurityEventNotificationResponse]
     description: "Przy nieprawidłowym certyfikacie stacja przerywa aktualizację, odpowiada UpdateFirmwareResponse ze statusem InvalidCertificate i wysyła SecurityEventNotificationRequest ze zdarzeniem InvalidFirmwareSigningCertificate."
-    sources: ["[201-P2 L01]", "[201-P2 L01.FR.02]", "[201-P2 L01.FR.22]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L01.FR.02]", "[21-P2 L01.FR.02]", "[201-P2 L01.FR.22]", "[21-P2 L01.FR.22]"]
   - id: status-scheduled
     name: Download scheduled or paused
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Gdy stacja nie zaczyna pobierania, bo ładuje albo retrieveDateTime jest w przyszłości, wysyła status DownloadScheduled. Gdy pobieranie jest wstrzymane (np. przez zadania o wyższym priorytecie), wysyła DownloadPaused."
-    sources: ["[201-P2 L01.FR.13]", "[201-P2 L01.FR.14]", "[201-P2 L02.FR.07]", "[201-P2 L02.FR.08]"]
+    sources: ["[201-P2 L01.FR.13]", "[21-P2 L01.FR.13]", "[201-P2 L01.FR.14]", "[21-P2 L01.FR.14]", "[201-P2 L02.FR.07]", "[21-P2 L02.FR.07]", "[201-P2 L02.FR.08]", "[21-P2 L02.FR.08]"]
   - id: status-downloading
     name: Status Downloading
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Gdy retrieveDateTime minęło (a w wariancie bezpiecznym certyfikat jest prawidłowy), stacja zaczyna pobieranie i wysyła status Downloading. Przy każdym wejściu w nowy stan wysyła powiadomienie z tym samym requestId."
-    sources: ["[201-P2 L01]", "[201-P2 L02]", "[201-P2 L01.FR.01]", "[201-P2 L01.FR.10]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L02]", "[21-P2 L02]", "[201-P2 L01.FR.01]", "[21-P2 L01.FR.01]", "[201-P2 L01.FR.10]", "[21-P2 L01.FR.10]"]
   - id: download-firmware
     name: The station downloads the firmware
     boundary: evse-local
@@ -55,7 +55,7 @@ steps:
     to: evse
     description: "Stacja pobiera plik z podanego adresu; przy niepowodzeniu ponawia próby (liczba ponowień i odstęp z żądania). Nie jest zdefiniowane, jakie protokoły przesyłu obsługuje konkretna stacja: raportuje je wymagana zmienna FileTransferProtocols."
     variables: [OCPPCommCtrlr.FileTransferProtocols]
-    sources: ["[201-P2 L01]", "[201-P2 L02]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L02]", "[21-P2 L02]"]
     not_specified:
       - "Który protokół transferu plików (FTP, FTPS, HTTP, HTTPS, SFTP) użyć, wynika z adresu w żądaniu i z listy w zmiennej FileTransferProtocols. Dla FTP źródło wymaga trybu pasywnego."
   - id: status-downloaded
@@ -63,44 +63,44 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Po udanym pobraniu stacja wysyła status Downloaded."
-    sources: ["[201-P2 L01]", "[201-P2 L02]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L02]", "[21-P2 L02]"]
   - id: status-download-failed
     name: Status DownloadFailed
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Po wyczerpaniu wszystkich prób pobrania stacja wysyła status DownloadFailed. Przy każdej próbie może wysyłać nowy status Downloading."
-    sources: ["[201-P2 L01.FR.30]", "[201-P2 L02.FR.19]"]
+    sources: ["[201-P2 L01.FR.30]", "[21-P2 L01.FR.30]", "[201-P2 L02.FR.19]", "[21-P2 L02.FR.19]"]
   - id: verify-signature
     name: The station verifies the firmware signature
     boundary: evse-local
     from: evse
     to: evse
     description: "Stacja weryfikuje podpis liczony z całego pliku (RSA-PSS albo ECSchnorr, SHA256) certyfikatem podpisu oprogramowania. Brak podpisu albo błąd weryfikacji oznacza stan InvalidSignature."
-    sources: ["[201-P2 L01]", "[201-P2 L01.FR.04]", "[201-P2 L01.FR.12]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L01.FR.04]", "[21-P2 L01.FR.04]", "[201-P2 L01.FR.12]", "[21-P2 L01.FR.12]"]
   - id: status-signature-verified
     name: Status SignatureVerified
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Po udanej weryfikacji podpisu stacja wysyła status SignatureVerified. Kolejność powiadomień i restartów nie jest ustalona."
-    sources: ["[201-P2 L01]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]"]
   - id: invalid-signature
     name: Invalid firmware signature
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/SecurityEventNotification, ocpp-2.1/SecurityEventNotificationResponse]
     description: "Gdy weryfikacja podpisu się nie powiedzie albo podpisu brak, stacja wysyła status InvalidSignature i SecurityEventNotificationRequest ze zdarzeniem InvalidFirmwareSignature."
-    sources: ["[201-P2 L01]", "[201-P2 L01.FR.03]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L01.FR.03]", "[21-P2 L01.FR.03]"]
   - id: wait-for-transactions
     name: The station waits for transactions to end
     boundary: evse-local
@@ -108,7 +108,7 @@ steps:
     to: evse
     description: "Gdy instalacja nie może ruszyć w trakcie transakcji, stacja czeka do końca wszystkich transakcji. Przy zmiennej AllowNewSessionsPendingFirmwareUpdate równej false albo nieistniejącej wolne EVSE są niedostępne, a każde EVSE, które stanie się dostępne, także, aż do instalacji. Gdy aktywacja wymaga restartu, stacja czeka z nią do końca transakcji."
     variables: [ChargingStation.AllowNewSessionsPendingFirmwareUpdate]
-    sources: ["[201-P2 L01.FR.06]", "[201-P2 L01.FR.07]", "[201-P2 L01.FR.33]", "[201-P2 L02.FR.03]", "[201-P2 L02.FR.04]"]
+    sources: ["[201-P2 L01.FR.06]", "[21-P2 L01.FR.06]", "[201-P2 L01.FR.07]", "[21-P2 L01.FR.07]", "[201-P2 L01.FR.33]", "[21-P2 L01.FR.33]", "[201-P2 L02.FR.03]", "[21-P2 L02.FR.03]", "[201-P2 L02.FR.04]", "[21-P2 L02.FR.04]"]
     not_specified:
       - "Źródło nie podaje wartości domyślnej zmiennej AllowNewSessionsPendingFirmwareUpdate; brak zmiennej działa jak false."
   - id: status-install-scheduled
@@ -116,98 +116,98 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Gdy installDateTime jest w przyszłości, stacja wysyła status InstallScheduled i instaluje oprogramowanie o wskazanym czasie. Gdy installDateTime nie ustawiono, a stacja czeka na koniec transakcji, może wysłać InstallScheduled."
-    sources: ["[201-P2 L01.FR.16]", "[201-P2 L01.FR.34]", "[201-P2 L02.FR.10]"]
+    sources: ["[201-P2 L01.FR.16]", "[21-P2 L01.FR.16]", "[201-P2 L01.FR.34]", "[21-P2 L01.FR.34]", "[201-P2 L02.FR.10]", "[21-P2 L02.FR.10]"]
   - id: status-install-rebooting
     name: Status InstallRebooting
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Gdy stacja musi się zrestartować przed instalacją, wysyła status InstallRebooting przed restartem. Gdy bootloader nie może wysyłać komunikatów OCPP, stacja może pominąć status Installing."
-    sources: ["[201-P2 L01.FR.15]", "[201-P2 L01.FR.23]", "[201-P2 L02.FR.09]"]
+    sources: ["[201-P2 L01.FR.15]", "[21-P2 L01.FR.15]", "[201-P2 L01.FR.23]", "[21-P2 L01.FR.23]", "[201-P2 L02.FR.09]", "[21-P2 L02.FR.09]"]
   - id: status-installing
     name: Status Installing
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Gdy podpis jest zweryfikowany, a czas instalacji minął albo nie jest ustawiony, stacja instaluje oprogramowanie jak najszybciej i wysyła status Installing."
-    sources: ["[201-P2 L01]", "[201-P2 L01.FR.05]", "[201-P2 L02.FR.02]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L01.FR.05]", "[21-P2 L01.FR.05]", "[201-P2 L02.FR.02]", "[21-P2 L02.FR.02]"]
   - id: status-installed
     name: Status Installed
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/SecurityEventNotification, ocpp-2.0.1/SecurityEventNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/SecurityEventNotification, ocpp-2.1/SecurityEventNotificationResponse]
     description: "Po udanej instalacji stacja wysyła status Installed; w wariancie bezpiecznym także zdarzenie bezpieczeństwa FirmwareUpdated. Gdy do aktywacji potrzebny jest restart, preferowane jest wysłanie InstallRebooting przed restartem, a Installed przez nowe oprogramowanie po aktywacji. Dopuszczalne jest też wysłanie samego Installed bez zgłaszania restartu."
-    sources: ["[201-P2 L01.FR.28]", "[201-P2 L01.FR.31]", "[201-P2 L01.FR.32]", "[201-P2 L02.FR.20]", "[201-P2 L02.FR.21]"]
+    sources: ["[201-P2 L01.FR.28]", "[21-P2 L01.FR.28]", "[201-P2 L01.FR.31]", "[21-P2 L01.FR.31]", "[201-P2 L01.FR.32]", "[21-P2 L01.FR.32]", "[201-P2 L02.FR.20]", "[21-P2 L02.FR.20]", "[201-P2 L02.FR.21]", "[21-P2 L02.FR.21]"]
   - id: status-install-failed
     name: Installation or verification failed
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/FirmwareStatusNotification, ocpp-2.0.1/FirmwareStatusNotificationResponse, ocpp-2.1/FirmwareStatusNotification, ocpp-2.1/FirmwareStatusNotificationResponse]
     description: "Gdy weryfikacja nowego oprogramowania (np. sumą kontrolną) się nie powiedzie, stacja wysyła InstallVerificationFailed. Gdy instalacja się nie powiedzie, wysyła InstallationFailed."
-    sources: ["[201-P2 L01]", "[201-P2 L01.FR.29]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]", "[201-P2 L01.FR.29]", "[21-P2 L01.FR.29]"]
   - id: cancel-update
     name: A new UpdateFirmware cancels the ongoing one
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/UpdateFirmware, ocpp-2.0.1/UpdateFirmwareResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/UpdateFirmware, ocpp-2.0.1/UpdateFirmwareResponse, ocpp-2.1/UpdateFirmware, ocpp-2.1/UpdateFirmwareResponse]
     description: "Gdy stacja instaluje albo ma zainstalować oprogramowanie później i dostanie nowy UpdateFirmwareRequest, powinna anulować trwającą aktualizację i odpowiedzieć AcceptedCanceled, nie sprawdzając wcześniej, czy nowy plik istnieje. Może wysłać DownloadFailed albo InstallationFailed dla anulowanej aktualizacji. Gdy nie może anulować instalacji, może odpowiedzieć Rejected."
-    sources: ["[201-P2 L01.FR.24]", "[201-P2 L01.FR.27]", "[201-P2 L02.FR.15]", "[201-P2 L02.FR.18]"]
+    sources: ["[201-P2 L01.FR.24]", "[21-P2 L01.FR.24]", "[201-P2 L01.FR.27]", "[21-P2 L01.FR.27]", "[201-P2 L02.FR.15]", "[21-P2 L02.FR.15]", "[201-P2 L02.FR.18]", "[21-P2 L02.FR.18]"]
 variants:
   - id: secure-update
     title: Aktualizacja bezpieczna, scenariusz podstawowy (L01)
     condition: "UpdateFirmwareRequest z certyfikatem podpisu; certyfikat i podpis są prawidłowe, instalacja się udaje"
     sequence: [update-firmware, verify-certificate, status-downloading, download-firmware, status-downloaded, verify-signature, status-signature-verified, wait-for-transactions, status-installing, status-installed]
-    sources: ["[201-P2 L01]"]
+    sources: ["[201-P2 L01]", "[21-P2 L01]"]
   - id: non-secure-update
     title: Aktualizacja niezabezpieczona (L02)
     condition: "UpdateFirmwareRequest bez certyfikatu podpisu i bez weryfikacji podpisu"
     sequence: [update-firmware, status-downloading, download-firmware, status-downloaded, status-installing, status-installed]
-    sources: ["[201-P2 L02]"]
+    sources: ["[201-P2 L02]", "[21-P2 L02]"]
   - id: scheduled-update
     title: Pobranie i instalacja zaplanowane na później
     condition: "retrieveDateTime albo installDateTime jest w przyszłości albo stacja ładuje"
     sequence: [update-firmware, status-scheduled, status-downloading, download-firmware, status-downloaded, status-install-scheduled, status-installing, status-installed]
-    sources: ["[201-P2 L01.FR.13]", "[201-P2 L01.FR.16]"]
+    sources: ["[201-P2 L01.FR.13]", "[21-P2 L01.FR.13]", "[201-P2 L01.FR.16]", "[21-P2 L01.FR.16]"]
   - id: install-needs-reboot
     title: Instalacja wymaga restartu
     condition: "Stacja musi się zrestartować przed albo po instalacji, żeby aktywować oprogramowanie"
     sequence: [update-firmware, status-downloading, download-firmware, status-downloaded, wait-for-transactions, status-install-rebooting, status-installing, status-installed]
-    sources: ["[201-P2 L01.FR.15]", "[201-P2 L01.FR.32]"]
+    sources: ["[201-P2 L01.FR.15]", "[21-P2 L01.FR.15]", "[201-P2 L01.FR.32]", "[21-P2 L01.FR.32]"]
   - id: invalid-signing-certificate
     title: Nieprawidłowy certyfikat podpisu
     condition: "Certyfikat z UpdateFirmwareRequest nie przechodzi weryfikacji"
     sequence: [update-firmware, verify-certificate, invalid-certificate]
-    sources: ["[201-P2 L01.FR.22]", "[201-P2 L01.FR.02]"]
+    sources: ["[201-P2 L01.FR.22]", "[21-P2 L01.FR.22]", "[201-P2 L01.FR.02]", "[21-P2 L01.FR.02]"]
   - id: invalid-firmware-signature
     title: Nieprawidłowy podpis oprogramowania
     condition: "Pobrane oprogramowanie nie przechodzi weryfikacji podpisu albo nie ma podpisu"
     sequence: [update-firmware, verify-certificate, status-downloading, download-firmware, status-downloaded, verify-signature, invalid-signature]
-    sources: ["[201-P2 L01.FR.03]"]
+    sources: ["[201-P2 L01.FR.03]", "[21-P2 L01.FR.03]"]
   - id: download-failed
     title: Pobieranie nie powiodło się
     condition: "Wszystkie próby pobrania zawiodły"
     sequence: [update-firmware, status-downloading, download-firmware, status-download-failed]
-    sources: ["[201-P2 L01.FR.30]"]
+    sources: ["[201-P2 L01.FR.30]", "[21-P2 L01.FR.30]"]
   - id: installation-failed
     title: Instalacja albo jej weryfikacja nie powiodła się
     condition: "Instalacja kończy się błędem albo weryfikacja nowego oprogramowania zawodzi"
     sequence: [update-firmware, status-downloading, download-firmware, status-downloaded, status-installing, status-install-failed]
-    sources: ["[201-P2 L01.FR.29]"]
+    sources: ["[201-P2 L01.FR.29]", "[21-P2 L01.FR.29]"]
   - id: cancel-by-new-request
     title: Anulowanie aktualizacji nowym żądaniem
     condition: "Stacja instaluje albo ma zainstalować oprogramowanie później i dostaje nowy UpdateFirmwareRequest"
     sequence: [update-firmware, cancel-update]
-    sources: ["[201-P2 L01.FR.24]", "[201-P2 L01.FR.27]"]
+    sources: ["[201-P2 L01.FR.24]", "[21-P2 L01.FR.24]", "[201-P2 L01.FR.27]", "[21-P2 L01.FR.27]"]

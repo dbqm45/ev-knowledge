@@ -1,0 +1,24 @@
+name: ClearChargingProfile
+protocol: ocpp-2.1
+title: ClearChargingProfileRequest, the CSMS removes one profile or a group of profiles
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/ClearChargingProfileResponse
+fields:
+- name: chargingProfileId
+  required: false
+  type: integer
+  note: Id of the profile to remove.
+- name: chargingProfileCriteria
+  required: false
+  type: ClearChargingProfileType
+  note: 'Criteria: evseId, stackLevel, chargingProfilePurpose; the CSMS gives the id or at least one of these fields [21-P2 K10.FR.02]. In 2.1 chargingProfilePurpose adds PriorityCharging and LocalGeneration.'
+schema_file: ClearChargingProfile.json
+sources:
+- '[21-P2 §1.11]'
+- '[21-P2 K10]'
+- '[21-P3]'
+- '[21-P2 Enumerations §3.15]'
+confidence: verified
+last_verified: '2026-12-09'

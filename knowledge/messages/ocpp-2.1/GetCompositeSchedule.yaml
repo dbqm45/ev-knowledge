@@ -1,0 +1,27 @@
+name: GetCompositeSchedule
+protocol: ocpp-2.1
+title: GetCompositeScheduleRequest, the CSMS asks the station for the composite schedule
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/GetCompositeScheduleResponse
+fields:
+- name: duration
+  required: true
+  type: integer
+  note: Length of the period in seconds, counted from the receipt of the request [21-P2 K08.FR.02].
+- name: chargingRateUnit
+  required: false
+  type: ChargingRateUnitEnumType
+  note: Unit; when it is not configured in the variable ChargingScheduleChargingRateUnit, the station answers Rejected [21-P2 K08.FR.07].
+- name: evseId
+  required: true
+  type: integer
+  note: EVSE; 0 means the total expected consumption of the grid connection [21-P2 K08.FR.03].
+schema_file: GetCompositeSchedule.json
+sources:
+- '[21-P2 §1.28]'
+- '[21-P2 K08]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,0 +1,28 @@
+name: SetChargingProfile
+protocol: ocpp-2.1
+title: SetChargingProfileRequest, the CSMS sets a charging profile on an EVSE or on the whole station
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/SetChargingProfileResponse
+fields:
+- name: evseId
+  required: true
+  type: integer
+  note: EVSE the profile applies to; 0 means the station as a whole. A TxProfile may only be sent with evseId above 0 [21-P2 K01.FR.16].
+- name: chargingProfile
+  required: true
+  type: ChargingProfileType
+  note: Profile with stackLevel, purpose, kind and schedule. For a TxProfile the CSMS gives the transactionId [21-P2 K01.FR.03]. In 2.1 chargingProfilePurpose adds PriorityCharging (used instead of a Tx(Default)Profile when priority charging is requested) and LocalGeneration (capacity from local generation added on top of other profiles), and ChargingStationExternalConstraints may be set on a single EVSE; chargingProfileKind adds Dynamic (one period updated by the CSMS); the profile adds maxOfflineDuration, invalidAfterOfflineDuration, dynUpdateInterval, dynUpdateTime and priceScheduleSignature; the schedule adds limitAtSoC, powerTolerance, signatureId, digestValue, useLocalTime, randomizedDelay, absolutePriceSchedule and priceLevelSchedule; a period's limit becomes optional (not needed by some operation modes) and periods add per-phase limits, setpoints, discharge limits, operationMode, evseSleep, preconditioningRequest and V2X curves.
+schema_file: SetChargingProfile.json
+sources:
+- '[21-P2 §1.73]'
+- '[21-P2 K01]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.17]'
+- '[21-P2 Datatypes §2.19]'
+- '[21-P2 Datatypes §2.18]'
+- '[21-P2 Enumerations §3.15]'
+- '[21-P2 Enumerations §3.14]'
+confidence: verified
+last_verified: '2026-12-09'
