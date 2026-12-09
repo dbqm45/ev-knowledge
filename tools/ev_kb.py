@@ -223,8 +223,9 @@ def _excerpt(lines: list[str], i: int, n: int = 4) -> str:
 
 def _section_pattern(num: str) -> re.Pattern:
     """Nagłówek „10.3.1. Tytuł”; rozdział najwyższego poziomu także jako „Chapter 2.” (dokumenty OCA)."""
-    alt = r"|^\s*Chapter\s+" + re.escape(num) + r"\b" if "." not in num else ""
-    return re.compile(r"^\s*" + re.escape(num) + r"\.?(\s|$)" + alt)
+    if "." not in num:       # a top-level chapter needs a title: a line with the number alone is a page number
+        return re.compile(r"^\s*" + re.escape(num) + r"\.\s+[A-Z]|^\s*Chapter\s+" + re.escape(num) + r"\b")
+    return re.compile(r"^\s*" + re.escape(num) + r"\.?(\s|$)")
 
 
 # Named areas of OCPP 2.x part 2 after the functional blocks. Their chapters restart at 1, so „§2.7.4” alone can match a
