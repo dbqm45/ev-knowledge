@@ -87,6 +87,10 @@ Baseline changes:
   above the expected requirement file for Q09 "OCPI credentials registration handshake" (rank 1 to 3) in the `files`
   arm. Tuning set, `files` arm: MRR 0.363 to 0.338, nDCG@5 0.294 to 0.282; recall@5, the misses, the held-out set and
   the `database` arm are unchanged.
+- 2026-12-09, owner approved: the OCPP 2.1 message cards rank first for held-out questions that name no version, h02
+  "get composite schedule" and h03 "security event notification", above the expected 2.0.1 cards (rank 1 to 2) in the
+  `database` arm. Held-out set, `database` arm: MRR 0.660 to 0.618, nDCG@5 0.511 to 0.484; recall@5, the misses, the
+  tuning set and the `files` arm are unchanged.
 
 A change of model, prompt or embedding (also named in F9-05) is not covered: the platform calls no model in retrieval
 today, and answer metrics need one (D-10).
