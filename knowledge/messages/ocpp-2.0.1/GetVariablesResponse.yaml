@@ -1,0 +1,29 @@
+name: GetVariablesResponse
+protocol: ocpp-2.0.1
+title: GetVariablesResponse, one result per requested variable with its status and value
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- UnknownComponent
+- UnknownVariable
+- NotSupportedAttributeType
+fields:
+- name: getVariableResult
+  required: true
+  type: "GetVariableResultType (1..*)"
+  note: As many results as GetVariableData elements in the request, each with the same component and variable [201-P2 B06.FR.01] [201-P2 B06.FR.02]; the same attributeType, or Actual when the request had none [201-P2 B06.FR.03] [201-P2 B06.FR.11]; attributeStatus per variable (GetVariableStatusEnumType), and for UnknownComponent no attributeValue [201-P2 B06.FR.06]
+schema_file: GetVariablesResponse.json
+sources:
+- '[201-P2 Messages §1.28]'
+- '[201-P2 Enumerations §3.41]'
+- '[201-P2 B06.FR.01]'
+- '[201-P2 B06.FR.02]'
+- '[201-P2 B06.FR.03]'
+- '[201-P2 B06.FR.06]'
+- '[201-P2 B06.FR.11]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-09'

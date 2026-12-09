@@ -1,0 +1,22 @@
+name: ChangeConfigurationConf
+protocol: ocpp-1.6
+title: ChangeConfiguration.conf, whether the Charge Point applied the configuration change
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- RebootRequired
+- NotSupported
+fields:
+- name: status
+  required: true
+  type: ConfigurationStatus
+  note: Accepted when applied and effective at once; RebootRequired when applied but effective only after a reboot, which the Charge Point does not start itself [16 §5.3] [16 §7.22]
+sources:
+- '[16 §6.10]'
+- '[16 §7.22]'
+- '[16 §5.3]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,0 +1,30 @@
+name: GetReport
+protocol: ocpp-2.0.1
+title: GetReportRequest, the CSMS asks for a report of selected components and variables
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.0.1/GetReportResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+  note: Repeated in every NotifyReportRequest sent for this request [201-P2 B08.FR.04]
+- name: componentCriteria
+  required: false
+  type: "ComponentCriterionEnumType (0..*)"
+  note: Up to four of Active, Available, Enabled, Problem [201-P2 Enumerations §3.21]
+- name: componentVariable
+  required: false
+  type: "ComponentVariableType (0..*)"
+  note: Components and variables to report; with criteria or components given, the report is limited to them [201-P2 B08.FR.05]
+schema_file: GetReportRequest.json
+sources:
+- '[201-P2 Messages §1.26]'
+- '[201-P2 Enumerations §3.21]'
+- '[201-P2 B08]'
+- '[201-P2 B08.FR.04]'
+- '[201-P2 B08.FR.05]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-09'

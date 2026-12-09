@@ -81,16 +81,14 @@ EXPECTED = {
     "trigger_boot_accepted": ("trigger_boot", "sequence"),
     "trigger_unsent": ("trigger_missing", "sequence"),
     "deauth_mismatch": ("deauth_stop", "sequence"),
-    # GetVariables, SetVariables, GetBaseReport, NotifyReport (2.0.1) and GetConfiguration, ChangeConfiguration (1.6)
-    # are not in the base yet, so they also give unknown_action
-    "variables_wrong_count": ("variables_count", "unknown_action", "sequence"),
-    "variables_wrong_type": ("variables_match", "unknown_action", "sequence"),
-    "variables_value_kept": ("variables_value", "unknown_action", "sequence"),
-    "report_after_not_supported": ("report_not_supported", "unknown_action", "sequence"),
+    "variables_wrong_count": ("variables_count", "sequence"),
+    "variables_wrong_type": ("variables_match", "sequence"),
+    "variables_value_kept": ("variables_value", "sequence"),
+    "report_after_not_supported": ("report_not_supported", "sequence"),
     "firmware_no_request_id": ("firmware_request_id", "sequence"),
     "firmware_trigger_stale": ("firmware_trigger", "sequence"),
-    "config_extra_key": ("config_keys", "unknown_action", "sequence"),
-    "config_readonly_changed": ("config_answer", "unknown_action", "sequence"),
+    "config_extra_key": ("config_keys", "sequence"),
+    "config_readonly_changed": ("config_answer", "sequence"),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
