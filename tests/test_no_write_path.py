@@ -75,6 +75,8 @@ CALLS = {
                   {"document": HOSTILE}],
     "ev_check_trace": [{"frames": [[2, "1", "Heartbeat", {}], [3, "1", {"currentTime": "2026-12-07T10:00:00Z"}]], "protocol": "ocpp-2.0.1", "process": "cold-boot"},
                        {"frames": [[2, "x", HOSTILE, {"idTag": HOSTILE}]], "protocol": "ocpp-1.6"}],
+    "ev_check_ocpi_exchange": [{"records": [{"method": "PUT", "url": HOSTILE, "request": {"uid": HOSTILE}}],
+                                "endpoints": [{"identifier": "tokens", "role": "RECEIVER", "url": HOSTILE}]}],
     "ev_ocpi_partner": [{}, {"version": "2.2.1", "details": {"version": HOSTILE, "endpoints": [{"identifier": HOSTILE}]}}],
     "ev_graph": [{"kind": "message", "key": "ocpp-2.0.1/Reset"}, {"kind": "message", "key": HOSTILE}],
     "ev_compare": [{}],
