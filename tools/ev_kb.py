@@ -247,6 +247,46 @@ def _area_pattern(title: str) -> re.Pattern:
     return re.compile(r"^\s*" + re.escape(title) + r"\s*$")
 
 
+# Version marker under a requirement id in OCPP 2.1 part 2, e.g. „(2.1)” on the line after „A02.FR.24”.
+_VERSION_MARKER = re.compile(r"^\s*\(\d+\.\d+\)")
+
+
+def _find_fr_row(lines: list[str], rid: str) -> int | None:
+    """Requirement table row: the line starts with the id (leading spaces allowed) and is followed by the next column
+    (two or more spaces, or a precondition id after one space), by a version marker, or stands alone above a „(2.1)”
+    marker line. A prose line that starts with the id („K11.FR.04 and K13.FR.03)”) does not qualify."""
+    rx = re.escape(rid)
+    row = re.compile(r"^\s*" + rx + r"(?:\s*\(\d+\.\d+\))?(?:\s{2,}\S|\s+[A-Z]\d{2}\.FR\.\d|\s*\(\d+\.\d+\)\s*$)")
+    alone = re.compile(r"^\s*" + rx + r"\s*$")
+    for i, ln in enumerate(lines):
+        if TOC_LINE.search(ln):
+            continue
+        if row.search(ln):
+            return i
+        if alone.search(ln):
+            nxt = next((x for x in lines[i + 1:i + 4] if x.strip()), "")
+            if _VERSION_MARKER.search(nxt):
+                return i
+    return None
+
+
+def _find_ocpp_id(lines: list[str], uid: str) -> int | None:
+    """Line of an OCPP 2.x use case (E13) or requirement (I03.FR.04) in part 2.
+
+    Preferred: for a use case its heading „K13 - Reset / Release External Charging Limit” at the start of the line (table
+    of contents lines with dot leaders and indented table cells are skipped); for a requirement its table row. Then a
+    line that starts with the requirement id followed by text. Last, as before: the first mention anywhere."""
+    if ".FR." in uid:
+        found = _find_fr_row(lines, uid)
+        if found is None:
+            found = _find_line(lines, re.compile(r"^\s*" + re.escape(uid) + r"\s+\S"))
+    else:
+        found = _find_line(lines, re.compile(r"^" + re.escape(uid) + r" - \S"))
+    if found is None:
+        found = _find_line(lines, re.compile(r"(?<![\w.])" + re.escape(uid) + r"(?![\w])"))
+    return found
+
+
 def _block_pattern(letter: str) -> re.Pattern:
     """Nagłówek bloku OCPP 2.x w części 2: „E. Transactions” (litera, kropka, tytuł od wielkiej litery)."""
     return re.compile(r"^" + letter + r"\.\s+[A-Z][A-Za-z]")
@@ -347,7 +387,7 @@ def locate(rest: str, text: str) -> list[PartResult]:
             if m:
                 checked = True
                 for uc in [g for g in m.groups() if g]:
-                    found = _find_line(lines, re.compile(r"(?<![\w.])" + re.escape(uc) + r"(?![\w])"))
+                    found = _find_ocpp_id(lines, uc)
                     if found is None:
                         break
         # Sekcja numerowana: §10.3.1, §8.4.5–8.4.6, App. §3.1.17, E §1.3.2
