@@ -160,6 +160,24 @@ class Worker(unittest.TestCase):
             self.assertIn("ocpi-2.3.0", md)
             self.assertTrue(report.to_pdf(r).startswith(b"%PDF"))
             self.assertNotIn(SECRET, json.dumps(r, default=str) + md)
+            # The reports page of the site (tools/ev_web.py) gives the same report without the server path of the input.
+            import ev_web
+            import render_site
+            saved = os.environ.get("EV_DB_URL")
+            os.environ["EV_DB_URL"] = self.url
+            try:
+                state = ev_web.db_state("report:" + made["audit_run_id"])
+                missing = ev_web.db_state("report:" + str(uuid.uuid4()))
+            finally:
+                os.environ["EV_DB_URL"] = saved
+            self.assertEqual(state["report"]["summary"], r["summary"])
+            self.assertNotIn("path", state["report"]["audit_run"]["scope"]["input"])
+            self.assertNotIn(str(self.exchange), json.dumps(state))
+            self.assertEqual(missing, {"database": "ok", "error": "not_found"})
+            page = render_site.view_audit_report(state, made["audit_run_id"])
+            self.assertIn("ocpi_exchange", page)
+            self.assertNotIn(SECRET, page)
+            self.assertTrue(ev_web.report_file(state, "pdf").startswith(b"%PDF"))
 
     def test_reconciliation_run_keeps_its_options(self):
         with self.conn() as c:

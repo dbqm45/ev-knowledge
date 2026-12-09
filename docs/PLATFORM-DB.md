@@ -304,6 +304,12 @@ Each finding has the source tag of its rule as standard evidence and the record 
 SHA-256 of the record, never the record, because a recorded exchange can hold tokens. The findings start as
 `potential_issue` and go through the same review, report (JSON, Markdown, PDF) and comparison as those of a trace.
 
+The site served with the MCP server (`tools/ev_web.py`) links each run of the Audit runs view to its report
+(`#audit-report--<run id>`): scope, standards cited, findings with evidence references, reviews, proposed tests and
+limitations, rendered per request from the database, and the downloads `/site/reports/<run id>.json`, `.md` and `.pdf`
+(the same report as `python -m evplatform.audit.report`, behind the same token as the page). The page and the downloads
+leave out the server path of the input; they only read.
+
 ## A common event model for logs
 
 `evplatform/events/model.py` (plan F7-06) gives every log source the same event: time (UTC, or none when the source has

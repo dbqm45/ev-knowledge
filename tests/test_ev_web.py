@@ -191,6 +191,71 @@ class Web(unittest.TestCase):
             self.assertIn("EV_DB_URL", body)
         self.assertEqual(kinds, ["systems", "audits", "company-processes"])
 
+    def test_audit_report_view_and_downloads(self):
+        rid = "0b6c1f0e-4d0a-4b7e-9a51-3c2d1e0f9a88"
+        rep = {"audit_run": {"id": rid, "type": "ocpi_exchange", "status": "awaiting_review", "requested_by": "eng@test",
+                             "started_at": "2026-12-09T10:00:00+00:00", "completed_at": None,
+                             "scope": {"protocol": "ocpi-2.3.0", "process": None,
+                                       "input": {"name": "ex.json", "sha256": "a" * 64}}},
+               "snapshots": [], "protocol_versions": [],
+               "summary": {"findings": 1, "by_severity": {"informational": 1},
+                           "by_classification": {"potential_issue": 1}, "by_status": {"open": 1},
+                           "awaiting_review": 1, "proposed_tests": 0},
+               "coverage": None, "standards_cited": ["[OCPI230 §4.1.2]"], "unavailable_documents": [],
+               "findings": [{"key": "ocpi_method:ex.json:0:", "classification": "potential_issue",
+                             "severity": "informational", "confidence": 0.9, "evidence_level": "observed",
+                             "status": "open", "title": "ocpi_method: <DELETE> not allowed",
+                             "description": "Record 0 of ex.json.",
+                             "evidence": [{"type": "standard", "source_ref": {"tag": "[OCPI230 §4.1.2]"},
+                                           "locator": {"section": "§4.1.2"}, "excerpt_hash": None,
+                                           "supports_or_refutes": "supports"},
+                                          {"type": "log", "source_ref": {"trace": "ex.json"},
+                                           "locator": {"record": 0}, "excerpt_hash": "b" * 64,
+                                           "supports_or_refutes": "supports"}],
+                             "reviews": [], "proposed_tests": [], "remediation": []}],
+               "limitations": ["A finding is open until a reviewer decides."]}
+        kinds = []
+
+        def db(kind):
+            kinds.append(kind)
+            return {"database": "ok", "report": rep} if kind == "report:" + rid else {"database": "ok",
+                                                                                         "error": "not_found"}
+        site = ev_web.WebSite(None, TOKEN, FakeParts(), db=db)
+        self.assertEqual(call(site, f"/site/views/audit-report--{rid}")["status"], 401)       # behind the token
+        out = call(site, f"/site/views/audit-report--{rid}", headers=basic(TOKEN))
+        page = out["body"].decode()
+        self.assertEqual(out["status"], 200)
+        self.assertIn(f'<section id="audit-report--{rid}">', page)
+        self.assertIn('href="#audits"', page)
+        self.assertIn("&lt;DELETE&gt;", page)                                   # escaped
+        self.assertIn(f'data-site-href="reports/{rid}.pdf"', page)
+        self.assertIn("[OCPI230 §4.1.2]", page)
+        self.assertNotIn("etag", out["headers"])                               # per request, never cached
+        gone = call(site, "/site/views/audit-report--0b6c1f0e-0000-4b7e-9a51-3c2d1e0f9a88", headers=basic(TOKEN))
+        self.assertIn("no audit run with this id", gone["body"].decode())
+        self.assertIn("no audit run", call(site, "/site/views/audit-report--x", headers=basic(TOKEN))["body"].decode())
+
+        js = call(site, f"/site/reports/{rid}.json", headers=basic(TOKEN))
+        self.assertEqual((js["status"], js["headers"]["content-type"]), (200, "application/json"))
+        self.assertIn("attachment", js["headers"]["content-disposition"])
+        self.assertEqual(json.loads(js["body"])["audit_run"]["id"], rid)
+        md = call(site, f"/site/reports/{rid}.md", headers=basic(TOKEN))
+        self.assertTrue(md["body"].decode().startswith(f"# Audit report {rid}"))
+        try:
+            import reportlab  # noqa: F401
+            pdf = call(site, f"/site/reports/{rid}.pdf", headers=basic(TOKEN))
+            self.assertTrue(pdf["body"].startswith(b"%PDF"))
+        except ImportError:
+            self.assertEqual(call(site, f"/site/reports/{rid}.pdf", headers=basic(TOKEN))["status"], 501)
+        self.assertEqual(call(site, f"/site/reports/{rid}.json")["status"], 401)
+        for bad in (f"{rid}.exe", "x.json", f"{rid}", "0b6c1f0e-0000-4b7e-9a51-3c2d1e0f9a88.json"):
+            self.assertEqual(call(site, "/site/reports/" + bad, headers=basic(TOKEN))["status"], 404, bad)
+        self.assertEqual(call(site, f"/site/reports/{rid}.json", "POST", basic(TOKEN))["status"], 405)
+        self.assertNotIn("report:x", kinds)                                     # a bad id never reaches the database
+        off = ev_web.WebSite(None, None, FakeParts(), db=lambda kind: {"database": "not_configured"})
+        self.assertEqual(call(off, f"/site/reports/{rid}.md")["status"], 503)
+        self.assertIn("EV_DB_URL", call(off, f"/site/views/audit-report--{rid}")["body"].decode())
+
     def test_status_is_cached_briefly(self):
         calls = []
         site = ev_web.WebSite(None, None, FakeParts(), db=lambda kind: calls.append(kind) or {"database": "ok", "summary": {}})
