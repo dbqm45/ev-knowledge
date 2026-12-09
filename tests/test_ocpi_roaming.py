@@ -151,13 +151,75 @@ class Exchange(unittest.TestCase):
         self.assertEqual(([f["rule"] for f in r["findings"]], r["unrouted"]), (["ocpi_envelope"], 1))
 
 
+CDR_EP = [{"identifier": "cdrs", "role": "RECEIVER", "url": "https://msp.example/ocpi/2.3.0/cdrs"}]
+
+
+def cdr(**kw):
+    c = {"id": "CDR1", "start_date_time": "2026-12-09T10:00:00Z", "end_date_time": "2026-12-09T11:00:00Z",
+         "total_energy": 5.0, "charging_periods": [{"start_date_time": "2026-12-09T10:00:00Z",
+                                                    "dimensions": [{"type": "ENERGY", "volume": 5.0}]}]}
+    c.update(kw)
+    return [{"method": "POST", "url": "https://msp.example/ocpi/2.3.0/cdrs", "request": c, "status": 201}]
+
+
+def tev(mid, event, seq, ts, wh):
+    return [{"frame": [2, mid, "TransactionEvent", {
+        "eventType": event, "seqNo": seq, "timestamp": ts, "triggerReason": "Authorized",
+        "transactionInfo": {"transactionId": "T1"}, "meterValue": [{"timestamp": ts, "sampledValue": [{"value": wh}]}]}]},
+        {"frame": [3, mid, {}]}]
+
+
+TRACE = tev("a", "Started", 0, "2026-12-09T10:05:00Z", 1000) + tev("b", "Ended", 1, "2026-12-09T10:50:00Z", 6000)
+LINK = [{"transaction_id": "T1", "cdr_id": "CDR1"}]
+
+
+class Reconcile(unittest.TestCase):
+    def run_(self, records, trace=TRACE, protocol="ocpp-2.0.1", tol=(10, 60)):
+        from evplatform.roaming import reconcile
+        return reconcile.reconcile(records, CDR_EP, trace, protocol, LINK, *tol)
+
+    def test_consistent(self):
+        r = self.run_(cdr())
+        self.assertEqual((r["findings"], r["linked"]), ([], 1))
+
+    def test_cdr_rules_from_the_source(self):
+        bad = cdr(id="X" * 37, charging_periods=[{"start_date_time": "2026-12-09T10:00:00Z",
+                                                   "dimensions": [{"type": "ENERGY", "volume": 5.0},
+                                                                  {"type": "STATE_OF_CHARGE", "volume": 80}]}])
+        r = self.run_(bad)
+        self.assertEqual(sorted((f["rule"], f["source"], f["confidence"]) for f in r["findings"]),
+                         [("cdr_id_length", "[OCPI230 §10.3.1]", 0.9),
+                          ("cdr_session_dimension", "[OCPI230 §10.4.3]", 0.9)])
+        self.assertEqual(self.run_(cdr(id="X" * 37, credit=True, credit_reference_id="CDR0"))["findings"], [])
+
+    def test_derived_rules_need_a_tolerance(self):
+        off = cdr(total_energy=7.0, start_date_time="2026-12-09T10:20:00Z")
+        r = self.run_(off)
+        self.assertEqual(sorted(f["rule"] for f in r["findings"]),
+                         ["cdr_energy_meter", "cdr_energy_periods", "cdr_time_window"])
+        self.assertTrue(all(f["confidence"] == 0.5 and "Wniosek" in f["what"] for f in r["findings"]))
+        r = self.run_(off, tol=(None, None))
+        self.assertEqual((r["findings"], len(r["not_checked"])), ([], 2))
+
+    def test_ocpp_16(self):
+        trace = [{"frame": [2, "s", "StartTransaction", {"connectorId": 1, "idTag": "T", "meterStart": 1000,
+                                                         "timestamp": "2026-12-09T10:05:00Z"}]},
+                 {"frame": [3, "s", {"idTagInfo": {"status": "Accepted"}, "transactionId": "T1"}]},
+                 {"frame": [2, "e", "StopTransaction", {"meterStop": 6000, "timestamp": "2026-12-09T10:50:00Z",
+                                                        "transactionId": "T1"}]},
+                 {"frame": [3, "e", {}]}]
+        self.assertEqual(self.run_(cdr(), trace, "ocpp-1.6")["findings"], [])
+        found = self.run_(cdr(total_energy=4.0, charging_periods=[]), trace, "ocpp-1.6")["findings"]
+        self.assertEqual([f["rule"] for f in found], ["cdr_energy_meter"])
+
+
 @unittest.skipUnless((ROOT / ".cache/ev-kb/OCPI230.txt").exists() and (ROOT / ".cache/ev-kb/OCPI221.txt").exists(),
                      "no local copy of the OCPI texts")
 class Sources(unittest.TestCase):
     def test_every_tag_resolves_to_its_heading(self):
         import ev_kb
         tags = set()
-        for f in ("ocpi.py", "exchange.py"):
+        for f in ("ocpi.py", "exchange.py", "reconcile.py"):
             tags |= set(re.findall(r"\[OCPI2[23][01] §[0-9.]+\]", (ROOT / "evplatform/roaming" / f).read_text()))
         from evplatform.roaming import exchange
         tags |= {f"[OCPI230 §{sec}]" for sec, _ in exchange.NA.values()}
@@ -172,6 +234,14 @@ class Sources(unittest.TestCase):
             part = ev_kb.locate(sec, text)[0]
             self.assertEqual(part.status, "OK", tag)
             self.assertTrue(text.splitlines()[part.line - 1].strip().startswith(sec[1:] + "."), tag)
+
+    def test_session_only_values_match_the_text(self):
+        from evplatform.roaming import reconcile
+        lines = (ROOT / ".cache/ev-kb/OCPI230.txt").read_text().splitlines()
+        a = next(i for i, ln in enumerate(lines) if ln.startswith("10.4.3. CdrDimensionType"))
+        b = next(i for i, ln in enumerate(lines) if ln.startswith("10.4.4."))
+        marked = {m.group(1) for ln in lines[a:b] if (m := re.match(r"^([A-Z_]+)\s+Y\s", ln))}
+        self.assertEqual(marked, set(reconcile.SESSION_ONLY))
 
 
 if __name__ == "__main__":
