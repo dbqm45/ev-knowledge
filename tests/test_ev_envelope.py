@@ -115,6 +115,7 @@ class TestServerTools(unittest.TestCase):
                  ("ev_process_compare", {"process": "cold-boot", "definition": "stateDiagram-v2\n[*] --> power_up\npower_up --> [*]"}),
                  ("ev_process_test_cases", {"process": "cold-boot"}),
                  ("ev_impact", {"document": "201-P2", "locators": ["B01.FR.01"]}),
+                 ("ev_ocpi_partner", {"version": "2.2.1"}),
                  ("ev_check_trace", {"frames": [[2, "1", "Heartbeat", {}], [3, "1", {"currentTime": "2026-12-07T10:00:00Z"}]], "protocol": "ocpp-2.0.1"})]
         for name, args in calls:
             r = self.call(name, args)
@@ -146,6 +147,7 @@ class TestServerTools(unittest.TestCase):
                    "ev_process_compare": {"process": "cold-boot", "definition": "stateDiagram-v2\n[*] --> power_up\npower_up --> [*]"},
                    "ev_process_test_cases": {"process": "cold-boot"},
                    "ev_impact": {"document": "201-P2", "locators": ["B01.FR.01"]},
+                   "ev_ocpi_partner": {"version": "2.3.0", "compare_with": "2.2.1"},
                    "ev_check_trace": {"frames": [[2, "1", "Heartbeat", {}], [3, "1", {"currentTime": "2026-12-07T10:00:00Z"}]], "protocol": "ocpp-2.0.1"}}
         for name, args in samples.items():
             fn = getattr(ev_kb_mcp, name.replace("_unknown", "")).__wrapped__
