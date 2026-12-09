@@ -1,0 +1,20 @@
+name: GetVariables
+protocol: ocpp-2.1
+title: GetVariablesRequest, the CSMS reads attribute values of component variables in the device model
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/GetVariablesResponse
+fields:
+- name: getVariableData
+  required: true
+  type: "GetVariableDataType (1..*)"
+  note: One or more component, variable and optional attributeType combinations to read [21-P2 §1.39]
+schema_file: GetVariablesRequest.json
+sources:
+- '[21-P2 §1.39]'
+- '[21-P2 B06]'
+- '[21-P2 B06.FR.01]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'
