@@ -1,0 +1,26 @@
+name: SecurityEventNotification
+protocol: ocpp-2.1
+title: SecurityEventNotificationRequest, the station reports a security related event
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/SecurityEventNotificationResponse
+fields:
+- name: type
+  required: true
+  type: string
+  note: Kind of event from the list in the appendix, for example InvalidFirmwareSigningCertificate, InvalidFirmwareSignature, FirmwareUpdated [21-P2 L01.FR.02] [21-P2 L01.FR.03] [21-P2 L01.FR.31].
+- name: timestamp
+  required: true
+  type: string
+- name: techInfo
+  required: false
+  type: string
+schema_file: SecurityEventNotification.json
+sources:
+- '[21-P2 §1.71]'
+- '[21-P2 L01]'
+- '[21-APP §1]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

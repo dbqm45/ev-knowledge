@@ -2,8 +2,8 @@
   "held_out": {
     "database": {
       "all": {
-        "mrr": 0.66,
-        "ndcg@5": 0.511,
+        "mrr": 0.618,
+        "ndcg@5": 0.484,
         "recall@5": 0.708
       },
       "misses": [
