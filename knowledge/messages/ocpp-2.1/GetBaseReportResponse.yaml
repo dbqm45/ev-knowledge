@@ -1,0 +1,31 @@
+name: GetBaseReportResponse
+protocol: ocpp-2.1
+title: GetBaseReportResponse, whether the station accepts the report request
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- NotSupported
+- EmptyResultSet
+fields:
+- name: status
+  required: true
+  type: GenericDeviceModelStatusEnumType
+  note: Accepted for a supported reportBase, then the report follows in NotifyReportRequest messages [21-P2 B07.FR.01] [21-P2 B07.FR.03]; NotSupported for an unsupported reportBase, then no NotifyReportRequest is sent [21-P2 B07.FR.02] [21-P2 B07.FR.05]; Rejected when the station is temporarily unable to run a report [21-P2 B07.FR.13]
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: GetBaseReportResponse.json
+sources:
+- '[21-P2 §1.24]'
+- '[21-P2 §3.42]'
+- '[21-P2 B07.FR.01]'
+- '[21-P2 B07.FR.02]'
+- '[21-P2 B07.FR.03]'
+- '[21-P2 B07.FR.05]'
+- '[21-P2 B07.FR.13]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

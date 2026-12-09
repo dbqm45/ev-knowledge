@@ -1,0 +1,30 @@
+name: GetVariablesResponse
+protocol: ocpp-2.1
+title: GetVariablesResponse, one result per requested variable with its status and value
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- UnknownComponent
+- UnknownVariable
+- NotSupportedAttributeType
+fields:
+- name: getVariableResult
+  required: true
+  type: "GetVariableResultType (1..*)"
+  note: As many results as GetVariableData elements in the request, each with the same component and variable [21-P2 B06.FR.01] [21-P2 B06.FR.02]; the same attributeType, or Actual when the request had none [21-P2 B06.FR.03] [21-P2 B06.FR.11]; attributeStatus per variable (GetVariableStatusEnumType), and for UnknownComponent no attributeValue [21-P2 B06.FR.06]
+not_specified: ["The introduction of the field table [21-P2 §1.39] says the response is sent by the CSMS to the Charging Station, while B06 has the Charging Station answer the CSMS [21-P2 B06.FR.01]; the sender here follows B06, as in OCPP 2.0.1 [201-P2 Messages §1.28]."]
+schema_file: GetVariablesResponse.json
+sources:
+- '[21-P2 §1.39]'
+- '[21-P2 §3.49]'
+- '[21-P2 B06.FR.01]'
+- '[21-P2 B06.FR.02]'
+- '[21-P2 B06.FR.03]'
+- '[21-P2 B06.FR.06]'
+- '[21-P2 B06.FR.11]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

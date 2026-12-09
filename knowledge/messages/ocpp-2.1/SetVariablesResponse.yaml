@@ -1,0 +1,29 @@
+name: SetVariablesResponse
+protocol: ocpp-2.1
+title: SetVariablesResponse, one result status per component and variable in the request
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- UnknownComponent
+- UnknownVariable
+- NotSupportedAttributeType
+- RebootRequired
+fields:
+- name: setVariableResult
+  required: true
+  type: "SetVariableResultType (1..*)"
+  note: As many results as SetVariableData elements in the request, each with the same component and variable [21-P2 B05.FR.01] [21-P2 B05.FR.02]; the same attributeType, or Actual when the request had none [21-P2 B05.FR.03] [21-P2 B05.FR.12]; attributeStatus per variable (SetVariableStatusEnumType)
+schema_file: SetVariablesResponse.json
+sources:
+- '[21-P2 §1.81]'
+- '[21-P2 §3.95]'
+- '[21-P2 B05.FR.01]'
+- '[21-P2 B05.FR.02]'
+- '[21-P2 B05.FR.03]'
+- '[21-P2 B05.FR.12]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'
