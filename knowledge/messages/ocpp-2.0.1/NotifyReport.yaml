@@ -1,0 +1,36 @@
+name: NotifyReport
+protocol: ocpp-2.0.1
+title: NotifyReportRequest, the station sends one part of a requested device model report
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/NotifyReportResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+  note: The requestId of the GetReportRequest or GetBaseReportRequest that asked for the report [201-P2 Messages §1.40] [201-P2 B07.FR.04] [201-P2 B08.FR.04]
+- name: generatedAt
+  required: true
+  type: dateTime
+- name: tbc
+  required: false
+  type: boolean
+  note: To be continued; true when another part follows, false when omitted [201-P2 Messages §1.40]
+- name: seqNo
+  required: true
+  type: integer
+  note: Sequence number of the part, the first is 0 [201-P2 Messages §1.40]
+- name: reportData
+  required: false
+  type: "ReportDataType (0..*)"
+  note: Reported components and variables; the value of WriteOnly variables is left out [201-P2 B07.FR.03]
+schema_file: NotifyReportRequest.json
+sources:
+- '[201-P2 Messages §1.40]'
+- '[201-P2 B07.FR.03]'
+- '[201-P2 B07.FR.04]'
+- '[201-P2 B08.FR.04]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-09'

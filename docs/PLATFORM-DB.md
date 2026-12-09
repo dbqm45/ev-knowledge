@@ -161,8 +161,9 @@ NotifyReport (`report_request_id`, [201-P2 B07.FR.04], confidence 0.7); requestI
 than Idle (`firmware_request_id`, [201-P2 L01.FR.20]) and the status of a triggered one (`firmware_trigger`,
 [201-P2 L01.FR.25], [201-P2 L01.FR.26]); the same sections in 21-P2. OCPP 1.6: the keys of GetConfiguration.conf
 (`config_keys`, [16 §5.8]) and the answer to ChangeConfiguration of an unknown or readonly key (`config_answer`,
-[16 §5.3]). GetVariables, SetVariables, GetBaseReport, NotifyReport, GetConfiguration and ChangeConfiguration are not in
-the knowledge base yet, so their fields are not checked and they give `unknown_action`. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+[16 §5.3]). GetVariables, SetVariables, GetBaseReport, GetReport, NotifyReport (OCPP 2.0.1),
+GetConfiguration and ChangeConfiguration (OCPP 1.6) are in the knowledge base since 2026-12-09, so the required and type
+rules check their fields; for OCPP 2.1 they are not in the base yet and give `unknown_action`. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and

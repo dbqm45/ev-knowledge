@@ -1,0 +1,27 @@
+name: GetReportResponse
+protocol: ocpp-2.0.1
+title: GetReportResponse, whether the station accepts the report request
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+- NotSupported
+- EmptyResultSet
+fields:
+- name: status
+  required: true
+  type: GenericDeviceModelStatusEnumType
+  note: EmptyResultSet when the criteria give no result [201-P2 Enumerations §3.34]
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+schema_file: GetReportResponse.json
+sources:
+- '[201-P2 Messages §1.26]'
+- '[201-P2 Enumerations §3.34]'
+- '[201-P2 B08]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-09'
