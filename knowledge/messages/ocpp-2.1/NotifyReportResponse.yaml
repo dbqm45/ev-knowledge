@@ -1,0 +1,13 @@
+name: NotifyReportResponse
+protocol: ocpp-2.1
+title: NotifyReportResponse, the CSMS confirms a part of the report; it has no fields
+role: response
+sender: csms
+receiver: evse
+not_specified: [Response fields. The source says there are none.]
+schema_file: NotifyReportResponse.json
+sources:
+- '[21-P2 §1.56]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

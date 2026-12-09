@@ -33,7 +33,7 @@ DEFECTS = ("drop_required", "bad_enum", "wrong_type", "unanswered", "orphan_resp
            "availability_unreported", "reset_onidle_accepted", "reset_tx_not_reset", "trigger_early",
            "trigger_boot_accepted", "trigger_unsent", "deauth_mismatch", "variables_wrong_count",
            "variables_wrong_type", "variables_value_kept", "report_after_not_supported", "firmware_no_request_id",
-           "firmware_trigger_stale", "config_extra_key", "config_readonly_changed")
+           "firmware_trigger_stale", "config_extra_key", "config_readonly_changed", "meter_register_down")
 # rules a defect may legitimately trigger; the first is the one it must trigger
 EXPECTED = {
     "drop_required": ("required",),
@@ -89,6 +89,7 @@ EXPECTED = {
     "firmware_trigger_stale": ("firmware_trigger", "sequence"),
     "config_extra_key": ("config_keys", "sequence"),
     "config_readonly_changed": ("config_answer", "sequence"),
+    "meter_register_down": ("meter_register_decrease",),
 }
 # the station configuration the retry rules are given in the evaluation (placeholder values, E13)
 RETRY = {"attempts": 3, "interval": 30}
@@ -228,6 +229,34 @@ def _calls(trace: list[dict]) -> list[int]:
     return [i for i, f in enumerate(trace) if f["frame"][0] == 2]
 
 
+def _register_defect(t: list[dict], tx: list[dict]) -> list[dict] | None:
+    """A register value that goes down within a transaction ([201-P2 J02.FR.16], [16 §7.31])."""
+    calls = {f["frame"][2]: f for f in t if f["frame"][0] == 2 and isinstance(f["frame"][3], dict)}
+    start, stop = calls.get("StartTransaction"), calls.get("StopTransaction")
+    if start and stop:                                 # OCPP 1.6: the earlier reading is the higher one
+        answer = next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == start["frame"][1]), None)
+        tx_id = answer["frame"][2].get("transactionId") if answer and isinstance(answer["frame"][2], dict) else None
+        if tx_id is None or stop["frame"][3].get("transactionId") != tx_id:
+            return None
+        a, b = _stamp(start["frame"][3]), _stamp(stop["frame"][3])
+        if a is None or b is None:
+            return None
+        first_start = a <= b
+        start["frame"][3]["meterStart"], stop["frame"][3]["meterStop"] = (1000, 1) if first_start else (1, 1000)
+        return t
+    ends = [f for f in tx if f["frame"][3].get("eventType") == "Ended"]
+    starts = [f for f in tx if f["frame"][3].get("eventType") == "Started"]
+    if not ends or not starts:
+        return None
+    mv = ends[0]["frame"][3].get("meterValue") or []
+    end_t = rules._time(mv[0].get("timestamp")) if mv and isinstance(mv[0], dict) else None
+    if end_t is None:
+        return None
+    starts[0]["frame"][3]["meterValue"] = [{"timestamp": _iso(end_t - 10),
+                                            "sampledValue": [{"value": 1000.0, "context": "Transaction.Begin"}]}]
+    return t
+
+
 def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | None:
     """A copy of `trace` with one defect, or None when the trace has no place for it."""
     t = copy.deepcopy(trace)
@@ -297,6 +326,8 @@ def inject(ck: rules.Checker, trace: list[dict], defect: str) -> list[dict] | No
         p["meterValue"] = [{"timestamp": _iso(base - 2 * step), "sampledValue": [{"value": 1.5}]},
                            {"timestamp": _iso(base), "sampledValue": [{"value": 1.5}]}]
         return t
+    if defect == "meter_register_down":
+        return _register_defect(t, tx)
     if defect in ("boot_pending_talk", "boot_rejected_talk"):
         boot = next((f for f in t if f["frame"][0] == 2 and f["frame"][2] == "BootNotification"), None)
         answer = boot and next((f for f in t if f["frame"][0] == 3 and f["frame"][1] == boot["frame"][1]), None)

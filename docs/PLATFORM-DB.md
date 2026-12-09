@@ -105,7 +105,11 @@ SampledDataTxEndedMeasurands, optional tolerance; CLI `--meter-interval`, `--end
 ([201-P2 E06.FR.11]; an absent context or measurand takes the default of SampledValueType, [201-P2 Datatypes §2.41]);
 `meter_value_window`, several meterValue elements of a Started or Updated event outside the sampling interval before
 its timestamp ([201-P2 J02.FR.10]); `meter_periodic_gap`, consecutive meter samples further apart than the interval
-([201-P2 J02.FR.11]), not judged across a window without connection ([201-P2 J02.FR.12]), once per transaction. After a
+([201-P2 J02.FR.11]), not judged across a window without connection ([201-P2 J02.FR.12]), once per transaction. With no
+input, in OCPP 2.0.1, 2.1 and 1.6: `meter_register_decrease`, a ".Register" value of a transaction lower than an earlier
+one of the same measurand, phase and location ([201-P2 J02.FR.16], [16 §7.31]; unit and multiplier from
+[201-P2 Datatypes §2.49] and [16 §7.45]; in 1.6 meterStart and meterStop too, [16 §6.45], [16 §6.49]), once per
+transaction, confidence 0.7 because 2.0.1 and 2.1 allow a decrease after a meter replacement. After a
 BootNotificationResponse that is not Accepted the registration rules apply until the next response: while Pending a
 station CALL other than BootNotification without a TriggerMessage, GetBaseReport or GetReport first
 (`boot_pending_call`, [201-P2 B02.FR.02]) and a CSMS answer to it other than CALLERROR SecurityError
@@ -161,9 +165,9 @@ NotifyReport (`report_request_id`, [201-P2 B07.FR.04], confidence 0.7); requestI
 than Idle (`firmware_request_id`, [201-P2 L01.FR.20]) and the status of a triggered one (`firmware_trigger`,
 [201-P2 L01.FR.25], [201-P2 L01.FR.26]); the same sections in 21-P2. OCPP 1.6: the keys of GetConfiguration.conf
 (`config_keys`, [16 §5.8]) and the answer to ChangeConfiguration of an unknown or readonly key (`config_answer`,
-[16 §5.3]). GetVariables, SetVariables, GetBaseReport, GetReport, NotifyReport (OCPP 2.0.1),
+[16 §5.3]). GetVariables, SetVariables, GetBaseReport, GetReport, NotifyReport (OCPP 2.0.1 and 2.1),
 GetConfiguration and ChangeConfiguration (OCPP 1.6) are in the knowledge base since 2026-12-09, so the required and type
-rules check their fields; for OCPP 2.1 they are not in the base yet and give `unknown_action`. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
+rules check their fields. Where a local copy of the official JSON schemas and the `jsonschema` package are present, the schema
 replaces the required and type rules for a message (rule `schema`). Every finding is a `potential_issue` with severity
 `informational`; its log evidence holds the locator and the SHA-256 of the frame, not the frame. `--record` writes an
 audit run of type `message_trace` ending in `awaiting_review`. The MCP tool `ev_check_trace` runs the same rules and

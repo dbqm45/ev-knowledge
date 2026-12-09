@@ -1,0 +1,26 @@
+name: GetBaseReport
+protocol: ocpp-2.1
+title: GetBaseReportRequest, the CSMS asks for a predefined report of the device model
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/GetBaseReportResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+  note: Repeated in every NotifyReportRequest sent for this request [21-P2 B07.FR.04]
+- name: reportBase
+  required: true
+  type: ReportBaseEnumType
+  note: ConfigurationInventory, FullInventory or SummaryInventory; the enumeration marks SummaryInventory as optional [21-P2 §3.86]
+schema_file: GetBaseReportRequest.json
+sources:
+- '[21-P2 §1.24]'
+- '[21-P2 §3.86]'
+- '[21-P2 B07]'
+- '[21-P2 B07.FR.04]'
+- '[21-P2 B07.FR.14]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

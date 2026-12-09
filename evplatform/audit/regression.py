@@ -67,6 +67,8 @@ EXPECTATIONS = {
                           "triggerReason MeterValuePeriodic at every interval while online",
     "meter_value_window": "several meterValue elements in a Started or Updated event all lie within the sampling "
                           "interval before the event timestamp",
+    "meter_register_decrease": "the \".Register\" values of one transaction never decrease in time (unless the meter "
+                               "was replaced)",
     "clock_sync": "with Heartbeat as time source, the station sets its clock to the currentTime of the "
                   "BootNotificationResponse and its messages carry that time",
     "tx_retry_missing": "a failing TransactionEvent is resent until MessageAttemptsTransactionEvent is reached before "
