@@ -11,7 +11,9 @@ from `/site/views/<id>`, the text of skill files for search from `/site/api/text
 from `/site/api/status`. The Knowledge updates view (`/site/views/aktualizacje`) is rendered per request from the
 platform database (EV_DB_URL, read-only); without a database it says so and the rest of the page works from files.
 Company systems (`/site/views/systems`), Audit runs (`/site/views/audits`) and Company processes
-(`/site/views/company-processes`) are rendered the same way (F5-14a, F6-01).
+(`/site/views/company-processes`) are rendered the same way (F5-14a, F6-01). The report of one audit run is the view
+`/site/views/audit-report--<run id>`, and `/site/reports/<run id>.json|md|pdf` downloads it (F5-07a, F8-06): the same
+report as `python -m evplatform.audit.report`, without the server path of the input.
 """
 from __future__ import annotations
 
@@ -33,6 +35,8 @@ sys.dont_write_bytecode = True
 
 PATHS = ("/", "/index.html", "/site", "/site/")
 VIEWS_PREFIX, API_TEXTS, API_STATUS = "/site/views/", "/site/api/texts", "/site/api/status"
+REPORTS_PREFIX, REPORT_VIEW = "/site/reports/", "audit-report--"
+REPORT_FORMATS = {"json": "application/json", "md": "text/markdown; charset=utf-8", "pdf": "application/pdf"}
 CODE_ROOT = Path(__file__).resolve().parent.parent          # the evplatform package lives next to tools/
 STATUS_TTL = 30.0                                            # seconds: the sync indicator of many pages asks one query
 WATCH = (("skills", "*.md"), ("knowledge", "*.yaml"), ("sources", "*.yaml"), ("taxonomy", "taxonomy.yaml"), ("i18n", "*.yaml"))
@@ -189,6 +193,41 @@ def _audits(conn: Any) -> dict:
     return {"runs": runs}
 
 
+def _run_id(text: str) -> str | None:
+    import uuid
+    try:
+        return str(uuid.UUID(text))
+    except ValueError:
+        return None
+
+
+def _report(conn: Any, run_id: str) -> dict:
+    """The report of one run (evplatform.audit.report.build) without the server path of the input."""
+    from evplatform.audit import report
+    rid = _run_id(run_id)
+    if rid is None:
+        return {"error": "not_found"}
+    try:
+        r = report.build(conn, rid)
+    except ValueError:
+        return {"error": "not_found"}
+    inp = (r["audit_run"].get("scope") or {}).get("input")
+    if isinstance(inp, dict):
+        inp.pop("path", None)
+    return {"report": r}
+
+
+def report_file(state: dict, fmt: str) -> bytes:
+    """The bytes of a report in `fmt` (json, md, pdf); `state` is db_state("report:<id>") with a report."""
+    from evplatform.audit import report
+    r = state["report"]
+    if fmt == "json":
+        return json.dumps(r, ensure_ascii=False, indent=2).encode("utf-8")
+    if fmt == "md":
+        return report.to_markdown(r).encode("utf-8")
+    return report.to_pdf(r)
+
+
 def _company_processes(conn: Any) -> dict:
     from evplatform.process import library
     procs = library.overview(conn, CODE_ROOT)
@@ -215,13 +254,17 @@ def _company_processes(conn: Any) -> dict:
 
 def db_state(kind: str) -> dict:
     """`status`: the summary for the Knowledge synced indicator; `updates`: everything the Knowledge updates view shows;
-    `systems` and `audits`: the catalog snapshots and the audit runs (F5-14a)."""
+    `systems` and `audits`: the catalog snapshots and the audit runs (F5-14a); `report:<run id>`: one audit report."""
     if kind == "status":
         return _db_state(lambda c, q: {"summary": q.sync_overview(c)["summary"]})
     if kind == "systems":
         return _db_state(lambda c, q: _systems(c))
     if kind == "audits":
         return _db_state(lambda c, q: _audits(c))
+    if kind.startswith("report:"):
+        if str(CODE_ROOT) not in sys.path:
+            sys.path.insert(0, str(CODE_ROOT))
+        return _db_state(lambda c, q: _report(c, kind[len("report:"):]))
     if kind == "company-processes":
         return _db_state(lambda c, q: _company_processes(c))
     return _db_state(lambda c, q: {**q.sync_overview(c), "changes": q.recent_changes(c, 20)})
@@ -255,6 +298,8 @@ class WebSite:
             return "page"
         if path.startswith(VIEWS_PREFIX):
             return "view"
+        if path.startswith(REPORTS_PREFIX):
+            return "report"
         return {API_TEXTS: "texts", API_STATUS: "status"}.get(path)
 
     async def _status_json(self) -> bytes:
@@ -266,7 +311,12 @@ class WebSite:
 
     async def _dynamic_html(self, view_id: str) -> bytes:
         rs = _render_site()
-        if view_id == "systems":
+        if view_id.startswith(REPORT_VIEW):
+            run_id = view_id[len(REPORT_VIEW):]
+            state = ({"database": "ok", "error": "not_found"} if _run_id(run_id) is None
+                     else await asyncio.to_thread(self.db, "report:" + run_id))
+            html = rs.view_audit_report(state, run_id)
+        elif view_id == "systems":
             html = rs.view_systems(await asyncio.to_thread(self.db, "systems"))
         elif view_id == "audits":
             html = rs.view_audits(await asyncio.to_thread(self.db, "audits"))
@@ -283,6 +333,31 @@ class WebSite:
                                 (b"referrer-policy", b"no-referrer"), (b"content-security-policy", CSP.encode())] + (extra or [])})
         await send({"type": "http.response.body", "body": body})
 
+    async def _report_download(self, send, name: str, head: bool) -> None:
+        """`<run id>.<json|md|pdf>`: the report as a file; 404 for an unknown run, 503 without a database."""
+        text = "text/plain; charset=utf-8"
+        run_id, _, fmt = name.rpartition(".")
+        if fmt not in REPORT_FORMATS or _run_id(run_id) is None:
+            await self._send(send, 404, b"Unknown report\n", text)
+            return
+        state = await asyncio.to_thread(self.db, "report:" + run_id)
+        if state.get("database") != "ok":
+            await self._send(send, 503, b"The platform database is not available (EV_DB_URL).\n", text)
+            return
+        if not state.get("report"):
+            await self._send(send, 404, b"Unknown report\n", text)
+            return
+        if str(CODE_ROOT) not in sys.path:
+            sys.path.insert(0, str(CODE_ROOT))
+        from evplatform.audit import report
+        try:
+            body = await asyncio.to_thread(report_file, state, fmt)
+        except report.MissingDependency as exc:    # PDF without reportlab: the message names the package
+            await self._send(send, 501, f"{str(exc)[:200]}\n".encode(), text)
+            return
+        disp = f'attachment; filename="audit-report-{_run_id(run_id)[:8]}.{fmt}"'.encode()
+        await self._send(send, 200, b"" if head else body, REPORT_FORMATS[fmt], [(b"content-disposition", disp)])
+
     async def __call__(self, scope, receive, send):
         route = self._route(scope.get("path") or "") if scope["type"] == "http" else None
         if route is None:
@@ -296,6 +371,9 @@ class WebSite:
                              [(b"www-authenticate", b'Basic realm="EV Intelligence", charset="UTF-8"')])
             return
         headers = dict(scope.get("headers") or [])
+        if route == "report":
+            await self._report_download(send, unquote(scope["path"][len(REPORTS_PREFIX):]), scope["method"] == "HEAD")
+            return
         if self.cache.get() is None:
             await self._send(send, 503, "Strona nie została wygenerowana.\n".encode(), "text/plain; charset=utf-8")
             return
@@ -308,7 +386,7 @@ class WebSite:
             body, ctype, key = await self._status_json(), "application/json", ""
         else:
             view_id = unquote(scope["path"][len(VIEWS_PREFIX):])
-            if view_id in _render_site().DYNAMIC_VIEWS:
+            if view_id in _render_site().DYNAMIC_VIEWS or (view_id.startswith(REPORT_VIEW) and len(view_id) > len(REPORT_VIEW)):
                 body, key = await self._dynamic_html(view_id), ""
             else:
                 body, key = self.cache.view(view_id), "view:" + view_id
