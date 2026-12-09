@@ -25,7 +25,7 @@ fields:
 - name: log
   required: true
   type: LogParametersType
-  note: upload URL (remoteLocation) and optional time window of the log entries In 2.1 remoteLocation may hold up to 2000 characters (512 in 2.0.1).
+  note: upload URL (remoteLocation) and optional time window of the log entries. In 2.1 remoteLocation may hold up to 2000 characters (512 in 2.0.1).
 schema_file: GetLogRequest.json
 sources:
 - '[21-P2 Messages §1.33]'
