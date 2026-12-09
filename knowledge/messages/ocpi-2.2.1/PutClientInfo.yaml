@@ -1,0 +1,24 @@
+name: PutClientInfo
+protocol: ocpi-2.2.1
+title: 'PUT clientinfo: the hub pushes a new or changed ClientInfo object to a connected party (OCPI 2.2.1)'
+role: request
+sender: hub
+receiver: cpo
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+- name: client_info
+  required: true
+  type: ClientInfo
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §15.3.1]'
+- '[OCPI221 §15.3.1.2]'
+- '[OCPI221 §15.2.1]'
+confidence: verified
+last_verified: '2026-12-09'

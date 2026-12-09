@@ -1,0 +1,36 @@
+name: AuthorizationInfo
+protocol: ocpi-2.2.1
+title: 'AuthorizationInfo: the eMSP''s answer to a real-time token authorization (OCPI 2.2.1)'
+role: response
+sender: emsp
+receiver: cpo
+statuses:
+- ALLOWED
+- BLOCKED
+- EXPIRED
+- NO_CREDIT
+- NOT_ALLOWED
+fields:
+- name: allowed
+  required: true
+  type: AllowedType
+- name: token
+  required: true
+  type: Token
+- name: location
+  required: false
+  type: LocationReferences
+- name: authorization_reference
+  required: false
+  type: CiString(36)
+- name: info
+  required: false
+  type: DisplayText
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §12.3.1]'
+- '[OCPI221 §12.4.1]'
+- '[OCPI221 §12.2.2.2]'
+confidence: verified
+last_verified: '2026-12-09'

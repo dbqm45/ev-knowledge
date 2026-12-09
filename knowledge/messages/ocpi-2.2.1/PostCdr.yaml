@@ -1,0 +1,107 @@
+name: PostCdr
+protocol: ocpi-2.2.1
+title: 'POST CDRs: the CPO sends the eMSP the complete and final charge detail record of a session (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+- name: id
+  required: true
+  type: CiString(39)
+- name: start_date_time
+  required: true
+  type: DateTime
+- name: end_date_time
+  required: true
+  type: DateTime
+- name: cdr_token
+  required: true
+  type: CdrToken
+- name: auth_method
+  required: true
+  type: AuthMethod
+- name: cdr_location
+  required: true
+  type: CdrLocation
+- name: currency
+  required: true
+  type: string(3)
+- name: charging_periods
+  required: true
+  type: ChargingPeriod (co najmniej jeden)
+- name: total_cost
+  required: true
+  type: Price
+- name: total_energy
+  required: true
+  type: number
+- name: total_time
+  required: true
+  type: number
+- name: last_updated
+  required: true
+  type: DateTime
+- name: session_id
+  required: false
+  type: CiString(36)
+- name: authorization_reference
+  required: false
+  type: CiString(36)
+- name: meter_id
+  required: false
+  type: string(255)
+- name: tariffs
+  required: false
+  type: Tariff (lista)
+- name: signed_data
+  required: false
+  type: SignedData
+- name: total_fixed_cost
+  required: false
+  type: Price
+- name: total_energy_cost
+  required: false
+  type: Price
+- name: total_time_cost
+  required: false
+  type: Price
+- name: total_parking_time
+  required: false
+  type: number
+- name: total_parking_cost
+  required: false
+  type: Price
+- name: total_reservation_cost
+  required: false
+  type: Price
+- name: remark
+  required: false
+  type: string(255)
+- name: invoice_reference_id
+  required: false
+  type: CiString(39)
+- name: credit
+  required: false
+  type: boolean
+- name: credit_reference_id
+  required: false
+  type: CiString(39)
+- name: home_charging_compensation
+  required: false
+  type: boolean
+not_specified:
+- 'Version difference: the type Price has in OCPI 2.2.1 the fields excl_vat (required) and incl_vat (optional) [OCPI221 §16.5], in OCPI 2.3.0 before_taxes and taxes [OCPI230 §17.8]. This applies to every Price field here.'
+- The tariffs listed in a CDR are Tariff objects of OCPI 2.2.1, without tax_included and preauthorize_amount and with min_price and max_price of type Price [OCPI221 §11.3.1].
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §16.5]'
+- '[OCPI221 §10.2.2.2]'
+- '[OCPI221 §10.3.1]'
+confidence: verified
+last_verified: '2026-12-09'

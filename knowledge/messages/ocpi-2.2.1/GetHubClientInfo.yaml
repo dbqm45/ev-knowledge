@@ -1,0 +1,28 @@
+name: GetHubClientInfo
+protocol: ocpi-2.2.1
+title: 'GET hubclientinfo: a connected party fetches the list of ClientInfo objects from the hub (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: hub
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+- name: date_to
+  required: false
+  type: DateTime
+- name: offset
+  required: false
+  type: int
+- name: limit
+  required: false
+  type: int
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §15.3.2]'
+- '[OCPI221 §15.3.2.1]'
+- '[OCPI221 §15.3.2.2]'
+- '[OCPI221 §15.3.2.3]'
+confidence: verified
+last_verified: '2026-12-09'

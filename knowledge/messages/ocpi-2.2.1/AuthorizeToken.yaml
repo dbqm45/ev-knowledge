@@ -1,0 +1,24 @@
+name: AuthorizeToken
+protocol: ocpi-2.2.1
+title: 'POST Tokens authorize: real-time authorization of a token (the CPO asks the eMSP) (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+expected_response: ocpi-2.2.1/AuthorizationInfo
+fields:
+- name: token_uid
+  required: true
+  type: CiString(36)
+- name: type
+  required: false
+  type: TokenType
+- name: LocationReferences
+  required: false
+  type: LocationReferences
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §12.2.2.2]'
+- '[OCPI221 §12.1.3]'
+confidence: verified
+last_verified: '2026-12-09'

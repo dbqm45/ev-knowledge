@@ -1,4 +1,4 @@
-"""Rules over a recorded OCPI 2.3.0 exchange (F7-11): HTTP requests and responses between two platforms.
+"""Rules over a recorded OCPI 2.3.0 or 2.2.1 exchange (F7-11): HTTP requests and responses between two platforms.
 
 Each record is {"method", "url", "request"?: body, "status"?: HTTP status, "response"?: body, "headers"?: request
 headers}. The endpoints of the version details of both parties ([OCPI230 §6.2.2]) map a URL to a module and an
@@ -19,8 +19,12 @@ interface role. Sections checked in the text of OCPI 2.3.0 on 2026-12-09:
   HTTP error [OCPI230 §5]. The trace does not show whether the resource exists, so confidence 0.5; GET with 404
   [OCPI230 §5] and the 405 answers of the credentials module [OCPI230 §7.2.2] are not reported.
 - `ocpi_patch_last_updated`: a PATCH without last_updated [OCPI230 §8.2.2.3] [OCPI230 §9.2.2.3] [OCPI230 §12.2.1.3].
+- OCPI 2.2.1: the same method tables, PATCH sections, envelope, status code list and section numbers, checked in
+  the text of OCPI 2.2.1 on 2026-12-09 ([OCPI221 §4.1.4] [OCPI221 §4.1.7] [OCPI221 §5] [OCPI221 §12.2.1.3]); the
+  findings then carry OCPI221 tags.
 - `ocpi_required`: a required field of the message missing from a pushed object or command, and from the data of a
-  successful command, authorization or credentials response; the fields are those of knowledge/messages/ocpi-2.3.0.
+  successful command, authorization or credentials response; the fields are those of knowledge/messages/ocpi-2.3.0
+  (2.2.1: knowledge/messages/ocpi-2.2.1).
 """
 from __future__ import annotations
 
@@ -29,7 +33,7 @@ from urllib.parse import urlsplit
 
 from evplatform.audit import rules
 
-VERSION, PROTOCOL = "2.3.0", "ocpi-2.3.0"
+VERSIONS = {"2.3.0": "OCPI230", "2.2.1": "OCPI221"}     # version -> registry id of its text
 NA = {  # (module, interface role) -> (section, methods given as n/a in its method table)
     ("locations", "SENDER"): ("8.2.1", {"POST", "PUT", "PATCH", "DELETE"}),
     ("locations", "RECEIVER"): ("8.2.2", {"POST", "DELETE"}),
@@ -61,8 +65,8 @@ CUSTOM_RANGES = (1900, 2900, 3900, 4900)          # each range is the hundred fr
 BODY_METHODS = ("POST", "PUT", "PATCH")
 
 
-def _tag(section: str) -> str:
-    return f"[OCPI230 §{section}]"
+def _tag(section: str, doc: str = "OCPI230") -> str:
+    return f"[{doc} §{section}]"
 
 
 def _endpoints(endpoints: Any) -> list[tuple[str, str, str]]:
@@ -83,14 +87,19 @@ def _route(url: str, endpoints: list[tuple[str, str, str]]) -> tuple[str, str, l
     return None
 
 
-def audit_exchange(records: list, endpoints: list | None = None, root=rules.ROOT, model: dict | None = None) -> dict:
-    """Findings for a recorded OCPI 2.3.0 exchange; writes nothing."""
+def audit_exchange(records: list, endpoints: list | None = None, root=rules.ROOT, model: dict | None = None,
+                   version: str = "2.3.0") -> dict:
+    """Findings for a recorded OCPI exchange of `version` (2.3.0 or 2.2.1); writes nothing."""
+    if version not in VERSIONS:
+        return {"error": f"OCPI version must be one of {', '.join(VERSIONS)}"}
+    doc, protocol = VERSIONS[version], f"ocpi-{version}"
+    _tag = lambda section: f"[{doc} §{section}]"     # noqa: E731
     if not isinstance(records, list):
         return {"error": "the exchange must be a list of records"}
     if len(records) > rules.MAX_FRAMES:
         return {"error": f"at most {rules.MAX_FRAMES} records"}
     messages = {k.split("/", 1)[1]: v for k, v in (model or rules._model(root))["messages"].items()
-                if k.startswith(PROTOCOL + "/")}
+                if k.startswith(protocol + "/")}
     eps = _endpoints(endpoints)
     findings: list[dict] = []
     response_urls: dict[str, int] = {}
@@ -103,11 +112,11 @@ def audit_exchange(records: list, endpoints: list | None = None, root=rules.ROOT
     def required(i, name, body, where):
         m = messages.get(name) or {}
         if not isinstance(body, dict):
-            add("ocpi_required", i, where, f"is not a {name} object", _first_tag(m))
+            add("ocpi_required", i, where, f"is not a {name} object", _first_tag(m, doc))
             return
         missing = [f["name"] for f in m.get("fields") or [] if f.get("required") and f.get("name") not in body]
         if missing:
-            add("ocpi_required", i, where, f"{name} lacks required field(s) {', '.join(missing)}", _first_tag(m))
+            add("ocpi_required", i, where, f"{name} lacks required field(s) {', '.join(missing)}", _first_tag(m, doc))
 
     for i, r in enumerate(records):
         if not isinstance(r, dict) or not isinstance(r.get("method"), str) or not isinstance(r.get("url"), str):
@@ -199,7 +208,7 @@ def audit_exchange(records: list, endpoints: list | None = None, root=rules.ROOT
     counts: dict[str, int] = {}
     for f in findings:
         counts[f["rule"]] = counts.get(f["rule"], 0) + 1
-    return {"protocol": PROTOCOL, "records": len(records), "routed": routed, "unrouted": unrouted,
+    return {"protocol": protocol, "records": len(records), "routed": routed, "unrouted": unrouted,
             "findings": findings, "by_rule": counts,
             "assumptions": ["A URL is mapped to a module and role by the endpoints given (longest URL prefix); a "
                             "record no endpoint covers is only checked for the envelope and status codes, except a "
@@ -209,5 +218,5 @@ def audit_exchange(records: list, endpoints: list | None = None, root=rules.ROOT
                             "Findings start as potential_issue; a reviewer decides."]}
 
 
-def _first_tag(message: dict) -> str | None:
-    return next((t for t in message.get("sources") or [] if str(t).startswith("[OCPI230 ")), None)
+def _first_tag(message: dict, doc: str = "OCPI230") -> str | None:
+    return next((t for t in message.get("sources") or [] if str(t).startswith(f"[{doc} ")), None)

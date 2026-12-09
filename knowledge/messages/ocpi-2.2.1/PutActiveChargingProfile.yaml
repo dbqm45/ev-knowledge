@@ -1,0 +1,20 @@
+name: PutActiveChargingProfile
+protocol: ocpi-2.2.1
+title: 'PUT on the Sender interface: the CPO reports a changed ActiveChargingProfile of a session (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: session_id
+  required: true
+  type: CiString(36)
+- name: active_charging_profile
+  required: true
+  type: ActiveChargingProfile
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §14.4.2.4]'
+- '[OCPI221 §14.4.2.5]'
+confidence: verified
+last_verified: '2026-12-09'
