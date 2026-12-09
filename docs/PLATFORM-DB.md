@@ -105,7 +105,11 @@ SampledDataTxEndedMeasurands, optional tolerance; CLI `--meter-interval`, `--end
 ([201-P2 E06.FR.11]; an absent context or measurand takes the default of SampledValueType, [201-P2 Datatypes §2.41]);
 `meter_value_window`, several meterValue elements of a Started or Updated event outside the sampling interval before
 its timestamp ([201-P2 J02.FR.10]); `meter_periodic_gap`, consecutive meter samples further apart than the interval
-([201-P2 J02.FR.11]), not judged across a window without connection ([201-P2 J02.FR.12]), once per transaction. After a
+([201-P2 J02.FR.11]), not judged across a window without connection ([201-P2 J02.FR.12]), once per transaction. With no
+input, in OCPP 2.0.1, 2.1 and 1.6: `meter_register_decrease`, a ".Register" value of a transaction lower than an earlier
+one of the same measurand, phase and location ([201-P2 J02.FR.16], [16 §7.31]; unit and multiplier from
+[201-P2 Datatypes §2.49] and [16 §7.45]; in 1.6 meterStart and meterStop too, [16 §6.45], [16 §6.49]), once per
+transaction, confidence 0.7 because 2.0.1 and 2.1 allow a decrease after a meter replacement. After a
 BootNotificationResponse that is not Accepted the registration rules apply until the next response: while Pending a
 station CALL other than BootNotification without a TriggerMessage, GetBaseReport or GetReport first
 (`boot_pending_call`, [201-P2 B02.FR.02]) and a CSMS answer to it other than CALLERROR SecurityError

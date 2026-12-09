@@ -459,7 +459,7 @@ def ev_check_trace(frames: list, protocol: str, process: str | None = None,
     "tolerance": seconds} enables clock_sync against the BootNotificationResponse currentTime; `meter`
     {"updated_interval": SampledDataTxUpdatedInterval in seconds, "ended_measurands": SampledDataTxEndedMeasurands,
     "tolerance"?: seconds} enables meter_ended_missing (E06.FR.11), meter_periodic_gap (J02.FR.11) and
-    meter_value_window (J02.FR.10). Registration (boot_*; B01, B02, B03, 1.6: §4.2), remote start and stop
+    meter_value_window (J02.FR.10); meter_register_decrease (J02.FR.16, 1.6: §7.31) needs no input. Registration (boot_*; B01, B02, B03, 1.6: §4.2), remote start and stop
     (remote_*; F01, F03), reservations and availability (reserve_*, availability_*; H01, G03, G04), reset,
     trigger and deauthorisation (reset_*, trigger_*, deauth_stop; B12, F06, E05), device model and firmware
     (variables_*, report_*, firmware_*, config_*; B05 to B07, L01; 1.6: §5.2, §5.3, §5.8, §5.11 to §5.14, §5.17) and for OCPP 1.6 the chronological order of transaction-related messages (tx16_order, §3.7) and,

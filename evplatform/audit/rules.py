@@ -53,6 +53,12 @@ Rules:
   `meter_periodic_gap`, two consecutive meter samples of a transaction (Started, MeterValuePeriodic Updated, Ended)
   further apart than the interval [201-P2 J02.FR.11], not judged when the gap overlaps a window without connection,
   where Updated messages may be dropped [201-P2 J02.FR.12]; once per transaction, confidence 0.5;
+- register values (F8-03, OCPP 2.0.1, 2.1 and 1.6, no configuration needed): `meter_register_decrease`, a ".Register"
+  sampled value of a transaction lower than an earlier one (by sample timestamp) of the same measurand, phase and
+  location [201-P2 J02.FR.16] [16 §7.31]; values in Wh or varh after unit and multiplier [201-P2 Datatypes §2.49]
+  [16 §7.45]; in 1.6 also meterStart and meterStop [16 §6.45] [16 §6.49], counted as Energy.Active.Import.Register
+  without phase and location; once per transaction, confidence 0.7 (2.0.1 and 2.1 allow a decrease after a meter
+  replacement, which the trace does not show);
 - registration (OCPP 2.0.1, 2.1 and 1.6), per station. From a BootNotification until its response,
   `boot_in_flight`: another station CALL [201-P2 B01.FR.08] [16 §4.2]. After a BootNotificationResponse until the
   next one: while Pending, `boot_pending_call`: a station CALL other than BootNotification before the CSMS sent
@@ -168,7 +174,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RULES = ("frame", "unknown_action", "required", "type", "schema", "direction", "unanswered", "orphan_response",
          "sequence", "tx_event_type", "tx_id_reuse", "tx_seqno", "tx_seqno_duplicate", "tx16_stop_id",
          "tx_retry_interval", "tx_retry_attempts", "tx_retry_missing", "tx_offline_flag", "tx_offline_drop",
-         "clock_sync", "meter_ended_missing", "meter_periodic_gap", "meter_value_window",
+         "clock_sync", "meter_ended_missing", "meter_periodic_gap", "meter_value_window", "meter_register_decrease",
          "tx16_order", "tx16_retry_interval", "tx16_retry_attempts", "tx16_retry_missing",
          "boot_pending_call", "boot_pending_error", "boot_rejected_call", "boot_rejected_csms_call",
          "boot_rejected_error", "boot_early_retry", "boot_pending_remote", "boot_in_flight", "boot_no_status",
@@ -217,6 +223,12 @@ METER_TAGS = {"ocpp-2.0.1": {"meter_ended_missing": "[201-P2 E06.FR.11]", "meter
               "ocpp-2.1": {"meter_ended_missing": "[21-P2 E06.FR.11]", "meter_periodic_gap": "[21-P2 J02.FR.11]",
                            "meter_value_window": "[21-P2 J02.FR.10]"}}
 DEFAULT_CONTEXT, DEFAULT_MEASURAND = "Sample.Periodic", "Energy.Active.Import.Register"
+# "Register" values of one transaction MUST be monotonically increasing in time, except on meter replacement
+# [201-P2 J02.FR.16] [21-P2 J02.FR.16]; the 1.6 text [16 §7.31] has no such exception. meterStart and meterStop
+# are the meter value in Wh [16 §6.45] [16 §6.49]. Unit "Wh" by default, multiplier an exponent of 10 with
+# default 0 [201-P2 Datatypes §2.49] [21-P2 Datatypes §2.112] [16 §7.45]. Checked in the texts on 2026-12-09.
+REGISTER_TAGS = {"ocpp-2.0.1": "[201-P2 J02.FR.16]", "ocpp-2.1": "[21-P2 J02.FR.16]", "ocpp-1.6": "[16 §7.31]"}
+REGISTER_UNITS = {"Wh": 1.0, "kWh": 1000.0, "varh": 1.0, "kvarh": 1000.0}
 METER_TOLERANCE = 1.0
 OFFLINE_QUEUE_MIN = 3
 # registration status after BootNotification: B02 (Pending) and B03 (Rejected), checked in 201-P2 and 21-P2 on
@@ -568,6 +580,99 @@ def _meter(events: list[tuple[dict, dict]], conn_events: list[dict], add: Any, t
                 "MeterValuePeriodic event between", tag=tags["meter_periodic_gap"], confidence=0.5)
             break                                      # once per transaction
     return res
+
+
+def _register_value(v: dict) -> tuple[tuple, float] | None:
+    """(measurand, phase, location) and the value in Wh or varh of a "Register" sampled value, else None."""
+    measurand = v.get("measurand", DEFAULT_MEASURAND)
+    if not (isinstance(measurand, str) and measurand.endswith(".Register")):
+        return None
+    raw = v.get("value")
+    try:
+        value = float(raw) if not isinstance(raw, bool) else None
+    except (TypeError, ValueError):
+        value = None
+    unit, mult = v.get("unit", "Wh"), 0                              # OCPP 1.6 SampledValue
+    if isinstance(v.get("unitOfMeasure"), dict):                     # OCPP 2.0.1 and 2.1 SampledValueType
+        unit, mult = v["unitOfMeasure"].get("unit", "Wh"), v["unitOfMeasure"].get("multiplier", 0)
+    if value is None or unit not in REGISTER_UNITS or isinstance(mult, bool) or not isinstance(mult, int):
+        return None
+    return (measurand, v.get("phase"), v.get("location")), value * REGISTER_UNITS[unit] * 10 ** mult
+
+
+def _register(points: list[tuple], add: Any, tag: str) -> dict:
+    """meter_register_decrease over (station, transactionId, time, key, value, frame, action, path) points: a
+    register value of a transaction lower than an earlier one of the same measurand, phase and location."""
+    by_tx: dict[tuple, list] = {}
+    for p in points:
+        by_tx.setdefault((p[0], p[1], p[3]), []).append(p)
+    res = {"checked": True, "series": len(by_tx), "decreases": 0}
+    flagged: set[tuple] = set()
+    for key, series in by_tx.items():
+        top = None
+        for _, tx, t, (measurand, _, _), value, f, action, path in sorted(series, key=lambda x: (x[2], x[5]["index"])):
+            if top is not None and value < top[0] - 1e-6 and key[:2] not in flagged:
+                flagged.add(key[:2])                                 # once per transaction
+                res["decreases"] += 1
+                add("meter_register_decrease", f, action, path, f"has {measurand} {value:g} Wh(varh) in transaction "
+                    f"{tx}, lower than {top[0]:g} at frame {top[1]}: register values of a transaction must not "
+                    "decrease (unless the meter was replaced)", tag=tag, confidence=0.7)
+            if top is None or value > top[0]:
+                top = (value, f["index"])
+    return res
+
+
+def _register_points_20(events: list[tuple[dict, dict]]) -> list[tuple]:
+    """Register points of the TransactionEvents of OCPP 2.0.1 and 2.1 (identical resends once)."""
+    out, seen = [], set()
+    for f, p in events:
+        info = p.get("transactionInfo") if isinstance(p.get("transactionInfo"), dict) else {}
+        body = _sha([f.get("station"), p])
+        if not isinstance(info.get("transactionId"), str) or body in seen:
+            continue
+        seen.add(body)
+        for i, (t, values) in enumerate(_sampled(p)):
+            for v in values:
+                rv = _register_value(v)
+                if rv is not None and t is not None:
+                    out.append((f.get("station"), info["transactionId"], t, rv[0], rv[1], f, "TransactionEvent",
+                                f"meterValue.{i}"))
+    return out
+
+
+def _register_points_16(events: list[tuple[dict, str, dict]], outcome: dict) -> list[tuple]:
+    """Register points of OCPP 1.6: meterStart (with the transactionId of the answer), MeterValues with a
+    transactionId, StopTransaction meterStop and transactionData. meterStart and meterStop count as
+    Energy.Active.Import.Register with no phase and location given."""
+    out, seen = [], set()
+    plain = (DEFAULT_MEASURAND, None, None)
+    for f, action, p in events:
+        body = _sha([f.get("station"), action, p])
+        if body in seen:
+            continue
+        seen.add(body)
+        st, t = f.get("station"), _time(p.get("timestamp"))
+        if action == "StartTransaction":
+            res = outcome.get(f.get("id"))
+            answer = res[1]["frame"][2] if res and res[0] == "result" and len(res[1]["frame"]) > 2 else None
+            tx = answer.get("transactionId") if isinstance(answer, dict) else None
+            if tx is not None and t is not None and _number(p.get("meterStart")):
+                out.append((st, tx, t, plain, float(p["meterStart"]), f, action, "meterStart"))
+            continue
+        tx = p.get("transactionId")
+        if tx is None:
+            continue
+        if action == "StopTransaction" and t is not None and _number(p.get("meterStop")):
+            out.append((st, tx, t, plain, float(p["meterStop"]), f, action, "meterStop"))
+        field = "transactionData" if action == "StopTransaction" else "meterValue"
+        for i, mv in enumerate(p.get(field) or [] if isinstance(p.get(field), list) else []):
+            if not isinstance(mv, dict) or (mt := _time(mv.get("timestamp"))) is None:
+                continue
+            for v in mv.get("sampledValue") or [] if isinstance(mv.get("sampledValue"), list) else []:
+                rv = _register_value(v) if isinstance(v, dict) else None
+                if rv is not None:
+                    out.append((st, tx, mt, rv[0], rv[1], f, action, f"{field}.{i}"))
+    return out
 
 
 def _offline(events: list[tuple[dict, dict]], frames: list[dict], conn_events: list[dict], add: Any,
@@ -1792,6 +1897,8 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         offline = clock_res = {"checked": False, "reason": f"applies to OCPP 2.0.1 and 2.1, not {protocol}"}
     meter_res = (_meter(tx_events, conn_events, add, METER_TAGS[protocol], meter or {}) if protocol in METER_TAGS
                  else {"checked": False, "reason": f"applies to OCPP 2.0.1 and 2.1, not {protocol}"})
+    register = _register(_register_points_16(tx16_related, outcome) if protocol == "ocpp-1.6"
+                         else _register_points_20(tx_events), add, REGISTER_TAGS[protocol])
 
     seq = None
     if process:
@@ -1808,7 +1915,7 @@ def audit_trace(trace: list, protocol: str, process: str | None = None, trace_na
         counts[rule] = counts.get(rule, 0) + 1
     return {"protocol": protocol, "trace": trace_name, "frames": len(frames), "findings": out, "by_rule": counts,
             "sequence": seq, "transactions": transactions, "retries": retries, "offline": offline,
-            "clock": clock_res, "meter": meter_res, "boot": boot, "remote": remote, "station_state": station_state, "control": control, "device": device, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
+            "clock": clock_res, "meter": meter_res, "register": register, "boot": boot, "remote": remote, "station_state": station_state, "control": control, "device": device, "order": order16, "unchecked_types": sorted(ck.unchecked_types),
             "official_schemas": f"used ({SCHEMA_DOCS[protocol]})" if schemas else
             "not used: no local copy of the official schemas or no jsonschema package; definitions of the base only",
             "assumptions": ASSUMPTIONS}
