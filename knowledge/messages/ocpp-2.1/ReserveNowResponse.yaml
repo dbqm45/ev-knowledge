@@ -1,0 +1,28 @@
+name: ReserveNowResponse
+protocol: ocpp-2.1
+title: ReserveNowResponse, whether the reservation was made
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Faulted
+- Occupied
+- Rejected
+- Unavailable
+fields:
+- name: status
+  required: true
+  type: ReserveNowStatusEnumType
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: ReserveNowResponse.json
+sources:
+- '[21-P2 §1.69]'
+- '[21-P2 §3.89]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

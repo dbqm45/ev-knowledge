@@ -1,0 +1,30 @@
+name: SendLocalList
+protocol: ocpp-2.1
+title: SendLocalListRequest, full or differential update of the Local Authorization List
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/SendLocalListResponse
+fields:
+- name: versionNumber
+  required: true
+  type: integer
+  note: for a full update the version of the new list, for a differential update the version of the list after the changes; must be greater than 0
+- name: updateType
+  required: true
+  type: UpdateEnumType
+  note: Full (replace the list) or Differential (apply changes)
+- name: localAuthorizationList
+  required: false
+  type: AuthorizationData (0..*)
+  note: list entries; tokens must be unique; with Differential an entry with idTokenInfo is added or updated and an entry without idTokenInfo is deleted. In 2.1 the idToken inside may hold up to 255 characters (36 in 2.0.1) and its type is a free string of up to 20 characters whose standard values are in an appendix (IdTokenEnumStringType), while 2.0.1 has a closed enumeration
+schema_file: SendLocalListRequest.json
+sources:
+- '[21-P2 §1.72]'
+- '[21-P2 Datatypes §2.7]'
+- '[21-P2 D01]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.61]'
+- '[21-APP §7.1]'
+confidence: verified
+last_verified: '2026-12-09'

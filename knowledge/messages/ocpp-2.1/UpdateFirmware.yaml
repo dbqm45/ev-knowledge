@@ -1,0 +1,33 @@
+name: UpdateFirmware
+protocol: ocpp-2.1
+title: UpdateFirmwareRequest, the CSMS asks the station to download and install firmware
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/UpdateFirmwareResponse
+fields:
+- name: retries
+  required: false
+  type: integer
+  note: How many times the station retries the download.
+- name: retryInterval
+  required: false
+  type: integer
+  note: Interval between retries in seconds.
+- name: requestId
+  required: true
+  type: integer
+  note: The station puts it in every FirmwareStatusNotificationRequest of this update [21-P2 L01.FR.10].
+- name: firmware
+  required: true
+  type: FirmwareType
+  note: Location, retrieval time (retrieveDateTime), optionally the installation time (installDateTime), the signing certificate (signingCertificate) and the signature. For a secure update the CSMS includes the firmware signing certificate [21-P2 L01.FR.11]. In 2.1 the location URI may hold up to 2000 characters (512 in 2.0.1).
+schema_file: UpdateFirmware.json
+sources:
+- '[21-P2 §1.89]'
+- '[21-P2 §2.48]'
+- '[21-P2 L01]'
+- '[21-P2 L02]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -722,6 +722,17 @@ def _device_defect(protocol: str, defect: str) -> list[dict] | None:
     return None
 
 
+def _variant_holds(process: dict, variant: dict, protocol: str) -> bool:
+    """False when a step of the variant declares OCPP versions other than `protocol` only (for example the 2.0.1
+    payment card step of a process that also lists 2.1): such a variant does not exist in that version."""
+    steps = {s["id"]: s for s in process.get("steps") or []}
+    for sid in variant.get("sequence") or []:
+        ocpp = [x for x in steps.get(sid, {}).get("protocols") or [] if x.startswith("ocpp-")]
+        if ocpp and protocol not in ocpp:
+            return False
+    return True
+
+
 def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
     """Runs the rules (definitions of the base only, so the result does not depend on a local schema copy) over the
     clean and defective traces of every process variant that has messages of `protocol`."""
@@ -734,6 +745,8 @@ def evaluate(protocol: str = "ocpp-2.0.1", root: Path = rules.ROOT) -> dict:
     misses: list[dict] = []
     for pid, p in sorted(model["processes"].items()):
         for v in p.get("variants") or []:
+            if not _variant_holds(p, v, protocol):
+                continue
             trace = clean_trace(ck, p, v)
             if not _calls(trace):
                 continue

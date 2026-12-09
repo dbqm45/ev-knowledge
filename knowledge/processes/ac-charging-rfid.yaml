@@ -1,5 +1,5 @@
 id: ac-charging-rfid
-title: Ładowanie z autoryzacją kartą RFID (OCPP 2.0.1 i OCPI 2.3.0)
+title: Ładowanie z autoryzacją kartą RFID (OCPP 2.0.1, OCPP 2.1 i OCPI 2.3.0)
 summary: "Od wpięcia kabla do końca transakcji, z wariantami kolejności zależnymi od TxStartPoint (E01), z autoryzacją offline i z odrzuceniem tokenu po starcie. Opisuje komunikację stacji z CSMS wg OCPP 2.0.1 oraz wymianę między CPO a eMSP wg OCPI 2.3.0: sesje, rekord rozliczeniowy (CDR), komendy zdalne, autoryzację tokenu i taryfy. Część pojazd–stacja zależy od norm niedostępnych i jest oznaczona. Poza zakresem: moduły OCPI Locations, ChargingProfiles, Credentials i HubClientInfo."
 confidence: verified
 last_verified: 2026-12-03
@@ -11,7 +11,7 @@ steps:
     from: driver
     to: evse
     description: "Kierowca wpina kabel w stację. W przypadku użycia E02 to pierwszy krok."
-    sources: ["[201-P2 E02]"]
+    sources: ["[201-P2 E02]", "[21-P2 E02]"]
     not_specified:
       - "Jak stacja wykrywa wpięcie kabla: opis E02 zaczyna się dopiero od zgłoszenia złącza jako Occupied."
   - id: ev-detected
@@ -21,26 +21,26 @@ steps:
     to: evse
     description: "Detektor zajętości miejsca postojowego wykrywa pojazd. Gdy TxStartPoint zawiera ParkingBayOccupancy, to zdarzenie startuje transakcję, nawet gdy kierowca nie jest jeszcze znany."
     variables: [TxCtrlr.TxStartPoint]
-    sources: ["[201-P2 E01]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]"]
   - id: connector-occupied
     name: Connector reported as occupied
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse, ocpp-2.1/StatusNotification, ocpp-2.1/StatusNotificationResponse]
     description: "Stacja zgłasza CSMS, że złącze stało się Occupied (StatusNotificationRequest), a CSMS potwierdza odpowiedzią."
-    sources: ["[201-P2 E02]", "[201-P2 F01]"]
+    sources: ["[201-P2 E02]", "[21-P2 E02]", "[201-P2 F01]", "[21-P2 F01]"]
   - id: authorize
     name: Authorization (RFID)
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
     variables: [AuthCtrlr.Enabled, AuthCtrlr.LocalPreAuthorize, AuthCtrlr.DisableRemoteAuthorization, AuthCtrlr.DisabledIdTokenTypes]
     description: "Kierowca przykłada kartę RFID. Gdy token nie jest na liście lokalnej ani w cache, stacja wysyła AuthorizeRequest z idToken (dla karty RFID typ ISO14443, jedna z wartości IdTokenEnumType), a CSMS odpowiada AuthorizeResponse z decyzją w idTokenInfo. Gdy włączono autoryzację (zmienna AuthCtrlr.Enabled, w tekście wymagania C01.FR.01 zwana AuthEnabled), stacja oferuje energię dopiero po autoryzacji. Operator może wyłączyć wybrane typy tokenów w autoryzacji lokalnej zmienną AuthCtrlr.DisabledIdTokenTypes (errata 2026-09)."
-    sources: ["[201-P2 C01]", "[201-E §2.18]", "[201-P3]"]
+    sources: ["[201-P2 C01]", "[21-P2 C01]", "[201-E §2.18]", "[201-P3]"]
     unavailable: ["ISO/IEC 14443"]
     not_specified:
       - "Sposób odczytu karty przez czytnik: przypadek użycia C01 zaczyna się od przedstawienia karty stacji."
@@ -50,7 +50,7 @@ steps:
     from: ev
     to: evse
     description: "Pojazd i stacja nawiązują komunikację. W przypadku użycia E02 transakcja startuje dopiero po jej nawiązaniu."
-    sources: ["[201-P2 E02]"]
+    sources: ["[201-P2 E02]", "[21-P2 E02]"]
     unavailable: ["IEC 61851-1", "ISO 15118"]
     not_specified:
       - "Przebieg uzgadniania warunków ładowania między pojazdem a stacją. Opisują go normy niedostępne w tej bazie."
@@ -61,55 +61,55 @@ steps:
     to: evse
     description: "Stacja prosi licznik o podpisany odczyt i czeka na niego, co może chwilę potrwać. Gdy TxStartPoint zawiera DataSigned, transakcja startuje dopiero po jego otrzymaniu (triggerReason SignedDataReceived). Wymaga licznika podpisującego odczyty i zmiennej SampledDataSignReadings ustawionej na true."
     variables: [TxCtrlr.TxStartPoint, SampledDataCtrlr.SignReadings]
-    sources: ["[201-P2 E01]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]"]
   - id: transaction-started
     name: Transaction started
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
     variables: [TxCtrlr.TxStartPoint]
     description: "Transakcję startuje pierwsze zdarzenie z listy TxStartPoint. Stacja wysyła wtedy TransactionEvent z eventType Started (tylko raz na transakcję), a CSMS potwierdza TransactionEventResponse. Przyczyna (triggerReason) zależy od punktu startu: EVDetected dla ParkingBayOccupancy, CablePluggedIn z chargingState EVConnected dla EVConnected, Authorized dla Authorized, SignedDataReceived dla DataSigned, ChargingStateChanged z chargingState Charging dla EnergyTransfer, a dla PowerPathClosed Authorized (kabel wpięty najpierw) albo CablePluggedIn (autoryzacja pierwsza). Zdarzenie może zostać wysłane, zanim kierowca jest znany. Stacja nie startuje drugiej transakcji na innym złączu tego samego EVSE, dopóki trwa pierwsza, a transactionId ma być unikalny także po restarcie i aktualizacji stacji."
-    sources: ["[201-P2 E01]", "[201-P2 E01.FR.08]", "[201-P2 E01.FR.14]", "[201-P2 E02]", "[201-P2 E03]", "[201-P2 §1.60]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]", "[201-P2 E01.FR.08]", "[21-P2 E01.FR.08]", "[201-P2 E01.FR.14]", "[21-P2 E01.FR.14]", "[201-P2 E02]", "[21-P2 E02]", "[201-P2 E03]", "[21-P2 E03]", "[201-P2 §1.60]", "[21-P2 §1.84]"]
   - id: charging
     name: Charging
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
     description: "Po rozpoczęciu oferowania energii stacja wysyła TransactionEvent z eventType Updated. W E03 zdarzenie niesie chargingState Charging, a w E02 zautoryzowany idToken, żeby CSMS wiedział, do kogo należy transakcja."
-    sources: ["[201-P2 E02]", "[201-P2 E03]"]
+    sources: ["[201-P2 E02]", "[21-P2 E02]", "[201-P2 E03]", "[21-P2 E03]"]
   - id: metering
     name: Metering and monitoring
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.1/TransactionEvent]
     description: "W trakcie ładowania stacja wysyła kolejne TransactionEvent z eventType Updated dla powiadomień dotyczących transakcji. Zawartość pola meterValue zależy od konfiguracji (dla Updated: SampledDataTxUpdatedMeasurands, co SampledDataTxUpdatedInterval sekund)."
     variables: [SampledDataCtrlr.TxUpdatedMeasurands, SampledDataCtrlr.TxUpdatedInterval]
-    sources: ["[201-P2 E02]", "[201-P2 §1.60]", "[201-P2 Variables §2.7.11]"]
+    sources: ["[201-P2 E02]", "[21-P2 E02]", "[201-P2 §1.60]", "[21-P2 §1.84]", "[201-P2 Variables §2.7.11]", "[21-P2 Variables §2.8.11]"]
   - id: stop
     name: Charging stopped
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/RequestStopTransaction, ocpp-2.0.1/RequestStopTransactionResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/RequestStopTransaction, ocpp-2.0.1/RequestStopTransactionResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/RequestStopTransaction, ocpp-2.1/RequestStopTransactionResponse]
     variables: [TxCtrlr.TxStopPoint]
     description: "Transakcję kończy zdarzenie z listy TxStopPoint, które przestało być spełnione, i wtedy stacja wysyła TransactionEvent z eventType Ended (tylko raz na transakcję). ParkingBayOccupancy: detektor nie widzi już pojazdu (w diagramie triggerReason EVDeparted, stoppedReason Local). EVConnected: utrata łączności z pojazdem, np. odłączony kabel (triggerReason EVCommunicationLost, stoppedReason EVDisconnected). Authorized: koniec autoryzacji, czyli kierowca przedstawia ten sam token drugi raz (E07) albo CSMS zwraca token niezaakceptowany. PowerPathClosed: utrata łączności albo koniec autoryzacji. EnergyTransfer: energia przestała płynąć. Przy zatrzymaniu tokenem i TxStopPoint zawierającym Authorized lub PowerPathClosed stacja od razu wysyła Ended z triggerReason StopAuthorized i stoppedReason Local, a przy innych wartościach najpierw Updated z triggerReason StopAuthorized, a Ended wysyła, gdy stan się zmieni. Kierowca kończy autoryzację tym samym tokenem, który ją rozpoczął, bez AuthorizeRequest (C01.FR.03). CSMS może też zatrzymać transakcję zdalnie (akcja remote-stop) i nie może zapobiec zatrzymaniu lokalnemu. Zatrzymanie z powodu błędu lub awarii: Ended z triggerReason AbnormalCondition. Przy normalnym zakończeniu stacja odblokowuje kabel, jeśli nie jest przymocowany na stałe. W zdarzeniu Ended stoppedReason musi być podane, chyba że ma wartość Local, którą wolno pominąć. Dla zatrzymania zdalnego musi to być Remote (errata 2026-06)."
-    sources: ["[201-P2 E06]", "[201-P2 E06.FR.10]", "[201-P2 E06.FR.16]", "[201-P2 E07]", "[201-P2 C01.FR.03]", "[201-P2 F03]", "[201-E §2.12]"]
+    sources: ["[201-P2 E06]", "[21-P2 E06]", "[201-P2 E06.FR.10]", "[21-P2 E06.FR.10]", "[201-P2 E06.FR.16]", "[21-P2 E06.FR.16]", "[201-P2 E07]", "[21-P2 E07]", "[201-P2 C01.FR.03]", "[21-P2 C01.FR.03]", "[201-P2 F03]", "[21-P2 F03]", "[201-E §2.12]"]
   - id: session-completion
     name: Session completion
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEventResponse]
     description: "W odpowiedzi na TransactionEvent z eventType Ended CSMS może podać końcowy koszt transakcji z podatkami (totalCost). Wartość 0.00 oznacza transakcję bezpłatną, a brak wartości tego nie oznacza."
-    sources: ["[201-P2 §1.60]"]
+    sources: ["[201-P2 §1.60]", "[21-P2 §1.84]"]
     not_specified:
       - "OCPP nie opisuje rozliczenia między CPO a eMSP. Przekazanie sesji i rekordu rozliczeniowego opisują kroki session-push i cdr-send (OCPI 2.3.0)."
   - id: offline-authorization
@@ -119,33 +119,33 @@ steps:
     to: evse
     description: "Stacja bez połączenia z CSMS autoryzuje kierowcę lokalnie, z lokalnej listy autoryzacji albo z cache, i startuje transakcję dla lokalnie autoryzowanych identyfikatorów (zmienna LocalAuthorizeOffline). Token nieznany stacji jest akceptowany tylko przy OfflineTxForUnknownIdEnabled równym true i nie trafia wtedy do cache autoryzacji, a przy false stacja go odrzuca. Stacja musi kolejkować wszystkie TransactionEvent, które wysłałaby online, i wysłać je po odzyskaniu połączenia."
     variables: [AuthCtrlr.LocalAuthorizeOffline, AuthCtrlr.OfflineTxForUnknownIdEnabled]
-    sources: ["[201-P2 E04]", "[201-P2 E04.FR.01]", "[201-P2 C15]", "[201-P2 C15.FR.01]"]
+    sources: ["[201-P2 E04]", "[21-P2 E04]", "[201-P2 E04.FR.01]", "[21-P2 E04.FR.01]", "[201-P2 C15]", "[21-P2 C15]", "[201-P2 C15.FR.01]", "[21-P2 C15.FR.01]"]
   - id: offline-stop
     name: Offline stop
     boundary: evse-local
     from: driver
     to: evse
     description: "Gdy stacja jest offline, a kierowca przedstawia ten sam token co przy starcie albo token z tą samą grupą (sprawdzoną na liście lokalnej lub w cache), stacja zatrzymuje oferowanie energii, odblokowuje złącze, jeśli kabel nie jest przymocowany na stałe, i generuje zdarzenie TransactionEvent Ended, które kolejkuje z flagą offline równą true."
-    sources: ["[201-P2 E08]", "[201-P2 E08.FR.01]", "[201-P2 E08.FR.02]", "[201-P2 E08.FR.04]"]
+    sources: ["[201-P2 E08]", "[21-P2 E08]", "[201-P2 E08.FR.01]", "[21-P2 E08.FR.01]", "[201-P2 E08.FR.02]", "[21-P2 E08.FR.02]", "[201-P2 E08.FR.04]", "[21-P2 E08.FR.04]"]
   - id: send-queued-events
     name: Queued events sent after reconnect
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
     description: "Po odzyskaniu połączenia stacja wysyła Heartbeat, a potem wszystkie zakolejkowane TransactionEvent (Started, Updated i Ended) z flagą offline równą true. CSMS odpowiada TransactionEventResponse na każde z nich. Przy braku pamięci stacja offline może pomijać zdarzenia Updated, najpierw pośrednie (drugie, czwarte, szóste), a nie od początku."
-    sources: ["[201-P2 E12]", "[201-P2 E12.FR.01]", "[201-P2 E12.FR.02]", "[201-P2 E12.FR.05]"]
+    sources: ["[201-P2 E12]", "[21-P2 E12]", "[201-P2 E12.FR.01]", "[21-P2 E12.FR.01]", "[201-P2 E12.FR.02]", "[21-P2 E12.FR.02]", "[201-P2 E12.FR.05]", "[21-P2 E12.FR.05]"]
   - id: id-not-accepted
     name: Token not accepted after start
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
     variables: [TxCtrlr.StopTxOnInvalidId, TxCtrlr.MaxEnergyOnInvalidId, TxCtrlr.TxStopPoint]
-    description: "CSMS sprawdza token w każdym TransactionEvent z idToken, bo stacja mogła autoryzować go lokalnie na podstawie nieaktualnych danych. Gdy idTokenInfo.status nie jest Accepted, stacja wstrzymuje oferowanie energii. Przy StopTxOnInvalidId równym false wysyła Updated z triggerReason ChargingStateChanged i chargingState SuspendedEVSE, a MaxEnergyOnInvalidId pozwala dostarczyć jeszcze wskazaną ilość energii. Przy true, gdy TxStopPoint nie zawiera Authorized, PowerPathClosed ani EnergyTransfer, wysyła Updated z triggerReason Deauthorized i chargingState najlepiej EVConnected. W przeciwnym razie kończy transakcję zdarzeniem Ended z triggerReason Deauthorized i stoppedReason DeAuthorized, a jeśli może zablokować kabel, powinna go trzymać zablokowanym, dopóki właściciel nie poda identyfikatora."
-    sources: ["[201-P2 E05]", "[201-P2 E05.FR.01]", "[201-P2 E05.FR.02]", "[201-P2 E05.FR.09]", "[201-P2 E05.FR.10]"]
+    description: "CSMS sprawdza token w każdym TransactionEvent z idToken, bo stacja mogła autoryzować go lokalnie na podstawie nieaktualnych danych. Gdy idTokenInfo.status nie jest Accepted, stacja wstrzymuje oferowanie energii. Przy StopTxOnInvalidId równym false wysyła Updated z triggerReason ChargingStateChanged i chargingState SuspendedEVSE, a MaxEnergyOnInvalidId pozwala dostarczyć jeszcze wskazaną ilość energii. Przy true, gdy TxStopPoint nie zawiera Authorized, PowerPathClosed ani EnergyTransfer, wysyła Updated z triggerReason Deauthorized i chargingState najlepiej EVConnected. W przeciwnym razie kończy transakcję zdarzeniem Ended z triggerReason Deauthorized i stoppedReason DeAuthorized, a jeśli może zablokować kabel, powinna go trzymać zablokowanym, dopóki właściciel nie poda identyfikatora. W OCPP 2.1 wymaganie E05.FR.09 każe raportować chargingState EVConnected, a użycie SuspendedEVSE w tej sytuacji jest od 2.1 przestarzałe."
+    sources: ["[201-P2 E05]", "[21-P2 E05]", "[201-P2 E05.FR.01]", "[21-P2 E05.FR.01]", "[201-P2 E05.FR.02]", "[21-P2 E05.FR.02]", "[201-P2 E05.FR.09]", "[21-P2 E05.FR.09]", "[201-P2 E05.FR.10]", "[21-P2 E05.FR.10]"]
     not_specified:
       - "Rozbieżność w E05: opis scenariusza i wymagania E05.FR.09 i FR.10 wiążą zakończenie transakcji z TxStopPoint [201-P2 E05.FR.10], a diagram sekwencji w gałęzi StopTxOnInvalidId równym true podpisuje warunek jako TxStartPoint równe Authorized lub PowerPathClosed [201-P2 E05]. Rozstrzygnięcie: obowiązują wymagania (TxStopPoint), diagram jest nieprecyzyjny. Diagram pisze też stoppedReason Deauthorzed (literówka), a enumeracja ma DeAuthorized."
   - id: session-push
@@ -177,27 +177,27 @@ steps:
     to: ev
     description: "Kierowca odłącza kabel od strony pojazdu w trakcie transakcji. Stacja wykrywa to i wstrzymuje oferowanie energii ze względów bezpieczeństwa. Dalszy przebieg zależy od zmiennej StopTxOnEVSideDisconnect."
     variables: [TxCtrlr.StopTxOnEVSideDisconnect]
-    sources: ["[201-P2 E09]", "[201-P2 E10]"]
+    sources: ["[201-P2 E09]", "[21-P2 E09]", "[201-P2 E10]", "[21-P2 E10]"]
   - id: ev-side-stop
     name: Transaction stopped after the cable was unplugged on the vehicle side
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.0.1/StatusNotification]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.0.1/StatusNotification, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse, ocpp-2.1/StatusNotification]
     variables: [TxCtrlr.StopTxOnEVSideDisconnect, OCPPCommCtrlr.UnlockOnEVSideDisconnect]
     description: "Przy StopTxOnEVSideDisconnect równym true stacja deautoryzuje transakcję i wysyła TransactionEvent Ended (w diagramie triggerReason EVCommunicationLost i stoppedReason EVDisconnected). Ponowne wpięcie pojazdu nie wznawia ładowania, dopóki transakcja nie zostanie autoryzowana od nowa. Kabel, który nie jest przymocowany na stałe, stacja odblokowuje od razu, gdy UnlockOnEVSideDisconnect ma wartość true, a przy false dopiero po autoryzacji kierowcy. Po odłączeniu kabla od stacji wysyła StatusNotification ze statusem Available."
-    sources: ["[201-P2 E09]", "[201-P2 E09.FR.01]", "[201-P2 E09.FR.02]", "[201-P2 E09.FR.03]"]
+    sources: ["[201-P2 E09]", "[21-P2 E09]", "[201-P2 E09.FR.01]", "[21-P2 E09.FR.01]", "[201-P2 E09.FR.02]", "[21-P2 E09.FR.02]", "[201-P2 E09.FR.03]", "[21-P2 E09.FR.03]"]
   - id: ev-side-suspend
     name: Transaction suspended after the cable was unplugged on the vehicle side
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.0.1/StatusNotification]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.0.1/StatusNotification, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse, ocpp-2.1/StatusNotification]
     variables: [TxCtrlr.StopTxOnEVSideDisconnect, OCPPCommCtrlr.UnlockOnEVSideDisconnect]
     description: "Przy StopTxOnEVSideDisconnect równym false stacja nie kończy transakcji, tylko ją zawiesza i wysyła TransactionEvent Updated z chargingState SuspendedEV i triggerReason EVCommunicationLost. Kabel, który nie jest przymocowany na stałe, pozostaje zablokowany, dopóki kierowca nie przedstawi tokenu. Po ponownym wpięciu transakcja jest wznawiana (Updated z chargingState Charging i triggerReason CablePluggedIn). Po autoryzacji kierowcy stacja odblokowuje kabel i wysyła Ended z triggerReason StopAuthorized. Przy kablu przymocowanym na stałe, który nie zostanie wpięty w czasie, stacja deautoryzuje transakcję i wysyła Ended ze stoppedReason Timeout."
-    sources: ["[201-P2 E10]", "[201-P2 E10.FR.01]", "[201-P2 E10.FR.02]"]
+    sources: ["[201-P2 E10]", "[21-P2 E10]", "[201-P2 E10.FR.01]", "[21-P2 E10.FR.01]", "[201-P2 E10.FR.02]", "[21-P2 E10.FR.02]"]
     not_specified:
       - "Czas oczekiwania na ponowne wpięcie kabla przymocowanego na stałe nie jest określony przez OCPP i zależy od wytwórcy stacji."
       - "Kombinacja StopTxOnEVSideDisconnect równego false z UnlockOnEVSideDisconnect równym true jest według źródła nieokreślona, a zachowanie niezdefiniowane."
@@ -207,26 +207,26 @@ steps:
     from: evse
     to: evse
     description: "Gdy w trakcie transakcji stacja traci połączenie z CSMS, kontynuuje transakcję, kolejkuje wszystkie TransactionEvent, które wysłałaby online, a po odzyskaniu połączenia wysyła je z flagą offline równą true i wraca do zwykłej komunikacji. Każdy komunikat pozostający w kolejce po przejściu stacji w tryb offline ma być oznaczony jako offline."
-    sources: ["[201-P2 E11]", "[201-P2 E11.FR.01]", "[201-P2 E11.FR.02]", "[201-P2 E11.FR.07]"]
+    sources: ["[201-P2 E11]", "[21-P2 E11]", "[201-P2 E11.FR.01]", "[21-P2 E11.FR.01]", "[201-P2 E11.FR.02]", "[21-P2 E11.FR.02]", "[201-P2 E11.FR.07]", "[21-P2 E11.FR.07]"]
   - id: retry-transaction-event
     name: Transaction message not accepted by the CSMS
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.1/TransactionEvent]
     variables: [OCPPCommCtrlr.MessageAttempts, OCPPCommCtrlr.MessageAttemptInterval]
     description: "Gdy CSMS nie przyjmie komunikatu związanego z transakcją albo nie odpowie w czasie MessageTimeout, stacja ponawia go, dopóki liczba nieudanych prób nie osiągnie wartości MessageAttempts dla TransactionEvent. Przed kolejną próbą czeka tyle sekund, ile wynosi MessageAttemptInterval pomnożone przez liczbę dotychczasowych prób tego samego komunikatu. Po nieudanej ostatniej próbie odrzuca komunikat i przechodzi do następnego komunikatu transakcji. To inny przypadek niż brak łączności z CSMS."
-    sources: ["[201-P2 E13]", "[201-P2 E13.FR.02]", "[201-P2 E13.FR.03]", "[201-P2 E13.FR.04]"]
+    sources: ["[201-P2 E13]", "[21-P2 E13]", "[201-P2 E13.FR.02]", "[21-P2 E13.FR.02]", "[201-P2 E13.FR.03]", "[21-P2 E13.FR.03]", "[201-P2 E13.FR.04]", "[21-P2 E13.FR.04]"]
   - id: check-transaction-status
     name: Transaction status check
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/GetTransactionStatus, ocpp-2.0.1/GetTransactionStatusResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/GetTransactionStatus, ocpp-2.0.1/GetTransactionStatusResponse, ocpp-2.1/GetTransactionStatus, ocpp-2.1/GetTransactionStatusResponse]
     description: "CSMS pyta stację, czy ma jeszcze zakolejkowane komunikaty dla transakcji i czy transakcja trwa, np. przed rozliczeniem po TransactionEvent Ended, gdy po numerach sekwencyjnych brakuje komunikatów pośrednich. Bez transactionId pyta o zakolejkowane komunikaty w ogóle. Odpowiedź zawiera messagesInQueue oraz, tylko przy podanym transactionId, ongoingIndicator. Obie wartości równe false oznaczają, że transakcja się zakończyła i nie ma dla niej komunikatów w kolejce, albo że stacja nie ma o niej już żadnych informacji."
-    sources: ["[201-P2 E14]", "[201-P2 E14.FR.01]", "[201-P2 E14.FR.06]"]
+    sources: ["[201-P2 E14]", "[21-P2 E14]", "[201-P2 E14.FR.01]", "[21-P2 E14.FR.01]", "[201-P2 E14.FR.06]", "[21-P2 E14.FR.06]"]
   - id: ocpi-start-session-command
     name: Session start commanded by the eMSP
     boundary: cpo-emsp
@@ -243,10 +243,10 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/RequestStartTransaction, ocpp-2.0.1/RequestStartTransactionResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/RequestStartTransaction, ocpp-2.0.1/RequestStartTransactionResponse, ocpp-2.1/RequestStartTransaction, ocpp-2.1/RequestStartTransactionResponse]
     description: "CPO przekazuje komendę stacji innym protokołem. W przykładach OCPI jest to RemoteStartTransaction z OCPP 1.6, a dla OCPP 2.0.1 odpowiednikiem jest RequestStartTransaction (akcja remote-start)."
-    sources: ["[OCPI230 §13.1]", "[201-P2 F01]", "[201-P2 F02]"]
+    sources: ["[OCPI230 §13.1]", "[201-P2 F01]", "[21-P2 F01]", "[201-P2 F02]", "[21-P2 F02]"]
     not_specified:
       - "Wniosek: OCPI nie mapuje komend na komunikaty OCPP, a dla OCPP 2.0.1 przykład OCPI nie istnieje. Użycie RequestStartTransaction jest wnioskiem z przeznaczenia komunikatu."
   - id: ocpi-command-result
@@ -286,10 +286,10 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
     description: "Stacja z przyciskiem startu zamiast czytnika nie wysyła AuthorizeRequest. W TransactionEvent podaje IdToken typu NoAuthorization z pustym polem idToken, a CSMS odpowiada idTokenInfo.status równym Accepted. Informacji o tokenie typu NoAuthorization stacja nie zapisuje w cache autoryzacji. Przycisk może być też kluczem mechanicznym, a można go pominąć, jeśli stacja startuje ładowanie po wpięciu kabla."
-    sources: ["[201-P2 C02]", "[201-P2 C02.FR.01]", "[201-P2 C02.FR.02]", "[201-P2 C02.FR.03]"]
+    sources: ["[201-P2 C02]", "[21-P2 C02]", "[201-P2 C02.FR.01]", "[21-P2 C02.FR.01]", "[201-P2 C02.FR.02]", "[21-P2 C02.FR.02]", "[201-P2 C02.FR.03]", "[21-P2 C02.FR.03]"]
     not_specified:
       - "Wewnętrzna niespójność C02: opis mówi o IdTokenType w TransactionEvent z eventType Started, a scenariusz (krok 5) o TransactionEvent z eventType Updated z idToken.type równym NoAuthorization. Źródło nie rozstrzyga."
   - id: authorize-payment-card
@@ -308,19 +308,19 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
     description: "Przypadek informacyjny, który pokazuje typ tokenu KeyCode. Kierowca wpisuje PIN na terminalu stacji, a stacja wysyła AuthorizeRequest z idToken typu KeyCode. CSMS odpowiada Invalid, gdy kod jest nieważny na tej stacji, a Accepted, gdy jest ważny i kierowca może ładować. Stacja może zapisać KeyCode w cache autoryzacji. Stacja i CSMS nie pokazują tokenu w żadnych logach, a źródło zaleca zabezpieczenie przed zgadywaniem kodu, np. rosnącym czasem oczekiwania po błędnych próbach. Gdy PIN waliduje sama stacja, stosuje się przypadek z przyciskiem startu (C02)."
-    sources: ["[201-P2 C04]", "[201-P2 C04.FR.01]", "[201-P2 C04.FR.02]", "[201-P2 C04.FR.03]", "[201-P2 C04.FR.04]", "[201-P2 C04.FR.06]"]
+    sources: ["[201-P2 C04]", "[21-P2 C04]", "[201-P2 C04.FR.01]", "[21-P2 C04.FR.01]", "[201-P2 C04.FR.02]", "[21-P2 C04.FR.02]", "[201-P2 C04.FR.03]", "[21-P2 C04.FR.03]", "[201-P2 C04.FR.04]", "[21-P2 C04.FR.04]", "[201-P2 C04.FR.06]", "[21-P2 C04.FR.06]"]
   - id: authorize-local-id
     name: Authorization with a locally generated identifier
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
     description: "Przypadek informacyjny, który pokazuje typ tokenu Local, np. bilet parkingowy zeskanowany na stacji. Dla tokenu typu Local stacja wysyła AuthorizeRequest, a CSMS odpowiada ze statusem akceptacji albo przyczyną odrzucenia. Stacja oferuje energię dopiero po autoryzacji."
-    sources: ["[201-P2 C06]", "[201-P2 C06.FR.01]", "[201-P2 C06.FR.02]", "[201-P2 C06.FR.04]"]
+    sources: ["[201-P2 C06]", "[21-P2 C06]", "[201-P2 C06.FR.01]", "[21-P2 C06.FR.01]", "[201-P2 C06.FR.02]", "[21-P2 C06.FR.02]", "[201-P2 C06.FR.04]", "[21-P2 C06.FR.04]"]
     not_specified:
       - "Komunikacja terminala płatniczego z CSMS jest poza zakresem OCPP."
   - id: authorize-contract-certificate
@@ -328,11 +328,11 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
     variables: [ISO15118Ctrlr.CentralContractValidationAllowed, ISO15118Ctrlr.ContractValidationOffline]
     description: "Gdy stacja jest online, wysyła AuthorizeRequest z eMAID i danymi do zapytania OCSP o certyfikat kontraktu i łańcuch certyfikatów. Gdy nie może zweryfikować certyfikatu, bo nie ma certyfikatu głównego, a CentralContractValidationAllowed ma wartość true, przekazuje łańcuch w polu certificate. CSMS sprawdza certyfikat i łańcuch przez OCSP w czasie rzeczywistym albo z cache i odpowiada certificateStatus razem ze statusem tokenu: Accepted, CertificateExpired (token wygasły), CertificateRevoked (token nieważny), CertChainError (token nieważny) albo ContractCancelled (certyfikat ważny, ale eMAID niezaakceptowany). Ładowanie może nadal być zabronione przy statusie tokenu innym niż Accepted. Gdy stacja jest offline i ContractValidationOffline ma wartość false, nie pozwala ładować. Przy true próbuje zweryfikować certyfikat lokalnie, a przy ważnym certyfikacie i LocalAuthorizeOffline równym true szuka eMAID na liście lokalnej albo w cache (zasady C13 i C12), a gdy go nie ma i OfflineTxForUnknownIdEnabled jest true, ładowanie wolno według C15. Offline źródło zaleca pominąć opcję płatności certyfikatem kontraktu."
-    sources: ["[201-P2 C07]", "[201-P2 C07.FR.01]", "[201-P2 C07.FR.02]", "[201-P2 C07.FR.05]", "[201-P2 C07.FR.07]", "[201-P2 C07.FR.08]", "[201-P2 C07.FR.09]", "[201-P2 C07.FR.13]", "[201-P2 C07.FR.17]", "[201-E §2.11]"]
+    sources: ["[201-P2 C07]", "[21-P2 C07]", "[201-P2 C07.FR.01]", "[21-P2 C07.FR.01]", "[201-P2 C07.FR.02]", "[21-P2 C07.FR.02]", "[201-P2 C07.FR.05]", "[21-P2 C07.FR.05]", "[201-P2 C07.FR.07]", "[21-P2 C07.FR.07]", "[201-P2 C07.FR.08]", "[21-P2 C07.FR.08]", "[201-P2 C07.FR.09]", "[21-P2 C07.FR.09]", "[201-P2 C07.FR.13]", "[21-P2 C07.FR.13]", "[201-P2 C07.FR.17]", "[21-P2 C07.FR.17]", "[201-E §2.11]"]
     unavailable: ["ISO 15118"]
     not_specified:
       - "Errata 2026-09: diagram sekwencji w C07 (Plug and Charge wg ISO 15118-2) jest informacyjny i nie wiąże, a zaktualizowano go o zalecany przebieg [201-E §2.11]."
@@ -342,10 +342,10 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
     description: "Gdy pojazd i stacja komunikują się wg ISO 15118, ale kierowca identyfikuje się zewnętrznie (np. kartą), stacja wysyła AuthorizeRequest z identyfikatorem tego zewnętrznego środka identyfikacji i dostaje AuthorizeResponse. Kierowca może zidentyfikować się przed wpięciem kabla albo po nim. Kierowca musi aktywować autoryzację w określonym czasie po podłączeniu, a w przeciwnym razie stacja powinna mieć interfejs do ponownego uruchomienia identyfikacji. Różnica wobec zwykłych tokenów to tylko dostępność komunikacji 15118."
-    sources: ["[201-P2 C08]", "[201-P2 C08.FR.01]", "[201-P2 C08.FR.02]"]
+    sources: ["[201-P2 C08]", "[21-P2 C08]", "[201-P2 C08.FR.01]", "[21-P2 C08.FR.01]", "[201-P2 C08.FR.02]", "[21-P2 C08.FR.02]"]
     unavailable: ["ISO 15118"]
     not_specified:
       - "Komunikację pojazd–stacja opisuje ISO 15118-1 (przypadek D4), do którego odsyła C08; norma jest niedostępna. Na diagramie czas oczekiwania na identyfikację po wpięciu wynosi 60 sekund."
@@ -354,10 +354,10 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.0.1/TransactionEvent]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.0.1/TransactionEvent, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse, ocpp-2.1/TransactionEvent]
     description: "Tokeny z tej samej grupy mają wspólny groupIdToken w idTokenInfo, a CSMS dołącza go do AuthorizeResponse i TransactionEventResponse. Kierowca z innym ważnym tokenem z tą samą grupą może zatrzymać transakcję rozpoczętą przez kogoś innego z grupy. Gdy przedstawiony token jest tym, który rozpoczął autoryzację, albo jest ważny, ma tę samą grupę i jest na liście lokalnej lub w cache, stacja kończy autoryzację bez AuthorizeRequest. Gdy obydwa tokeny z grupami są na liście lokalnej albo w cache, stacja może wysłać AuthorizeRequest. Jeśli nowego tokenu z jego grupą nie ma na liście lokalnej ani w cache, stacja wysyła AuthorizeRequest. Gdy token z tej samej grupy nie ma statusu Accepted, stacja nie zatrzymuje transakcji. Typ tokenu grupowego powinien być Central."
-    sources: ["[201-P2 C09]", "[201-P2 C09.FR.02]", "[201-P2 C09.FR.03]", "[201-P2 C09.FR.05]", "[201-P2 C09.FR.07]", "[201-P2 C09.FR.11]", "[201-P2 C09.FR.13]"]
+    sources: ["[201-P2 C09]", "[21-P2 C09]", "[201-P2 C09.FR.02]", "[21-P2 C09.FR.02]", "[201-P2 C09.FR.03]", "[21-P2 C09.FR.03]", "[201-P2 C09.FR.05]", "[21-P2 C09.FR.05]", "[201-P2 C09.FR.07]", "[21-P2 C09.FR.07]", "[201-P2 C09.FR.11]", "[21-P2 C09.FR.11]", "[201-P2 C09.FR.13]", "[21-P2 C09.FR.13]"]
   - id: authorization-cache
     name: Authorization from the cache
     boundary: evse-local
@@ -365,7 +365,7 @@ steps:
     to: evse
     description: "Stacja zapisuje w cache autoryzacji wszystkie ostatnio otrzymane tokeny wraz z IdTokenInfo z AuthorizeResponse, ReserveNow i TransactionEventResponse, bez względu na status. Zbędne wpisy usuwa, żeby przyjąć nowe, a wpis wygasa po AuthCacheLifeTime od ostatniego użycia albo po cacheExpiryDateTime, jeśli podano. Przy włączonym cache i LocalPreAuthorize równym true token zapisany ze statusem Accepted pozwala wystartować ładowanie bez AuthorizeRequest: stacja wysyła TransactionEvent z idToken, a CSMS sprawdza status tokenu, więc po zmianie na nieaktualny status stacja dowie się o tym z odpowiedzi. Token zapisany w cache ze statusem innym niż Accepted stacja online sprawdza AuthorizeRequest, chyba że wyłączono to zmienną DisablePostAuthorize. Tokeny typu NoAuthorization i Central nie trafiają do cache, a tokeny z MasterPassGroupId nie mogą startować transakcji. CSMS może wyczyścić cache poleceniem ClearCache, a stacja odpowiada Accepted albo Rejected (gdy cache jest wyłączony albo czyszczenie się nie udało)."
     variables: [AuthCacheCtrlr.Enabled, AuthCacheCtrlr.LifeTime, AuthCacheCtrlr.DisablePostAuthorize, AuthCtrlr.LocalPreAuthorize, AuthCtrlr.MasterPassGroupId]
-    sources: ["[201-P2 C10]", "[201-P2 C10.FR.01]", "[201-P2 C10.FR.03]", "[201-P2 C10.FR.07]", "[201-P2 C10.FR.08]", "[201-P2 C11]", "[201-P2 C11.FR.03]", "[201-P2 C11.FR.04]", "[201-P2 C11.FR.05]", "[201-P2 C12]", "[201-P2 C12.FR.02]", "[201-P2 C12.FR.05]", "[201-P2 C12.FR.09]"]
+    sources: ["[201-P2 C10]", "[21-P2 C10]", "[201-P2 C10.FR.01]", "[21-P2 C10.FR.01]", "[201-P2 C10.FR.03]", "[21-P2 C10.FR.03]", "[201-P2 C10.FR.07]", "[21-P2 C10.FR.07]", "[201-P2 C10.FR.08]", "[21-P2 C10.FR.08]", "[201-P2 C11]", "[21-P2 C11]", "[201-P2 C11.FR.03]", "[21-P2 C11.FR.03]", "[201-P2 C11.FR.04]", "[21-P2 C11.FR.04]", "[201-P2 C11.FR.05]", "[21-P2 C11.FR.05]", "[201-P2 C12]", "[21-P2 C12]", "[201-P2 C12.FR.02]", "[21-P2 C12.FR.02]", "[201-P2 C12.FR.05]", "[21-P2 C12.FR.05]", "[201-P2 C12.FR.09]", "[21-P2 C12.FR.09]"]
   - id: local-list-authorization
     name: Authorization from the local authorization list
     boundary: evse-local
@@ -373,40 +373,40 @@ steps:
     to: evse
     description: "Lokalna lista autoryzacji ma pierwszeństwo przed cache dla tych samych tokenów. Online token z listy ze statusem Accepted pozwala wystartować ładowanie bez AuthorizeRequest, a token z innym statusem stacja sprawdza AuthorizeRequest. Offline ładowanie wolno tylko tokenowi z listy o statusie Accepted, a przy OfflineTxForUnknownIdEnabled równym true także tokenom nieznanym stacji. Gdy stacja obsługuje cacheExpiryDateTime (LocalAuthListSupportsExpiryDateTime), token po upływie tej daty jest traktowany, jakby go nie było na liście, a brak daty oznacza, że token nie wygasa."
     variables: [LocalAuthListCtrlr.Enabled, LocalAuthListCtrlr.SupportsExpiryDateTime, LocalAuthListCtrlr.DisablePostAuthorize, AuthCtrlr.LocalPreAuthorize, AuthCtrlr.OfflineTxForUnknownIdEnabled]
-    sources: ["[201-P2 C13]", "[201-P2 C13.FR.01]", "[201-P2 C13.FR.02]", "[201-P2 C13.FR.05]", "[201-P2 C14]", "[201-P2 C14.FR.02]", "[201-P2 C14.FR.03]", "[201-P2 C14.FR.04]", "[201-P2 C14.FR.05]"]
+    sources: ["[201-P2 C13]", "[21-P2 C13]", "[201-P2 C13.FR.01]", "[21-P2 C13.FR.01]", "[201-P2 C13.FR.02]", "[21-P2 C13.FR.02]", "[201-P2 C13.FR.05]", "[21-P2 C13.FR.05]", "[201-P2 C14]", "[21-P2 C14]", "[201-P2 C14.FR.02]", "[21-P2 C14.FR.02]", "[201-P2 C14.FR.03]", "[21-P2 C14.FR.03]", "[201-P2 C14.FR.04]", "[21-P2 C14.FR.04]", "[201-P2 C14.FR.05]", "[21-P2 C14.FR.05]"]
   - id: local-list-sync
     name: Local authorization list synchronization
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/SendLocalList, ocpp-2.0.1/SendLocalListResponse, ocpp-2.0.1/GetLocalListVersion, ocpp-2.0.1/GetLocalListVersionResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/SendLocalList, ocpp-2.0.1/SendLocalListResponse, ocpp-2.0.1/GetLocalListVersion, ocpp-2.0.1/GetLocalListVersionResponse, ocpp-2.1/SendLocalList, ocpp-2.1/SendLocalListResponse, ocpp-2.1/GetLocalListVersion, ocpp-2.1/GetLocalListVersionResponse]
     variables: [LocalAuthListCtrlr.Enabled, LocalAuthListCtrlr.Entries, LocalAuthListCtrlr.ItemsPerMessage, LocalAuthListCtrlr.BytesPerMessage]
     description: "CSMS wysyła SendLocalList z numerem wersji (większym od 0) i typem aktualizacji: Full zastępuje listę (bez listy w żądaniu usuwa wszystkie tokeny), a Differential dodaje lub aktualizuje wpisy z idTokenInfo i usuwa wpisy bez niego. Stacja odpowiada Accepted, Failed albo VersionMismatch (gdy wersja aktualizacji różnicowej jest mniejsza lub równa wersji bieżącej listy). Po Failed lub VersionMismatch przy aktualizacji różnicowej CSMS wysyła pełną listę, a gdy lista nie mieści się w jednym komunikacie, zaczyna od aktualizacji Full i dosyła resztę aktualizacjami Differential. Tokeny na liście są unikalne, a stacja zmienia listę tylko po odebraniu SendLocalList. GetLocalListVersion zwraca wersję listy, a 0 oznacza brak listy (nie włączona albo bez żadnej aktualizacji od CSMS)."
-    sources: ["[201-P2 D01]", "[201-P2 D01.FR.01]", "[201-P2 D01.FR.04]", "[201-P2 D01.FR.05]", "[201-P2 D01.FR.06]", "[201-P2 D01.FR.09]", "[201-P2 D01.FR.15]", "[201-P2 D01.FR.16]", "[201-P2 D01.FR.17]", "[201-P2 D01.FR.18]", "[201-P2 D01.FR.19]", "[201-P2 D02]", "[201-P2 D02.FR.02]", "[201-P2 D02.FR.03]"]
+    sources: ["[201-P2 D01]", "[21-P2 D01]", "[201-P2 D01.FR.01]", "[21-P2 D01.FR.01]", "[201-P2 D01.FR.04]", "[21-P2 D01.FR.04]", "[201-P2 D01.FR.05]", "[21-P2 D01.FR.05]", "[201-P2 D01.FR.06]", "[21-P2 D01.FR.06]", "[201-P2 D01.FR.09]", "[21-P2 D01.FR.09]", "[201-P2 D01.FR.15]", "[21-P2 D01.FR.15]", "[201-P2 D01.FR.16]", "[21-P2 D01.FR.16]", "[201-P2 D01.FR.17]", "[21-P2 D01.FR.17]", "[201-P2 D01.FR.18]", "[21-P2 D01.FR.18]", "[201-P2 D01.FR.19]", "[21-P2 D01.FR.19]", "[201-P2 D02]", "[21-P2 D02]", "[201-P2 D02.FR.02]", "[21-P2 D02.FR.02]", "[201-P2 D02.FR.03]", "[21-P2 D02.FR.03]"]
   - id: master-pass-stop
     name: Transaction stopped with a master pass
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.0.1/TransactionEvent]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.0.1/TransactionEvent, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse, ocpp-2.1/TransactionEvent]
     variables: [AuthCtrlr.MasterPassGroupId]
     description: "Użytkownik (np. służby) przedstawia token z groupId równym MasterPassGroupId. Stacja wysyła AuthorizeRequest, a przy ważnym tokenie stacja z interfejsem pokazuje wybór transakcji do zatrzymania, a stacja bez interfejsu zatrzymuje wszystkie trwające transakcje. Dla każdej zatrzymanej transakcji wysyła TransactionEvent Ended ze stoppedReason równym MasterPass. Token Master Pass nie może startować transakcji, a stacja może go autoryzować z cache lub listy lokalnej. Gdy użytkownik nie dokona wyboru w rozsądnym czasie, stacja wraca do normalnego działania."
-    sources: ["[201-P2 C16]", "[201-P2 C16.FR.01]", "[201-P2 C16.FR.02]", "[201-P2 C16.FR.03]", "[201-P2 C16.FR.08]"]
+    sources: ["[201-P2 C16]", "[21-P2 C16]", "[201-P2 C16.FR.01]", "[21-P2 C16.FR.01]", "[201-P2 C16.FR.02]", "[21-P2 C16.FR.02]", "[201-P2 C16.FR.03]", "[21-P2 C16.FR.03]", "[201-P2 C16.FR.08]", "[21-P2 C16.FR.08]"]
 variants:
   - id: cable-first
     title: Kabel najpierw
     condition: "TxStartPoint: EVConnected (kierowca wpina kabel przed autoryzacją)"
     variables: [TxCtrlr.TxStartPoint]
     sequence: [plug-in, connector-occupied, charging-preparation, transaction-started, authorize, charging, metering, stop, session-completion]
-    sources: ["[201-P2 E02]"]
+    sources: ["[201-P2 E02]", "[21-P2 E02]"]
   - id: token-first
     title: Token najpierw
     condition: "TxStartPoint: Authorized (kierowca autoryzuje się przed wpięciem kabla)"
     variables: [TxCtrlr.TxStartPoint]
     sequence: [authorize, transaction-started, plug-in, connector-occupied, charging, metering, stop, session-completion]
-    sources: ["[201-P2 E03]"]
+    sources: ["[201-P2 E03]", "[21-P2 E03]"]
     not_specified:
       - "Przypadek użycia E03 nie wymienia osobno uzgodnienia pojazd–stacja, więc krok charging-preparation nie ma w tym wariancie ustalonego miejsca i został pominięty."
   - id: parking-bay
@@ -414,7 +414,7 @@ variants:
     condition: "TxStartPoint zawiera ParkingBayOccupancy"
     variables: [TxCtrlr.TxStartPoint]
     sequence: [ev-detected, transaction-started]
-    sources: ["[201-P2 E01]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]"]
     not_specified:
       - "Scenariusz S1 w E01 opisuje tylko moment startu transakcji i nie podaje dalszej kolejności kroków (kabel, autoryzacja)."
   - id: data-signed
@@ -422,25 +422,25 @@ variants:
     condition: "TxStartPoint zawiera DataSigned (stacja ma licznik podpisujący odczyty, SampledDataSignReadings równe true)"
     variables: [TxCtrlr.TxStartPoint, SampledDataCtrlr.SignReadings]
     sequence: [plug-in, authorize, signed-meter-value, transaction-started]
-    sources: ["[201-P2 E01]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]"]
   - id: power-path-closed-cable-first
     title: Wszystkie warunki spełnione, kabel najpierw
     condition: "TxStartPoint zawiera PowerPathClosed; kabel wpięty przed autoryzacją"
     variables: [TxCtrlr.TxStartPoint]
     sequence: [plug-in, authorize, transaction-started]
-    sources: ["[201-P2 E01]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]"]
   - id: power-path-closed-authorization-first
     title: Wszystkie warunki spełnione, autoryzacja najpierw
     condition: "TxStartPoint zawiera PowerPathClosed; autoryzacja przed wpięciem kabla"
     variables: [TxCtrlr.TxStartPoint]
     sequence: [authorize, plug-in, transaction-started, charging]
-    sources: ["[201-P2 E01]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]"]
   - id: energy-transfer
     title: Start po rozpoczęciu przepływu energii
     condition: "TxStartPoint zawiera EnergyTransfer"
     variables: [TxCtrlr.TxStartPoint]
     sequence: [plug-in, authorize, transaction-started]
-    sources: ["[201-P2 E01]"]
+    sources: ["[201-P2 E01]", "[21-P2 E01]"]
     not_specified:
       - "Źródło pokazuje zamknięcie przekaźnika i przepływ energii przed wysłaniem Started, ale nie opisuje tego osobnym krokiem."
   - id: offline-transaction
@@ -448,7 +448,7 @@ variants:
     condition: "Stacja nie ma połączenia z CSMS, a kierowca jest autoryzowany lokalnie"
     variables: [AuthCtrlr.LocalAuthorizeOffline, AuthCtrlr.OfflineTxForUnknownIdEnabled]
     sequence: [offline-authorization, transaction-started, charging, offline-stop, send-queued-events]
-    sources: ["[201-P2 E04]", "[201-P2 E08]", "[201-P2 E12]"]
+    sources: ["[201-P2 E04]", "[21-P2 E04]", "[201-P2 E08]", "[21-P2 E08]", "[201-P2 E12]", "[21-P2 E12]"]
     not_specified:
       - "W tym wariancie zdarzenia Started, Updated i Ended są kolejkowane i wysyłane dopiero w kroku send-queued-events, więc kroki transaction-started i charging nie wysyłają komunikatów od razu."
       - "Przypadek użycia E04 odsyła do E10 jako utraty połączenia w trakcie transakcji, ale w tym dokumencie E10 to odłączenie kabla po stronie pojazdu, a utratę połączenia opisuje E11 [201-P2 E11] (wariant connection-loss-during-transaction). Oznaczenie w E04 jest prawdopodobnie błędne. Źródło tego nie rozstrzyga."
@@ -465,35 +465,35 @@ variants:
     condition: "Token autoryzowany lokalnie, a CSMS zwraca w TransactionEventResponse status inny niż Accepted"
     variables: [TxCtrlr.StopTxOnInvalidId, TxCtrlr.MaxEnergyOnInvalidId, TxCtrlr.TxStopPoint]
     sequence: [authorize, transaction-started, id-not-accepted]
-    sources: ["[201-P2 E05]"]
+    sources: ["[201-P2 E05]", "[21-P2 E05]"]
   - id: ev-side-disconnect-stop
     title: Odłączenie kabla od pojazdu kończy transakcję
     condition: "StopTxOnEVSideDisconnect równe true"
     variables: [TxCtrlr.StopTxOnEVSideDisconnect, OCPPCommCtrlr.UnlockOnEVSideDisconnect]
     sequence: [cable-unplugged-ev-side, ev-side-stop]
-    sources: ["[201-P2 E09]"]
+    sources: ["[201-P2 E09]", "[21-P2 E09]"]
   - id: ev-side-disconnect-suspend
     title: Odłączenie kabla od pojazdu zawiesza transakcję
     condition: "StopTxOnEVSideDisconnect równe false"
     variables: [TxCtrlr.StopTxOnEVSideDisconnect, OCPPCommCtrlr.UnlockOnEVSideDisconnect]
     sequence: [cable-unplugged-ev-side, ev-side-suspend]
-    sources: ["[201-P2 E10]"]
+    sources: ["[201-P2 E10]", "[21-P2 E10]"]
   - id: connection-loss-during-transaction
     title: Utrata połączenia z CSMS w trakcie transakcji
     condition: "Stacja traci połączenie z CSMS, gdy transakcja trwa"
     sequence: [transaction-started, charging, connection-loss, send-queued-events]
-    sources: ["[201-P2 E11]"]
+    sources: ["[201-P2 E11]", "[21-P2 E11]"]
   - id: transaction-event-rejected
     title: CSMS nie przyjmuje komunikatu transakcji
     condition: "CSMS nie przetwarza TransactionEvent albo nie odpowiada w czasie MessageTimeout, a stacja jest online"
     variables: [OCPPCommCtrlr.MessageAttempts, OCPPCommCtrlr.MessageAttemptInterval]
     sequence: [charging, retry-transaction-event]
-    sources: ["[201-P2 E13]"]
+    sources: ["[201-P2 E13]", "[21-P2 E13]"]
   - id: transaction-status-check
     title: CSMS sprawdza status transakcji
     condition: "CSMS chce wiedzieć, czy stacja ma jeszcze komunikaty dla transakcji (np. przed rozliczeniem)"
     sequence: [stop, check-transaction-status, session-completion]
-    sources: ["[201-P2 E14]"]
+    sources: ["[201-P2 E14]", "[21-P2 E14]"]
   - id: emsp-remote-start
     title: Start sesji zlecony przez eMSP (komenda OCPI)
     condition: "eMSP wysyła komendę START_SESSION do CPO"
@@ -517,63 +517,63 @@ variants:
     title: Start przyciskiem
     condition: "Stacja ma przycisk startu zamiast czytnika (TxStartPoint: EVConnected)"
     sequence: [plug-in, connector-occupied, transaction-started, authorize-start-button, charging]
-    sources: ["[201-P2 C02]"]
+    sources: ["[201-P2 C02]", "[21-P2 C02]"]
   - id: payment-card
     title: Start po płatności kartą
     condition: "Płatność kartą w terminalu stacji albo w centralnym terminalu (TxStartPoint: EVConnected)"
     sequence: [plug-in, connector-occupied, transaction-started, authorize-payment-card, charging]
-    sources: ["[201-P2 C03]"]
+    sources: ["[201-P2 C03]", "[21-P2 C03]"]
   - id: pin-code
     title: Autoryzacja kodem PIN
     condition: "Stacja ma terminal do wpisania kodu PIN"
     sequence: [authorize-pin-code]
-    sources: ["[201-P2 C04]"]
+    sources: ["[201-P2 C04]", "[21-P2 C04]"]
     not_specified:
       - "Scenariusz C04 kończy się na autoryzacji kodu i nie opisuje dalszych kroków transakcji."
   - id: local-id
     title: Autoryzacja identyfikatorem lokalnym
     condition: "Kierowca używa identyfikatora typu Local, np. biletu parkingowego (TxStartPoint: EVConnected)"
     sequence: [plug-in, connector-occupied, transaction-started, authorize-local-id, charging]
-    sources: ["[201-P2 C06]"]
+    sources: ["[201-P2 C06]", "[21-P2 C06]"]
   - id: contract-certificate
     title: Plug and Charge, certyfikat kontraktu
     condition: "Pojazd z certyfikatem kontraktu komunikuje się wg ISO 15118"
     sequence: [charging-preparation, authorize-contract-certificate]
-    sources: ["[201-P2 C07]"]
+    sources: ["[201-P2 C07]", "[21-P2 C07]"]
   - id: external-identification-means
     title: Autoryzacja zewnętrznym środkiem identyfikacji przy ISO 15118
     condition: "Komunikacja ISO 15118 jest dostępna, a kierowca identyfikuje się zewnętrznym środkiem (np. kartą)"
     sequence: [charging-preparation, authorize-eim]
-    sources: ["[201-P2 C08]"]
+    sources: ["[201-P2 C08]", "[21-P2 C08]"]
     not_specified:
       - "Kierowca może zidentyfikować się przed wpięciem kabla albo po nim, więc położenie kroku authorize-eim względem charging-preparation nie jest jednoznaczne."
   - id: group-authorization
     title: Zatrzymanie transakcji tokenem z tej samej grupy
     condition: "Dwóch kierowców ma różne tokeny z tym samym groupIdToken"
     sequence: [authorize, transaction-started, authorize-group, stop]
-    sources: ["[201-P2 C09]"]
+    sources: ["[201-P2 C09]", "[21-P2 C09]"]
   - id: cached-id
     title: Start tokenem z cache autoryzacji
     condition: "AuthCacheEnabled i LocalPreAuthorize równe true, a token jest w cache ze statusem Accepted"
     variables: [AuthCacheCtrlr.Enabled, AuthCtrlr.LocalPreAuthorize]
     sequence: [plug-in, connector-occupied, transaction-started, authorization-cache, charging]
-    sources: ["[201-P2 C12]"]
+    sources: ["[201-P2 C12]", "[21-P2 C12]"]
   - id: local-authorization-list
     title: Autoryzacja z lokalnej listy
     condition: "Lokalna lista autoryzacji jest włączona i zawiera token"
     variables: [LocalAuthListCtrlr.Enabled]
     sequence: [local-list-authorization, charging]
-    sources: ["[201-P2 C13]", "[201-P2 C14]"]
+    sources: ["[201-P2 C13]", "[21-P2 C13]", "[201-P2 C14]", "[21-P2 C14]"]
     not_specified:
       - "Diagramy C13 i C14 kończą się zablokowaniem złącza i rozpoczęciem oferowania energii, bez opisu komunikatów transakcji."
   - id: local-list-management
     title: Synchronizacja lokalnej listy autoryzacji
     condition: "CSMS aktualizuje lokalną listę autoryzacji stacji"
     sequence: [local-list-sync]
-    sources: ["[201-P2 D01]", "[201-P2 D02]"]
+    sources: ["[201-P2 D01]", "[21-P2 D01]", "[201-P2 D02]", "[21-P2 D02]"]
   - id: master-pass
     title: Zatrzymanie transakcji kartą Master Pass
     condition: "Skonfigurowano MasterPassGroupId, a użytkownik ma token z tej grupy"
     variables: [AuthCtrlr.MasterPassGroupId]
     sequence: [master-pass-stop]
-    sources: ["[201-P2 C16]"]
+    sources: ["[201-P2 C16]", "[21-P2 C16]"]

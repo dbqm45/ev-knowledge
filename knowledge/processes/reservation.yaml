@@ -1,5 +1,5 @@
 id: reservation
-title: Rezerwacja stacji ładowania (OCPP 2.0.1 i OCPI 2.3.0)
+title: Rezerwacja stacji ładowania (OCPP 2.0.1, OCPP 2.1 i OCPI 2.3.0)
 summary: "Od prośby kierowcy o rezerwację EVSE, przez ReserveNow w OCPP (konkretne EVSE, dowolne EVSE albo typ złącza) i komendę RESERVE_NOW w OCPI, do wykorzystania rezerwacji przez token, anulowania, wygaśnięcia albo usunięcia przez stację. Warianty OCPP 2.0.1 opisują przypadki użycia H01 do H04. Część OCPI wynika z modułu Commands i Sessions OCPI 2.3.0. OCPP 1.6 opisuje karta akcji reservation."
 confidence: verified
 last_verified: 2026-12-03
@@ -11,7 +11,7 @@ steps:
     from: driver
     to: csms
     description: "Kierowca prosi CSMS o rezerwację nieokreślonego EVSE, konkretnego EVSE albo złącza danego typu (przypadek użycia H01). Kanał, którym kierowca składa prośbę (aplikacja, strona), nie jest elementem standardu."
-    sources: ["[201-P2 H01]"]
+    sources: ["[201-P2 H01]", "[21-P2 H01]"]
     not_specified:
       - "Jak kierowca składa prośbę o rezerwację: przypadek użycia H01 zaczyna się od prośby kierowcy do CSMS, bez opisu interfejsu."
   - id: driver-asks-emsp
@@ -37,11 +37,11 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/ReserveNow, ocpp-2.0.1/ReserveNowResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/ReserveNow, ocpp-2.0.1/ReserveNowResponse, ocpp-2.1/ReserveNow, ocpp-2.1/ReserveNowResponse]
     variables: [ReservationCtrlr.Enabled, ReservationCtrlr.Available, ReservationCtrlr.NonEvseSpecific]
     description: "CSMS wysyła ReserveNowRequest z id rezerwacji, tokenem, czasem wygaśnięcia i opcjonalnie evseId albo typem złącza. Stacja zwraca Accepted, gdy zarezerwowała EVSE, Rejected, gdy nie przyjmuje rezerwacji, oraz Occupied, Faulted albo Unavailable, gdy wszystkie wskazane EVSE są w takim stanie. Rezerwacja o id istniejącej rezerwacji zastępuje ją. Rezerwację bez evseId stacja przyjmuje tylko przy ReservationCtrlr.NonEvseSpecific równym true i przez cały czas ważności utrzymuje jedno dostępne EVSE (albo jedno złącze danego typu) dla tokenu."
-    sources: ["[201-P2 H01]", "[201-P2 H01.FR.01]", "[201-P2 H01.FR.02]", "[201-P2 H01.FR.03]", "[201-P2 H01.FR.04]", "[201-P2 H01.FR.06]", "[201-P2 H01.FR.07]", "[201-P2 H01.FR.09]", "[201-P2 H01.FR.11]", "[201-P2 H01.FR.12]", "[201-P2 H01.FR.14]", "[201-P2 H01.FR.18]", "[201-P2 H01.FR.19]"]
+    sources: ["[201-P2 H01]", "[21-P2 H01]", "[201-P2 H01.FR.01]", "[21-P2 H01.FR.01]", "[201-P2 H01.FR.02]", "[21-P2 H01.FR.02]", "[201-P2 H01.FR.03]", "[21-P2 H01.FR.03]", "[201-P2 H01.FR.04]", "[21-P2 H01.FR.04]", "[201-P2 H01.FR.06]", "[21-P2 H01.FR.06]", "[201-P2 H01.FR.07]", "[21-P2 H01.FR.07]", "[201-P2 H01.FR.09]", "[21-P2 H01.FR.09]", "[201-P2 H01.FR.11]", "[21-P2 H01.FR.11]", "[201-P2 H01.FR.12]", "[21-P2 H01.FR.12]", "[201-P2 H01.FR.14]", "[21-P2 H01.FR.14]", "[201-P2 H01.FR.18]", "[21-P2 H01.FR.18]", "[201-P2 H01.FR.19]", "[21-P2 H01.FR.19]"]
     not_specified:
       - "H01 zaleca sprawdzić identyfikator komunikatem Authorize po odebraniu ReserveNow i przed startem transakcji, ale nie czyni tego wymaganiem."
   - id: reserved-status
@@ -49,10 +49,10 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse, ocpp-2.1/StatusNotification, ocpp-2.1/StatusNotificationResponse]
     description: "Po zarezerwowaniu konkretnego EVSE stacja zgłasza dla wszystkich jego złączy status Reserved, komunikatem StatusNotification albo NotifyEvent (AvailabilityState, trigger Delta, wartość Reserved). Gdy liczba rezerwacji bez evseId zrówna się z liczbą dostępnych EVSE, stacja zgłasza Reserved także dla złączy wolnych EVSE; analogicznie przy rezerwacji typu złącza."
-    sources: ["[201-P2 H01]", "[201-P2 H01.FR.20]", "[201-P2 H01.FR.23]", "[201-P2 H01.FR.24]"]
+    sources: ["[201-P2 H01]", "[21-P2 H01]", "[201-P2 H01.FR.20]", "[21-P2 H01.FR.20]", "[201-P2 H01.FR.23]", "[21-P2 H01.FR.23]", "[201-P2 H01.FR.24]", "[21-P2 H01.FR.24]"]
   - id: command-result
     name: CommandResult from the CPO to the eMSP
     boundary: cpo-emsp
@@ -79,32 +79,32 @@ steps:
     from: driver
     to: evse
     description: "Kierowca przedstawia token (lokalnie albo przez RequestStartTransaction). Gdy token jest taki sam jak w rezerwacji, stacja dopasowuje go do rezerwacji. Gdy token jest inny, ale rezerwacja ma groupIdToken, a grupa tokenu się zgadza, stacja także zezwala na ładowanie. Token niepasujący do rezerwacji (ani grupą) nie jest uprawniony do ładowania."
-    sources: ["[201-P2 H03]", "[201-P2 H03.FR.01]", "[201-P2 H03.FR.02]", "[201-P2 H03.FR.03]", "[201-P2 H03.FR.04]", "[201-P2 H03.FR.05]", "[201-P2 H03.FR.06]"]
+    sources: ["[201-P2 H03]", "[21-P2 H03]", "[201-P2 H03.FR.01]", "[21-P2 H03.FR.01]", "[201-P2 H03.FR.02]", "[21-P2 H03.FR.02]", "[201-P2 H03.FR.03]", "[21-P2 H03.FR.03]", "[201-P2 H03.FR.04]", "[21-P2 H03.FR.04]", "[201-P2 H03.FR.05]", "[21-P2 H03.FR.05]", "[201-P2 H03.FR.06]", "[21-P2 H03.FR.06]"]
   - id: authorize-group
     name: Group of the presented token is looked up
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Authorize, ocpp-2.0.1/AuthorizeResponse, ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
     description: "Gdy rezerwacja ma groupIdToken, stacja ustala grupę przedstawionego tokenu z lokalnej listy autoryzacji albo cache. Gdy tokenu tam nie ma, wysyła do CSMS AuthorizeRequest, żeby poznać jego groupIdToken (może to być to samo żądanie, które wysłano przy autoryzacji tokenu). Stacja może też autoryzować token AuthorizeRequest po dopasowaniu do rezerwacji."
-    sources: ["[201-P2 H03]", "[201-P2 H03.FR.07]", "[201-P2 H03.FR.08]"]
+    sources: ["[201-P2 H03]", "[21-P2 H03]", "[201-P2 H03.FR.07]", "[21-P2 H03.FR.07]", "[201-P2 H03.FR.08]", "[21-P2 H03.FR.08]"]
   - id: use-reservation
     name: Reservation consumed
     boundary: evse-local
     from: evse
     to: evse
-    description: "Gdy przedstawiony token albo groupIdToken pasuje do rezerwacji, stacja uznaje rezerwację za wykorzystaną. Status złącza przechodzi z Reserved na Available (gdy kabel nie jest wpięty) albo na Occupied (gdy jest wpięty), po czym transakcja startuje jak w E03 (token pierwszy) albo E02 (kabel pierwszy). Przy rezerwacji bez evseId, gdy złącze ma status Available, scenariusz kabla pierwszego zaczyna się od Occupied i startu transakcji, a dopasowanie tokenu następuje potem."
-    sources: ["[201-P2 H03]", "[201-P2 H03.FR.09]", "[201-P2 H03.FR.10]", "[201-P2 E02]", "[201-P2 E03]"]
+    description: "Gdy przedstawiony token albo groupIdToken pasuje do rezerwacji, stacja uznaje rezerwację za wykorzystaną. Status złącza przechodzi z Reserved na Available (gdy kabel nie jest wpięty) albo na Occupied (gdy jest wpięty), po czym transakcja startuje jak w E03 (token pierwszy) albo E02 (kabel pierwszy). Przy rezerwacji bez evseId, gdy złącze ma status Available, scenariusz kabla pierwszego zaczyna się od Occupied i startu transakcji, a dopasowanie tokenu następuje potem. W OCPP 2.1, gdy po dopasowaniu tokenu transakcja nie startuje w czasie EVConnectionTimeout, stacji zaleca się wysłanie ReservationStatusUpdate ze statusem NoTransaction."
+    sources: ["[201-P2 H03]", "[21-P2 H03]", "[21-P2 H03.FR.11]", "[201-P2 H03.FR.09]", "[21-P2 H03.FR.09]", "[201-P2 H03.FR.10]", "[21-P2 H03.FR.10]", "[201-P2 E02]", "[21-P2 E02]", "[201-P2 E03]", "[21-P2 E03]"]
   - id: transaction-with-reservation
     name: Transaction reports the reservation id
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
     description: "Gdy rusza transakcja dla zarezerwowanego tokenu, stacja wysyła reservationId w TransactionEventRequest. W ten sposób CSMS dowiaduje się, że rezerwacja się zakończyła."
-    sources: ["[201-P2 H01.FR.15]"]
+    sources: ["[201-P2 H01.FR.15]", "[21-P2 H01.FR.15]"]
   - id: cancel-ocpi
     name: Command CANCEL_RESERVATION from the eMSP to the CPO
     boundary: cpo-emsp
@@ -119,37 +119,37 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/CancelReservation, ocpp-2.0.1/CancelReservationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/CancelReservation, ocpp-2.0.1/CancelReservationResponse, ocpp-2.1/CancelReservation, ocpp-2.1/CancelReservationResponse]
     description: "CSMS wysyła CancelReservationRequest z reservationId. Gdy stacja ma pasującą rezerwację, anuluje ją i zwraca Accepted, a bez pasującej rezerwacji zwraca Rejected. Stacja nie wysyła wtedy ReservationStatusUpdate, bo anulowanie zleciło CSMS."
-    sources: ["[201-P2 H02]", "[201-P2 H02.FR.01]", "[201-P2 H02.FR.02]"]
+    sources: ["[201-P2 H02]", "[21-P2 H02]", "[201-P2 H02.FR.01]", "[21-P2 H02.FR.01]", "[201-P2 H02.FR.02]", "[21-P2 H02.FR.02]"]
   - id: available-again
     name: Connectors available again
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse, ocpp-2.1/StatusNotification, ocpp-2.1/StatusNotificationResponse]
     description: "Po anulowaniu albo wygaśnięciu rezerwacji konkretnego EVSE stacja znów pozwala na nim ładować i zgłasza dla każdego złącza status Available (StatusNotification albo NotifyEvent z AvailabilityState równym Available). Przy rezerwacji bez evseId stacja pozwala ładować na wszystkich EVSE niezarezerwowanych jawnie; gdy przed anulowaniem liczba zarezerwowanych EVSE równała się liczbie rezerwacji, zgłasza dla ich złączy Available."
-    sources: ["[201-P2 H02.FR.03]", "[201-P2 H02.FR.04]", "[201-P2 H02.FR.05]", "[201-P2 H02.FR.06]", "[201-P2 H04.FR.02]", "[201-P2 H04.FR.03]"]
+    sources: ["[201-P2 H02.FR.03]", "[21-P2 H02.FR.03]", "[201-P2 H02.FR.04]", "[21-P2 H02.FR.04]", "[201-P2 H02.FR.05]", "[21-P2 H02.FR.05]", "[201-P2 H02.FR.06]", "[21-P2 H02.FR.06]", "[201-P2 H04.FR.02]", "[21-P2 H04.FR.02]", "[201-P2 H04.FR.03]", "[21-P2 H04.FR.03]"]
   - id: reservation-expired
     name: Reservation expires
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/ReservationStatusUpdate, ocpp-2.0.1/ReservationStatusUpdateResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/ReservationStatusUpdate, ocpp-2.0.1/ReservationStatusUpdateResponse, ocpp-2.1/ReservationStatusUpdate, ocpp-2.1/ReservationStatusUpdateResponse]
     description: "Gdy czas wygaśnięcia rezerwacji (expiryDateTime) minie, stacja wysyła ReservationStatusUpdateRequest ze statusem Expired."
-    sources: ["[201-P2 H04]", "[201-P2 H04.FR.01]"]
+    sources: ["[201-P2 H04]", "[21-P2 H04]", "[201-P2 H04.FR.01]", "[21-P2 H04.FR.01]"]
   - id: reservation-removed
     name: Reservation removed by the station
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/ReservationStatusUpdate, ocpp-2.0.1/ReservationStatusUpdateResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/ReservationStatusUpdate, ocpp-2.0.1/ReservationStatusUpdateResponse, ocpp-2.1/ReservationStatusUpdate, ocpp-2.1/ReservationStatusUpdateResponse]
     description: "Gdy zarezerwowane EVSE zmienia status na Faulted albo Unavailable, stacja anuluje rezerwację i wysyła ReservationStatusUpdate ze statusem Removed."
-    sources: ["[201-P2 H01.FR.16]", "[201-P2 H01.FR.17]"]
+    sources: ["[201-P2 H01.FR.16]", "[21-P2 H01.FR.16]", "[201-P2 H01.FR.17]", "[21-P2 H01.FR.17]"]
   - id: cdr-unused
     name: Cost for an unused reservation
     boundary: cpo-emsp
@@ -166,43 +166,43 @@ variants:
     title: OCPP 2.0.1, rezerwacja konkretnego EVSE
     condition: "ReserveNowRequest z evseId (scenariusz S2 w H01)"
     sequence: [driver-asks-csms, reserve-now-ocpp, reserved-status, present-token, use-reservation, transaction-with-reservation]
-    sources: ["[201-P2 H01]", "[201-P2 H03]"]
+    sources: ["[201-P2 H01]", "[21-P2 H01]", "[201-P2 H03]", "[21-P2 H03]"]
   - id: ocpp-unspecified-evse
     title: OCPP 2.0.1, rezerwacja nieokreślonego EVSE
     condition: "ReserveNowRequest bez evseId, ReservationCtrlr.NonEvseSpecific równe true (scenariusz S1 w H01)"
     sequence: [driver-asks-csms, reserve-now-ocpp, present-token, use-reservation, transaction-with-reservation]
     variables: [ReservationCtrlr.NonEvseSpecific]
-    sources: ["[201-P2 H01]", "[201-P2 H03]"]
+    sources: ["[201-P2 H01]", "[21-P2 H01]", "[201-P2 H03]", "[21-P2 H03]"]
   - id: ocpp-connector-type
     title: OCPP 2.0.1, rezerwacja typu złącza
     condition: "ReserveNowRequest z typem złącza i bez evseId (scenariusz S3 w H01)"
     sequence: [driver-asks-csms, reserve-now-ocpp, present-token, use-reservation, transaction-with-reservation]
-    sources: ["[201-P2 H01]", "[201-P2 H03]"]
+    sources: ["[201-P2 H01]", "[21-P2 H01]", "[201-P2 H03]", "[21-P2 H03]"]
   - id: group-token
     title: OCPP 2.0.1, użycie rezerwacji przez token z tej samej grupy
     condition: "Rezerwacja ma groupIdToken, a przedstawiony token jest inny (scenariusz S2 w H03)"
     sequence: [present-token, authorize-group, use-reservation, transaction-with-reservation]
-    sources: ["[201-P2 H03]"]
+    sources: ["[201-P2 H03]", "[21-P2 H03]"]
   - id: ocpp-cancel
     title: OCPP 2.0.1, anulowanie rezerwacji
     condition: "CSMS anuluje rezerwację (H02)"
     sequence: [cancel-ocpp, available-again]
-    sources: ["[201-P2 H02]"]
+    sources: ["[201-P2 H02]", "[21-P2 H02]"]
   - id: ocpp-expiry
     title: OCPP 2.0.1, wygaśnięcie rezerwacji
     condition: "Czas wygaśnięcia minął, a rezerwacja nie została wykorzystana (H04)"
     sequence: [reservation-expired, available-again]
-    sources: ["[201-P2 H04]"]
+    sources: ["[201-P2 H04]", "[21-P2 H04]"]
   - id: ocpp-removed
     title: OCPP 2.0.1, usunięcie rezerwacji przez stację
     condition: "Zarezerwowane EVSE zmienia status na Faulted albo Unavailable"
     sequence: [reservation-removed]
-    sources: ["[201-P2 H01.FR.16]", "[201-P2 H01.FR.17]"]
+    sources: ["[201-P2 H01.FR.16]", "[21-P2 H01.FR.16]", "[201-P2 H01.FR.17]", "[21-P2 H01.FR.17]"]
   - id: roaming-reserve
     title: Roaming, rezerwacja z eMSP przez CPO
     condition: "eMSP wysyła RESERVE_NOW (OCPI 2.3.0), CPO przekazuje ReserveNow stacji OCPP 2.0.1"
     sequence: [driver-asks-emsp, reserve-now-ocpi, reserve-now-ocpp, reserved-status, command-result, session-reservation]
-    sources: ["[OCPI230 §13.3.4]", "[201-P2 H01]"]
+    sources: ["[OCPI230 §13.3.4]", "[201-P2 H01]", "[21-P2 H01]"]
     not_specified:
       - "Mapowanie pól komendy RESERVE_NOW na pola ReserveNowRequest: ta baza go nie opisuje, a przytoczone fragmenty mówią tylko, że CPO przekazuje komendę stacji."
       - "Rozszerzenie OCPI 2.3.0 o rezerwacje (booking) nie jest w rejestrze źródeł tej bazy, więc ten wariant opisuje wyłącznie komendy RESERVE_NOW i CANCEL_RESERVATION z modułu Commands."
@@ -210,9 +210,9 @@ variants:
     title: Roaming, anulowanie rezerwacji przez eMSP
     condition: "eMSP wysyła CANCEL_RESERVATION"
     sequence: [cancel-ocpi, cancel-ocpp, available-again, command-result]
-    sources: ["[OCPI230 §13.3.1]", "[201-P2 H02]"]
+    sources: ["[OCPI230 §13.3.1]", "[201-P2 H02]", "[21-P2 H02]"]
   - id: roaming-unused
     title: Roaming, rezerwacja niewykorzystana
     condition: "Rezerwacja wygasła bez ładowania, a CPO rozlicza jej koszt"
     sequence: [reservation-expired, available-again, cdr-unused]
-    sources: ["[OCPI230 §13.3.4]", "[201-P2 H04]"]
+    sources: ["[OCPI230 §13.3.4]", "[201-P2 H04]", "[21-P2 H04]"]
