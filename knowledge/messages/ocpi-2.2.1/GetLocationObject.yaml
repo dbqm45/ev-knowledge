@@ -1,0 +1,23 @@
+name: GetLocationObject
+protocol: ocpi-2.2.1
+title: 'GET Location, EVSE or Connector: the eMSP fetches one object from the CPO (OCPI 2.2.1)'
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: location_id
+  required: true
+  type: CiString(36)
+- name: evse_uid
+  required: false
+  type: CiString(36)
+- name: connector_id
+  required: false
+  type: CiString(36)
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §8.2.1]'
+- '[OCPI221 §8.2.1.1]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,0 +1,27 @@
+name: GetCdrs
+protocol: ocpi-2.2.1
+title: 'GET CDRs: the eMSP fetches the list of CDRs from the CPO (pull model) (OCPI 2.2.1)'
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+- name: date_to
+  required: false
+  type: DateTime
+- name: offset
+  required: false
+  type: int
+- name: limit
+  required: false
+  type: int
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §10.2.1]'
+- '[OCPI221 §10.2.1.1]'
+- '[OCPI221 §10.1.3]'
+confidence: verified
+last_verified: '2026-12-09'

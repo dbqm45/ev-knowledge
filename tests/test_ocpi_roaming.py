@@ -213,6 +213,34 @@ class Reconcile(unittest.TestCase):
         self.assertEqual([f["rule"] for f in found], ["cdr_energy_meter"])
 
 
+class Version221(unittest.TestCase):
+    def test_messages_in_the_base(self):
+        from evplatform.audit import rules
+        msgs = {k for k in rules._model(rules.ROOT)["messages"] if k.startswith("ocpi-2.2.1/")}
+        self.assertEqual(len(msgs), 41)                       # 40 new plus PutTariff; no Payments module in 2.2.1
+        cred = rules._model(rules.ROOT)["messages"]["ocpi-2.2.1/PostCredentials"]
+        self.assertNotIn("hub_party_id", {f["name"] for f in cred["fields"]})
+        self.assertTrue(all(t.startswith("[OCPI221 ") for t in cred["sources"]))
+
+    def test_exchange_and_cdr_rules_carry_221_tags(self):
+        from evplatform.roaming import exchange, reconcile
+        ep = [dict(e, url=e["url"].replace("2.3.0", "2.2.1")) for e in EP]
+        url = TOKEN_URL.replace("2.3.0", "2.2.1")
+        partial = dict(TOKEN)
+        del partial["issuer"]
+        r = exchange.audit_exchange([{"method": "DELETE", "url": url, "status": 200, "response": OK},
+                                     {"method": "PUT", "url": url, "request": partial, "status": 200, "response": OK}],
+                                    ep, version="2.2.1")
+        self.assertEqual(sorted((f["rule"], f["source"]) for f in r["findings"]),
+                         [("ocpi_method", "[OCPI221 §12.2.1]"), ("ocpi_required", "[OCPI221 §12.2.1.2]")])
+        self.assertEqual(r["protocol"], "ocpi-2.2.1")
+        cdr_ep = [dict(e, url=e["url"].replace("2.3.0", "2.2.1")) for e in CDR_EP]
+        rec = [dict(cdr(id="X" * 37)[0], url=cdr_ep[0]["url"])]
+        found = reconcile.reconcile(rec, cdr_ep, version="2.2.1")["findings"]
+        self.assertEqual([(f["rule"], f["source"]) for f in found], [("cdr_id_length", "[OCPI221 §10.3.1]")])
+        self.assertIn("error", exchange.audit_exchange([], version="2.1.1"))
+
+
 @unittest.skipUnless((ROOT / ".cache/ev-kb/OCPI230.txt").exists() and (ROOT / ".cache/ev-kb/OCPI221.txt").exists(),
                      "no local copy of the OCPI texts")
 class Sources(unittest.TestCase):
@@ -222,8 +250,12 @@ class Sources(unittest.TestCase):
         for f in ("ocpi.py", "exchange.py", "reconcile.py"):
             tags |= set(re.findall(r"\[OCPI2[23][01] §[0-9.]+\]", (ROOT / "evplatform/roaming" / f).read_text()))
         from evplatform.roaming import exchange
-        tags |= {f"[OCPI230 §{sec}]" for sec, _ in exchange.NA.values()}
-        tags |= {f"[OCPI230 §{sec}]" for sec in exchange.PATCH_SECTIONS.values()}
+        for doc in exchange.VERSIONS.values():
+            tags |= {f"[{doc} §{sec}]" for sec, _ in exchange.NA.values()}
+            tags |= {f"[{doc} §{sec}]" for sec in exchange.PATCH_SECTIONS.values()}
+            tags |= {f"[{doc} §{sec}]" for sec in ("4.1.4", "4.1.7", "5", "10.3.1", "10.4.3")}
+        for f in (ROOT / "knowledge/messages/ocpi-2.2.1").glob("*.yaml"):
+            tags |= set(re.findall(r"\[OCPI2[23][01] §[0-9.]+\]", f.read_text()))
         for v in ocpi.VERSIONS:
             for row in ocpi.matrix(v)["modules"]:
                 tags.add(row["source"])

@@ -1,0 +1,58 @@
+name: PutToken
+protocol: ocpi-2.2.1
+title: PUT Tokens, the eMSP pushes a new or updated Token object to the CPO (OCPI 2.2.1)
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+- name: uid
+  required: true
+  type: CiString(36)
+- name: type
+  required: true
+  type: TokenType
+- name: contract_id
+  required: true
+  type: CiString(36)
+- name: visual_number
+  required: false
+  type: string(64)
+- name: issuer
+  required: true
+  type: string(64)
+- name: group_id
+  required: false
+  type: CiString(36)
+- name: valid
+  required: true
+  type: boolean
+- name: whitelist
+  required: true
+  type: WhitelistType
+- name: language
+  required: false
+  type: string(2)
+- name: default_profile_type
+  required: false
+  type: ProfileType
+- name: energy_contract
+  required: false
+  type: EnergyContract
+- name: last_updated
+  required: true
+  type: DateTime
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §12.2.1.2]'
+- '[OCPI221 §12.1.1]'
+- '[OCPI221 §12.3.2]'
+- '[OCPI221 §12.4.4]'
+confidence: verified
+last_verified: '2026-12-09'

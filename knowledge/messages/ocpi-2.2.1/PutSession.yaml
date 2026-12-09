@@ -1,0 +1,71 @@
+name: PutSession
+protocol: ocpi-2.2.1
+title: 'PUT Sessions: the CPO sends the eMSP a new or updated Session object (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+- name: id
+  required: true
+  type: CiString(36)
+- name: start_date_time
+  required: true
+  type: DateTime
+- name: kwh
+  required: true
+  type: number
+- name: cdr_token
+  required: true
+  type: CdrToken
+- name: auth_method
+  required: true
+  type: AuthMethod
+- name: location_id
+  required: true
+  type: CiString(36)
+- name: evse_uid
+  required: true
+  type: CiString(36)
+- name: connector_id
+  required: true
+  type: CiString(36)
+- name: currency
+  required: true
+  type: string(3)
+- name: status
+  required: true
+  type: SessionStatus
+- name: last_updated
+  required: true
+  type: DateTime
+- name: end_date_time
+  required: false
+  type: DateTime
+- name: authorization_reference
+  required: false
+  type: CiString(36)
+- name: meter_id
+  required: false
+  type: string(255)
+- name: charging_periods
+  required: false
+  type: ChargingPeriod (lista)
+- name: total_cost
+  required: false
+  type: Price
+not_specified:
+- 'Version difference: the type Price has in OCPI 2.2.1 the fields excl_vat (required) and incl_vat (optional) [OCPI221 §16.5], in OCPI 2.3.0 before_taxes and taxes [OCPI230 §17.8]. This applies to every Price field here.'
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §16.5]'
+- '[OCPI221 §9.2.2.2]'
+- '[OCPI221 §9.3.1]'
+- '[OCPI221 §9.4.3]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,0 +1,20 @@
+name: PatchSession
+protocol: ocpi-2.2.1
+title: 'PATCH Sessions: the CPO sends the eMSP changes of a Session object (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+fields:
+- name: last_updated
+  required: true
+  type: DateTime
+- name: charging_periods
+  required: false
+  type: ChargingPeriod (lista)
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §9.2.2.3]'
+- '[OCPI221 §9.3.1]'
+confidence: verified
+last_verified: '2026-12-09'

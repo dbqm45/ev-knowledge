@@ -1,0 +1,26 @@
+name: GetToken
+protocol: ocpi-2.2.1
+title: GET Tokens (receiver interface), the eMSP checks how one of its tokens is stored in the CPO system (OCPI 2.2.1)
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+- name: token_uid
+  required: true
+  type: CiString(36)
+- name: type
+  required: false
+  type: TokenType
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §12.2.1.1]'
+- '[OCPI221 §12.1.1]'
+confidence: verified
+last_verified: '2026-12-09'

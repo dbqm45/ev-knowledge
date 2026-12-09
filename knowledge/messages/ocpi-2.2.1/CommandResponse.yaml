@@ -1,0 +1,29 @@
+name: CommandResponse
+protocol: ocpi-2.2.1
+title: 'CommandResponse: the CPO''s direct answer to a command (not the station''s answer) (OCPI 2.2.1)'
+role: response
+sender: cpo
+receiver: emsp
+statuses:
+- NOT_SUPPORTED
+- REJECTED
+- ACCEPTED
+- UNKNOWN_SESSION
+fields:
+- name: result
+  required: true
+  type: CommandResponseType
+- name: timeout
+  required: true
+  type: int
+- name: message
+  required: false
+  type: DisplayText (lista)
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §13.3.2]'
+- '[OCPI221 §13.4.1]'
+- '[OCPI221 §13.2.1.1]'
+confidence: verified
+last_verified: '2026-12-09'

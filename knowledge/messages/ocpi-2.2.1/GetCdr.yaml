@@ -1,0 +1,14 @@
+name: GetCdr
+protocol: ocpi-2.2.1
+title: 'GET CDR: the CPO fetches from the eMSP a CDR it sent before, at the URL returned for the POST (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+not_specified:
+- 'Request fields: none, as in the source.'
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §10.2.2.1]'
+- '[OCPI221 §10.1.2]'
+confidence: verified
+last_verified: '2026-12-09'

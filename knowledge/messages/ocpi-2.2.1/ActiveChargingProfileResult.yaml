@@ -1,0 +1,24 @@
+name: ActiveChargingProfileResult
+protocol: ocpi-2.2.1
+title: 'POST on response_url: the ActiveChargingProfile requested by GET, from the station via the CPO (OCPI 2.2.1)'
+role: request
+sender: cpo
+receiver: emsp
+statuses:
+- ACCEPTED
+- REJECTED
+- UNKNOWN
+fields:
+- name: result
+  required: true
+  type: ChargingProfileResultType
+- name: profile
+  required: false
+  type: ActiveChargingProfile
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §14.5.2]'
+- '[OCPI221 §14.4.2.5]'
+confidence: verified
+last_verified: '2026-12-09'
