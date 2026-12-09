@@ -17,7 +17,7 @@ fields:
 - name: localAuthorizationList
   required: false
   type: AuthorizationData (0..*)
-  note: list entries; tokens must be unique; with Differential an entry with idTokenInfo is added or updated and an entry without idTokenInfo is deleted. In 2.1 the idToken inside may hold up to 255 characters (36 in 2.0.1) and its type is a free string of up to 20 characters whose standard values are in an appendix (IdTokenEnumStringType), while 2.0.1 has a closed enumeration
+  note: list entries; tokens must be unique; with Differential an entry with idTokenInfo is added or updated and an entry without idTokenInfo is deleted. In 2.1 the idToken inside may hold up to 255 characters (36 in 2.0.1) and its type is a free string of up to 20 characters whose standard values are in an appendix (IdTokenEnumStringType), while 2.0.1 has a closed enumeration; personalMessage content may hold up to 1024 characters (512 in 2.0.1)
 schema_file: SendLocalListRequest.json
 sources:
 - '[21-P2 §1.72]'

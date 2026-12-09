@@ -1,0 +1,32 @@
+name: GetCompositeScheduleResponse
+protocol: ocpp-2.1
+title: GetCompositeScheduleResponse, the composite schedule calculated by the station
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+fields:
+- name: status
+  required: true
+  type: GenericStatusEnumType
+  note: Rejected when the station cannot give a schedule, for example for an unknown evseId [21-P2 K08.FR.05].
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+- name: schedule
+  required: false
+  type: CompositeScheduleType
+  note: The schedule is indicative at that moment and may change for external reasons [21-P2 K08]. In 2.1 a period's limit becomes optional and periods add per-phase limits (limit_L2, limit_L3), setpoints, reactive setpoints, discharge limits, operationMode, evseSleep, preconditioningRequest, v2xBaseline and V2X curves.
+schema_file: GetCompositeScheduleResponse.json
+sources:
+- '[21-P2 §1.28]'
+- '[21-P2 §3.43]'
+- '[21-P2 K08]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+- '[21-P2 Datatypes §2.18]'
+confidence: verified
+last_verified: '2026-12-09'

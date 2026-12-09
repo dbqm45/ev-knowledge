@@ -1,0 +1,27 @@
+name: ClearChargingProfileResponse
+protocol: ocpp-2.1
+title: ClearChargingProfileResponse, whether the station removed the profiles
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Unknown
+fields:
+- name: status
+  required: true
+  type: ClearChargingProfileStatusEnumType
+  note: Unknown when no profile matches, or when all matching profiles have the purpose ChargingStationExternalConstraints or, new in 2.1, LocalGeneration [21-P2 K10.FR.01] [21-P2 K10.FR.08].
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: ClearChargingProfileResponse.json
+sources:
+- '[21-P2 §1.11]'
+- '[21-P2 §3.20]'
+- '[21-P2 K10]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,5 +1,5 @@
 id: log-upload
-title: "Uploading a diagnostics or security log from the station (OCPP 2.0.1: N01)"
+title: "Uploading a diagnostics or security log from the station (OCPP 2.0.1 and 2.1: N01)"
 summary: "The CSMS asks the station with GetLogRequest to upload a diagnostics log or the security log to a URL. The station answers with the file name, uploads one file and reports progress with LogStatusNotificationRequest until Uploaded or a failure status. A new request during an upload may cancel the running one. The format of the log file is not prescribed. Out of scope: monitoring and event reports of the device model (N02 onwards) and the diagnostics upload of OCPP 1.6 (GetDiagnostics)."
 confidence: verified
 last_verified: 2026-12-07
@@ -10,19 +10,19 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/GetLog, ocpp-2.0.1/GetLogResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/GetLog, ocpp-2.0.1/GetLogResponse, ocpp-2.1/GetLog, ocpp-2.1/GetLogResponse]
     description: "The CSMS sends GetLogRequest with the log type (DiagnosticsLog or SecurityLog), a requestId, the upload URL and optionally a time window and retry settings. When the requested log is available, the station answers Accepted with the file name; when it is not, Rejected."
-    sources: ["[201-P2 N01]", "[201-P2 N01.FR.01]", "[201-P2 N01.FR.05]"]
+    sources: ["[201-P2 N01]", "[21-P2 N01]", "[201-P2 N01.FR.01]", "[21-P2 N01.FR.01]", "[201-P2 N01.FR.05]", "[21-P2 N01.FR.05]"]
   - id: status-uploading
     name: Status Uploading
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse, ocpp-2.1/LogStatusNotification, ocpp-2.1/LogStatusNotificationResponse]
     description: "When the upload starts, the station sends LogStatusNotificationRequest with status Uploading. Every notification of this upload carries the requestId of the GetLogRequest."
-    sources: ["[201-P2 N01]", "[201-P2 N01.FR.07]", "[201-P2 N01.FR.08]", "[201-P2 N01.FR.13]"]
+    sources: ["[201-P2 N01]", "[21-P2 N01]", "[201-P2 N01.FR.07]", "[21-P2 N01.FR.07]", "[201-P2 N01.FR.08]", "[21-P2 N01.FR.08]", "[201-P2 N01.FR.13]", "[21-P2 N01.FR.13]"]
   - id: upload-file
     name: The station uploads the log file
     boundary: evse-csms
@@ -30,7 +30,7 @@ steps:
     to: csms
     variables: [OCPPCommCtrlr.FileTransferProtocols]
     description: "After Accepted the station uploads a single file to the given location: its security log for SecurityLog, its diagnostics for DiagnosticsLog. The scheme of the URL decides the transfer protocol; the protocols the station supports are reported in the required variable FileTransferProtocols. FTP must work in passive mode. If the transfer fails and the protocol can resume, the station should try to resume before giving up. For secure transports the station supports at least the trust chain of the CSMS and should also trust the usual CAs of its operating system, because the log storage may be a separate cloud service. With an HTTP(S) POST the station sends at least Content-Type and a Content-Disposition with the file name. When remoteLocation ends with a slash, the station appends the file name from GetLogResponse. For a PUT larger than 1 MB it may send Expect: 100-continue, and it may resume HTTP uploads if the server supports the same mechanism."
-    sources: ["[201-P2 N01]", "[201-P2 N01.FR.02]", "[201-P2 N01.FR.03]", "[201-P2 N01.FR.04]", "[201-P2 N01.FR.14]", "[201-P2 N01.FR.15]", "[201-P2 N01.FR.16]", "[201-P2 N01.FR.17]", "[201-P2 N01.FR.18]", "[201-P2 N01.FR.19]", "[201-P2 N01.FR.21]", "[201-P2 N01.FR.22]", "[201-P2 N01.FR.23]"]
+    sources: ["[201-P2 N01]", "[21-P2 N01]", "[201-P2 N01.FR.02]", "[21-P2 N01.FR.02]", "[201-P2 N01.FR.03]", "[21-P2 N01.FR.03]", "[201-P2 N01.FR.04]", "[21-P2 N01.FR.04]", "[201-P2 N01.FR.14]", "[21-P2 N01.FR.14]", "[201-P2 N01.FR.15]", "[21-P2 N01.FR.15]", "[201-P2 N01.FR.16]", "[21-P2 N01.FR.16]", "[201-P2 N01.FR.17]", "[21-P2 N01.FR.17]", "[201-P2 N01.FR.18]", "[21-P2 N01.FR.18]", "[201-P2 N01.FR.19]", "[21-P2 N01.FR.19]", "[201-P2 N01.FR.21]", "[21-P2 N01.FR.21]", "[201-P2 N01.FR.22]", "[21-P2 N01.FR.22]", "[201-P2 N01.FR.23]", "[21-P2 N01.FR.23]"]
     not_specified:
       - "The format and content of the log file: the source leaves it open."
       - "An official HTTP resume mechanism: the note to N01.FR.23 says none existed when the text was written, only vendor solutions and an IETF draft."
@@ -40,28 +40,28 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse, ocpp-2.1/LogStatusNotification, ocpp-2.1/LogStatusNotificationResponse]
     description: "After a successful upload the station sends status Uploaded; the CSMS acknowledges."
-    sources: ["[201-P2 N01]", "[201-P2 N01.FR.09]"]
+    sources: ["[201-P2 N01]", "[21-P2 N01]", "[201-P2 N01.FR.09]", "[21-P2 N01.FR.09]"]
   - id: status-upload-failed
     name: Upload failed
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse, ocpp-2.1/LogStatusNotification, ocpp-2.1/LogStatusNotificationResponse]
     description: "When the upload fails, the station sends UploadFailure, BadMessage, PermissionDenied or NotSupportedOperation. It should do so only after all retries have failed, and it may send Uploading again at each retry."
-    sources: ["[201-P2 N01.FR.10]"]
+    sources: ["[201-P2 N01.FR.10]", "[21-P2 N01.FR.10]"]
   - id: cancel-by-new-request
     name: A new request cancels the running upload
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/GetLog, ocpp-2.0.1/GetLogResponse, ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/GetLog, ocpp-2.0.1/GetLogResponse, ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse, ocpp-2.1/GetLog, ocpp-2.1/GetLogResponse, ocpp-2.1/LogStatusNotification, ocpp-2.1/LogStatusNotificationResponse]
     description: "When a new GetLogRequest arrives while the station is assembling or uploading a log, the station should cancel the running upload and answer AcceptedCanceled. If it does cancel, it sends LogStatusNotificationRequest with status AcceptedCanceled and then handles the new request."
-    sources: ["[201-P2 N01.FR.12]", "[201-P2 N01.FR.20]"]
+    sources: ["[201-P2 N01.FR.12]", "[21-P2 N01.FR.12]", "[201-P2 N01.FR.20]", "[21-P2 N01.FR.20]"]
     not_specified:
       - "Which requestId the AcceptedCanceled notification carries (the old or the new request): the source does not say."
   - id: trigger-status
@@ -69,33 +69,33 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TriggerMessage, ocpp-2.0.1/TriggerMessageResponse, ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TriggerMessage, ocpp-2.0.1/TriggerMessageResponse, ocpp-2.0.1/LogStatusNotification, ocpp-2.0.1/LogStatusNotificationResponse, ocpp-2.1/TriggerMessage, ocpp-2.1/TriggerMessageResponse, ocpp-2.1/LogStatusNotification, ocpp-2.1/LogStatusNotificationResponse]
     description: "A LogStatusNotificationRequest sent because of TriggerMessageRequest may leave out requestId when no upload is running; status Idle is allowed only in such a message."
-    sources: ["[201-P2 N01.FR.13]", "[201-P2 Enumerations §3.87]"]
+    sources: ["[201-P2 N01.FR.13]", "[21-P2 N01.FR.13]", "[201-P2 Enumerations §3.87]", "[21-P2 Enumerations §3.109]"]
 variants:
   - id: upload-success
     title: Log uploaded
     condition: "The requested log is available and the upload succeeds"
     sequence: [get-log, status-uploading, upload-file, status-uploaded]
-    sources: ["[201-P2 N01]"]
+    sources: ["[201-P2 N01]", "[21-P2 N01]"]
   - id: log-not-available
     title: Log not available
     condition: "The station has no log information of the requested kind"
     sequence: [get-log]
-    sources: ["[201-P2 N01.FR.05]"]
+    sources: ["[201-P2 N01.FR.05]", "[21-P2 N01.FR.05]"]
   - id: upload-failed
     title: Upload failed
     condition: "All upload attempts fail"
     sequence: [get-log, status-uploading, upload-file, status-upload-failed]
-    sources: ["[201-P2 N01.FR.10]"]
+    sources: ["[201-P2 N01.FR.10]", "[21-P2 N01.FR.10]"]
   - id: upload-cancelled
     title: Upload replaced by a new request
     condition: "A new GetLogRequest arrives during an upload and the station cancels the running one"
     sequence: [get-log, status-uploading, upload-file, cancel-by-new-request]
-    sources: ["[201-P2 N01.FR.12]", "[201-P2 N01.FR.20]"]
+    sources: ["[201-P2 N01.FR.12]", "[21-P2 N01.FR.12]", "[201-P2 N01.FR.20]", "[21-P2 N01.FR.20]"]
   - id: status-on-trigger
     title: Status sent on request of the CSMS
     condition: "The CSMS sends TriggerMessageRequest for LogStatusNotification"
     sequence: [trigger-status]
-    sources: ["[201-P2 N01.FR.13]"]
+    sources: ["[201-P2 N01.FR.13]", "[21-P2 N01.FR.13]"]
