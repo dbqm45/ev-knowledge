@@ -1,0 +1,14 @@
+name: LogStatusNotificationResponse
+protocol: ocpp-2.1
+title: LogStatusNotificationResponse, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified:
+- Response fields. The source defines none.
+schema_file: LogStatusNotificationResponse.json
+sources:
+- '[21-P2 Messages §1.42]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

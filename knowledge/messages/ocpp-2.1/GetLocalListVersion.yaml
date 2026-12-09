@@ -1,0 +1,14 @@
+name: GetLocalListVersion
+protocol: ocpp-2.1
+title: GetLocalListVersionRequest, the CSMS asks for the version of the Local Authorization List (no fields)
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/GetLocalListVersionResponse
+not_specified:
+- Request fields. The source states that no fields are defined.
+sources:
+- '[21-P2 §1.32]'
+- '[21-P2 D02]'
+confidence: verified
+last_verified: '2026-12-09'

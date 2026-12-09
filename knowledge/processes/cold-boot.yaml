@@ -1,5 +1,5 @@
 id: cold-boot
-title: "Cold boot of a Charging Station (OCPP 2.0.1: B01, B02, B03)"
+title: "Cold boot of a Charging Station (OCPP 2.0.1 and 2.1: B01, B02, B03)"
 summary: "From power-up to normal operation: the station sends BootNotification, the CSMS answers Accepted, Pending or Rejected, and the station reports connector status and starts heartbeats only after Accepted. Pending lets the CSMS configure the station first. Rejected makes the station wait for the interval. Out of scope: self-check hardware details, the cold boot of OCPP 1.6 and offline behaviour of an idle station (B04)."
 confidence: verified
 last_verified: 2026-12-04
@@ -11,16 +11,16 @@ steps:
     from: evse
     to: evse
     description: "The station starts after being powered down (power outage, remote reset, firmware update, software error). It may run a self check before or after the first BootNotification; the source sets no required order. When the station or an EVSE is faulty, its status is Faulted."
-    sources: ["[201-P2 B01]", "[201-P2 B01.FR.03]"]
+    sources: ["[201-P2 B01]", "[21-P2 B01]", "[201-P2 B01.FR.03]", "[21-P2 B01.FR.03]"]
   - id: boot-notification
     name: BootNotification from the station
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/BootNotification]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/BootNotification, ocpp-2.1/BootNotification]
     description: "After each boot or reboot the station sends BootNotificationRequest with its configuration data and the reason for sending. Until the CSMS has answered Accepted or Pending, the station sends no other OCPP request, including cached messages from earlier sessions."
-    sources: ["[201-P2 B01]", "[201-P2 B01.FR.01]", "[201-P2 B01.FR.03]", "[201-P2 B01.FR.08]", "[201-P2 B01.FR.09]"]
+    sources: ["[201-P2 B01]", "[21-P2 B01]", "[201-P2 B01.FR.01]", "[21-P2 B01.FR.01]", "[201-P2 B01.FR.03]", "[21-P2 B01.FR.03]", "[201-P2 B01.FR.08]", "[21-P2 B01.FR.08]", "[201-P2 B01.FR.09]", "[21-P2 B01.FR.09]"]
     not_specified:
       - "The waiting interval before resending when the CSMS does not answer at all: the station chooses it on its own, in a way that avoids flooding the CSMS. The source gives no value."
   - id: certificate-serial-check
@@ -29,43 +29,43 @@ steps:
     from: csms
     to: csms
     description: "With security profile 3 the CSMS compares the serial number from BootNotificationRequest with the serial number in the certificate common name. When they differ, the CSMS closes the WebSocket connection."
-    sources: ["[201-P2 B01.FR.11]", "[201-P2 B01.FR.12]"]
+    sources: ["[201-P2 B01.FR.11]", "[21-P2 B01.FR.11]", "[201-P2 B01.FR.12]", "[21-P2 B01.FR.12]"]
   - id: boot-response-accepted
     name: BootNotificationResponse Accepted
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/BootNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/BootNotificationResponse, ocpp-2.1/BootNotificationResponse]
     description: "The CSMS answers with status Accepted, its current time and the heartbeat interval in seconds. With an interval above 0 the station adjusts its heartbeat interval. When it is configured to use heartbeats for time synchronization, the station sets its clock from the supplied time."
-    sources: ["[201-P2 B01]", "[201-P2 B01.FR.02]", "[201-P2 B01.FR.04]", "[201-P2 B01.FR.06]"]
+    sources: ["[201-P2 B01]", "[21-P2 B01]", "[201-P2 B01.FR.02]", "[21-P2 B01.FR.02]", "[201-P2 B01.FR.04]", "[21-P2 B01.FR.04]", "[201-P2 B01.FR.06]", "[21-P2 B01.FR.06]"]
   - id: connector-status
     name: StatusNotification for every connector
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse]
-    description: "After Accepted the station sends the current state of each connector. A connector set to Unavailable or Reserved by the CSMS before the reboot returns to that status (both persist across reboots); otherwise it is Available, or Occupied when the station resumes a transaction. Some stations first send Unavailable for each connector and then the real status after a self check."
-    sources: ["[201-P2 B01]", "[201-P2 B01.FR.05]", "[201-P2 B01.FR.07]", "[201-P2 B01.FR.13]"]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/StatusNotification, ocpp-2.0.1/StatusNotificationResponse, ocpp-2.1/StatusNotification, ocpp-2.1/StatusNotificationResponse]
+    description: "After Accepted the station sends the current state of each connector. A connector set to Unavailable or Reserved by the CSMS before the reboot returns to that status (both persist across reboots); otherwise it is Available, or Occupied when the station resumes a transaction. Some stations first send Unavailable for each connector and then the real status after a self check. OCPP 2.1 changes B01.FR.05: the station sends NotifyEventRequest with variable AvailabilityState for each connector; StatusNotificationRequest instead is still allowed but deprecated."
+    sources: ["[201-P2 B01]", "[21-P2 B01]", "[201-P2 B01.FR.05]", "[21-P2 B01.FR.05]", "[201-P2 B01.FR.07]", "[21-P2 B01.FR.07]", "[201-P2 B01.FR.13]", "[21-P2 B01.FR.13]"]
   - id: heartbeat
     name: Heartbeat and normal operation
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/Heartbeat, ocpp-2.0.1/HeartbeatResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/Heartbeat, ocpp-2.0.1/HeartbeatResponse, ocpp-2.1/Heartbeat, ocpp-2.1/HeartbeatResponse]
     description: "Normal operation resumes. While powered up and with no other messages, the station sends HeartbeatRequest at the frequency set by the interval from BootNotificationResponse."
-    sources: ["[201-P2 B01]"]
+    sources: ["[201-P2 B01]", "[21-P2 B01]"]
   - id: boot-response-pending
     name: BootNotificationResponse Pending
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/BootNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/BootNotificationResponse, ocpp-2.1/BootNotificationResponse]
     description: "Pending tells the station it is not yet accepted. The CSMS may read information from the station or change its configuration (GetVariables, SetVariables and the reports of use cases B05 to B08), and the station must answer. Neither side closes the communication channel. While Pending the station rejects RequestStartTransaction and RequestStopTransaction."
-    sources: ["[201-P2 B02]", "[201-P2 B02.FR.01]", "[201-P2 B02.FR.05]", "[201-P2 B02.FR.06]"]
+    sources: ["[201-P2 B02]", "[21-P2 B02]", "[201-P2 B02.FR.01]", "[21-P2 B02.FR.01]", "[201-P2 B02.FR.05]", "[21-P2 B02.FR.05]", "[201-P2 B02.FR.06]", "[21-P2 B02.FR.06]"]
     not_specified:
       - "Message cards for GetVariables, SetVariables and the reports of B05 to B08 are not in this base yet, so they are not linked as messages here."
   - id: pending-retry
@@ -73,53 +73,53 @@ steps:
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/BootNotification]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/BootNotification, ocpp-2.1/BootNotification]
     description: "The station resends BootNotificationRequest after the number of seconds in the interval field, and not earlier unless the CSMS triggers it. With interval 0 and a status other than Accepted the station chooses the waiting time itself. While Pending the station may be configured to accept transactions and queue TransactionEvent messages, but delivery to the CSMS is uncertain."
-    sources: ["[201-P2 B02]", "[201-P2 B02.FR.03]", "[201-P2 B02.FR.04]", "[201-P2 B02.FR.07]", "[201-P2 B02.FR.08]"]
+    sources: ["[201-P2 B02]", "[21-P2 B02]", "[201-P2 B02.FR.03]", "[21-P2 B02.FR.03]", "[201-P2 B02.FR.04]", "[21-P2 B02.FR.04]", "[201-P2 B02.FR.07]", "[21-P2 B02.FR.07]", "[201-P2 B02.FR.08]", "[21-P2 B02.FR.08]"]
   - id: boot-response-rejected
     name: BootNotificationResponse Rejected
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/BootNotificationResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/BootNotificationResponse, ocpp-2.1/BootNotificationResponse]
     description: "Rejected means the station is not (yet) accepted, for example because it is blacklisted. The CSMS initiates no messages and the station sends no OCPP message until the retry interval has expired. The station may close the connection or shut down its communication hardware, and the CSMS may close the channel to free resources. The station may allow locally authorized transactions when configured to accept transactions before being accepted."
-    sources: ["[201-P2 B03]", "[201-P2 B03.FR.01]", "[201-P2 B03.FR.02]", "[201-P2 B03.FR.03]", "[201-P2 B03.FR.04]"]
+    sources: ["[201-P2 B03]", "[21-P2 B03]", "[201-P2 B03.FR.01]", "[21-P2 B03.FR.01]", "[201-P2 B03.FR.02]", "[21-P2 B03.FR.02]", "[201-P2 B03.FR.03]", "[21-P2 B03.FR.03]", "[201-P2 B03.FR.04]", "[21-P2 B03.FR.04]"]
   - id: rejected-retry
     name: The station resends BootNotification after the interval
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/BootNotification]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/BootNotification, ocpp-2.1/BootNotification]
     description: "After the interval from the response the station sends BootNotificationRequest again; with interval 0 and a status other than Accepted it chooses the waiting time itself without flooding the CSMS. When the CSMS finally answers Accepted, the Accepted flow applies."
-    sources: ["[201-P2 B03]", "[201-P2 B03.FR.05]", "[201-P2 B03.FR.06]"]
+    sources: ["[201-P2 B03]", "[21-P2 B03]", "[201-P2 B03.FR.05]", "[21-P2 B03.FR.05]", "[201-P2 B03.FR.06]", "[21-P2 B03.FR.06]"]
   - id: unaccepted-message-rejected
     name: Messages from a station that is not accepted get CALLERROR
     boundary: evse-csms
     from: csms
     to: evse
     description: "When the station sends any call other than BootNotificationRequest, or a message triggered by TriggerMessage, GetBaseReport or GetReport, before being accepted, the CSMS answers with the RPC CALLERROR SecurityError. In the Rejected state a station also answers SecurityError to any CSMS message that is not a response to its BootNotification."
-    sources: ["[201-P2 B01.FR.10]", "[201-P2 B02.FR.02]", "[201-P2 B02.FR.09]", "[201-P2 B03.FR.07]", "[201-P2 B03.FR.08]"]
+    sources: ["[201-P2 B01.FR.10]", "[21-P2 B01.FR.10]", "[201-P2 B02.FR.02]", "[21-P2 B02.FR.02]", "[201-P2 B02.FR.09]", "[21-P2 B02.FR.09]", "[201-P2 B03.FR.07]", "[21-P2 B03.FR.07]", "[201-P2 B03.FR.08]", "[21-P2 B03.FR.08]"]
 variants:
   - id: accepted
     title: Boot Accepted (B01)
     condition: "The CSMS answers BootNotification with status Accepted"
     sequence: [power-up, boot-notification, boot-response-accepted, connector-status, heartbeat]
-    sources: ["[201-P2 B01]"]
+    sources: ["[201-P2 B01]", "[21-P2 B01]"]
   - id: pending
     title: Boot Pending (B02)
     condition: "The CSMS answers BootNotification with status Pending"
     sequence: [power-up, boot-notification, boot-response-pending, unaccepted-message-rejected, pending-retry]
-    sources: ["[201-P2 B02]"]
+    sources: ["[201-P2 B02]", "[21-P2 B02]"]
   - id: rejected
     title: Boot Rejected (B03)
     condition: "The CSMS answers BootNotification with status Rejected"
     sequence: [power-up, boot-notification, boot-response-rejected, unaccepted-message-rejected, rejected-retry]
-    sources: ["[201-P2 B03]"]
+    sources: ["[201-P2 B03]", "[21-P2 B03]"]
   - id: serial-number-mismatch
     title: Serial number differs from the certificate (security profile 3)
     condition: "Security profile 3 is used and the serial number in BootNotificationRequest differs from the one in the certificate common name"
     sequence: [power-up, boot-notification, certificate-serial-check]
-    sources: ["[201-P2 B01.FR.11]", "[201-P2 B01.FR.12]"]
+    sources: ["[201-P2 B01.FR.11]", "[21-P2 B01.FR.11]", "[201-P2 B01.FR.12]", "[21-P2 B01.FR.12]"]

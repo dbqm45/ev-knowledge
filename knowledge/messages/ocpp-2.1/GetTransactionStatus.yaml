@@ -1,0 +1,17 @@
+name: GetTransactionStatus
+protocol: ocpp-2.1
+title: GetTransactionStatusRequest, the CSMS asks about queued transaction messages
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/GetTransactionStatusResponse
+fields:
+- name: transactionId
+  required: false
+  type: identifierString[0..36]
+  note: without it the CSMS asks about queued messages of any transaction
+sources:
+- '[21-P2 §1.38]'
+- '[21-P2 E14]'
+confidence: verified
+last_verified: '2026-12-09'

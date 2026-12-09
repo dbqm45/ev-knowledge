@@ -1,0 +1,20 @@
+name: GetTransactionStatusResponse
+protocol: ocpp-2.1
+title: GetTransactionStatusResponse, whether the transaction is ongoing and whether messages are queued
+role: response
+sender: evse
+receiver: csms
+fields:
+- name: messagesInQueue
+  required: true
+  type: boolean
+  note: whether the station still has messages to deliver
+- name: ongoingIndicator
+  required: false
+  type: boolean
+  note: whether the transaction is ongoing; the station does not set it when the request had no transactionId
+sources:
+- '[21-P2 §1.38]'
+- '[21-P2 E14]'
+confidence: verified
+last_verified: '2026-12-09'

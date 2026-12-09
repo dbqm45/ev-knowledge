@@ -1046,7 +1046,7 @@ class MeterRegister(unittest.TestCase):
 
 class Synthetic(unittest.TestCase):
     def test_no_false_alarms_and_every_defect_found(self):
-        for protocol in ("ocpp-2.0.1", "ocpp-1.6"):
+        for protocol in ("ocpp-2.0.1", "ocpp-1.6", "ocpp-2.1"):
             r = sy.evaluate(protocol, ROOT)
             self.assertGreater(r["clean_traces"], 0, protocol)
             self.assertEqual(r["false_alarms_on_clean_traces"], 0, (protocol, r["false_positives"][:5]))

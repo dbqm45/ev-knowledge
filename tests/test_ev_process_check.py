@@ -126,6 +126,23 @@ class TestValidate(Fixture):
         self.assertEqual(c["steps_have_sources"]["result"], "fail")
         self.assertEqual(c["steps_have_sources"]["evidence"], [{"step": "c"}])
 
+    def test_a_step_shared_by_two_versions_does_not_mix_them(self):
+        both = {"boundary": "evse-csms", "protocols": ["ocpp-2.0.1", "ocpp-2.1"], "sources": ["[201-P2 B01]"]}
+        self.process([dict(both, id="a", name="A"),
+                      {"id": "b", "name": "B", "boundary": "evse-csms", "protocols": ["ocpp-2.0.1"],
+                       "sources": ["[201-P2 B01]"]}])
+        c = self.checks(pc.cmd_process_validate("p", root=self.root))
+        self.assertEqual(c["variant_does_not_mix_versions"]["result"], "pass")     # 2.0.1 holds for every step
+        self.process([dict(both, id="a", name="A"),
+                      {"id": "b", "name": "B", "boundary": "evse-csms", "protocols": ["ocpp-2.1"],
+                       "sources": ["[201-P2 B01]"]},
+                      {"id": "c", "name": "C", "boundary": "evse-csms", "protocols": ["ocpp-2.0.1"],
+                       "sources": ["[201-P2 B01]"]}])
+        c = self.checks(pc.cmd_process_validate("p", root=self.root))
+        self.assertEqual(c["variant_does_not_mix_versions"]["result"], "fail")
+        self.assertEqual(c["variant_does_not_mix_versions"]["evidence"],
+                         [{"variant": "main", "protocols": ["ocpp-2.0.1", "ocpp-2.1"]}])
+
     def test_direction_mismatch_and_unavailable_steps_are_unknown_not_fail(self):
         self.process([{"id": "a", "name": "A", "boundary": "evse-csms", "from": "csms", "to": "evse",
                        "protocols": ["ocpp-2.0.1"], "messages": ["ocpp-2.0.1/Boot"], "sources": ["[201-P2 B01]"]},

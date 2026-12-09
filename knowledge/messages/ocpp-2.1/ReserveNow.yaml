@@ -1,0 +1,42 @@
+name: ReserveNow
+protocol: ocpp-2.1
+title: ReserveNowRequest, reserves an EVSE, a connector type or any free EVSE
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/ReserveNowResponse
+fields:
+- name: id
+  required: true
+  type: integer
+  note: reservation identifier
+- name: expiryDateTime
+  required: true
+  type: dateTime
+- name: idToken
+  required: true
+  type: IdTokenType
+  note: token the reservation is made for. In 2.1 idToken may hold up to 255 characters (36 in 2.0.1) and type is a free string of up to 20 characters whose standard values are in an appendix (IdTokenEnumStringType)
+- name: connectorType
+  required: false
+  type: ConnectorEnumType
+  note: In 2.1 a free string of up to 20 characters; the standard values are in an appendix (ConnectorEnumStringType), while 2.0.1 has a closed enumeration.
+- name: evseId
+  required: false
+  type: integer
+  note: without it the station chooses the EVSE; this needs the variable ReservationCtrlr.NonEvseSpecific set to true
+- name: groupIdToken
+  required: false
+  type: IdTokenType
+  note: Same IdTokenType changes as idToken.
+schema_file: ReserveNowRequest.json
+sources:
+- '[21-P2 §1.69]'
+- '[21-P2 H01]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.61]'
+- '[21-APP §7.1]'
+- '[21-APP §7.3]'
+- '[21-P2 H01.FR.18]'
+confidence: verified
+last_verified: '2026-12-09'
