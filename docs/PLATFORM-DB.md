@@ -196,6 +196,16 @@ precision and recall per defect, and `tests/test_audit_rules.py` requires zero f
 2.1 (2.1 uses the process steps that list 2.1 messages). The traces come from the
 base itself, so the result measures the rules against the base, not the base against the standard or real stations.
 
+`python -m evplatform.roaming.synthetic` measures the OCPI rules the same way. A clean exchange of OCPI 2.3.0 and 2.2.1
+is a set of scenarios (Token, Session, Tariff and CDR pushed, a Token updated, a StartSession command with its result,
+credentials, a real-time authorization, a GET of an unknown object) whose bodies hold the required fields of the
+message cards. Eleven defects are injected one at a time (a required field dropped, a method that is n/a, the
+Content-Type, the envelope, status codes, HTTP status, last_updated of a PATCH, a malformed record). The CDR
+reconciliation is measured on a CDR linked to a transaction of OCPP 1.6, 2.0.1 and 2.1 with five defects (id length,
+a Session Only dimension, total energy against the periods and against the meter, a transaction outside the CDR).
+It also counts findings whose tag is not of the OCPI version checked. `tests/test_ocpi_synthetic.py` requires zero false
+alarms, precision and recall 1.0 and no tag mismatch, and checks that a broken rule lowers the result.
+
 ## Comparing two versions of a document
 
 `python -m evplatform.ingest.compare OLD.txt NEW.txt --doc 201-P2 [--json]` indexes both texts into sections (locator,
