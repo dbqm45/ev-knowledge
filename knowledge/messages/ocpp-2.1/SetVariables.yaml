@@ -1,0 +1,20 @@
+name: SetVariables
+protocol: ocpp-2.1
+title: SetVariablesRequest, the CSMS sets attribute values of component variables in the device model
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/SetVariablesResponse
+fields:
+- name: setVariableData
+  required: true
+  type: "SetVariableDataType (1..*)"
+  note: One or more component and variable pairs with the attribute value to set and an optional attributeType [21-P2 §1.81]
+schema_file: SetVariablesRequest.json
+sources:
+- '[21-P2 §1.81]'
+- '[21-P2 B05]'
+- '[21-P2 B05.FR.01]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

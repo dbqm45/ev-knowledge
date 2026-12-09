@@ -122,8 +122,7 @@ Rules:
   DeAuthorized [201-P2 E05.FR.10] (confidence 0.7; StopTxOnInvalidId and TxStopPoint are not in the trace, so an end
   without either is not judged);
 - device model, firmware and configuration (OCPP 2.0.1 and 2.1, B05, B06, B07, L01; 1.6 §5.3 and §5.8), from the
-  request and response alone (their fields are checked by the required and type rules for 2.0.1 and 1.6; OCPP 2.1 has
-  no definitions of these messages in the base yet): `variables_count`, a response with another number of results than requested
+  request and response alone (their fields are checked by the required and type rules): `variables_count`, a response with another number of results than requested
   elements [201-P2 B05.FR.01] [201-P2 B06.FR.01]; `variables_match`, a result whose component and variable the request
   does not hold [201-P2 B05.FR.02] [201-P2 B06.FR.02] or whose attributeType differs from the request
   [201-P2 B05.FR.03] [201-P2 B06.FR.03], Actual when the request has none [201-P2 B05.FR.12] [201-P2 B06.FR.11] (an

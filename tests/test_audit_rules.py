@@ -769,6 +769,9 @@ class DeviceModel(unittest.TestCase):
                                                 "SetVariablesResponse", "GetBaseReport", "GetBaseReportResponse",
                                                 "GetReport", "GetReportResponse", "NotifyReport",
                                                 "NotifyReportResponse")),
+                                ("ocpp-2.1", ("GetVariables", "GetVariablesResponse", "SetVariables",
+                                              "SetVariablesResponse", "GetBaseReport", "GetBaseReportResponse",
+                                              "GetReport", "GetReportResponse", "NotifyReport", "NotifyReportResponse")),
                                 ("ocpp-1.6", ("GetConfiguration", "GetConfigurationConf", "ChangeConfiguration",
                                               "ChangeConfigurationConf"))):
             for name in names:
