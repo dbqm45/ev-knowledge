@@ -1,0 +1,19 @@
+name: GetClientInfo
+protocol: ocpi-2.2.1
+title: 'GET clientinfo: the hub reads a ClientInfo object back from a connected party to check it (OCPI 2.2.1)'
+role: request
+sender: hub
+receiver: cpo
+fields:
+- name: country_code
+  required: true
+  type: CiString(2)
+- name: party_id
+  required: true
+  type: CiString(3)
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §15.3.1.1]'
+confidence: verified
+last_verified: '2026-12-09'

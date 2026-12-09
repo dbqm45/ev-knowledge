@@ -1,0 +1,23 @@
+name: GetActiveChargingProfile
+protocol: ocpi-2.2.1
+title: 'GET chargingprofiles: the Sender asks for the ActiveChargingProfile that the station plans for a session (OCPI 2.2.1)'
+role: request
+sender: emsp
+receiver: cpo
+expected_response: ocpi-2.2.1/ChargingProfileResponse
+fields:
+- name: session_id
+  required: true
+  type: CiString(36)
+- name: duration
+  required: true
+  type: int
+- name: response_url
+  required: true
+  type: URL
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §14.4.1.1]'
+confidence: verified
+last_verified: '2026-12-09'

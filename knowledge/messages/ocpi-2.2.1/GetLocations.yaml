@@ -1,0 +1,26 @@
+name: GetLocations
+protocol: ocpi-2.2.1
+title: 'GET Locations: the eMSP fetches the list of locations from the CPO (full synchronisation) (OCPI 2.2.1)'
+role: request
+sender: emsp
+receiver: cpo
+fields:
+- name: date_from
+  required: false
+  type: DateTime
+- name: date_to
+  required: false
+  type: DateTime
+- name: offset
+  required: false
+  type: int
+- name: limit
+  required: false
+  type: int
+not_specified:
+- 'Source: the file OCPI-2.2.1-d2.pdf (inside: document version 2.2.1-d3-pre1, 2023-09-07), the only 2.2.1 version on the EVRF page in the registry.'
+sources:
+- '[OCPI221 §8.2.1]'
+- '[OCPI221 §8.2.1.1]'
+confidence: verified
+last_verified: '2026-12-09'
