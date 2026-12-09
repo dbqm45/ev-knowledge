@@ -1,0 +1,37 @@
+name: BootNotificationResponse
+protocol: ocpp-2.1
+title: BootNotificationResponse, whether the CSMS has registered the Charging Station
+role: response
+sender: csms
+receiver: evse
+statuses:
+- Accepted
+- Pending
+- Rejected
+fields:
+- name: currentTime
+  required: true
+  type: dateTime
+  note: the CSMS's current time
+- name: interval
+  required: true
+  type: integer
+  note: 'with status Accepted: the heartbeat interval in seconds; with any other status: the minimum wait time before the next BootNotification request'
+- name: status
+  required: true
+  type: RegistrationStatusEnumType
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: BootNotificationResponse.json
+sources:
+- '[21-P2 Messages §1.5]'
+- '[21-P2 §3.85]'
+- '[21-P2 B01]'
+- '[21-P2 B02]'
+- '[21-P2 B03]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -192,7 +192,8 @@ is marked) and the requirements whose coverage status changed. Scheduling and no
 
 `python -m evplatform.audit.synthetic --protocol ocpp-2.0.1` (F8-08) measures the rules on synthetic traces: a clean
 trace per process variant built from the base and ten injected defects. It reports false alarms on clean traces,
-precision and recall per defect, and `tests/test_audit_rules.py` requires zero false alarms. The traces come from the
+precision and recall per defect, and `tests/test_audit_rules.py` requires zero false alarms for OCPP 1.6, 2.0.1 and
+2.1 (2.1 uses the process steps that list 2.1 messages). The traces come from the
 base itself, so the result measures the rules against the base, not the base against the standard or real stations.
 
 ## Comparing two versions of a document

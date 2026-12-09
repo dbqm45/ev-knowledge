@@ -1,0 +1,41 @@
+name: LogStatusNotification
+protocol: ocpp-2.1
+title: LogStatusNotificationRequest, the station reports progress of a log upload
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/LogStatusNotificationResponse
+statuses:
+- BadMessage
+- Idle
+- NotSupportedOperation
+- PermissionDenied
+- Uploaded
+- UploadFailure
+- Uploading
+- AcceptedCanceled
+fields:
+- name: status
+  required: true
+  type: UploadLogStatusEnumType
+  note: Uploading at the start, Uploaded after success, one of four failure values after a failed upload [21-P2 N01.FR.08] [21-P2 N01.FR.09] [21-P2 N01.FR.10]
+- name: requestId
+  required: false
+  type: integer
+  note: requestId of the GetLogRequest; mandatory unless the message answers a TriggerMessageRequest while no upload is running [21-P2 N01.FR.13]
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: 'new in 2.1: detailed status information'
+schema_file: LogStatusNotificationRequest.json
+sources:
+- '[21-P2 Messages §1.42]'
+- '[21-P2 Enumerations §3.109]'
+- '[21-P2 N01.FR.08]'
+- '[21-P2 N01.FR.09]'
+- '[21-P2 N01.FR.10]'
+- '[21-P2 N01.FR.13]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,0 +1,18 @@
+name: CancelReservation
+protocol: ocpp-2.1
+title: CancelReservationRequest, anulowanie rezerwacji
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/CancelReservationResponse
+fields:
+- name: reservationId
+  required: true
+  type: integer
+schema_file: CancelReservationRequest.json
+sources:
+- '[21-P2 Messages §1.6]'
+- '[21-P2 H02]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -176,19 +176,22 @@ def cmd_process_validate(process: str, root: Path = ROOT) -> dict:
                 bad_proto.append({"step": s["id"], "message": m, "declared": declared})
     add("message_protocol_declared", "fail" if bad_proto else "pass", bad_proto)
 
-    # 4. one variant does not mix versions of the same protocol family
+    # 4. one variant does not mix versions of the same protocol family: a step may hold for several versions (the same
+    # requirements in each), but some version must hold for every step of the variant
     mixed = []
     steps_by_id = {s["id"]: s for s in p.get("steps") or []}
     for v in p.get("variants") or []:
-        versions: dict[str, set] = {}
+        common: dict[str, set] = {}       # family -> versions every step of the variant so far allows
+        seen: dict[str, set] = {}
         for sid in v.get("sequence") or []:
-            for proto in (steps_by_id.get(sid) or {}).get("protocols") or []:
-                for fam in VERSION_FAMILIES:
-                    if proto.startswith(fam):
-                        versions.setdefault(fam, set()).add(proto)
-        for fam, vs in versions.items():
-            if len(vs) > 1:
-                mixed.append({"variant": v.get("id"), "protocols": sorted(vs)})
+            for fam in VERSION_FAMILIES:
+                vs = {x for x in (steps_by_id.get(sid) or {}).get("protocols") or [] if x.startswith(fam)}
+                if vs:
+                    seen.setdefault(fam, set()).update(vs)
+                    common[fam] = common[fam] & vs if fam in common else vs
+        for fam, vs in common.items():
+            if not vs:
+                mixed.append({"variant": v.get("id"), "protocols": sorted(seen[fam])})
     add("variant_does_not_mix_versions", "fail" if mixed else "pass", mixed,
         "Versions of OCPP (1.6, 2.0.1, 2.1) and of OCPI are not compatible with each other.")
 
