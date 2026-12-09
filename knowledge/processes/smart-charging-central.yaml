@@ -1,5 +1,5 @@
 id: smart-charging-central
-title: "Centralne ładowanie inteligentne: profile ładowania z CSMS (OCPP 2.0.1)"
+title: "Centralne ładowanie inteligentne: profile ładowania z CSMS (OCPP 2.0.1 i 2.1)"
 summary: "Jak CSMS ogranicza moc albo prąd pobierany przez stację: ustawienie profilu (TxProfile, TxDefaultProfile), start transakcji z profilem, pobranie harmonogramu wynikowego, odczyt zainstalowanych profili i ich usunięcie (przypadki użycia K01, K02, K05, K06, K07, K08, K09, K10). Poza zakresem tego pliku: ładowanie lokalne i wewnętrzne bilansowanie (K03, K04) oraz zewnętrzne limity (K11 do K14), opisane w procesie smart-charging-local-external, a także ładowanie inteligentne z ISO 15118 (K15 do K17, proces smart-charging-iso15118)."
 confidence: verified
 last_verified: 2026-12-03
@@ -10,10 +10,10 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/SetChargingProfile, ocpp-2.0.1/SetChargingProfileResponse, ocpp-2.1/SetChargingProfile, ocpp-2.1/SetChargingProfileResponse]
     description: "CSMS wysyła SetChargingProfileRequest z evseId i profilem (przeznaczenie, stackLevel, rodzaj, harmonogram). Dla TxProfile podaje transactionId i evseId większe od 0. Stacja odpowiada Accepted albo Rejected (z zalecanym reasonCode, np. TxNotFound, UnsupportedRateUnit, UnknownEVSE, InvalidSchedule). CSMS nie wysyła profilu ChargingStationExternalConstraints ani profilu o kombinacji stackLevel, przeznaczenia i evseId zajętej przez inny profil o nakładającym się okresie ważności."
-    sources: ["[201-P2 K01]", "[201-P2 K01.FR.03]", "[201-P2 K01.FR.09]", "[201-P2 K01.FR.16]", "[201-P2 K01.FR.22]", "[201-P2 K01.FR.26]", "[201-P2 K01.FR.28]", "[201-P2 K01.FR.33]", "[201-P2 K01.FR.06]", "[201-P2 K01.FR.39]"]
+    sources: ["[201-P2 K01]", "[21-P2 K01]", "[201-P2 K01.FR.03]", "[21-P2 K01.FR.03]", "[201-P2 K01.FR.09]", "[21-P2 K01.FR.09]", "[201-P2 K01.FR.16]", "[21-P2 K01.FR.16]", "[201-P2 K01.FR.22]", "[21-P2 K01.FR.22]", "[201-P2 K01.FR.26]", "[21-P2 K01.FR.26]", "[201-P2 K01.FR.28]", "[21-P2 K01.FR.28]", "[201-P2 K01.FR.33]", "[21-P2 K01.FR.33]", "[201-P2 K01.FR.06]", "[21-P2 K01.FR.06]", "[201-P2 K01.FR.39]", "[21-P2 K01.FR.39]"]
     not_specified:
       - "Algorytm, którym CSMS wylicza harmonogram: źródło mówi tylko, że CSMS oblicza harmonogram tak, by mieścić się w limitach, które może narzucać zewnętrzny system."
   - id: apply-profile
@@ -21,8 +21,8 @@ steps:
     boundary: evse-local
     from: evse
     to: evse
-    description: "Po przyjęciu żądania stacja przelicza zbiór profili i ustala, który jest aktywny. Profil o znanym id zastępuje istniejący (poza ChargingStationExternalConstraints). Przy tym samym przeznaczeniu wygrywa wyższy stackLevel. TxDefaultProfile z evseId 0 działa na wszystkie EVSE, a trwająca transakcja przechodzi na nowy profil. Profile przetrwają restart. Profil Relative liczy okresy od chwili gotowości do dostarczania energii (zalecenie)."
-    sources: ["[201-P2 K01.FR.05]", "[201-P2 K01.FR.07]", "[201-P2 K01.FR.14]", "[201-P2 K01.FR.15]", "[201-P2 K01.FR.17]", "[201-P2 K01.FR.27]", "[201-P2 K01.FR.32]", "[201-P2 K01.FR.42]"]
+    description: "Po przyjęciu żądania stacja przelicza zbiór profili i ustala, który jest aktywny. Profil o znanym id zastępuje istniejący (poza ChargingStationExternalConstraints). Przy tym samym przeznaczeniu wygrywa wyższy stackLevel. TxDefaultProfile z evseId 0 działa na wszystkie EVSE, a trwająca transakcja przechodzi na nowy profil. Profile przetrwają restart. Profil Relative liczy okresy od chwili gotowości do dostarczania energii (zalecenie). W OCPP 2.1 wymaganie trwałości obejmuje profile ChargingStationMaxProfile, TxDefaultProfile i PriorityCharging; profile TxProfile, LocalGeneration i ChargingStationExternalConstraints mogą się często zmieniać, więc źródło nie wymaga dla nich zapisu trwałego."
+    sources: ["[201-P2 K01.FR.05]", "[21-P2 K01.FR.05]", "[201-P2 K01.FR.07]", "[21-P2 K01.FR.07]", "[201-P2 K01.FR.14]", "[21-P2 K01.FR.14]", "[201-P2 K01.FR.15]", "[21-P2 K01.FR.15]", "[201-P2 K01.FR.17]", "[21-P2 K01.FR.17]", "[201-P2 K01.FR.27]", "[21-P2 K01.FR.27]", "[201-P2 K01.FR.32]", "[21-P2 K01.FR.32]", "[201-P2 K01.FR.42]", "[21-P2 K01.FR.42]"]
     not_specified:
       - "Jak stacja realizuje limit wobec pojazdu (sygnał Control Pilot albo komunikacja wysokiego poziomu): przypadek użycia K02 wspomina limit przez Control Pilot, a szczegóły zależą od norm niedostępnych w tej bazie."
     unavailable: ["IEC 61851-1"]
@@ -31,83 +31,83 @@ steps:
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/RequestStartTransaction, ocpp-2.0.1/RequestStartTransactionResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/RequestStartTransaction, ocpp-2.0.1/RequestStartTransactionResponse, ocpp-2.1/RequestStartTransaction, ocpp-2.1/RequestStartTransactionResponse]
     description: "CSMS dołącza do RequestStartTransactionRequest profil o przeznaczeniu TxProfile (bez transactionId, bo transakcja jeszcze nie istnieje). Stacja odpowiada Accepted i użyje profilu do liczenia harmonogramu wynikowego. Stacja bez obsługi ładowania inteligentnego ignoruje profil."
-    sources: ["[201-P2 K05]", "[201-P2 K05.FR.01]", "[201-P2 K05.FR.02]", "[201-P2 K05.FR.03]", "[201-P2 K05.FR.04]"]
+    sources: ["[201-P2 K05]", "[21-P2 K05]", "[201-P2 K05.FR.01]", "[21-P2 K05.FR.01]", "[201-P2 K05.FR.02]", "[21-P2 K05.FR.02]", "[201-P2 K05.FR.03]", "[21-P2 K05.FR.03]", "[201-P2 K05.FR.04]", "[21-P2 K05.FR.04]"]
   - id: transaction-started-with-profile
     name: Transaction starts with the profile applied
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/TransactionEvent, ocpp-2.0.1/TransactionEventResponse, ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
     description: "Transakcja startuje jak w bloku E (opis K05 zakłada TxStartPoint równy EVConnected albo PowerPathClosed): stacja wysyła TransactionEvent (eventType Started, triggerReason RemoteStart, remoteStartId), a potem TransactionEvent z eventType Updated, gdy ładowanie trwa. Ładowanie przebiega zgodnie z ustawionym profilem."
-    sources: ["[201-P2 K05]", "[201-P2 E01]"]
+    sources: ["[201-P2 K05]", "[21-P2 K05]", "[201-P2 E01]", "[21-P2 E01]"]
   - id: get-composite-schedule
     name: GetCompositeSchedule from the CSMS
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/GetCompositeSchedule, ocpp-2.0.1/GetCompositeScheduleResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/GetCompositeSchedule, ocpp-2.0.1/GetCompositeScheduleResponse, ocpp-2.1/GetCompositeSchedule, ocpp-2.1/GetCompositeScheduleResponse]
     description: "CSMS wysyła GetCompositeScheduleRequest z evseId, duration (sekundy) i opcjonalnie chargingRateUnit. Stacja odpowiada statusem i harmonogramem. Rejected, gdy nie może podać harmonogramu (np. nieznane evseId) albo jednostka nie jest skonfigurowana."
-    sources: ["[201-P2 K08]", "[201-P2 K08.FR.01]", "[201-P2 K08.FR.05]", "[201-P2 K08.FR.07]"]
+    sources: ["[201-P2 K08]", "[21-P2 K08]", "[201-P2 K08.FR.01]", "[21-P2 K08.FR.01]", "[201-P2 K08.FR.05]", "[21-P2 K08.FR.05]", "[201-P2 K08.FR.07]", "[21-P2 K08.FR.07]"]
   - id: calculate-composite
     name: The station calculates the composite schedule
     boundary: evse-local
     from: evse
     to: evse
-    description: "Stacja liczy przedziały od chwili odebrania żądania przez czas duration. Wynik to minimum z aktywnych harmonogramów (ChargingStationMaxProfile, ChargingStationExternalConstraints, TxDefaultProfile albo TxProfile) i lokalnych limitów. Dla evseId 0 raportuje oczekiwane pobranie z przyłącza. Bez trwającej transakcji liczy tak, jakby trwała transakcja z TxDefaultProfile. Wynik jest orientacyjny dla danej chwili."
-    sources: ["[201-P2 K08]", "[201-P2 K08.FR.02]", "[201-P2 K08.FR.03]", "[201-P2 K08.FR.04]", "[201-P2 K08.FR.06]"]
+    description: "Stacja liczy przedziały od chwili odebrania żądania przez czas duration. Wynik to minimum z aktywnych harmonogramów (ChargingStationMaxProfile, ChargingStationExternalConstraints, TxDefaultProfile albo TxProfile) i lokalnych limitów. Dla evseId 0 raportuje oczekiwane pobranie z przyłącza. Bez trwającej transakcji liczy tak, jakby trwała transakcja z TxDefaultProfile. Wynik jest orientacyjny dla danej chwili. W OCPP 2.1 wynik obejmuje także dischargeLimit, setpoint i reactiveSetpoint, scala profile z najwyższym stackLevel każdego przeznaczenia (z PriorityCharging obok TxDefaultProfile i TxProfile), a obliczenie bez transakcji zakłada randomizedDelay równe 0."
+    sources: ["[201-P2 K08]", "[21-P2 K08]", "[201-P2 K08.FR.02]", "[21-P2 K08.FR.02]", "[201-P2 K08.FR.03]", "[21-P2 K08.FR.03]", "[201-P2 K08.FR.04]", "[21-P2 K08.FR.04]", "[201-P2 K08.FR.06]", "[21-P2 K08.FR.06]"]
   - id: get-profiles
     name: GetChargingProfiles from the CSMS
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/GetChargingProfiles, ocpp-2.0.1/GetChargingProfilesResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/GetChargingProfiles, ocpp-2.0.1/GetChargingProfilesResponse, ocpp-2.1/GetChargingProfiles, ocpp-2.1/GetChargingProfilesResponse]
     description: "CSMS wysyła GetChargingProfilesRequest z requestId i kryteriami: listą chargingProfileId albo co najmniej jednym z pól stackLevel, chargingLimitSource i chargingProfilePurpose. Stacja odpowiada Accepted albo NoProfiles."
-    sources: ["[201-P2 K09]", "[201-P2 K09.FR.03]", "[201-P2 K09.FR.04]", "[201-P2 K09.FR.05]", "[201-P2 K09.FR.06]"]
+    sources: ["[201-P2 K09]", "[21-P2 K09]", "[201-P2 K09.FR.03]", "[21-P2 K09.FR.03]", "[201-P2 K09.FR.04]", "[21-P2 K09.FR.04]", "[201-P2 K09.FR.05]", "[21-P2 K09.FR.05]", "[201-P2 K09.FR.06]", "[21-P2 K09.FR.06]"]
   - id: report-profiles
     name: ReportChargingProfiles from the station
     boundary: evse-csms
     from: evse
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/ReportChargingProfiles, ocpp-2.0.1/ReportChargingProfilesResponse]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/ReportChargingProfiles, ocpp-2.0.1/ReportChargingProfilesResponse, ocpp-2.1/ReportChargingProfiles, ocpp-2.1/ReportChargingProfilesResponse]
     description: "Stacja wysyła jeden lub więcej ReportChargingProfilesRequest z requestId z żądania. Flaga tbc ma wartość true we wszystkich zgłoszeniach poza ostatnim. CSMS potwierdza każde zgłoszenie."
-    sources: ["[201-P2 K09]", "[201-P2 K09.FR.01]", "[201-P2 K09.FR.02]"]
+    sources: ["[201-P2 K09]", "[21-P2 K09]", "[201-P2 K09.FR.01]", "[21-P2 K09.FR.01]", "[201-P2 K09.FR.02]", "[21-P2 K09.FR.02]"]
   - id: clear-profile
     name: ClearChargingProfile from the CSMS
     boundary: evse-csms
     from: csms
     to: evse
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/ClearChargingProfile, ocpp-2.0.1/ClearChargingProfileResponse]
-    description: "CSMS wysyła ClearChargingProfileRequest z id profilu albo kryteriami (stackLevel, evseId, chargingProfilePurpose). Stacja usuwa pasujące profile i odpowiada Accepted, a bez pasujących odpowiada Unknown. Profili ChargingStationExternalConstraints nie usuwa."
-    sources: ["[201-P2 K10]", "[201-P2 K10.FR.01]", "[201-P2 K10.FR.02]", "[201-P2 K10.FR.03]", "[201-P2 K10.FR.04]", "[201-P2 K10.FR.08]", "[201-P2 K10.FR.09]"]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/ClearChargingProfile, ocpp-2.0.1/ClearChargingProfileResponse, ocpp-2.1/ClearChargingProfile, ocpp-2.1/ClearChargingProfileResponse]
+    description: "CSMS wysyła ClearChargingProfileRequest z id profilu albo kryteriami (stackLevel, evseId, chargingProfilePurpose). Stacja usuwa pasujące profile i odpowiada Accepted, a bez pasujących odpowiada Unknown. Profili ChargingStationExternalConstraints nie usuwa. W OCPP 2.1 nie usuwa też profili LocalGeneration i odpowiada dla nich Unknown tak samo jak dla ChargingStationExternalConstraints."
+    sources: ["[201-P2 K10]", "[21-P2 K10]", "[201-P2 K10.FR.01]", "[21-P2 K10.FR.01]", "[201-P2 K10.FR.02]", "[21-P2 K10.FR.02]", "[201-P2 K10.FR.03]", "[21-P2 K10.FR.03]", "[201-P2 K10.FR.04]", "[21-P2 K10.FR.04]", "[201-P2 K10.FR.08]", "[21-P2 K10.FR.08]", "[201-P2 K10.FR.09]", "[21-P2 K10.FR.09]"]
   - id: recalculate-after-clear
     name: The station recalculates after clearing
     boundary: evse-local
     from: evse
     to: evse
     description: "Po usunięciu profili stacja przelicza harmonogram wynikowy i ustawia nowe maksimum dla wszystkich trwających transakcji. Transakcję rozpoczętą z usuniętym TxDefaultProfile kontynuuje tak, jakby go nie było."
-    sources: ["[201-P2 K10.FR.05]", "[201-P2 K10.FR.07]"]
+    sources: ["[201-P2 K10.FR.05]", "[21-P2 K10.FR.05]", "[201-P2 K10.FR.07]", "[21-P2 K10.FR.07]"]
   - id: offline-continue-tx-profile
     name: Offline during a transaction keeps the TxProfile
     boundary: evse-local
     from: evse
     to: evse
     description: "Gdy stacja traci łączność z CSMS po otrzymaniu profilu TxProfile dla transakcji, stosuje go dalej przez czas transakcji albo do jego wygaśnięcia, zależnie od tego, co nastąpi wcześniej. Gdy stacja traci łączność, nie mając żadnych profili, prowadzi transakcję tak, jakby nie obowiązywały żadne ograniczenia."
-    sources: ["[201-P2 K06]", "[201-P2 K06.FR.01]", "[201-P2 K06.FR.02]"]
+    sources: ["[201-P2 K06]", "[21-P2 K06]", "[201-P2 K06.FR.01]", "[21-P2 K06.FR.01]", "[201-P2 K06.FR.02]", "[21-P2 K06.FR.02]"]
   - id: offline-start-with-default-profile
     name: A transaction started offline uses the TxDefaultProfile
     boundary: evse-local
     from: evse
     to: evse
     description: "Ustawiając TxDefaultProfile, CSMS zapewnia, że każda transakcja rozpoczęta, gdy stacja jest offline, używa tego profilu (na czas bieżącej transakcji). Stacja autoryzuje przedstawiony token bez CSMS na jeden ze sposobów: z lokalnej listy autoryzacji, z cache autoryzacji albo przy zmiennej OfflineTxForUnknownIdEnabled równej true. Transakcja startuje jak w bloku E, a limit mocy albo prądu wynika z zainstalowanych profili."
-    sources: ["[201-P2 K07]", "[201-P2 K07.FR.01]", "[201-P2 E01]"]
+    sources: ["[201-P2 K07]", "[21-P2 K07]", "[201-P2 K07.FR.01]", "[21-P2 K07.FR.01]", "[201-P2 E01]", "[21-P2 E01]"]
     not_specified:
       - "Czas między startem transakcji a ustawieniem profilu: źródło zaznacza, że mogą to być minuty albo dni. Ta baza nie ma plików zmiennych OfflineTxForUnknownIdEnabled i LocalAuthorizeOffline."
 variants:
@@ -115,41 +115,41 @@ variants:
     title: Profil dla trwającej transakcji (TxProfile)
     condition: "CSMS ogranicza moc w konkretnej transakcji (K01, K02)"
     sequence: [set-profile, apply-profile]
-    sources: ["[201-P2 K01]", "[201-P2 K02]"]
+    sources: ["[201-P2 K01]", "[21-P2 K01]", "[201-P2 K02]", "[21-P2 K02]"]
   - id: tx-default-profile
     title: Profil domyślny dla EVSE (TxDefaultProfile)
     condition: "CSMS ustawia profil domyślny dla nowych transakcji: evseId 0 dla wszystkich EVSE albo evseId większe od 0 dla jednego"
     sequence: [set-profile, apply-profile]
-    sources: ["[201-P2 K01.FR.14]", "[201-P2 K01.FR.15]"]
+    sources: ["[201-P2 K01.FR.14]", "[21-P2 K01.FR.14]", "[201-P2 K01.FR.15]", "[21-P2 K01.FR.15]"]
   - id: remote-start-with-profile
     title: Zdalny start z profilem ładowania
     condition: "CSMS startuje transakcję zdalnie i od razu dołącza TxProfile (K05)"
     sequence: [request-start-with-profile, transaction-started-with-profile, apply-profile]
-    sources: ["[201-P2 K05]"]
+    sources: ["[201-P2 K05]", "[21-P2 K05]"]
     not_specified:
       - "Przypadek użycia K05 opisuje sekwencję dla TxStartPoint równego EVConnected albo PowerPathClosed; dla innych ustawień kolejność komunikatów może być inna (odsyła do E01)."
   - id: composite-schedule
     title: Pobranie harmonogramu wynikowego
     condition: "CSMS chce poznać wynik połączenia wszystkich aktywnych profili (K08)"
     sequence: [get-composite-schedule, calculate-composite]
-    sources: ["[201-P2 K08]"]
+    sources: ["[201-P2 K08]", "[21-P2 K08]"]
   - id: read-profiles
     title: Odczyt zainstalowanych profili
     condition: "CSMS pyta, jakie profile są zainstalowane na stacji (K09)"
     sequence: [get-profiles, report-profiles]
-    sources: ["[201-P2 K09]"]
+    sources: ["[201-P2 K09]", "[21-P2 K09]"]
   - id: clear-profiles
     title: Usunięcie profili
     condition: "CSMS usuwa jeden profil albo grupę profili (K10)"
     sequence: [clear-profile, recalculate-after-clear]
-    sources: ["[201-P2 K10]"]
+    sources: ["[201-P2 K10]", "[21-P2 K10]"]
   - id: offline-during-transaction
     title: Utrata łączności w trakcie transakcji z TxProfile
     condition: "Stacja przechodzi w tryb offline w trakcie transakcji (K06)"
     sequence: [set-profile, apply-profile, offline-continue-tx-profile]
-    sources: ["[201-P2 K06]"]
+    sources: ["[201-P2 K06]", "[21-P2 K06]"]
   - id: offline-start-of-transaction
     title: Start transakcji offline z TxDefaultProfile
     condition: "Stacja jest offline w chwili startu transakcji, a TxDefaultProfile ustawiono wcześniej (K07)"
     sequence: [set-profile, offline-start-with-default-profile]
-    sources: ["[201-P2 K07]"]
+    sources: ["[201-P2 K07]", "[21-P2 K07]"]

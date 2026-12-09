@@ -1,0 +1,14 @@
+name: PublishFirmwareStatusNotificationResponse
+protocol: ocpp-2.1
+title: PublishFirmwareStatusNotificationResponse, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified:
+- Response fields. The source defines none.
+schema_file: PublishFirmwareStatusNotificationResponse.json
+sources:
+- '[21-P2 Messages §1.61]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-09'

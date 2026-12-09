@@ -1,0 +1,30 @@
+name: GetChargingProfiles
+protocol: ocpp-2.1
+title: GetChargingProfilesRequest, the CSMS asks for the installed profiles
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/GetChargingProfilesResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+  note: The station puts it in every ReportChargingProfilesRequest [21-P2 K09.FR.01].
+- name: evseId
+  required: false
+  type: integer
+  note: '0: only profiles installed on the station (grid connection); absent: profiles from all places [21-P2 K09.FR.05] [21-P2 K09.FR.06].'
+- name: chargingProfile
+  required: true
+  type: ChargingProfileCriterionType
+  note: 'Criteria: a list of chargingProfileId or at least one of stackLevel, chargingLimitSource, chargingProfilePurpose [21-P2 K09.FR.03]. In 2.1 chargingLimitSource is a list of 1 to 4 strings whose standard values are in an appendix (ChargingLimitSourceEnumStringType), and chargingProfilePurpose adds PriorityCharging and LocalGeneration.'
+schema_file: GetChargingProfiles.json
+sources:
+- '[21-P2 §1.27]'
+- '[21-P2 K09]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.16]'
+- '[21-APP §7.2]'
+- '[21-P2 Enumerations §3.15]'
+confidence: verified
+last_verified: '2026-12-09'

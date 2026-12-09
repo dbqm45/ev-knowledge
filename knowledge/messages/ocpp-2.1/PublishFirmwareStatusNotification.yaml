@@ -1,0 +1,51 @@
+name: PublishFirmwareStatusNotification
+protocol: ocpp-2.1
+title: PublishFirmwareStatusNotificationRequest, the local controller reports progress of publishing a firmware file
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/PublishFirmwareStatusNotificationResponse
+statuses:
+- Idle
+- DownloadScheduled
+- Downloading
+- Downloaded
+- Published
+- DownloadFailed
+- DownloadPaused
+- InvalidChecksum
+- ChecksumVerified
+- PublishFailed
+fields:
+- name: status
+  required: true
+  type: PublishFirmwareStatusEnumType
+  note: sent on every new status of the publishing process [21-P2 L03.FR.01]
+- name: location
+  required: false
+  type: string[0..512] (0..*)
+  note: 'required with status Published: one URI for each protocol the local controller serves the file with [21-P2 L03.FR.04] In 2.1 each URI may hold up to 2000 characters (512 in 2.0.1).'
+- name: requestId
+  required: false
+  type: integer
+  note: requestId of the PublishFirmwareRequest that started the process
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: 'new in 2.1: detailed status information'
+not_specified:
+- 'When requestId may be left out: the field is optional in the message table and in the schema, and the L03 requirements say nothing about it (L01 makes the requestId of FirmwareStatusNotificationRequest mandatory except for status Idle; L03 has no such rule).'
+- 'Figure 118 of L03 ends with FirmwareStatusNotificationRequest(status = Published, location), but L03.FR.04 and L03.FR.09 name PublishFirmwareStatusNotificationRequest, and FirmwareStatusEnumType has neither Published nor a location field. Resolution: the requirements and the enumeration prevail; the figure names the wrong message.'
+schema_file: PublishFirmwareStatusNotificationRequest.json
+sources:
+- '[21-P2 Messages §1.61]'
+- '[21-P2 Enumerations §3.81]'
+- '[21-P2 Enumerations §3.41]'
+- '[21-P2 L03]'
+- '[21-P2 L03.FR.01]'
+- '[21-P2 L03.FR.04]'
+- '[21-P2 L03.FR.09]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

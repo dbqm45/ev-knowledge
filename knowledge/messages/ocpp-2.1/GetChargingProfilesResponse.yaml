@@ -1,0 +1,27 @@
+name: GetChargingProfilesResponse
+protocol: ocpp-2.1
+title: GetChargingProfilesResponse, whether the station will report profiles
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- NoProfiles
+fields:
+- name: status
+  required: true
+  type: GetChargingProfileStatusEnumType
+  note: NoProfiles when no profile matches the criteria [21-P2 K09].
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: GetChargingProfilesResponse.json
+sources:
+- '[21-P2 §1.27]'
+- '[21-P2 §3.46]'
+- '[21-P2 K09]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

@@ -1,0 +1,26 @@
+name: SetChargingProfileResponse
+protocol: ocpp-2.1
+title: SetChargingProfileResponse, whether the station accepted the charging profile
+role: response
+sender: evse
+receiver: csms
+statuses:
+- Accepted
+- Rejected
+fields:
+- name: status
+  required: true
+  type: ChargingProfileStatusEnumType
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: Recommended reasonCode with Rejected, for example TxNotFound, UnsupportedRateUnit, UnknownEVSE, InvalidSchedule [21-P2 K01.FR.09]. In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: SetChargingProfileResponse.json
+sources:
+- '[21-P2 §1.73]'
+- '[21-P2 §3.16]'
+- '[21-P2 K01]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.93]'
+confidence: verified
+last_verified: '2026-12-09'

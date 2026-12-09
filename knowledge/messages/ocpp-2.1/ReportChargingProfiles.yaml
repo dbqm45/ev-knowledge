@@ -1,0 +1,39 @@
+name: ReportChargingProfiles
+protocol: ocpp-2.1
+title: ReportChargingProfilesRequest, the station reports installed profiles
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/ReportChargingProfilesResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+- name: chargingLimitSource
+  required: true
+  type: ChargingLimitSourceEnumType
+  note: In 2.1 a string of up to 20 characters whose standard values are in an appendix (ChargingLimitSourceEnumStringType); 2.0.1 has a closed enumeration.
+- name: chargingProfile
+  required: true
+  type: ChargingProfileType[1..*]
+  note: In 2.1 chargingProfilePurpose adds PriorityCharging (used instead of a Tx(Default)Profile when priority charging is requested) and LocalGeneration (capacity from local generation added on top of other profiles), and ChargingStationExternalConstraints may be set on a single EVSE; chargingProfileKind adds Dynamic (one period updated by the CSMS); the profile adds maxOfflineDuration, invalidAfterOfflineDuration, dynUpdateInterval, dynUpdateTime and priceScheduleSignature; the schedule adds limitAtSoC, powerTolerance, signatureId, digestValue, useLocalTime, randomizedDelay, absolutePriceSchedule and priceLevelSchedule; a period's limit becomes optional (not needed by some operation modes) and periods add per-phase limits, setpoints, discharge limits, operationMode, evseSleep, preconditioningRequest and V2X curves.
+- name: tbc
+  required: false
+  type: boolean
+  note: true in all reports but the last when the report is split [21-P2 K09.FR.02].
+- name: evseId
+  required: true
+  type: integer
+schema_file: ReportChargingProfiles.json
+sources:
+- '[21-P2 §1.63]'
+- '[21-P2 K09]'
+- '[21-P3]'
+- '[21-APP §7.2]'
+- '[21-P2 Datatypes §2.17]'
+- '[21-P2 Datatypes §2.19]'
+- '[21-P2 Datatypes §2.18]'
+- '[21-P2 Enumerations §3.15]'
+- '[21-P2 Enumerations §3.14]'
+confidence: verified
+last_verified: '2026-12-09'
