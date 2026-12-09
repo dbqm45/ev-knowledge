@@ -79,12 +79,89 @@ class Partner(unittest.TestCase):
         self.assertEqual([(x["module"], x["role"]) for x in r["typical_interfaces"]], [("hubclientinfo", "SENDER")])
 
 
+EP = [{"identifier": "tokens", "role": "RECEIVER", "url": "https://cpo.example/ocpi/2.3.0/tokens"},
+      {"identifier": "commands", "role": "RECEIVER", "url": "https://cpo.example/ocpi/2.3.0/commands"},
+      {"identifier": "cdrs", "role": "RECEIVER", "url": "https://msp.example/ocpi/2.3.0/cdrs"},
+      {"identifier": "credentials", "role": "SENDER", "url": "https://cpo.example/ocpi/2.3.0/credentials"}]
+OK = {"status_code": 1000, "status_message": "Success", "timestamp": "2026-12-09T10:00:00Z"}
+TOKEN = {"country_code": "NL", "party_id": "TNM", "uid": "123", "type": "RFID", "contract_id": "C1", "issuer": "I",
+         "valid": True, "whitelist": "ALLOWED", "last_updated": "2026-12-09T10:00:00Z"}
+TOKEN_URL = "https://cpo.example/ocpi/2.3.0/tokens/NL/TNM/123"
+
+
+def ex_rules(records, endpoints=EP):
+    from evplatform.roaming import exchange
+    return sorted(f["rule"] for f in exchange.audit_exchange(records, endpoints)["findings"])
+
+
+class Exchange(unittest.TestCase):
+    def test_clean_exchange(self):
+        start = {"response_url": "https://msp.example/cb/1", "token": TOKEN, "location_id": "L1"}
+        records = [
+            {"method": "PUT", "url": TOKEN_URL, "request": TOKEN, "status": 200, "response": OK,
+             "headers": {"Content-Type": "application/json"}},
+            {"method": "PATCH", "url": TOKEN_URL, "request": {"valid": False, "last_updated": "2026-12-09T11:00:00Z"},
+             "status": 200, "response": OK},
+            {"method": "POST", "url": "https://cpo.example/ocpi/2.3.0/commands/START_SESSION", "request": start,
+             "status": 200, "response": dict(OK, data={"result": "ACCEPTED", "timeout": 30})},
+            {"method": "POST", "url": "https://msp.example/cb/1", "request": {"result": "ACCEPTED"}, "status": 200,
+             "response": OK},
+            {"method": "GET", "url": TOKEN_URL + "x", "status": 404, "response": dict(OK, status_code=2004)}]
+        self.assertEqual(ex_rules(records), [])
+
+    def test_method_envelope_and_status(self):
+        records = [{"method": "DELETE", "url": TOKEN_URL, "status": 200, "response": OK},
+                   {"method": "PUT", "url": TOKEN_URL, "request": TOKEN, "status": 200,
+                    "response": {"status_code": 200}},
+                   {"method": "GET", "url": TOKEN_URL, "status": 200, "response": dict(OK, status_code=2042)},
+                   {"method": "GET", "url": TOKEN_URL, "status": 200, "response": dict(OK, status_code=1901)},
+                   {"method": "PUT", "url": TOKEN_URL, "request": TOKEN, "status": 500,
+                    "response": dict(OK, status_code=1000)},
+                   {"method": "PUT", "url": TOKEN_URL, "request": TOKEN, "status": 400,
+                    "response": dict(OK, status_code=2001)}]
+        self.assertEqual(ex_rules(records), ["ocpi_envelope", "ocpi_envelope", "ocpi_http_status", "ocpi_http_status",
+                                             "ocpi_method", "ocpi_status_code", "ocpi_status_code"])
+
+    def test_bodies(self):
+        partial = dict(TOKEN)
+        del partial["issuer"]
+        records = [{"method": "PUT", "url": TOKEN_URL, "request": partial, "status": 200, "response": OK,
+                    "headers": {"content-type": "text/plain"}},
+                   {"method": "PATCH", "url": TOKEN_URL, "request": {"valid": False}, "status": 200, "response": OK},
+                   {"method": "POST", "url": "https://msp.example/ocpi/2.3.0/cdrs", "request": {"id": "c1"},
+                    "status": 201, "response": OK},
+                   {"method": "POST", "url": "https://cpo.example/ocpi/2.3.0/commands/STOP_SESSION",
+                    "request": {"response_url": "https://msp.example/cb/2", "session_id": "s1"}, "status": 200,
+                    "response": dict(OK, data={"result": "ACCEPTED"})},
+                   {"method": "POST", "url": "https://msp.example/cb/2", "request": {}, "status": 200, "response": OK}]
+        from evplatform.roaming import exchange
+        r = exchange.audit_exchange(records, EP)
+        self.assertEqual(sorted(f["rule"] for f in r["findings"]),
+                         ["ocpi_content_type", "ocpi_patch_last_updated", "ocpi_required", "ocpi_required",
+                          "ocpi_required", "ocpi_required"])
+        tags = {f["source"] for f in r["findings"]}
+        self.assertTrue({"[OCPI230 §4.1.4]", "[OCPI230 §12.2.1.3]", "[OCPI230 §12.2.1.2]",
+                         "[OCPI230 §13.3.3]"} <= tags)
+        self.assertNotIn("TNM", str(r["findings"]))            # no payload values in the findings
+
+    def test_without_endpoints_only_the_envelope_is_checked(self):
+        records = [{"method": "DELETE", "url": TOKEN_URL, "status": 200, "response": {"status_code": 1000}}]
+        from evplatform.roaming import exchange
+        r = exchange.audit_exchange(records)
+        self.assertEqual(([f["rule"] for f in r["findings"]], r["unrouted"]), (["ocpi_envelope"], 1))
+
+
 @unittest.skipUnless((ROOT / ".cache/ev-kb/OCPI230.txt").exists() and (ROOT / ".cache/ev-kb/OCPI221.txt").exists(),
                      "no local copy of the OCPI texts")
 class Sources(unittest.TestCase):
     def test_every_tag_resolves_to_its_heading(self):
         import ev_kb
-        tags = set(re.findall(r"\[OCPI2[23][01] §[0-9.]+\]", (ROOT / "evplatform/roaming/ocpi.py").read_text()))
+        tags = set()
+        for f in ("ocpi.py", "exchange.py"):
+            tags |= set(re.findall(r"\[OCPI2[23][01] §[0-9.]+\]", (ROOT / "evplatform/roaming" / f).read_text()))
+        from evplatform.roaming import exchange
+        tags |= {f"[OCPI230 §{sec}]" for sec, _ in exchange.NA.values()}
+        tags |= {f"[OCPI230 §{sec}]" for sec in exchange.PATCH_SECTIONS.values()}
         for v in ocpi.VERSIONS:
             for row in ocpi.matrix(v)["modules"]:
                 tags.add(row["source"])
