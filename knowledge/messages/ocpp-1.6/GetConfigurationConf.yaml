@@ -1,0 +1,21 @@
+name: GetConfigurationConf
+protocol: ocpp-1.6
+title: GetConfiguration.conf, the requested or known keys with their values, and the unknown keys
+role: response
+sender: evse
+receiver: csms
+fields:
+- name: configurationKey
+  required: false
+  type: "KeyValue (0..*)"
+  note: Recognized keys with their values and read-only state [16 §5.8]
+- name: unknownKey
+  required: false
+  type: "CiString50Type (0..*)"
+  note: Requested keys the Charge Point does not recognize [16 §5.8]
+sources:
+- '[16 §6.24]'
+- '[16 §7.29]'
+- '[16 §5.8]'
+confidence: verified
+last_verified: '2026-12-09'

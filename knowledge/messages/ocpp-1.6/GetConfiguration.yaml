@@ -1,0 +1,17 @@
+name: GetConfiguration
+protocol: ocpp-1.6
+title: GetConfiguration.req, the Central System reads configuration settings of the Charge Point
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-1.6/GetConfigurationConf
+fields:
+- name: key
+  required: false
+  type: "CiString50Type (0..*)"
+  note: List of keys; empty or missing means all settings; the Charge Point may limit the number of keys per request (GetConfigurationMaxKeys) [16 §5.8]
+sources:
+- '[16 §6.23]'
+- '[16 §5.8]'
+confidence: verified
+last_verified: '2026-12-09'
