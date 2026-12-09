@@ -1455,7 +1455,7 @@ article li{margin:2px 0}
 article strong{font-weight:600}
 article a:not(.tag){text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:2px}
 article a:not(.tag):hover{text-decoration-color:var(--accent)}
-h1 .btn{display:inline-block;border:1px solid var(--line2);border-radius:var(--r-m);padding:5px 12px;font-weight:600;background:var(--card)}
+h1 .btn,.dl .btn{display:inline-block;border:1px solid var(--line2);border-radius:var(--r-m);padding:5px 12px;font-weight:600;background:var(--card)}
 .id{white-space:nowrap;font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px;vertical-align:5px;margin-left:6px;user-select:all}
 .props{color:var(--muted);font-size:13px;margin:0 0 8px}
 .tags{margin:8px 0 20px}
@@ -1665,6 +1665,8 @@ def _kb_prose(node, limit: int = 3000) -> str:
 # ingest runs, `evplatform.ingest.queries`). The static page carries only the explanation; nothing is shown instead of data.
 
 DYNAMIC_VIEWS = ("aktualizacje", "systems", "audits", "company-processes")
+# Views whose id carries a key (`audit-report--<run id>`): rendered by the server per request, never embedded.
+DYNAMIC_PREFIXES = ("audit-report--",)
 SYNC_STATUS = {"ok": "ok", "idle": "idle", "running": "running", "failed": "failed", "needs_human": "needs a person"}
 
 
@@ -1850,8 +1852,94 @@ def view_audits(state: dict | None = None) -> str:
         sk = " ".join(f'<a class="skill" href="#skill--{_e(s)}"><code>{_e(s)}</code></a>' for s in r.get("skills") or [])
         h.append(f'<tr><td>{_when(r["created_at"])}</td><td>{_e(r["audit_type"])}<br><span class="muted">{scope}</span>'
                  + (f"<br>{sk}" if sk else "") + f'</td><td>{st}{err}</td><td>{counts}</td><td>{unav}</td>'
-                 f'<td><code>{_e(r["audit_run_id"][:8])}</code></td></tr>')
+                 f'<td><a href="#audit-report--{_e(r["audit_run_id"])}" title="{L("Report of this run")}">'
+                 f'<code>{_e(r["audit_run_id"][:8])}</code></a></td></tr>')
     h.append("</table></div>")
+    return _note(crumb, "".join(h))
+
+
+FINDING_STATUS = {"open": "open", "confirmed": "confirmed", "rejected": "rejected"}
+
+
+def _scope_rows(scope: dict) -> str:
+    """The scope of a run as table rows: the protocol, process, input name and SHA-256, options and who asked."""
+    inp = scope.get("input") or {}
+    rows = [("Protocol", scope.get("protocol")), ("Reference process", scope.get("process")),
+            ("Input", inp.get("name")), ("Input SHA-256", inp.get("sha256")),
+            ("Options", ", ".join(f"{k} {v}" for k, v in sorted((scope.get("options") or {}).items())) or None)]
+    return "".join(f'<tr><th>{L(k)}</th><td>{_e(v) if k != "Input SHA-256" else f"<code>{_e(v)}</code>"}</td></tr>'
+                   for k, v in rows if v)
+
+
+def view_audit_report(state: dict | None, run_id: str) -> str:
+    """The report of one audit run (evplatform.audit.report.build) with links to its JSON, Markdown and PDF.
+    `state`: {"database", "report"} or {"database", "error": "not_found"} (ev_web.db_state("report:<id>"))."""
+    crumb = [_a("audits", L("Audit runs")), _e(f"{L('Report')} {run_id[:8]}")]
+    head = f'<h1>{L("Audit report")} <code>{_e(run_id[:8])}</code></h1>'
+    msg = _db_message(state, "audit reports")
+    if msg:
+        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+    r = state.get("report")
+    if not r:
+        return _note(crumb, head + f'<p class="warn-box">{L("There is no audit run with this id.")}</p>')
+    run, s = r["audit_run"], r["summary"]
+    dl = " ".join(f'<a class="btn" download data-site-href="reports/{_e(run["id"])}.{ext}" '
+                  f'href="site/reports/{_e(run["id"])}.{ext}">{L(label)}</a>'
+                  for ext, label in (("json", "Download JSON"), ("md", "Download Markdown"), ("pdf", "Download PDF")))
+    h = [head, '<p class="muted">'
+         + LH("The report as the platform stores it: evidence is given as a reference (locator and SHA-256), never as an "
+              "excerpt of a log, code or standard. Every finding is a proposal until a reviewer decides it; this page "
+              "only reads.") + "</p>", f'<p class="dl">{dl}</p>']
+    st = _e(RUN_STATUS.get(run["status"], run["status"]))
+    h.append(f'<div class="tbl"><table><tr><th>{L("Audit type")}</th><td><code>{_e(run["type"])}</code></td></tr>'
+             f'<tr><th>{L("Status")}</th><td>{st}</td></tr>' + _scope_rows(run.get("scope") or {})
+             + f'<tr><th>{L("Requested by")}</th><td>{_e(run.get("requested_by") or "—")}</td></tr>'
+             f'<tr><th>{L("Started")}</th><td>{_when(run.get("started_at"))}</td></tr>'
+             f'<tr><th>{L("Completed")}</th><td>{_when(run["completed_at"]) if run.get("completed_at") else
+                                                 f'<span class="muted">{L("not yet")}</span>'}</td></tr></table></div>')
+    if r.get("unavailable_documents"):
+        h.append(f'<p class="warn-box">{L("Depends on documents the base cannot check")}: '
+                 + ", ".join(_e(x) for x in r["unavailable_documents"]) + ' (<a href="#niedostepne">'
+                 + L("unavailable documents") + "</a>)</p>")
+    if r.get("standards_cited"):
+        h.append(f'<p>{L("Standards cited")}: ' + ", ".join(f"<code>{_e(x)}</code>" for x in r["standards_cited"]) + "</p>")
+    snaps = r.get("snapshots") or []
+    if snaps:
+        h.append(f'<p>{L("Code snapshots")}: ' + ", ".join(f'<code>{_e(x["repository"])}@{_e(str(x["commit_sha"])[:12])}</code>'
+                                                    for x in snaps) + "</p>")
+    counts = ", ".join(f"{_e(k)} {v}" for k, v in sorted(s["by_status"].items())) or "0"
+    h.append(f'<h2>{L("Summary")}</h2><p>{s["findings"]} {L("findings")} ({counts}); {s["awaiting_review"]} '
+             f'{L("awaiting review")}; {s["proposed_tests"]} {L("proposed tests")}.</p>')
+    cov = r.get("coverage")
+    if cov:
+        h.append(f'<p>{L("Requirement coverage")}: '
+                 + ", ".join(f"{_e(k)} {v}" for k, v in sorted(cov["by_status"].items())) + "</p>")
+    h.append(f'<h2>{L("Findings")}</h2>')
+    if not r["findings"]:
+        h.append(f'<p class="muted">{L("No findings.")}</p>')
+    for f in r["findings"]:
+        fst = _e(FINDING_STATUS.get(f["status"], f["status"]))
+        if f["status"] == "open":
+            fst = f'<span class="gap">{fst}</span>'
+        ev = "".join(
+            f'<tr><td>{_e(e["type"])}</td><td>{_e(e["source_ref"].get("tag") or _cut(json.dumps(e["source_ref"], sort_keys=True, ensure_ascii=False), 160))}</td>'
+            f'<td><code>{_e(_cut(json.dumps(e["locator"], sort_keys=True, ensure_ascii=False), 120))}</code></td>'
+            f'<td><code>{_e((e.get("excerpt_hash") or "—")[:12])}</code></td><td>{_e(e["supports_or_refutes"])}</td></tr>'
+            for e in f["evidence"])
+        extra = "".join(f'<li>{L("Review")} {_when(v.get("decided_at"))}: {_e(v["decision"])} '
+                        f'({_e(v["reviewer"])}): {_e(v["rationale"])}</li>' for v in f["reviews"])
+        extra += "".join(f'<li>{L("Proposed test")} ({_e(t["status"])}): {_e(t.get("expect") or "—")}'
+                         + (f' (OCA: {_e(", ".join(t["oca_test_cases"]))})' if t.get("oca_test_cases") else "")
+                         + "</li>" for t in f["proposed_tests"])
+        extra += "".join(f'<li>{L("Remediation")} ({_e(m["status"])}): {_e(m["recommendation"])}</li>'
+                         for m in f["remediation"])
+        h.append(f'<details class="finding"><summary>{fst} · {_e(f["severity"])} · {_e(f["title"])}</summary>'
+                 f'<p class="muted"><code>{_e(f["key"])}</code> · {_e(f["classification"])} · '
+                 f'{L("confidence")} {_e(f["confidence"])} · {L("evidence level")} {_e(f["evidence_level"])}</p>'
+                 f'<p>{_e(f["description"])}</p>'
+                 f'<div class="tbl"><table><tr><th>{L("Evidence")}</th><th>{L("Reference")}</th><th>{L("Locator")}</th>'
+                 f'<th>SHA-256</th><th></th></tr>{ev}</table></div>' + (f"<ul>{extra}</ul>" if extra else "") + "</details>")
+    h.append(f'<h2>{L("Limitations")}</h2><ul>' + "".join(f"<li>{_e(x)}</li>" for x in r["limitations"]) + "</ul>")
     return _note(crumb, "".join(h))
 
 
@@ -1959,7 +2047,8 @@ def render_parts(data: dict) -> dict:
     sections = _views(data)
     views = {i: section_html(i, h) for i, h in sections if i not in DYNAMIC_VIEWS}
     keep = [(i, h) for i, h in sections if i in SHELL_VIEWS]
-    shell = _page(data, keep, server={"views": [i for i, _ in sections], "dynamic": list(DYNAMIC_VIEWS)})
+    shell = _page(data, keep, server={"views": [i for i, _ in sections], "dynamic": list(DYNAMIC_VIEWS),
+                                       "prefixes": list(DYNAMIC_PREFIXES)})
     texts = {}
     for i, h in sections:
         if i.startswith("plik--"):
@@ -2090,27 +2179,31 @@ const MAIN=document.querySelector('main');
 // first screen and loads the other views from /site/views/<id> when they are first opened; dynamic views (Knowledge
 // updates) are loaded again on every visit, because the server renders them from the database.
 const SRV=D.server||null,BASE=location.pathname.replace(/\/(index\.html|site\/?)?$/,'')+'/site/';
-const VIEWS=new Set(SRV?SRV.views:[]),DYN=new Set(SRV?SRV.dynamic:[]),VC=new Map();
+const VIEWS=new Set(SRV?SRV.views:[]),DYN=new Set(SRV?SRV.dynamic:[]),PFX=SRV&&SRV.prefixes||[],VC=new Map();
+// A view whose id carries a key (the report of one audit run) is served per request, like a dynamic view.
+function keyed(id){return PFX.some(p=>id.startsWith(p)&&id.length>p.length)}
+function isDyn(id){return DYN.has(id)||keyed(id)}
 function tpl(id){return document.querySelector('template[data-view="'+CSS.escape(id)+'"]')}
-function known(id){return VIEWS.has(id)||!!tpl(id)}
+function known(id){return VIEWS.has(id)||keyed(id)||!!tpl(id)}
 function get(path,as){return fetch(BASE+path,{credentials:'same-origin',headers:{accept:as==='json'?'application/json':'text/html'}})
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return as==='json'?r.json():r.text()})}
 function viewSource(id){const t=tpl(id);if(t)return Promise.resolve(t.content);
-  if(!SRV||!VIEWS.has(id))return Promise.resolve(null);
+  if(!SRV||!(VIEWS.has(id)||keyed(id)))return Promise.resolve(null);
   if(VC.has(id))return VC.get(id);
   const p=get('views/'+encodeURIComponent(id)).then(h=>{const t=document.createElement('template');t.innerHTML=h;return t.content});
-  if(!DYN.has(id)){VC.set(id,p);p.catch(()=>VC.delete(id))}
+  if(!isDyn(id)){VC.set(id,p);p.catch(()=>VC.delete(id))}
   return p}
 function failed(id,err){const s=document.createElement('section');s.id=id;
   s.innerHTML='<div class=crumb><span class=crumb-current></span></div><h1></h1><p class=warn-box></p><p><button type=button class=retry></button></p>';
   s.querySelector('.crumb-current').textContent=T('Not loaded','');s.querySelector('h1').textContent=T('This view could not be loaded','');
   s.querySelector('.warn-box').textContent=T('The server did not send this view ('+err.message+'). Check the connection or sign in again, then retry.','');
   s.querySelector('.retry').textContent=T('Try again','');s.dataset.failed='1';return s}
-async function mount(id){let s=document.getElementById(id);if(s&&!DYN.has(id)&&!s.dataset.failed)return s;
+async function mount(id){let s=document.getElementById(id);if(s&&!isDyn(id)&&!s.dataset.failed)return s;
   let n;MAIN.setAttribute('aria-busy','true');
   try{const c=await viewSource(id);if(!c)return null;n=document.importNode(c,true).firstElementChild}catch(e){n=failed(id,e)}
   finally{MAIN.removeAttribute('aria-busy')}
-  s=document.getElementById(id);if(s&&!DYN.has(id)&&!s.dataset.failed&&!n.dataset.failed)return s;   // loaded meanwhile
+  s=document.getElementById(id);if(s&&!isDyn(id)&&!s.dataset.failed&&!n.dataset.failed)return s;   // loaded meanwhile
+  n.querySelectorAll('a[data-site-href]').forEach(a=>a.href=BASE+a.dataset.siteHref);   // downloads: next to the views
   n.hidden=true;if(s)s.replaceWith(n);else MAIN.appendChild(n);return n}
 function curId(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}return h&&known(h)?h:'start'}
 function CUR(){return document.getElementById(curId())}
