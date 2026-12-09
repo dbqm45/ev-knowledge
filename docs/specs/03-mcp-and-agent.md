@@ -117,7 +117,7 @@ The three sections are the tool groups of `tools/ev_servers.py` (F5-00): `python
 | `ev_process_simulate` (`simulate_process_scenario`) | `process_version`, `scenario`, `assumptions[]` | Walk through the finite state machine derived from the process variants; assumptions are listed; no CPMS call. | P2 |
 | `ev_process_diagram` (`generate_process_diagram`) | `process_version`, `format` (`mermaid`, `bpmn`) | Diagram text, syntax-checked. | P2 |
 | `ev_device_*` (`get_device_profile`, `compare_device_capabilities`, `get_device_known_issues`) | model, firmware | Capabilities with status (declared, certified, observed) and source. | P2 |
-| `ev_roaming_*` (`get_roaming_partner_profile`, `get_ocpi_endpoint_matrix`) | partner, module, version | OCPI roles, versions, endpoints, capabilities. | P2 |
+| `ev_roaming_partner` (`get_roaming_partner_profile`) | `partner?` | Stored OCPI roaming partner profiles (F7-11): without `partner` the partners with the version, date and finding count of the newest profile; with it the newest profile (version, claimed roles, agreed custom modules, findings of the Versions and version details check, endpoints per module and role, typical interfaces not offered), changes against the profile before and the history. Profiles are imported from the command line (`python -m evplatform.roaming.partners import`), never by a tool; credentials are refused at import. | now |
 
 ### 5.2 `ev-system` (read-only access to the CPMS)
 

@@ -642,6 +642,21 @@ def ev_system_catalog(repository: str | None = None, commit: str | None = None) 
     return _with_db(lambda c: sysq.overview(c, repository, commit), "catalog snapshots")
 
 
+@server.tool(title="Stored OCPI roaming partner profiles", annotations=READ_ONLY)
+@_enveloped
+def ev_roaming_partner(partner: str | None = None) -> dict[str, Any]:
+    """OCPI roaming partner profiles stored in the database (F7-11). Without `partner`: the partners with the OCPI
+    version, date and finding count of their newest profile. With it: the newest profile (version, claimed roles,
+    agreed custom modules, findings of the Versions and version details check, endpoints per module and role, typical
+    interfaces of the roles that the partner does not offer), the changes against the profile before (endpoints added
+    and removed, findings new and gone) and the history. Profiles are imported from the command line
+    (python -m evplatform.roaming.partners import); this tool only reads. Findings are potential issues, not verdicts."""
+    from evplatform.roaming import partners as rp
+    if partner:
+        return _with_db(lambda c: rp.profile(c, partner), "roaming partner profiles")
+    return _with_db(lambda c: {"partners": rp.partners(c)}, "roaming partner profiles")
+
+
 @server.tool(title="API endpoints of a company repository", annotations=READ_ONLY)
 @_enveloped
 def ev_system_endpoints(repository: str, query: str | None = None, commit: str | None = None) -> dict[str, Any]:

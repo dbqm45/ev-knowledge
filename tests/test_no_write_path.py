@@ -62,6 +62,7 @@ CALLS = {
     "ev_trace": [{"question": "requirements_with_errata"}],
     "ev_compare_versions": [{"document": "201-P2"}, {"document": HOSTILE}],
     "ev_system_catalog": [{}, {"repository": HOSTILE}],
+    "ev_roaming_partner": [{}, {"partner": HOSTILE}],
     "ev_system_endpoints": [{"repository": "x", "query": HOSTILE}],
     "ev_system_entities": [{"repository": "x", "query": HOSTILE}],
     "ev_system_compare": [{"repository": "x", "old_commit": HOSTILE}],
