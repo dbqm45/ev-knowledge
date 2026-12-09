@@ -269,6 +269,17 @@ component, endpoint or table, the components linked to it directly (with how sur
 them up to five steps. `ev_system_compare` also lists dependencies added and removed. The site shows the latest snapshot
 of each repository (Company systems) and the audit runs (Audit runs), rendered per request from the database (F5-14a).
 
+## OCPI roaming partner profiles
+
+`python -m evplatform.roaming.partners import FILE.json --key KEY --version 2.3.0 --actor WHO [--role CPO]
+[--custom-agreed ID]` (F7-11, migration 0018) checks a partner's Versions list and version details answers with
+`evplatform.roaming.ocpi.check_partner` and stores the input and the result in `architecture.roaming_partner_profiles`.
+A profile is never overwritten; an input with the same SHA-256 as the newest profile is UNCHANGED. An input with a key
+or URL query parameter named like a token, password, secret or authorization is refused: the credentials of OCPI do not
+belong in the platform. `show KEY` and the read-only MCP tool `ev_roaming_partner` give the newest profile, its changes
+against the profile before (endpoints added and removed, findings new and gone) and the history. Findings are potential
+issues for a person to judge.
+
 ## The audit worker
 
 `evplatform/audit/worker.py` (plan F5-07a, variant B of D-01) runs a trace audit as a job:

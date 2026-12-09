@@ -280,6 +280,15 @@ CREATE TABLE architecture.component_dependencies (
 );
 -- api_endpoints (component_id, method, path, schema) and database_entities (component_id, entity_name,
 -- schema_definition) as in v0.9; the catalog holds structure only, never record values.
+CREATE TABLE architecture.roaming_partners (               -- OCPI roaming partners (F7-11, migration 0018)
+  id uuid PRIMARY KEY, stable_key text NOT NULL UNIQUE, name text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(), created_by text NOT NULL
+);
+CREATE TABLE architecture.roaming_partner_profiles (       -- one check of a partner; never overwritten
+  id uuid PRIMARY KEY, partner_id uuid NOT NULL REFERENCES architecture.roaming_partners(id),
+  ocpi_version text NOT NULL, roles text[], custom_agreed text[], versions jsonb, details jsonb,
+  result jsonb NOT NULL, input_sha256 text NOT NULL, imported_at timestamptz NOT NULL DEFAULT now(), imported_by text NOT NULL
+);                                                         -- credentials are refused at import, never stored
 
 CREATE TABLE process.processes (
   id uuid PRIMARY KEY, stable_key text NOT NULL UNIQUE, name text NOT NULL, domain text NOT NULL,
