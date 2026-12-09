@@ -1,0 +1,14 @@
+name: NotifyEVChargingNeedsResponse
+protocol: ocpp-2.1
+title: NotifyEVChargingNeedsResponse, whether the CSMS will provide a charging schedule
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Rejected, Processing, NoChargingProfile]
+fields:
+  - {name: status, required: true, type: NotifyEVChargingNeedsStatusEnumType, note: "Accepted: a schedule follows shortly; Processing: a schedule follows after some processing time and triggers a renegotiation (K16). With ISO 15118-2 Rejected means the CSMS will not provide a schedule and the station uses a TxDefaultProfile or a schedule without limit [21-P2 K15.FR.04]. New in 2.1: in an ISO 15118-20 session NoChargingProfile says that no profile will be provided [21-P2 K18.FR.04] and Rejected that the requested energy transfer type is not possible. The status says the message was processed, not that the needs can be met"}
+  - {name: statusInfo, required: false, type: StatusInfoType, note: "In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1)."}
+schema_file: NotifyEVChargingNeedsResponse.json
+sources: ["[21-P2 Messages §1.50]", "[21-P2 Enumerations §3.70]", "[21-P2 K15.FR.03]", "[21-P2 K15.FR.04]", "[21-P2 K15.FR.05]", "[21-P2 K18.FR.04]", "[21-P2 Datatypes §2.93]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-09
