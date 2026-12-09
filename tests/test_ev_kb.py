@@ -267,6 +267,22 @@ class TestLocate(unittest.TestCase):
         self.assertEqual(self.status("#Live Status Interface"), ["OK"])
         self.assertEqual(self.status("#Tariffs"), ["SECTION_NOT_FOUND"])
 
+    def test_use_case_and_requirement_point_at_definition_not_mention(self):
+        doc = "\n".join([
+            "See K11 - Set / Update External Charging Limit for details.",            # 1 mention in a sentence
+            "the requirements K11.FR.04 and K13.FR.03 apply (see",                    # 2 mention in prose
+            "K11.FR.04 and K13.FR.03)",                                               # 3 prose wrapped to line start
+            "AND H01.FR.18",                                                          # 4 condition column of a row
+            "K11 - Set / Update External Charging Limit",                             # 5 use case heading
+            "K11.FR.04    K11.FR.01          The Charging Station SHALL send a",      # 6 row with column gaps
+            "H01.FR.18 If the Configuration Variable: The Charging Station SHALL",     # 7 row, gaps collapsed
+            "K13.FR.03",                                                              # 8 row, ID alone on its line
+        ])
+        lines = {rest: ev_kb.locate(rest, doc)[0].line for rest in ("K11", "K11.FR.04", "H01.FR.18", "K13.FR.03")}
+        self.assertEqual(lines, {"K11": 5, "K11.FR.04": 6, "H01.FR.18": 7, "K13.FR.03": 8})
+        only_mentioned = ev_kb.locate("K11.FR.04", "\n".join(doc.splitlines()[:4]))[0]
+        self.assertEqual((only_mentioned.status, only_mentioned.line), ("OK", 2))     # no row: the first mention
+
     def test_unsupported_locator_is_unchecked(self):
         self.assertEqual(self.status("tabela F"), ["NIESPRAWDZONE"])
 
