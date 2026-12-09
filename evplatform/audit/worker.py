@@ -2,6 +2,9 @@
 with a person, never with an automatic verdict.
 
     python -m evplatform.audit.worker create TRACE.json --protocol ocpp-2.0.1 [--process cold-boot] --by USER
+    python -m evplatform.audit.worker create EXCHANGE.json --type ocpi_exchange --protocol ocpi-2.3.0 --by USER
+    python -m evplatform.audit.worker create EXCHANGE.json --type cdr_reconciliation --protocol ocpi-2.3.0
+        [--ocpp-protocol ocpp-2.0.1] [--energy-tolerance-wh 10] [--time-tolerance-s 60] --by USER
     python -m evplatform.audit.worker run [--run ID]          one queued or interrupted run (or the given one)
     python -m evplatform.audit.worker status ID
     python -m evplatform.audit.worker cancel ID --by USER
@@ -9,6 +12,8 @@ with a person, never with an automatic verdict.
 
 Lifecycle of `audit.audit_runs`: queued → running → awaiting_review → completed (or failed, cancelled).
 - `create` stores the scope and a pointer to the input (its path and SHA-256), not the input: a trace can hold tokens.
+  Audit types: `message_trace` (OCPP frames, evplatform/audit/rules.py), `ocpi_exchange` and `cdr_reconciliation`
+  (a recorded OCPI exchange and its CDRs against an OCPP trace, evplatform/audit/roaming_audit.py).
 - `run` claims one run (several workers never take the same one), checks that the input still has its SHA-256, runs the
   deterministic rules, writes the findings in batches and records a checkpoint after each batch.
   A run that stopped half way (the process died) continues from its checkpoint; a finding already written is not
@@ -44,9 +49,21 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def create(conn: Any, trace_path: Path, protocol: str, *, process: str | None = None, requested_by: str | None = None) -> dict:
-    if protocol not in rules.PROTOCOLS:
-        raise WorkerError(f"unknown protocol {protocol!r}: {', '.join(rules.PROTOCOLS)}")
+def create(conn: Any, trace_path: Path, protocol: str, *, process: str | None = None, requested_by: str | None = None,
+           audit_type: str = "message_trace", options: dict | None = None) -> dict:
+    from evplatform.audit import roaming_audit as ra
+    if audit_type == "message_trace":
+        if protocol not in rules.PROTOCOLS:
+            raise WorkerError(f"unknown protocol {protocol!r}: {', '.join(rules.PROTOCOLS)}")
+    elif audit_type in ra.AUDIT_TYPES:
+        if protocol not in ra.OCPI_PROTOCOLS:
+            raise WorkerError(f"an OCPI audit needs the protocol {' or '.join(ra.OCPI_PROTOCOLS)}, not {protocol!r}")
+        if process:
+            raise WorkerError("an OCPI audit has no reference process")
+        if (options or {}).get("ocpp_protocol") not in (None, *rules.PROTOCOLS):
+            raise WorkerError(f"unknown OCPP protocol {options['ocpp_protocol']!r}: {', '.join(rules.PROTOCOLS)}")
+    else:
+        raise WorkerError(f"unknown audit type {audit_type!r}: message_trace, {', '.join(ra.AUDIT_TYPES)}")
     path = Path(trace_path).resolve()
     if not path.is_file():
         raise WorkerError(f"{path.name}: no such file")
@@ -57,8 +74,11 @@ def create(conn: Any, trace_path: Path, protocol: str, *, process: str | None = 
     run_id = str(uuid.uuid4())
     scope = {"protocol": protocol, "process": process, "input": {"path": str(path), "name": path.name, "sha256": _sha(path)},
              "requested_by": requested_by}
+    opts = {k: v for k, v in (options or {}).items() if v is not None}
+    if opts and audit_type == "cdr_reconciliation":
+        scope["options"] = opts
     conn.execute("INSERT INTO audit.audit_runs (id, audit_type, scope, status, requested_by) "
-                 "VALUES (%s, 'message_trace', %s, 'queued', %s)", (run_id, json.dumps(scope), user))
+                 "VALUES (%s, %s, %s, 'queued', %s)", (run_id, audit_type, json.dumps(scope), user))
     return {"audit_run_id": run_id, "status": "queued"}
 
 
@@ -68,7 +88,7 @@ def _claim(conn: Any, run_id: str | None) -> tuple | None:
     where = "id = %s" if run_id else (f"(status = 'queued' OR (status = 'running' AND "
                                       f"coalesce(heartbeat_at, started_at) < now() - interval '{STALE}'))")
     args: tuple = (run_id,) if run_id else ()
-    return conn.execute(f"SELECT id, status, scope, checkpoint FROM audit.audit_runs WHERE {where} "
+    return conn.execute(f"SELECT id, status, scope, checkpoint, audit_type FROM audit.audit_runs WHERE {where} "
                         "ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED", args).fetchone()
 
 
@@ -84,7 +104,7 @@ def run(conn: Any, run_id: str | None = None, root: Path = rules.ROOT, *, batch:
         row = _claim(conn, run_id)
         if row is None:
             return {"status": "idle", "note": "no queued or interrupted audit run"}
-        rid, status, scope, state = row
+        rid, status, scope, state, audit_type = row
         if status not in ("queued", "running"):
             raise WorkerError(f"run {rid} is {status}; only a queued or interrupted run is processed")
         conn.execute("UPDATE audit.audit_runs SET status = 'running', started_at = coalesce(started_at, now()), "
@@ -96,8 +116,13 @@ def run(conn: Any, run_id: str | None = None, root: Path = rules.ROOT, *, batch:
         path = Path(inp["path"])
         if not path.is_file() or _sha(path) != inp["sha256"]:
             raise WorkerError(f"the input {inp['name']} is missing or changed since the run was created (SHA-256)")
-        result = rules.audit_trace(json.loads(path.read_text(encoding="utf-8")), scope["protocol"], scope.get("process"),
-                                   inp["name"], root, use_schemas=use_schemas)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if audit_type == "message_trace":
+            result = rules.audit_trace(data, scope["protocol"], scope.get("process"), inp["name"], root,
+                                       use_schemas=use_schemas)
+        else:
+            from evplatform.audit import roaming_audit as ra
+            result = ra.audit_input(audit_type, data, scope, inp["name"], root)
         if "error" in result:
             raise WorkerError(result["error"])
         found = result["findings"]
@@ -206,8 +231,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create")
     c.add_argument("trace", type=Path)
-    c.add_argument("--protocol", required=True, choices=rules.PROTOCOLS)
+    c.add_argument("--type", default="message_trace", choices=("message_trace", "ocpi_exchange", "cdr_reconciliation"))
+    c.add_argument("--protocol", required=True, help="ocpp-1.6, ocpp-2.0.1, ocpp-2.1; ocpi-2.3.0 or ocpi-2.2.1 for OCPI")
     c.add_argument("--process")
+    c.add_argument("--ocpp-protocol", help="cdr_reconciliation: the protocol of the OCPP frames (default ocpp-2.0.1)")
+    c.add_argument("--energy-tolerance-wh", type=float)
+    c.add_argument("--time-tolerance-s", type=float)
     c.add_argument("--by", required=True)
     r = sub.add_parser("run")
     r.add_argument("--run")
@@ -222,7 +251,11 @@ def main(argv: list[str] | None = None) -> int:
     import psycopg
     with psycopg.connect(a.url, autocommit=True) as conn:
         try:
-            out = {"create": lambda: create(conn, a.trace, a.protocol, process=a.process, requested_by=a.by),
+            out = {"create": lambda: create(conn, a.trace, a.protocol, process=a.process, requested_by=a.by,
+                                            audit_type=a.type,
+                                            options={"ocpp_protocol": a.ocpp_protocol,
+                                                     "energy_tolerance_wh": a.energy_tolerance_wh,
+                                                     "time_tolerance_s": a.time_tolerance_s}),
                    "run": lambda: run(conn, a.run),
                    "status": lambda: status(conn, a.id),
                    "cancel": lambda: cancel(conn, a.id, a.by),

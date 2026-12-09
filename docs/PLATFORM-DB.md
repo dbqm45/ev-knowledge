@@ -291,6 +291,19 @@ checkpoint and does not write a finding twice. `complete` needs the role `review
 the person who cancels. Migration 0017 adds `created_at`, `heartbeat_at`, `checkpoint` and `error` to `audit.audit_runs`,
 so the worker writes only to the `audit` schema. MCP `ev_audit_status` shows a run; no MCP tool starts or completes one.
 
+Besides an OCPP trace (`--type message_trace`, the default) the worker runs two OCPI audits
+(`evplatform/audit/roaming_audit.py`):
+
+- `--type ocpi_exchange --protocol ocpi-2.3.0|ocpi-2.2.1`: the rules of `ev_check_ocpi_exchange` over a JSON object
+  `{"records": [...], "endpoints": [...]}`;
+- `--type cdr_reconciliation`: the rules of `ev_reconcile_cdr` over `{"records", "endpoints", "frames", "links"}`, with
+  `--ocpp-protocol` and the tolerances `--energy-tolerance-wh` and `--time-tolerance-s` kept in the scope as `options`.
+  Without a tolerance the derived rules (energy, time window) are not run, as in the MCP tool.
+
+Each finding has the source tag of its rule as standard evidence and the record as log evidence: a locator and the
+SHA-256 of the record, never the record, because a recorded exchange can hold tokens. The findings start as
+`potential_issue` and go through the same review, report (JSON, Markdown, PDF) and comparison as those of a trace.
+
 ## A common event model for logs
 
 `evplatform/events/model.py` (plan F7-06) gives every log source the same event: time (UTC, or none when the source has
