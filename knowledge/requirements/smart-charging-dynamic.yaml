@@ -1,0 +1,64 @@
+topic: smart-charging-dynamic
+title: "Dynamic charging profiles: push, pull and external updates (OCPP 2.1, K28 and K29)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: smart-charging-dynamic.01
+    text: "A charging profile with chargingProfileKind Dynamic has exactly one schedule with exactly one period, and that period has startPeriod 0."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K28.FR.01]", "[21-P2 K28.FR.02]", "[21-P2 K29.FR.01]", "[21-P2 K29.FR.02]"]
+  - id: smart-charging-dynamic.02
+    text: "The station answers SetChargingProfileResponse Rejected for a dynamic profile that breaks that shape (optionally reasonCode InvalidSchedule) and for a profile of another kind that carries dynUpdateInterval (optionally InvalidProfile)."
+    kind: must
+    artifacts: [code]
+    check_hint: "Does the station reject dynUpdateInterval on an Absolute, Recurring or Relative profile?"
+    sources: ["[21-P2 K28.FR.03]", "[21-P2 K28.FR.04]"]
+  - id: smart-charging-dynamic.03
+    text: "The station sets dynUpdateTime to the current time when it accepts a dynamic profile without one and after every applied update, whether pushed by the CSMS, pulled from it or received from an external system."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K28.FR.05]", "[21-P2 K28.FR.09]", "[21-P2 K29.FR.06]"]
+  - id: smart-charging-dynamic.04
+    text: "For a dynamic profile the station answers UpdateDynamicScheduleRequest with Accepted and applies the values at once; for a profile of another kind it answers Rejected, optionally with reasonCode InvalidProfile."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K28.FR.06]", "[21-P2 K28.FR.11]"]
+  - id: smart-charging-dynamic.05
+    text: "With dynUpdateInterval above 0 the station sends PullDynamicScheduleUpdateRequest with the chargingProfileId once the interval has passed since dynUpdateTime, and applies the values of the response at once."
+    kind: must
+    artifacts: [code]
+    check_hint: "Wniosek: K28.FR.10 writes dynUpdateTime + dynUpdateInterval >= current time; the scenario and the field description show the request is due when that time is reached. Does the implementation pull after the interval, not before it?"
+    sources: ["[21-P2 K28.FR.08]", "[21-P2 K28.FR.10]", "[21-P2 K28]", "[21-P2 Datatypes §2.17]"]
+  - id: smart-charging-dynamic.06
+    text: "The CSMS answers PullDynamicScheduleUpdateRequest with Accepted and the limits or setpoints to use, or with Rejected (optionally InvalidProfile) when the profile does not exist or is not dynamic."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K28.FR.07]", "[21-P2 K28.FR.12]", "[21-P2 Messages §1.62]"]
+  - id: smart-charging-dynamic.07
+    text: "When a dynamic schedule has a duration and the current time passes dynUpdateTime plus duration, the station treats the profile as invalid and uses the next valid profile; the next update makes it valid again unless a higher stack level applies."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Is there a profile with a lower stack level to fall back to, as the source advises?"
+    sources: ["[21-P2 K28.FR.13]", "[21-P2 K28.FR.14]", "[21-P2 K28.FR.15]", "[21-P2 K29.FR.07]", "[21-P2 K29.FR.08]", "[21-P2 K29]"]
+  - id: smart-charging-dynamic.08
+    text: "When a CSMS TxProfile or TxDefaultProfile of kind Dynamic has operationMode ExternalLimits or ExternalSetpoint, the station uses the limit or setpoint from the external system as the value of that profile."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K29.FR.03]"]
+  - id: smart-charging-dynamic.09
+    text: "Otherwise, when ExternalConstraintsProfileDisallowed is false or absent and an external system gives a single limit, the station keeps it as a ChargingStationExternalConstraints profile of kind Dynamic with one period and updates that value on each change."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K29.FR.04]", "[21-P2 K29.FR.05]", "[21-P2 Variables §2.10.8]"]
+  - id: smart-charging-dynamic.10
+    text: "When an external update changes the charging limit by more than LimitChangeSignificance, the station reports it with NotifyChargingLimitRequest as in K11."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K29]", "[21-P2 Variables §2.10.12]"]
+  - id: smart-charging-dynamic.11
+    text: "Dynamic profiles suit the ISO 15118-20 dynamic control mode. With ISO 15118-2 or the scheduled control mode every change of the limit or setpoint causes a renegotiation between vehicle and station."
+    kind: should
+    artifacts: [design]
+    check_hint: "Wniosek: a CSMS that updates often should avoid dynamic profiles for sessions in scheduled control mode or with ISO 15118-2."
+    sources: ["[21-P2 §5.5]", "[21-P2 K18]"]

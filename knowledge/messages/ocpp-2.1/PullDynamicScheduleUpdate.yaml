@@ -1,0 +1,20 @@
+name: PullDynamicScheduleUpdate
+protocol: ocpp-2.1
+title: PullDynamicScheduleUpdateRequest, the station asks for new values of a dynamic charging profile
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/PullDynamicScheduleUpdateResponse
+fields:
+- name: chargingProfileId
+  required: true
+  type: integer
+  note: id of the charging profile to update. The station sends the request when dynUpdateInterval of the profile is above 0 and that interval has passed since dynUpdateTime
+schema_file: PullDynamicScheduleUpdateRequest.json
+sources:
+- '[21-P2 Messages §1.62]'
+- '[21-P2 K28]'
+- '[21-P2 K28.FR.10]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

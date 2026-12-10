@@ -1,0 +1,11 @@
+component: SmartChargingCtrlr
+name: ExternalConstraintsProfileDisallowed
+title: Whether an external system may create a ChargingStationExternalConstraints profile (OCPP 2.1)
+required: false
+mutability: readwrite
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. When false or absent, an external system (for example an energy management system) may submit limits that the station keeps as a ChargingStationExternalConstraints profile. When true, such profiles are not created; an external system can then influence charging only while a CSMS profile (TxProfile or TxDefaultProfile) has a period with operationMode ExternalLimits or ExternalSetpoint."
+sources: ["[21-P2 Variables §2.10.8]", "[21-P2 K29]", "[21-P2 K29.FR.04]"]
+confidence: verified
+last_verified: 2026-12-10

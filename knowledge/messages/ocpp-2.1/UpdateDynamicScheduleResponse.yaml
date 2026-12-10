@@ -1,0 +1,26 @@
+name: UpdateDynamicScheduleResponse
+protocol: ocpp-2.1
+title: UpdateDynamicScheduleResponse, whether the station applied the update
+role: response
+statuses: [Accepted, Rejected]
+sender: evse
+receiver: csms
+fields:
+- name: status
+  required: true
+  type: ChargingProfileStatusEnumType
+  note: Accepted when the profile is a dynamic profile and the new values are applied at once; Rejected (optionally with reasonCode InvalidProfile) when the profile is not of kind Dynamic
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: detailed status info. In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: UpdateDynamicScheduleResponse.json
+sources:
+- '[21-P2 Messages §1.88]'
+- '[21-P2 Enumerations §3.16]'
+- '[21-P2 K28.FR.06]'
+- '[21-P2 K28.FR.11]'
+- '[21-P2 Datatypes §2.93]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'
