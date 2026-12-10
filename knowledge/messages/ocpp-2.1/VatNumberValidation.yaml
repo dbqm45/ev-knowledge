@@ -1,0 +1,25 @@
+name: VatNumberValidation
+protocol: ocpp-2.1
+title: VatNumberValidationRequest, the station asks the CSMS to check a VAT number for the receipt
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/VatNumberValidationResponse
+fields:
+- name: vatNumber
+  required: true
+  type: string[0..20]
+  note: VAT number entered by the driver, to be included on the receipt
+- name: evseId
+  required: false
+  type: integer
+  note: EVSE the check is for (0 or above); the CSMS returns the same evseId
+schema_file: VatNumberValidationRequest.json
+sources:
+- '[21-P2 Messages §1.91]'
+- '[21-P2 C18]'
+- '[21-P2 C18.FR.08]'
+- '[21-P2 C18.FR.10]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

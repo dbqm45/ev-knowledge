@@ -1,0 +1,39 @@
+name: VatNumberValidationResponse
+protocol: ocpp-2.1
+title: VatNumberValidationResponse, result of the VAT number check
+role: response
+statuses: [Accepted, Rejected]
+sender: csms
+receiver: evse
+fields:
+- name: vatNumber
+  required: true
+  type: string[0..20]
+  note: the VAT number that was checked
+- name: evseId
+  required: false
+  type: integer
+  note: the evseId of the request, when it had one
+- name: status
+  required: true
+  type: GenericStatusEnumType
+  note: Accepted when the number is valid, Rejected otherwise
+- name: company
+  required: false
+  type: AddressType
+  note: company address for the VAT number, optionally returned with Accepted
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: additional info on the status. In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: VatNumberValidationResponse.json
+sources:
+- '[21-P2 Messages §1.91]'
+- '[21-P2 Datatypes §2.5]'
+- '[21-P2 C18]'
+- '[21-P2 C18.FR.09]'
+- '[21-P2 C18.FR.10]'
+- '[21-P2 Datatypes §2.93]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

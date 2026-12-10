@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: SettlementByCSMS
+title: Whether the CSMS settles ad hoc payments with the PSP (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. When true, the CSMS settles the total cost directly with the PSP using the PspRef in the idToken and the station does not settle via the payment terminal; when absent or false, the station settles via the payment terminal."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C21.FR.01]", "[21-P2 C21.FR.05]", "[21-P2 C21.FR.06]"]
+confidence: verified
+last_verified: 2026-12-10
