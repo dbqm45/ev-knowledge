@@ -9,11 +9,11 @@ requirements:
     artifacts: [code]
     sources: ["[21-P2 K28.FR.01]", "[21-P2 K28.FR.02]", "[21-P2 K29.FR.01]", "[21-P2 K29.FR.02]"]
   - id: smart-charging-dynamic.02
-    text: "The station answers SetChargingProfileResponse Rejected for a dynamic profile that breaks that shape (optionally reasonCode InvalidSchedule) and for a profile of another kind that carries dynUpdateInterval (optionally InvalidProfile)."
+    text: "The station answers SetChargingProfileResponse Rejected for a dynamic profile that breaks that shape (optionally reasonCode InvalidSchedule) and for a profile of another kind that carries dynUpdateInterval or dynUpdateTime (optionally InvalidProfile)."
     kind: must
     artifacts: [code]
     check_hint: "Does the station reject dynUpdateInterval on an Absolute, Recurring or Relative profile?"
-    sources: ["[21-P2 K28.FR.03]", "[21-P2 K28.FR.04]"]
+    sources: ["[21-P2 K28.FR.03]", "[21-P2 K28.FR.04]", "[21-P2 K01.FR.122]"]
   - id: smart-charging-dynamic.03
     text: "The station sets dynUpdateTime to the current time when it accepts a dynamic profile without one and after every applied update, whether pushed by the CSMS, pulled from it or received from an external system."
     kind: must
