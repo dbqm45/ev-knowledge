@@ -21,7 +21,7 @@ Zamknij i otwórz terminal, sprawdź: `uv --version`.
 **2. Sklonuj bazę:**
 ```bash
 cd ~
-git clone https://github.com/circlek-global/evnm-service-knowledge-intelligence.git ev-intelligence
+git clone https://github.com/dbqm45/ev-knowledge.git ev-intelligence
 ```
 
 **3. Sprawdź, że serwer startuje** (uv sam pobierze Pythona i pakiety `mcp`, `PyYAML`):

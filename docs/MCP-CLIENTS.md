@@ -61,7 +61,7 @@ args = ["/path/to/ev-intelligence/tools/ev_kb_mcp.py"]
 
 ### Claude Desktop and Claude Code behind the company Claude apps gateway
 
-At Circle K, Claude Code and Claude Desktop sign in through the Claude apps gateway with Okta (Confluence: "How-to: Connect to Claude apps gateway"). The gateway is reachable only from the Fortinet VPN or the Warsaw office network. Two consequences for MCP:
+In the company setup, Claude Code and Claude Desktop sign in through the Claude apps gateway with Okta (Confluence: "How-to: Connect to Claude apps gateway"). The gateway is reachable only from the Fortinet VPN or the Warsaw office network. Two consequences for MCP:
 
 - **Claude Desktop:** the sign-in has no claude.ai account behind it, so the page *Customize > Connectors* stays empty and cannot be used to add servers. Add the server under *Developer > Local MCP servers* instead (a local stdio server, stored in `claude_desktop_config.json`). For this tool that means the stdio command from the examples above, from a clone of the repository.
 - **Claude Code:** gateway sign-in is configured in the user settings file (`forceLoginMethod` and `forceLoginGatewayUrl`, from Claude Code 2.1.295). It concerns the model connection only; MCP servers are added as shown in the Claude Code section above.

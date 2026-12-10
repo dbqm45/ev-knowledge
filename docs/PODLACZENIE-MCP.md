@@ -19,16 +19,16 @@ Wybierz wariant:
 
 Windows (PowerShell):
 ```powershell
-git clone https://github.com/circlek-global/evnm-service-knowledge-intelligence.git
-cd evnm-service-knowledge-intelligence
+git clone https://github.com/dbqm45/ev-knowledge.git
+cd ev-knowledge
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r tools\requirements-mcp.txt
 ```
 
 macOS / Linux:
 ```bash
-git clone https://github.com/circlek-global/evnm-service-knowledge-intelligence.git
-cd evnm-service-knowledge-intelligence
+git clone https://github.com/dbqm45/ev-knowledge.git
+cd ev-knowledge
 python3 -m venv .venv
 .venv/bin/python -m pip install -r tools/requirements-mcp.txt
 ```
@@ -47,9 +47,9 @@ macOS / Linux:
 claude mcp add --scope user ev-intelligence -- /ścieżka/do/repo/.venv/bin/python /ścieżka/do/repo/tools/ev_kb_mcp.py
 ```
 
-Sprawdzenie: `claude mcp list` (status „Connected”), w sesji `/mcp` pokazuje 12 narzędzi. Zapytaj np. „Co robi stacja
+Sprawdzenie: `claude mcp list` (status „Connected”), w sesji `/mcp` pokazuje narzędzia serwera (`ev_search`, `ev_process`, `ev_requirements` i inne). Zapytaj np. „Co robi stacja
 po RequestStartTransaction bez evseId?”: odpowiedź ma mieć znaczniki `[ID §…]`. Każdy skill jest też komendą
-`/ev-intelligence:<skill>`, np. `/ev-intelligence:ev-design-review`.
+`/ev-intelligence:<skill>`, np. `/ev-intelligence:ev-design-review`. Scenariusz ręcznego testu z 15 pytaniami i oczekiwanymi odpowiedziami: `docs/MANUAL-TEST.md`.
 
 `--scope user` rejestruje serwer dla wszystkich projektów, `--scope project` zapisuje wpis w `.mcp.json` projektu
 (dla zespołu). Claude Desktop: ten sam plik i argumenty w `claude_desktop_config.json`, w sekcji `mcpServers`.
