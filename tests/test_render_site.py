@@ -60,7 +60,7 @@ class TestRenderSite(unittest.TestCase):
         self.assertIn("--accent:#5ee0c6", page)
         self.assertIn('id="theme"', page)                                  # przełącznik w górnym pasku
         self.assertIn("localStorage.getItem('ev-theme')", page)
-        self.assertEqual(page.count('class="crumb"'), page.count('<div class="cols">'))   # każda notatka ma okruszki
+        self.assertEqual(page.count('class="crumb"'), page.count('<div class="cols'))   # każda notatka ma okruszki
         self.assertIn('class="crumb-current"', page)
         self.assertEqual(rs._note(["A", "B"], "x").count('class="crumb-up"'), 1)
 
@@ -475,6 +475,18 @@ class TestModelViews(unittest.TestCase):
         self.assertIn(f'<b>{sum(len(r.get("requirements") or []) for r in kb["requirements"].values())}</b>', self.body)
         self.assertLess(self.body.index("#protokol--ocpp-1.6\" style"), self.body.index("#protokol--ocpi-2.2.1\" style"))
         self.assertIn('class="pfoot"', self.body)
+
+    def test_full_width_with_side_panel_and_stage5_views(self):
+        self.assertIn('class="cols has-aside"', self.body)
+        self.assertIn('class="aside-btn js-on"', self.body)
+        self.assertIn('class="aside-pin"', self.body)
+        self.assertIn("Messages &amp; sources", self.body)
+        self.assertIn('class="ubar"', self.body)                       # unavailable standards stay in the content
+        self.assertIn('class="card pcard rcard"', self.body)            # requirement topics as cards
+        self.assertIn('class="kbar"', self.body)
+        self.assertIn('class="dtiles"', self.body)                      # coverage map summary
+        self.assertIn('data-jump="reg-', self.body)                     # jump chips on the sources page
+        self.assertIn('class="gbar"', self.body)
 
     def test_mobile_navigation_skip_link_and_polish_marker(self):
         for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):

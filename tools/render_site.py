@@ -640,14 +640,24 @@ def _panel(title: str, body: str) -> str:
     return f'<div class="pane"><h4>{_e(title)}</h4>{body or "<p class=muted>—</p>"}</div>'
 
 
-def _note(crumb: str | list[str], article: str, aside: str = "") -> str:
+def _note(crumb: str | list[str], article: str, aside: str = "", aside_label: str = "Related") -> str:
     """Okruszki: lista elementów HTML (ostatni = bieżący) albo jeden element. JS kopiuje je do górnego paska."""
     parts = [crumb] if isinstance(crumb, str) else crumb
     sep = '<span class="crumb-sep" aria-hidden="true">/</span>'
     trail = sep.join(f'<span class="{"crumb-current" if i == len(parts) - 1 else "crumb-up"}">{p}</span>'
                      for i, p in enumerate(parts))
-    return (f'<div class="crumb">{trail}</div><div class="cols"><article>{article}</article>'
-            + (f'<aside>{aside}</aside>' if aside else "") + "</div>")
+    if not aside:
+        return f'<div class="crumb">{trail}</div><div class="cols"><article>{article}</article></div>'
+    # The right column is a panel that slides in from the right (redesign stage 5); the button above the article opens
+    # it and shows how many links it holds. Pinned, it is a column again. Without JavaScript and on phones it stays a
+    # column under or beside the article.
+    n = aside.count('class="li')
+    btn = (f'<button type="button" class="aside-btn js-on" aria-expanded="false">{_ico("menu", 16)}<span>{_e(aside_label)}</span>'
+           + (f'<span class="cnt">{n}</span>' if n else "") + "</button>")
+    head = ('<div class="aside-head js-on"><b>' + _e(aside_label) + '</b><button type="button" class="aside-pin" aria-pressed="false" '
+            'title="Keep the panel open beside the content">Pin</button><button type="button" class="aside-x" aria-label="Close the panel">✕</button></div>')
+    return (f'<div class="crumb">{trail}</div><div class="cols has-aside"><article>{btn}{article}</article>'
+            f'<aside>{head}{aside}</aside></div>')
 
 
 def _gaps(dom: dict) -> int:
@@ -828,6 +838,24 @@ def view_file(d: dict, f: dict) -> str:
     return _note([L("Skills", "Skille"), _a(f"skill--{f["skill"]}", f["skill"]), _e(_stem(f["file"]))], art, aside)
 
 
+def _stats(items) -> str:
+    """Row of stat tiles (redesign stage 5): (number, label, optional href)."""
+    return '<div class="stats sstats">' + "".join(
+        (f'<a class="stat" href="#{h}">' if h else '<div class="stat">') + f'<b>{n}</b><span>{_e(t)}</span>' + ("</a>" if h else "</div>")
+        for n, t, h in items) + "</div>"
+
+
+KINDS = ("must", "should", "may", "undefined")
+
+
+def _kindbar(counts: dict) -> str:
+    """Bar of requirement strengths: one segment per kind, wide as its share; the numbers are in the title."""
+    tot = sum(counts.values()) or 1
+    tip = " · ".join(f"{counts[k]} {k}" for k in KINDS if counts.get(k))
+    return (f'<div class="kbar" title="{tip}" aria-label="{tip}">' + "".join(
+        f'<i class="k-{k}" style="width:{100 * counts[k] / tot:.1f}%"></i>' for k in KINDS if counts.get(k)) + "</div>")
+
+
 def view_zrodla(d: dict) -> str:
     by = defaultdict(list)
     for i, s in d["sources"].items():
@@ -837,8 +865,15 @@ def view_zrodla(d: dict) -> str:
               "documents are not part of the browser.",
               "Rejestr <code>sources/*.yaml</code>: adres, data pobrania, SHA-256, licencja. Teksty dokumentów nie są częścią "
               "przeglądarki.") + '</p>']
+    n_cit = sum(len(s["cites"]) for s in d["sources"].values())
+    n_zero = sum(1 for s in d["sources"].values() if not s["cites"])
+    h.append(_stats([(len(d["sources"]), "documents in the registry", ""), (len(by), "registry files", ""),
+                     (n_cit, "citations in the skills", ""), (len(d["unavailable"]), "unavailable standards", "niedostepne")]))
+    if n_zero:
+        h.append(f'<p class="muted">{_n(n_zero, "document")} not cited yet (marked 0).</p>')
+    h.append('<div class="jump">' + "".join(f'<a href="#zrodla" data-jump="reg-{_e(r)}">{_e(r)} <span>{len(items)}</span></a>' for r, items in by.items()) + "</div>")
     for r, items in by.items():
-        h.append(f'<h2>{_e(r)}</h2><div class="tbl"><table><tr><th>ID</th><th>{L("Document", "Dokument")}</th>'
+        h.append(f'<h2 id="reg-{_e(r)}">{_e(r)}</h2><div class="tbl"><table><tr><th>ID</th><th>{L("Document", "Dokument")}</th>'
                  f'<th>{L("Citations", "Cytowań")}</th></tr>')
         h += [f'<tr><td>{_a_src(i)}</td><td>{_e(s["title"])}</td><td>{len(s["cites"]) or "<span class=warn>0</span>"}</td></tr>'
               for i, s in items]
@@ -911,9 +946,21 @@ def view_mapa(d: dict) -> str:
     h = [f'<h1>{L("Coverage map", "Mapa pokrycia")}</h1><p class="muted">'
          + LH("All subdomains with their owner from the taxonomy; gap = a subdomain without a skill.",
               "Wszystkie poddomeny z właścicielem z taksonomii; luka = poddomena bez skilla.") + '</p>']
+    n_sub = sum(len(x["subdomains"]) for x in d["domains"])
+    n_gap = sum(_gaps(x) for x in d["domains"])
+    h.append(_stats([(len(d["domains"]), "domains", ""), (n_sub, "subdomains", ""), (n_sub - n_gap, "covered by a skill", ""),
+                     (n_gap, "gaps without a skill", "")]))
+    tiles = []
+    for dom in d["domains"]:
+        n, g = len(dom["subdomains"]), _gaps(dom)
+        tiles.append(f'<a class="dtile" href="#mapa" data-jump="map-{_e(dom["id"])}"><b>{_e(dom["name"])}</b>'
+                     f'<span class="cov"><i style="width:{100 * (n - g) / (n or 1):.0f}%"></i></span>'
+                     f'<span class="muted">{n - g}/{n} {"subdomain" if n == 1 else "subdomains"} covered'
+                     + (f' · <span class="gap">{g} {"gap" if g == 1 else "gaps"}</span>' if g else "") + "</span></a>")
+    h.append(f'<div class="dtiles">{"".join(tiles)}</div>')
     for dom in d["domains"]:
         g = _gaps(dom)
-        h.append(f'<h2>{_a_dom(dom)}{f" <span class=gap>· {L(f"{g} gaps", f"{g} luk")}</span>" if g else ""}</h2>'
+        h.append(f'<h2 id="map-{_e(dom["id"])}">{_a_dom(dom)}{f" <span class=gap>· {L(f"{g} gaps", f"{g} luk")}</span>" if g else ""}</h2>'
                  f'<div class="tbl"><table><tr><th>{L("Subdomain", "Poddomena")}</th><th>Skill</th><th>{L("Topics", "Tematy")}</th></tr>')
         h += [f'<tr><td>{_a_sub(s)}</td><td>{", ".join(_a_skill(k) for k in s["skills"]) or gap_html}</td>'
               f'<td class="muted">{"; ".join(_e(t) for t in s["topics"])}</td></tr>' for s in dom["subdomains"]]
@@ -1176,8 +1223,9 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
         verb = "depends" if n_unav == 1 else "depend"
         items = "".join(f'<li><a href="#proces--{_e(pid)}" data-step="{_e(s["id"])}">{_e(s["name"])}</a>'
                         f' <span class="muted">— {", ".join(_e(x) for x in s["unavailable"])}</span></li>' for s in unav_steps)
-        unav_box = (f'<div class="pane alert"><h4>{L("Needs unavailable standards", "Wymaga norm niedostępnych")}</h4>'
-                    f'<p>{_n(n_unav, "step")} {verb} on a standard that is not available here (marked UNAVAILABLE):</p><ul>{items}</ul></div>')
+        stds = ", ".join(_e(x) for x in dict.fromkeys(x for st in unav_steps for x in st["unavailable"]))
+        unav_box = (f'<details class="ubar"><summary><b>{_n(n_unav, "step")} {verb} on a standard that is not available here</b>'
+                    f' (marked UNAVAILABLE): {stds}</summary><ul>{items}</ul></details>')
     xall = f' <button type="button" class="xall js-on" aria-expanded="false">{L("Expand all", "Rozwiń wszystkie")}</button>'
     actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in p.get("actors") or [])
     # At a glance: who takes part, and where the first variant starts and ends (names of its first and last step).
@@ -1224,6 +1272,7 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
            + (f'<div class="psub2">{_e(sub)}</div>' if sub else "")
            + (f'<p class="lead">{_e(summ)}</p>' if len(summ) < 420 else
               f'<div class="leadwrap"><p class="lead long">{_e(summ)}</p><button type="button" class="more js-on" aria-expanded="false">Read more</button></div>')
+           + unav_box
            + glance
            + _structurizr_link(pid, p)
            + _ptabs(pid, tabs))
@@ -1244,9 +1293,9 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
             if i in d["sources"]]
     doc_rows = "".join(f'<div class="li" title="{_e(_src_title(d["sources"][i]))}">{_a_src(i)}'
                        f' <span class="muted">· {_e(_cut(_src_title(d["sources"][i]), 60))}</span></div>' for i in docs)
-    aside = (unav_box + _panel(L("Messages in this process", "Komunikaty w tym procesie"), "".join(rows))
+    aside = (_panel(L("Messages in this process", "Komunikaty w tym procesie"), "".join(rows))
              + _panel(L("Source documents", "Dokumenty źródłowe"), doc_rows))
-    return _note([_a("procesy", L("Processes", "Procesy")), _e(main)], art, aside)
+    return _note([_a("procesy", L("Processes", "Procesy")), _e(main)], art, aside, "Messages & sources")
 
 
 def view_akcje(d: dict) -> str:
@@ -1341,24 +1390,47 @@ def view_aktor(d: dict, a: str) -> str:
 
 
 def view_wymagania(d: dict) -> str:
-    rows = "".join(f'<tr><td><a href="#wymagania--{_e(i)}">{_e(r.get("title", i))}</a> <span class="id">{_e(i)}</span>{_pl(r.get("title", i))}</td>'
-                   f'<td>{len(r.get("requirements") or [])}</td></tr>' for i, r in d["kb"]["requirements"].items())
+    reqs = d["kb"]["requirements"]
+    allk = defaultdict(int)
+    for r in reqs.values():
+        for x in r.get("requirements") or []:
+            allk[x.get("kind", "undefined")] += 1
+    protos = protocol_ids(d)
+    cards = []
+    for i, r in reqs.items():
+        k = defaultdict(int)
+        for x in r.get("requirements") or []:
+            k[x.get("kind", "undefined")] += 1
+        title = str(r.get("title", i))
+        main, sub = _split_title(title)
+        chips = "".join(_a_proto(x) for x in protos if _proto_name(x).lower() in sub.lower().replace(" and ", ", "))
+        n = len(r.get("requirements") or [])
+        cards.append(f'<div class="card pcard rcard"><div class="pchips">{chips}</div>'
+                     f'<h3><a href="#wymagania--{_e(i)}">{_e(main)}</a>{_pl(title)}</h3><div class="psub muted">{_e(i)}</div>'
+                     f'{_kindbar(k)}<div class="pfoot"><span class="pact">' + " · ".join(f"{k[x]} {x}" for x in KINDS if k.get(x))
+                     + f'</span><span class="pnum"><b>{n}</b> {"requirement" if n == 1 else "requirements"}</span></div></div>')
     art = (f'<h1>{L("Requirements", "Wymagania")}</h1><p class="muted">'
            + LH("Checkable requirements as paraphrases of official documents, by topic. The strength (must, should, may, undefined) comes from the source.",
                 "Sprawdzalne wymagania jako parafrazy dokumentów oficjalnych, według tematów. Siła (must, should, may, undefined) pochodzi ze źródła.")
-           + f'</p><div class="tbl"><table><tr><th>{L("Topic", "Temat")}</th><th>{L("Requirements", "Wymagania")}</th></tr>{rows}</table></div>')
+           + "</p>" + _stats([(sum(allk.values()), f"requirements in {len(reqs)} topics", "")] + [(allk[k], k, "") for k in KINDS[:3]])
+           + f'<div class="kleg">' + "".join(f'<span><i class="k-{k}"></i>{k}</span>' for k in KINDS) + "</div>"
+           + f'<div class="grid">{"".join(cards)}</div>')
     return _note(L("Requirements", "Wymagania"), art)
 
 
 def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
     rows = "".join(
-        f'<tr><td><code>{_e(x.get("id", ""))}</code></td><td><span class="bd">{_e(x.get("kind", ""))}</span></td>'
+        f'<tr><td class="rid"><code>{_e(x.get("id", ""))}</code></td><td><span class="bd kind k-{_e(x.get("kind", ""))}">{_e(x.get("kind", ""))}</span></td>'
         f'<td>{_e(x.get("text", ""))}'
         + (f'<div class="muted">{_e(x["check_hint"])}</div>' if x.get("check_hint") else "") + "</td>"
         f'<td>{", ".join(_e(a) for a in x.get("artifacts") or [])}</td><td>{_tag_refs(d, x.get("sources"))}{_unavail(d, x.get("unavailable"))}</td></tr>'
         for x in r.get("requirements") or [])
+    kinds: dict[str, int] = defaultdict(int)
+    for x in r.get("requirements") or []:
+        kinds[x.get("kind", "undefined")] += 1
     art = (f'<h1>{_e(r.get("title", tid))} <span class="id">{_e(tid)}</span>{_pl(r.get("title", tid))}</h1>'
            + _props(L("confidence", "pewność") + f": {_e(r.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(r.get('last_verified', ''))}")
+           + f'<div class="rkinds">{_kindbar(kinds)}<span class="muted">' + " · ".join(f"{kinds[x]} {x}" for x in KINDS if kinds.get(x)) + "</span></div>"
            + f'<div class="tbl"><table><tr><th>ID</th><th>{L("Strength", "Siła")}</th><th>{L("Requirement", "Wymaganie")}</th>'
              f'<th>{L("For", "Dla")}</th><th>{L("Sources", "Źródła")}</th></tr>{rows}</table></div>')
     return _note([_a("wymagania", L("Requirements", "Wymagania")), _e(r.get("title", tid))], art)
@@ -1422,9 +1494,9 @@ VIEW_GRAF = (f'<h1>{L("Dependency graph", "Graf zależności")}</h1><p class="mu
                   "Hover a node to see its connections; click to open it; drag nodes and the background; zoom with the mouse wheel.",
                   "Skille (duże koła na okręgu) i dokumenty źródłowe (kolor = rejestr, wielkość = liczba cytowań). Najedź na węzeł, "
                   "żeby zobaczyć jego połączenia; kliknij, aby otworzyć; przeciągaj węzły i tło, kółkiem myszy przybliżaj.")+ '</p>'
-             f'<p><label><input type="checkbox" id="gss"> {L("skill–skill edges", "krawędzie skill–skill")}</label> · '
+             f'<div class="gbar"><label><input type="checkbox" id="gss"> {L("skill–skill edges", "krawędzie skill–skill")}</label>'
              f'<label>{L("min. citations", "min. cytowań")} <input type="number" id="gmin" value="3" min="1" style="width:5em"></label>'
-             f' · <span id="ginfo" class="muted"></span></p><details id="glegwrap" open><summary>{L("Colours: source registries", "Kolory: rejestry źródeł")}</summary><div id="glegend" class="muted"></div></details>'
+             f'<span id="ginfo" class="muted"></span></div><details id="glegwrap"><summary>{L("Colours: source registries", "Kolory: rejestry źródeł")}</summary><div id="glegend" class="muted"></div></details>'
              f'<canvas id="gc" role="img" aria-label="{L("Dependency graph of skills and source documents; the same links are listed on each skill and source page.", "Graf zależności skilli i dokumentów źródłowych.")}"></canvas>')
 
 VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
@@ -1535,7 +1607,8 @@ input[type=number],input[type=search]{font:inherit;color:var(--fg);background:va
 /* treść i prawy panel */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
 .cols:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
-.cols>article{padding:28px 32px 64px;min-width:0;max-width:1000px}
+.cols>article{position:relative;padding:28px 32px 64px;min-width:0}
+.cols>article p,.cols>article>ul,.cols>article>ol{max-width:82ch}
 .cols>aside{padding:28px 32px 28px 0;font-size:13px;min-width:0}
 article h1{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.025em;margin:0 0 .5em}
 article h2{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:1.8em 0 .5em}
@@ -1543,7 +1616,7 @@ article h3{font-size:16px;font-weight:600;margin:1.5em 0 .4em}
 article p{max-width:75ch;margin:4px 0 10px}
 article li{margin:2px 0}
 article strong{font-weight:600}
-article a:not(.tag){text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:2px}
+article a:not(.tag):not(.jump a):not(.dtile):not(.stat):not(.proto):not(.pchip){text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:2px}
 article a:not(.tag):hover{text-decoration-color:var(--accent)}
 h1 .btn,.dl .btn{display:inline-block;border:1px solid var(--line2);border-radius:var(--r-m);padding:5px 12px;font-weight:600;background:var(--card)}
 .id{white-space:nowrap;font:500 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:var(--r-s);padding:2px 8px;vertical-align:5px;margin-left:6px;user-select:all}
@@ -1707,6 +1780,49 @@ h1 .lang{vertical-align:6px}
 .skip{position:absolute;left:-9999px;top:8px;z-index:20;background:var(--card);color:var(--fg);border:1px solid var(--accent);border-radius:var(--r-m);padding:8px 14px;font-weight:600}
 .skip:focus{left:12px}
 .bnav{display:none}
+/* Other views (redesign stage 5) */
+.sstats{margin:10px 0 18px}
+.cols h2[id]{scroll-margin-top:84px}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.jump a{font:12px/1.6 var(--mono);color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 10px;text-decoration:none}
+.jump a:hover{border-color:var(--accent);color:var(--accent)}.jump a span{color:var(--muted);margin-left:4px}
+.dtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:0 0 10px}
+.dtile{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);color:var(--fg);text-decoration:none!important}
+.dtile:hover{border-color:var(--accent)}.dtile b{font-size:13.5px;line-height:1.3}.dtile .muted{font-size:12px}
+.cov{display:block;height:6px;border-radius:99px;background:var(--chip);overflow:hidden}.cov i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.kbar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--chip);margin:10px 0 2px;gap:2px}.kbar i{display:block;height:100%}
+.k-must{background:var(--accent)}.k-should{background:var(--p201)}.k-may{background:var(--p16)}.k-undefined{background:var(--faint)}
+.kleg{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin:-6px 0 14px}.kleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.bd.kind{color:#fff;border:0}.bd.kind.k-undefined{color:var(--fg)}
+html[data-theme="dark"] .bd.kind{color:#0c0e11}
+.rcard .pfoot .pact{font-size:12px}
+td.rid{white-space:nowrap}
+.rkinds{display:flex;align-items:center;gap:14px;max-width:560px;margin:0 0 14px;font-size:12.5px}.rkinds .kbar{flex:1;margin:0}
+.gbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:6px 0 10px;font-size:13.5px}
+.gbar input[type=number]{height:30px}
+/* Right column as a panel (redesign stage 5) */
+.ubar{background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn);border-radius:12px;padding:9px 14px;margin:0 0 16px;font-size:13.5px}
+.ubar summary{cursor:pointer}.ubar ul{margin:6px 0 2px;padding-left:20px}.ubar a{color:inherit}
+.aside-btn,.aside-head{display:none}
+@media (min-width:861px){
+  html.js .cols.has-aside{grid-template-columns:minmax(0,1fr)}
+  html.js .aside-btn{position:absolute;right:32px;top:24px;z-index:2;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13px;font-weight:600;color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:var(--shadow)}
+  html.js .aside-btn:hover,html.js .aside-btn[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+  html.js .aside-btn .cnt{font:600 11px var(--mono);background:var(--chip);color:var(--muted);border-radius:999px;padding:0 6px}
+  html.js .has-aside>article>.pchips.phead,html.js .has-aside>article>h1:first-of-type{padding-right:230px}
+  html.js .has-aside>aside{position:fixed;top:0;right:0;z-index:28;width:min(400px,92vw);height:100vh;overflow-y:auto;background:var(--bg);border-left:1px solid var(--line);
+    box-shadow:var(--shadow-l);padding:0 18px 28px;transform:translateX(105%);transition:transform .2s ease;visibility:hidden}
+  html.js .has-aside.aopen>aside{transform:none;visibility:visible}
+  html.js .aside-head{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:1;background:var(--bg);padding:16px 0 12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+  html.js .aside-head b{flex:1;font-size:14px}
+  .aside-pin,.aside-x{font:inherit;font-size:12.5px;font-weight:600;color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer}
+  .aside-pin[aria-pressed=true]{background:var(--act);color:var(--accent);border-color:var(--accent)}
+  /* pinned: the panel is a column beside the content again */
+  html.js.pin-aside .cols.has-aside{grid-template-columns:minmax(0,1fr) 340px}
+  html.js.pin-aside .has-aside>aside{position:sticky;top:64px;height:calc(100vh - 64px);z-index:1;transform:none;visibility:visible;box-shadow:none;border-left:1px solid var(--line);background:transparent}
+  html.js.pin-aside .aside-btn{display:none}html.js.pin-aside .has-aside>article>.pchips.phead,html.js.pin-aside .has-aside>article>h1:first-of-type{padding-right:0}
+  html.js.pin-aside .aside-x{display:none}
+}
 /* Process page (redesign stage 4) */
 .phead{gap:6px;margin:0 0 10px}
 .htag{font:600 11px/1.6 var(--mono);border-radius:999px;padding:1px 9px;background:var(--chip);color:var(--muted)}
@@ -2487,6 +2603,19 @@ document.addEventListener('click',e=>{
   const xb=e.target.closest('.xall');if(xb){const g=xb.closest('h2').nextElementSibling,open=xb.getAttribute('aria-expanded')!=='true';
     g.querySelectorAll(':scope>details').forEach(x=>x.open=open);xb.setAttribute('aria-expanded',open);xb.textContent=open?T('Collapse all','Zwiń wszystkie'):T('Expand all','Rozwiń wszystkie')}});
 const G={};
+document.addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(!j)return;e.preventDefault();
+  const t=document.getElementById(j.dataset.jump);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
+// The right panel: the button opens it, Escape or a click outside closes it, Pin keeps it beside the content.
+try{if(localStorage.getItem('ev-aside-pin')==='1')document.documentElement.classList.add('pin-aside')}catch(e){}
+function pinLabels(){const on=document.documentElement.classList.contains('pin-aside');document.querySelectorAll('.aside-pin').forEach(b=>{b.setAttribute('aria-pressed',on);b.textContent=on?'Unpin':'Pin'})}
+function asideOpen(c,o){c.classList.toggle('aopen',o);const b=c.querySelector('.aside-btn');if(b)b.setAttribute('aria-expanded',o)}
+document.addEventListener('click',e=>{const b=e.target.closest('.aside-btn');if(b){const c=b.closest('.cols');asideOpen(c,!c.classList.contains('aopen'));return}
+  if(e.target.closest('.aside-x')){asideOpen(e.target.closest('.cols'),false);return}
+  if(e.target.closest('.aside-pin')){const r=document.documentElement,on=!r.classList.contains('pin-aside');r.classList.toggle('pin-aside',on);
+    try{localStorage.setItem('ev-aside-pin',on?'1':'0')}catch(err){}document.querySelectorAll('.cols.aopen').forEach(c=>asideOpen(c,false));pinLabels();return}
+  const o=document.querySelector('.cols.aopen');if(o&&!e.target.closest('.has-aside>aside'))asideOpen(o,false)
+  else if(o&&e.target.closest('.has-aside>aside a[href]'))asideOpen(o,false)});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const o=document.querySelector('.cols.aopen');if(o){asideOpen(o,false);const b=o.querySelector('.aside-btn');if(b)b.focus()}});
 // Page tabs and variant toggles on the process page.
 function ptab(b){const bar=b.parentElement,sec=bar.nextElementSibling;
   bar.querySelectorAll('button').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1});
@@ -2544,6 +2673,7 @@ labels();
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 window.addEventListener('load',()=>setTimeout(()=>window.scrollTo(0,0),0));
 async function onHash(){const id=curId(),s=await show(id);if(!s)return;
+  document.querySelectorAll('.cols.aopen').forEach(c=>asideOpen(c,false));pinLabels();
   syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
   if(id==='aktualizacje')syncState()}
 // "Knowledge synced" (F5-15): computed from last_successful_sync_at of the sources in the platform database, from
