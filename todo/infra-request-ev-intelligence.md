@@ -1,6 +1,6 @@
 # Draft: infrastructure request for the EV Intelligence service
 
-Status: draft for the owner. Nothing here has been sent or created. It is meant to become a Jira story (project PROJ) and a pull request to the company infrastructure repository, and it follows what that repository and the company naming convention already do.
+Status: draft for the owner. Nothing here has been sent or created. It is meant to become a Jira story and a pull request to the company infrastructure repository, and it follows what that repository and the company naming convention already do.
 
 Decisions behind it (`todo/plan-extended.md`): variant B (MCP servers, ingestion, asynchronous audit, no own chat), Claude through MCP (no model access from the AWS accounts), only locators and paraphrases of source content (small data), Terraform in the infrastructure repository (D-13).
 
@@ -10,23 +10,23 @@ One internal web and MCP service (`/` browser, `/mcp` MCP endpoint, `/healthz`),
 
 ## 2. Resources per environment (test first, then qa and prod)
 
-Names follow the pattern already used by `existing-service` (`<product>-<env>-<app>`). Application name: `ev-intelligence`.
+Names follow the pattern already used by the existing services (`<product>-<env>-<app>`). Application name: `ev-intelligence`.
 
 | Resource | Name | Notes |
 |---|---|---|
 | ECR repository | `<product>-<env>-ev-intelligence` | lifecycle policy like the existing one |
-| ECS service, task definition family | `<product>-<env>-ev-intelligence` | Fargate in the existing cluster `<product>-<env>`, subnets `Tier=private`, no public IP, dummy task definition and `ignore_changes` on `task_definition` and `desired_count` like `existing-service` |
+| ECS service, task definition family | `<product>-<env>-ev-intelligence` | Fargate in the existing cluster `<product>-<env>`, subnets `Tier=private`, no public IP, dummy task definition and `ignore_changes` on `task_definition` and `desired_count` like the existing services |
 | Sizing at start | 0.5 vCPU, 1 GB, 1 task | autoscaling later if needed |
 | Security group | `<product>-<env>-ev-intelligence-ecs` | ingress only from the private ALB; egress as the existing services |
 | ALB target group | `<product>-<env>-ev-intelligence` (25 characters, under the 32 limit) | health check `/healthz` |
 | ALB listener rule | on the existing `<product>-<env>-alb-private`, HTTPS 443 | host-based, certificate already on the listener |
-| Route53 record | `ev-intelligence-<env>-private` | same pattern as `existing-service-<env>-private` |
+| Route53 record | `ev-intelligence-<env>-private` | same pattern as `<app>-<env>-private` of an existing service |
 | IAM roles | `<product>-<env>-ev-intelligence-ecs-task-exec`, `<product>-<env>-ev-intelligence-ecs-task` | task role: read parameters, write the own bucket, read the own queue (if any) |
-| Database | name `ev_intelligence`, role `ev_intelligence`, schemas `["public"]`, extensions `["vector"]` | one entry in `service_databases` of `databases-shared-<env>`, on the shared instance `<product>-<env>` |
+| Database | name `ev_intelligence`, role `ev_intelligence`, schemas `["public"]`, extensions `["vector"]` | one entry in `service_databases` of the shared database module, on the shared instance `<product>-<env>` |
 | Secrets | SSM `/<product>/<env>/ev-intelligence/...`, Vault `<product>/private/<env>/ev-intelligence/...` | DB credentials are created by the existing database module; the MCP access token is added by hand |
 | S3 bucket | `<product>-<env>-ev-intelligence-reports` | SSE with the shared KMS key, public access blocked, lifecycle rule; used for audit reports (small) |
 | KMS | existing `alias/<product>-<env>` | no new key |
-| Logs and metrics | log group `awslogs-ecs` pattern, OpenTelemetry collector scrape of the metrics path | same path to the Watch accounts as `existing-service` |
+| Logs and metrics | log group `awslogs-ecs` pattern, OpenTelemetry collector scrape of the metrics path | same path to the Watch accounts as the existing services |
 | Scheduled task (later) | EventBridge Scheduler to ECS RunTask, same task definition with another command | for the document fetcher (plan phase 3); needs outbound internet |
 | Repository for CI | CodeBuild project `ev-knowledge-<account_type>-gha` | per the naming convention; image build and ECS update workflow, see question 4 |
 
@@ -37,7 +37,7 @@ Names follow the pattern already used by `existing-service` (`<product>-<env>-<a
 3. **Access control.** Today the private ALB and the VPN are the only access control. Is OIDC with the company SSO on the ALB acceptable later, and who would configure it?
 4. **Deployment pattern.** The infrastructure repository keeps a dummy task definition and leaves image deployment to the application repository. Which reusable workflow should our repository use to build the image, push to ECR and update the ECS service, and which CodeBuild runner label?
 5. **Naming and product id.** We assume product id `<product>` and application name `ev-intelligence` (names above). Please confirm or correct.
-6. **Review and tracking.** We will open a Jira story in PROJ and a PR from a `feature/PROJ-xxxx-...` branch. Anything else required by the two admin teams (they are code owners of the whole repository)?
+6. **Review and tracking.** We will open a Jira story and a PR from a feature branch named after it. Anything else required by the two admin teams (they are code owners of the whole repository)?
 7. **Read access for the audit (later phases).** Read-only access to the Watch accounts (OpenSearch and Prometheus), via a cross-account role, and a read-only GitHub App for the company GitHub organization's repositories. Who owns those requests?
 
 ## 3a. Questions for the AIGW (Claude apps gateway) product owner
@@ -54,6 +54,6 @@ No public endpoint, no new VPC, no new RDS instance, no model access (Bedrock), 
 
 ## 5. Next steps after answers
 
-1. Jira story in PROJ and a feature branch in the infrastructure repository.
+1. Jira story and a feature branch in the infrastructure repository.
 2. Terraform for `test` only (files `service-ev-intelligence-*.tf`, `service_databases` entry), checkov and tflint clean, plan reviewed.
 3. Application pipeline in this repository (image to ECR, ECS update), then the same for `qa` and `prod`.
