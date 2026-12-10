@@ -5,7 +5,7 @@
 
 ## Context
 
-The company already runs the company services on AWS with established accounts, network, database and CI conventions (decision D-05, repository `infrastructure-repo`).
+The company already runs its services on AWS with established accounts, network, database and CI conventions (decision D-05, the company infrastructure repository).
 
 ## Decision
 
