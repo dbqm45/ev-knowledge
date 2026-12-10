@@ -1,11 +1,11 @@
-# ADR 0005: Hosting on the existing EVNM AWS setup
+# ADR 0005: Hosting on the existing company AWS setup
 
 - Status: accepted
 - Date: 2026-12-04
 
 ## Context
 
-The company already runs the EVNM services on AWS with established accounts, network, database and CI conventions (decision D-05, repository `evnm-infrastructure`).
+The company already runs its services on AWS with established accounts, network, database and CI conventions (decision D-05, the company infrastructure repository).
 
 ## Decision
 

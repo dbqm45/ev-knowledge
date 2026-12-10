@@ -20,8 +20,8 @@ Decisions that fix the scope (owner, 2026-12-04, `todo/plan-extended.md` section
 | D-01 (revised 2026-12-04) | Variant B+: MCP servers, ingestion and asynchronous audit with reports on the site, **plus an optional chat panel on the site** for questions about how things work. The chat is a convenience on top of the same tools, not the only way in. |
 | D-02 (revised 2026-12-04) | **No dependency on one model vendor.** MCP is an add-on that lets any MCP-capable client (console, IDE, Claude, Gemini CLI, Codex and others) use the tools. The site chat uses a provider adapter, so the model can be chosen per deployment. Access to the knowledge never requires a model. |
 | D-03 | Only metadata, locators and our own paraphrases of source content are stored and returned. No verbatim source text (licence CC BY-ND 4.0, confidential and paid sources). |
-| D-05 | Hosting is the existing EVNM AWS setup (section 3). |
-| D-13 | Terraform lives in the company infrastructure repository `evnm-infrastructure`, following its conventions. |
+| D-05 | Hosting is the existing company AWS setup (section 3). |
+| D-13 | Terraform lives in the company infrastructure repository, following its conventions. |
 
 Out of scope for the MVP: modifying the CPMS in any way, running production commands, a full audit of every service, full coverage of every EVSE vendor, paid standards (they stay `UNAVAILABLE`, see `sources/niedostepne.yaml`), chat answers based on CPMS data (the chat is limited to the knowledge base until D-06 is decided), multi-tenancy (open decision D-08).
 
@@ -40,24 +40,24 @@ Out of scope for the MVP: modifying the CPMS in any way, running production comm
 
 ## 3. Platform decisions (aligned with the existing infrastructure)
 
-Source of the infrastructure facts: the infrastructure repository `evnm-infrastructure` (read on 2026-12-04). Names follow the company naming convention (Confluence).
+Source of the infrastructure facts: the company infrastructure repository (read on 2026-12-04). Names follow the company naming convention.
 
 | Area | Decision |
 |---|---|
 | Cloud | AWS, region `eu-central-1`, one AWS account per environment (test, qa, perf, prod). The platform runs in test, qa and prod. |
-| Compute | One Fargate service per environment in the existing ECS cluster `evnm-<env>` (site, MCP, API in one container) and one scheduled Fargate task for ingestion and audit jobs. No EKS. |
-| Network | Existing VPC `euc1-<env>`, subnets tagged `Tier=private`, no public IP. Access only through the existing internal ALB `evnm-<env>-alb-private` (HTTPS 443, ACM certificate) and the company VPN. |
+| Compute | One Fargate service per environment in the existing ECS cluster `<product>-<env>` (site, MCP, API in one container) and one scheduled Fargate task for ingestion and audit jobs. No EKS. |
+| Network | Existing VPC `<region>-<env>`, subnets tagged `Tier=private`, no public IP. Access only through the existing internal ALB `<product>-<env>-alb-private` (HTTPS 443, ACM certificate) and the company VPN. |
 | API | FastAPI, REST/JSON, OpenAPI as the contract. Errors follow RFC 9457 (Problem Details). |
 | MCP | Python MCP SDK. Streamable HTTP for the shared server (clients send a bearer token in a header; verified for Gemini CLI `httpUrl` with `headers` and Codex CLI `url` with `bearer_token_env_var`), stdio for local and confidential use. Client setup is described in `docs/MCP-CLIENTS.md`. The server is stateless: each request carries its own metadata, matching the current MCP specification (2026-07-28 revision). |
-| Database | A new database `ev_intelligence` on the shared RDS PostgreSQL instance `evnm-<env>` (PostgreSQL 18.3, Multi-AZ on prod, KMS encryption, IAM authentication). Created through `service_databases` of `terraform/databases-alpaque-<env>`. Extension `vector` (pgvector 0.8.1 is available for PostgreSQL 18.3 on RDS) only if the retrieval benchmark justifies it. |
-| Object storage | One S3 bucket `ck-evnm-<env>-ev-intelligence-reports` for audit reports and exports (SSE with the shared KMS key, public access blocked, lifecycle rule). No stored source documents (D-03). |
+| Database | A new database `ev_intelligence` on the shared RDS PostgreSQL instance `<product>-<env>` (PostgreSQL 18.3, Multi-AZ on prod, KMS encryption, IAM authentication). Created through `service_databases` of the shared database module of the infrastructure repository. Extension `vector` (pgvector 0.8.1 is available for PostgreSQL 18.3 on RDS) only if the retrieval benchmark justifies it. |
+| Object storage | One S3 bucket `<product>-<env>-ev-intelligence-reports` for audit reports and exports (SSE with the shared KMS key, public access blocked, lifecycle rule). No stored source documents (D-03). |
 | Search | PostgreSQL full-text search over our own knowledge records first. pgvector only after the benchmark with three arms: the current `ev_search`, full-text search, full-text plus vectors (plan F4-04). OpenSearch is not planned. |
 | Jobs | EventBridge Scheduler starts an ECS task (RunTask). Job state is a database table. SQS with a dead-letter queue is added when a second kind of worker appears, following the pattern used by the existing service. |
-| Secrets | HashiCorp Vault (`evnm/private/<env>/ev-intelligence/...`) and SSM Parameter Store (`/evnm/<env>/ev-intelligence/...`), as the existing services. Not AWS Secrets Manager. |
-| Model access (chat only) | A provider adapter with one internal interface (chat with tool calling and streaming). Today Claude is available through the company Claude apps gateway: an SSO gateway (Okta) for Claude Code and Claude Desktop clients that issues short-lived user tokens, holds the provider credential and applies group-based model and spend policy. Its documentation describes interactive clients, not server applications with their own identity, so how the chat panel obtains model access is open (D-14: user token through the gateway, a service identity at the gateway, Bedrock directly from the task role, or no chat at first; questions Q-AIGW-1 to Q-AIGW-4). This may change, so the interface stays vendor independent and the first adapter follows the route chosen in D-14. Further adapters can be added, for example for the OpenAI-compatible chat completions protocol that several vendors offer (the Gemini API documents such an endpoint with tool calling, in beta). Provider, model and credentials are configuration (SSM and Vault) per environment. Which providers are allowed is open (D-14). Without a configured provider the chat panel is hidden. |
-| Identity | Access by network (internal ALB, VPN) plus an MCP access token. Okta through AWS IAM Identity Center is the expected company identity provider; OIDC login on the ALB is a later request (D-07, Q-INF-3). |
+| Secrets | HashiCorp Vault (`<product>/private/<env>/ev-intelligence/...`) and SSM Parameter Store (`/<product>/<env>/ev-intelligence/...`), as the existing services. Not AWS Secrets Manager. |
+| Model access (chat only) | A provider adapter with one internal interface (chat with tool calling and streaming). Today Claude is available through the company Claude apps gateway: an SSO gateway for Claude Code and Claude Desktop clients that issues short-lived user tokens, holds the provider credential and applies group-based model and spend policy. Its documentation describes interactive clients, not server applications with their own identity, so how the chat panel obtains model access is open (D-14: user token through the gateway, a service identity at the gateway, Bedrock directly from the task role, or no chat at first; questions Q-AIGW-1 to Q-AIGW-4). This may change, so the interface stays vendor independent and the first adapter follows the route chosen in D-14. Further adapters can be added, for example for the OpenAI-compatible chat completions protocol that several vendors offer (the Gemini API documents such an endpoint with tool calling, in beta). Provider, model and credentials are configuration (SSM and Vault) per environment. Which providers are allowed is open (D-14). Without a configured provider the chat panel is hidden. |
+| Identity | Access by network (internal ALB, VPN) plus an MCP access token. Company SSO through AWS IAM Identity Center is the expected company identity provider; OIDC login on the ALB is a later request (D-07, Q-INF-3). |
 | Observability | OpenTelemetry collector to the Prometheus workspace and logs through the existing path to OpenSearch, both in the Watch accounts. CloudWatch only for the container log group. |
-| IaC | Terraform (>= 1.14, AWS provider ~> 6.30) in `evnm-infrastructure`, files `service-ev-intelligence-*.tf` per environment. checkov and tflint must pass. |
+| IaC | Terraform (>= 1.14, AWS provider ~> 6.30) in the infrastructure repository, files `service-ev-intelligence-*.tf` per environment. checkov and tflint must pass. |
 | CI and CD | GitHub Actions. Infrastructure through the shared workflow `arp-global-workflow-run-terraform` with OIDC roles and the `<env>-plan` and `<env>-apply` GitHub environments. Application image: build, push to ECR, update the ECS service (pattern to be agreed, Q-INF-5). |
 | Code location | Platform code lives in this repository, next to the knowledge it serves: `evplatform/` (packages `db`, `ingest`, `knowledge`, later `api`, `audit`), while the knowledge tools and the MCP server stay in `tools/`. One release then carries the knowledge and the code that indexes it, and the gates (`skill_check.py`, tests) run on both. A separate repository is reconsidered when a team other than the knowledge owners maintains the platform. |
 | Backups | Existing AWS Backup vaults for RDS (retention 30 days on prod). The index is rebuildable from Git; only runtime data needs backup. |
@@ -190,7 +190,7 @@ Each decision is recorded in `docs/adr/` (index `docs/adr/README.md`); the open 
 | No dependency on one model vendor; provider adapter; MCP usable from any client | decided, revised 2026-12-04 (D-02) |
 | Model provider(s) allowed for the chat and how they are reached from AWS | open (D-14, Q-INF-4) |
 | Source content policy (locators and paraphrases) | decided (D-03) |
-| Hosting on the existing EVNM AWS setup | decided (D-05) |
+| Hosting on the existing company AWS setup | decided (D-05) |
 | Terraform location | decided (D-13) |
 | Use `vector` extension | open: benchmark first |
 | Identity: OIDC login on the ALB | open (D-07, Q-INF-3) |
@@ -222,7 +222,7 @@ Owner: D-06 (data from the CPMS and models), D-08 (tenancy), D-10 (paid evaluati
 
 | v0.9 | v1.0 | Reason |
 |---|---|---|
-| Amazon Cognito | Network access, MCP token, Okta later | existing identity setup |
+| Amazon Cognito | Network access, MCP token, company SSO later | existing identity setup |
 | AWS Secrets Manager | Vault and SSM | existing secret handling |
 | CloudWatch, X-Ray, CloudTrail as the main stack | OpenTelemetry and the Watch accounts | existing observability |
 | AWS CodePipeline | GitHub Actions with the shared workflow | existing CI/CD |

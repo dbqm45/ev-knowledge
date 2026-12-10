@@ -64,7 +64,7 @@ przeglądu zostaje w sesji; komentarza w Jirze nie dodajesz bez wyraźnej prośb
 7. **Kontrola znaczników.** `ev_check` na liście znaczników z raportu. Znacznik bez pokrycia usuń albo napraw.
 
 ## Przykład
-**Zadanie:** „Przejrzyj story EVNM-1234: «CSMS zawsze wysyła RequestStartTransaction bez evseId, a gdy stacja odrzuci
+**Zadanie:** „Przejrzyj story PROJ-1234: «CSMS zawsze wysyła RequestStartTransaction bez evseId, a gdy stacja odrzuci
 żądanie, oznaczamy sesję jako nieudaną». Protokół OCPP 2.0.1.”
 
 Twierdzenia: A1 CSMS nie podaje evseId; A2 odrzucenie kończy się błędem sesji. Terminy do serwera: `RequestStartTransaction`,
@@ -72,8 +72,8 @@ Twierdzenia: A1 CSMS nie podaje evseId; A2 odrzucenie kończy się błędem sesj
 
 | Artefakt | Twierdzenie | Status | Wymaganie | Wniosek |
 |---|---|---|---|---|
-| EVNM-1234, kryterium 1 | A1: żądanie zawsze bez evseId | niezgodne | CSMS musi umieć podać evseId, bo stacja może odrzucić żądanie bez niego: errata OCPP 2.0.1 2026-06 `[201-E §2.14]`, wymaganie F02.FR.15 `[201-P2 F02.FR.15]` | dodać wariant z evseId i ponowienie po odrzuceniu |
-| EVNM-1234, kryterium 2 | A2: odrzucenie to błąd sesji | niedookreślone | stacja może odrzucić żądanie bez evseId `[201-P2 F02.FR.15]`, a odpowiedź ma status Accepted albo Rejected `[201-P2 §3.71]` | doprecyzować, czy po Rejected CSMS ponawia z evseId |
+| PROJ-1234, kryterium 1 | A1: żądanie zawsze bez evseId | niezgodne | CSMS musi umieć podać evseId, bo stacja może odrzucić żądanie bez niego: errata OCPP 2.0.1 2026-06 `[201-E §2.14]`, wymaganie F02.FR.15 `[201-P2 F02.FR.15]` | dodać wariant z evseId i ponowienie po odrzuceniu |
+| PROJ-1234, kryterium 2 | A2: odrzucenie to błąd sesji | niedookreślone | stacja może odrzucić żądanie bez evseId `[201-P2 F02.FR.15]`, a odpowiedź ma status Accepted albo Rejected `[201-P2 §3.71]` | doprecyzować, czy po Rejected CSMS ponawia z evseId |
 
 Pytanie do autora: czy CSMS zna evseId przed wysłaniem żądania (z lokalizacji wybranej przez kierowcę)?
 

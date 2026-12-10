@@ -643,7 +643,7 @@ components:
     bearerToken:
       type: http
       scheme: bearer
-      description: The MCP access token today; Okta through AWS IAM Identity Center later (D-07, ADR 0012).
+      description: The MCP access token today; company SSO through AWS IAM Identity Center later (D-07, ADR 0012).
 
   parameters:
     Cursor:

@@ -14,7 +14,7 @@ protocols:
 topics:
   authorization-cache: declared
 
-# Wpisy dla pojedynczych wymagań: status i odniesienia do kodu (plik:linia) albo tekst „Jira EVNM-123”.
+# Wpisy dla pojedynczych wymagań: status i odniesienia do kodu (plik:linia) albo tekst „Jira PROJ-123”.
 requirements:
   authorization.01:
     status: implemented
@@ -27,4 +27,4 @@ requirements:
 deviations:
   - requirement: authorization-cache.03
     reason: "Cache autoryzacji wyłączony w tej wersji produktu."
-    ticket: EVNM-1234
+    ticket: PROJ-1234

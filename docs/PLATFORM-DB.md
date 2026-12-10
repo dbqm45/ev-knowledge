@@ -12,7 +12,7 @@ python -m evplatform.db.migrate                  # apply them
 python -m evplatform.db.migrate --vector         # also create the optional pgvector table (needs the extension)
 ```
 
-Any PostgreSQL 14 or newer works for the required migrations. The shared database of the EVNM infrastructure runs PostgreSQL 18.3, where pgvector 0.8.1 is available. Without a database, the knowledge tools keep working from the files in Git (file mode).
+Any PostgreSQL 14 or newer works for the required migrations. The shared database of the company infrastructure runs PostgreSQL 18.3, where pgvector 0.8.1 is available. Without a database, the knowledge tools keep working from the files in Git (file mode).
 
 ## Rules for migrations
 

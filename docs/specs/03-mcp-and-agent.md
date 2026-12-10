@@ -38,7 +38,7 @@ Decisions behind it (`todo/plan-extended.md` section 3):
 
 ## 3. Transports and annotations
 
-- Shared server: Streamable HTTP behind the internal ALB, `Authorization: Bearer <token>` (header preferred over a token in the path); identity of the caller is resolved from the token now and from Okta later (D-07).
+- Shared server: Streamable HTTP behind the internal ALB, `Authorization: Bearer <token>` (header preferred over a token in the path); identity of the caller is resolved from the token now and from the company SSO later (D-07).
 - Local: stdio from a clone of the repository, for development and for confidential tools.
 - Every tool carries MCP annotations: `readOnlyHint` (true for all but the three platform-state writes), `destructiveHint` (false), `idempotentHint` (true for reads and for writes with an idempotency key), `openWorldHint` (false).
 
@@ -270,7 +270,7 @@ Minimum quality for the MVP: every normative statement has a citation to source,
 |---|---|
 | Three servers by permission boundary, domains as prefixes | proposed here |
 | Model access route for the chat | open (D-14, Q-AIGW-1 to 4) |
-| Identity of the caller: token now, Okta later | open (D-07) |
+| Identity of the caller: token now, company SSO later | open (D-07) |
 | Data allowed to reach a model | open (D-06); the chat is limited to knowledge meanwhile |
 | Experts approving requirements and findings | open (D-07) |
 | Paid evaluations | open (D-10) |
