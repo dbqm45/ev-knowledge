@@ -122,7 +122,7 @@ licencję CC BY-ND, a narzędzie `ev_requirements` ma zwracać parafrazy i znacz
 ## Zmienna konfiguracji (`variables/<Komponent>/<Zmienna>.yaml`)
 
 `component` = nazwa katalogu, `name` = nazwa pliku (to `variableName` z modelu urządzenia), `required` (czy źródło
-wymaga zmiennej; boolean), `mutability` (`readonly`, `readwrite` albo `either`, gdy źródło zostawia wybór
+wymaga zmiennej; boolean), `mutability` (`readonly`, `readwrite`, `writeonly` albo `either`, gdy źródło zostawia wybór
 implementacji), `datatype`, opcjonalnie `unit`, `values` (dla MemberList i OptionList), `aliases` (inne nazwy, pod którymi
 zmienna występuje w źródle), `description` (parafraza) oraz reguła źródeł. Zmienne dodane errata mają w
 `sources` znacznik errata (`[201-E §…]`).
