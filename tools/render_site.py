@@ -586,6 +586,7 @@ ICONS = {
     "server": ["M4 4h16v6H4z", "M4 14h16v6H4z", "M8 7h.01", "M8 17h.01"],
     "check": ["M5 12l4 4 10-10"],
     "sync": ["M20 11a8 8 0 0 0-14.9-4", "M4 4v4h4", "M4 13a8 8 0 0 0 14.9 4", "M20 20v-4h-4"],
+    "book": ["M4 5h7v15H4z", "M13 5h7v15h-7z"],
 }
 
 
@@ -1067,8 +1068,14 @@ def _proto_name(x: str) -> str:
     return f"{name.upper()} {ver}".strip()
 
 
+# Each protocol version has its own colour (CSS variables --p16 … --pocpi22), the same in every view.
+PROTO_VAR = {"ocpp-1.6": "--p16", "ocpp-2.0.1": "--p201", "ocpp-2.1": "--p21", "ocpi-2.3.0": "--pocpi", "ocpi-2.2.1": "--pocpi22"}
+
+
 def _a_proto(x: str) -> str:
-    return f'<a class="pchip" href="#protokol--{_e(x)}">{_e(_proto_name(x))}</a>'
+    v = PROTO_VAR.get(x)
+    st = f' style="--c:var({v})"' if v else ""
+    return f'<a class="pchip" href="#protokol--{_e(x)}"{st}>{_e(_proto_name(x))}</a>'
 
 
 def _proc_protocols(p: dict) -> list[str]:
@@ -1345,23 +1352,25 @@ VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
 
 
 CSS = """
-/* Motyw „Soft” z innego repozytorium wewnętrznego: ciepłe szare tło, biały panel boczny, karty z cienką ramką,
-   neutralne kolory w układzie, pomarańczowy akcent tylko dla zaznaczenia. Nazwy zmiennych (--bg, --card, --fg,
-   --muted, --accent) są używane także przez skrypt grafu. */
+/* Light theme (default since redesign stage 2): cool grey background, white rail and cards with a thin border and a
+   faint shadow, one deep teal accent for the current item. Protocol versions have their own colours (--p16 … --pocpi22).
+   The variable names (--bg, --card, --fg, --muted, --accent) are also read by the graph script. */
 :root{
-  --bg:#f8f7f5; --side:#ffffff; --card:#ffffff; --raise:#faf9f7; --frame:#faf9f7;
-  --fg:#1a1816; --fg2:#3d3a36; --muted:#6b665f; --faint:#b9b4aa;
-  --line:#e6e3dc; --line2:#d6d2c9;
-  --accent:#e8710a; --accent-ink:#b45309; --accent-dim:#fff1d9; --act:#ecebe6; --soft:#f3f1ed; --chip:#f1efeb;
+  --bg:#f6f7f9; --side:#ffffff; --card:#ffffff; --raise:#f9fafb; --frame:#f9fafb;
+  --fg:#101828; --fg2:#344054; --muted:#667085; --faint:#98a2b3;
+  --line:#e4e7ec; --line2:#d0d5dd;
+  --accent:#0f766e; --accent-ink:#0f766e; --accent-dim:#e6f4f2; --act:#e6f4f2; --soft:#f2f4f7; --chip:#f2f4f7;
+  --p16:#b45309; --p201:#1d4ed8; --p21:#6d28d9; --pocpi:#be185d; --pocpi22:#475467;
+  --shadow:0 1px 2px rgba(16,24,40,.04); --shadow-l:0 12px 32px rgba(16,24,40,.12);
   --gap:#b42318; --gap-bg:#fdeeee; --gap-bd:#f5cccc; --warn:#8a5a00; --warn-bg:#fef7e0; --warn-bd:#f3dea0;
   --ok:#15803d; --ok-bg:#ecfdf3;
-  --hover:#efede8; --brand-bg:#fff3dc; --num-bd:#f3c98b; --thumb:#d9d5cc; --topbar-bg:#f8f7f5;
+  --hover:#f2f4f7; --brand-bg:#0f766e; --brand-fg:#ffffff; --num-bd:#99d6cc; --thumb:#d0d5dd; --topbar-bg:rgba(246,247,249,.88);
   --r-s:8px; --r-m:10px; --r-l:16px; --r-xl:20px;
-  --font:Figtree,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font:Inter,Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   color-scheme:light;
 }
-/* Tryb ciemny: dawna paleta (ciemne tło, turkusowy akcent); domyślnie według ustawień systemu, przycisk w górnym pasku zapamiętuje wybór */
+/* Dark theme: the earlier palette (ciemne tło, turkusowy akcent); domyślnie według ustawień systemu, przycisk w górnym pasku zapamiętuje wybór */
 html[data-theme="dark"]{
   --bg:#0c0e11; --side:#0f1215; --card:#151920; --raise:#1b2028; --frame:#1b2028;
   --fg:#e6e9ee; --fg2:#a6aeb9; --muted:#77808c; --faint:#4a525c;
@@ -1371,8 +1380,10 @@ html[data-theme="dark"]{
   --gap:#ff8f87; --gap-bg:rgba(255,120,110,.12); --gap-bd:rgba(255,120,110,.3);
   --warn:#f2c46b; --warn-bg:rgba(242,196,107,.07); --warn-bd:rgba(242,196,107,.28);
   --ok:#62c08a; --ok-bg:rgba(98,192,138,.12);
-  --hover:rgba(255,255,255,.05); --brand-bg:rgba(94,224,198,.12); --num-bd:rgba(94,224,198,.5); --thumb:rgba(255,255,255,.12);
-  --topbar-bg:#0c0e11;
+  --hover:rgba(255,255,255,.05); --brand-bg:rgba(94,224,198,.12); --brand-fg:#5ee0c6; --num-bd:rgba(94,224,198,.5); --thumb:rgba(255,255,255,.12);
+  --topbar-bg:rgba(12,14,17,.88);
+  --p16:#f2a65a; --p201:#7aa7ff; --p21:#b69cff; --pocpi:#f47fb7; --pocpi22:#a6aeb9;
+  --shadow:none; --shadow-l:0 12px 32px rgba(0,0,0,.5);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -1390,7 +1401,7 @@ html.js .js-off{display:none}html:not(.js) .js-on{display:none}
 .sidebar{flex:0 0 264px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);padding:14px 10px 40px}
 .sidebar>summary{display:none}
 .brand{display:flex;align-items:center;gap:12px;padding:8px 8px 14px}
-.brand-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;color:var(--accent);background:var(--brand-bg);border:1px solid var(--line);border-radius:var(--r-m)}
+.brand-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;color:var(--brand-fg);background:var(--brand-bg);border-radius:12px}
 .brand-text{display:flex;flex-direction:column;min-width:0}
 .brand-text strong{font-size:16px;font-weight:600;line-height:1.2}
 .brand-text span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1399,7 +1410,7 @@ main>section[hidden]{display:none}
 .nojs{margin:24px 32px;max-width:60ch}
 
 /* górny pasek: okruszki i wyszukiwarka */
-.topbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:12px 24px;background:var(--topbar-bg);border-bottom:1px solid var(--line)}
+.topbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:12px 24px;background:var(--topbar-bg);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .crumbs,.crumb{display:flex;align-items:center;flex-wrap:wrap;gap:0;min-width:0;font-size:14px}
 .crumbs{flex-wrap:nowrap;flex:0 1 auto}.crumbs>span{white-space:nowrap;flex:none}
 .crumbs>.crumb-current{flex:0 1 auto;min-width:0;max-width:52ch;overflow:hidden;text-overflow:ellipsis}
@@ -1408,7 +1419,7 @@ main>section[hidden]{display:none}
 .crumb-current{background:var(--chip);border-radius:var(--r-s);padding:3px 10px;font-weight:600}
 html.js .crumb{display:none}
 html:not(.js) .crumb{padding:12px 24px;border-bottom:1px solid var(--line)}
-.top-search{margin-left:auto;width:min(300px,40vw);height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:var(--r-m);background:var(--card);border:1px solid var(--line);color:var(--muted);flex:none}
+.top-search{margin-left:auto;width:min(380px,40vw);height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:var(--r-m);background:var(--card);border:1px solid var(--line);color:var(--muted);flex:none}
 .top-search input{flex:1;min-width:0;border:0;background:transparent;height:auto;padding:0;font:inherit;font-size:14px;color:var(--fg)}
 .top-search input[type=search],.top-search input[type=search]:hover,.top-search input[type=search]:focus,.top-search input[type=search]:focus-visible{border:0;border-radius:0;outline:none;box-shadow:none;background:transparent;padding:0;-webkit-appearance:none;appearance:none}
 .theme-btn{display:inline-flex;align-items:center;gap:8px;height:38px;flex:none;color:var(--fg2)}
@@ -1478,7 +1489,7 @@ tr:last-child td{border-bottom:0}
 tbody tr:hover td,tr:hover td{background:var(--raise)}
 
 /* karty i panele */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:16px 18px;margin:8px 0;transition:border-color .15s}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:16px 18px;margin:8px 0;box-shadow:var(--shadow);transition:border-color .15s}
 .card:hover{border-color:var(--line2)}
 .card p{margin:4px 0}
 .card>summary{cursor:pointer}
@@ -1567,7 +1578,7 @@ a.sk{white-space:nowrap}
 .pcard{display:flex;flex-direction:column;gap:2px}.pcard .pmeta{font-size:12.5px;margin-bottom:4px}
 .pcard .psub{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-a.pchip{font-size:12px;font-weight:600;background:var(--accent-dim);color:var(--accent-ink);border-radius:999px;padding:1px 9px;text-decoration:none!important}
+a.pchip{--c:var(--accent-ink);font:600 11px/1.6 var(--mono);background:color-mix(in srgb,var(--c) 10%,var(--card));color:var(--c);border-radius:999px;padding:1px 9px;text-decoration:none!important}
 a.pchip:hover{background:var(--act)}
 .kbd{display:inline-block;font:500 11px/1.4 var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--muted);background:var(--card)}
 .top-search .kbd{flex:none}
@@ -1580,6 +1591,26 @@ h1 .lang{vertical-align:6px}
 .skip{position:absolute;left:-9999px;top:8px;z-index:20;background:var(--card);color:var(--fg);border:1px solid var(--accent);border-radius:var(--r-m);padding:8px 14px;font-weight:600}
 .skip:focus{left:12px}
 .bnav{display:none}
+/* Icon rail and the tree as a panel (wide screens, with JavaScript). Without JavaScript the tree stays a sidebar. */
+.rail{display:none}
+@media (min-width:861px){
+  html.js .shell{padding-left:72px}
+  html.js .rail{display:flex;flex-direction:column;align-items:center;gap:4px;position:fixed;left:0;top:0;bottom:0;width:72px;z-index:30;padding:14px 0;background:var(--side);border-right:1px solid var(--line)}
+  .rail-logo{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--brand-bg);color:var(--brand-fg);margin-bottom:12px}
+  .rail-logo:hover{text-decoration:none;filter:brightness(1.08)}
+  .ri{position:relative;display:grid;place-items:center;width:48px;height:44px;border-radius:12px;color:var(--muted);background:none;border:0;padding:0;cursor:pointer}
+  .ri:hover{background:var(--hover);color:var(--fg);text-decoration:none}
+  .ri.cur,.ri[aria-expanded=true]{background:var(--act);color:var(--accent)}
+  .ri .rl{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);white-space:nowrap;font-size:12.5px;font-weight:600;color:#fff;background:#101828;border-radius:8px;padding:5px 9px;pointer-events:none;opacity:0;transition:opacity .12s;z-index:40}
+  .ri:hover .rl,.ri:focus-visible .rl{opacity:1}
+  .rail-sep{width:28px;height:1px;background:var(--line);margin:6px 0}
+  .ri-more{margin-top:auto}
+  html.js .sidebar{position:fixed;left:72px;top:0;z-index:25;width:340px;height:100vh;box-shadow:var(--shadow-l)}
+  html.js .sidebar:not([open]){display:none}
+  html.js .sidebar .brand{display:none}
+  html.js .sidebar .tree a{white-space:normal}
+  .ri[aria-expanded=true] .rl{opacity:0}
+}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:12px 14px;text-decoration:none!important}
 .tile:hover{border-color:var(--accent)}
@@ -2084,8 +2115,24 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
             .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
             .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
                                   f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
-            .replace("__GRAPH__", GRAPH_JS).replace("__BNAV__", BNAV))
+            .replace("__GRAPH__", GRAPH_JS).replace("__BNAV__", BNAV).replace("__RAIL__", RAIL))
 
+
+# Narrow icon rail on wide screens (redesign stage 2). The full tree (taxonomy, skills, sources) opens as a panel from
+# the "Browse" button at the bottom of the rail; on phones the bottom bar (BNAV) does the same.
+RAIL_ITEMS = (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"),
+              ("aktorzy", "users", "Actors"), ("techniczny", "code", "Technical"), None,
+              ("wymagania", "file", "Requirements"), ("mapa", "overview", "Coverage map"), ("graf", "graph", "Dependency graph"),
+              ("zrodla", "book", "Sources"))
+RAIL = ('<nav class="rail js-on" aria-label="Main views">'
+        '<a class="rail-logo" href="#start" title="EV Intelligence" aria-label="EV Intelligence: Explore">'
+        '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">'
+        '<path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></a>'
+        + "".join('<span class="rail-sep" role="separator"></span>' if it is None else
+                  f'<a class="ri" href="#{it[0]}" aria-label="{it[2]}">{_ico(it[1], 21)}<span class="rl" aria-hidden="true">{it[2]}</span></a>'
+                  for it in RAIL_ITEMS)
+        + f'<button type="button" class="ri ri-more" id="rmenu" aria-expanded="false" aria-controls="tree-panel" aria-label="Browse categories, skills and sources">'
+        f'{_ico("menu", 21)}<span class="rl" aria-hidden="true">Browse</span></button></nav>')
 
 BNAV = ('<nav class="bnav" aria-label="Main views">'
         + "".join(f'<a href="#{h}">{_ico(i, 22)}<span>{t}</span></a>' for h, i, t in
@@ -2158,14 +2205,15 @@ PAGE = r"""<!doctype html>
 <script>document.documentElement.classList.add('js');try{const t=localStorage.getItem('ev-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}catch(e){}</script></head><body>
 <a class="skip" href="#start">Skip to content</a>
 <div class="shell">
-<details class="treewrap sidebar" open><summary>Menu: categories, skills and sources</summary>
+__RAIL__
+<details class="treewrap sidebar" id="tree-panel" open><summary>Menu: categories, skills and sources</summary>
 <a class="brand" href="#start" title="Start"><span class="brand-mark" aria-hidden="true"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></span>
 <span class="brand-text"><strong>EV Intelligence</strong><span title="__VERT__">__VER__</span></span></a>
 __TREE__</details>
 <main>
 <header class="topbar"><span class="crumbs" id="crumbs"></span>
 <form class="top-search js-on" role="search" onsubmit="return false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="m20 20-3.5-3.5"/></svg>
-<input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"><kbd class="kbd" title="Press / or Ctrl+K to search">/</kbd></form>
+<input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"><kbd class="kbd" id="qkbd" title="Press / or Ctrl+K to search">Ctrl K</kbd></form>
 <button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button>
 <a class="sync" id="sync" href="#aktualizacje" hidden><span class="dot" aria-hidden="true"></span><span id="sync-text"></span></a></header>
 <noscript><p class="nojs warn-box">This knowledge browser needs JavaScript. Open it in a regular browser with scripts enabled.</p></noscript>
@@ -2289,12 +2337,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!
   dlg.addEventListener('click',ev=>{if(ev.target===dlg||ev.target.closest('.seqdlg-x')||ev.target.closest('a'))dlg.close()});
   dlg.addEventListener('close',()=>dlg.remove());document.body.appendChild(dlg);dlg.showModal()});
 __GRAPH__
-const BN={'#proces--':'#procesy','#akcja--':'#akcje','#aktor--':'#aktorzy','#protokol--':'#start'};
+const BN={'#proces--':'#procesy','#akcja--':'#akcje','#aktor--':'#aktorzy','#protokol--':'#start','#wymagania--':'#wymagania','#zrodlo--':'#zrodla','#niedostepne':'#zrodla'};
 function markBnav(h){const k=Object.keys(BN).find(p=>h.startsWith(p)),t=k?BN[k]:h;
-  document.querySelectorAll('.bnav a').forEach(a=>{const on=a.getAttribute('href')===t;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-$('#bmenu').addEventListener('click',()=>{const w=$('.treewrap');w.open=!w.open;$('#bmenu').setAttribute('aria-expanded',w.open);if(w.open)window.scrollTo(0,0)});
-$('.treewrap').addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand')&&matchMedia('(max-width:860px)').matches){$('.treewrap').open=false;$('#bmenu').setAttribute('aria-expanded',false)}});
-$('.treewrap').addEventListener('toggle',()=>$('#bmenu').setAttribute('aria-expanded',$('.treewrap').open));
+  document.querySelectorAll('.bnav a,.rail a.ri').forEach(a=>{const on=a.getAttribute('href')===t;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+// The tree is a panel: the Menu button (phone) or Browse in the rail (wide screen) opens it; a link, Escape or a click
+// outside closes it.
+const TW=$('.treewrap'),setTree=o=>{TW.open=o};
+$('#bmenu').addEventListener('click',()=>{setTree(!TW.open);if(TW.open)window.scrollTo(0,0)});
+$('#rmenu').addEventListener('click',e=>{e.stopPropagation();setTree(!TW.open)});
+TW.addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand'))setTree(false)});
+TW.addEventListener('toggle',()=>{$('#bmenu').setAttribute('aria-expanded',TW.open);$('#rmenu').setAttribute('aria-expanded',TW.open)});
+document.addEventListener('click',e=>{if(TW.open&&WIDE()&&!e.target.closest('.treewrap,#rmenu'))setTree(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&TW.open&&WIDE()){setTree(false);$('#rmenu').focus()}});
+function WIDE(){return !matchMedia('(max-width:860px)').matches}
 $('.skip').addEventListener('click',e=>{e.preventDefault();const s=CUR(),h=s&&s.querySelector('h1');
   if(h){h.tabIndex=-1;h.focus();h.scrollIntoView({block:'start'})}});
 function markTree(){
@@ -2307,7 +2362,8 @@ function labels(){const dark=document.documentElement.dataset.theme==='dark';
   document.getElementById('theme').setAttribute('aria-pressed',dark);
   document.getElementById('theme-label').textContent=dark?T('Light','Jasny'):T('Dark','Ciemny');
   document.getElementById('theme').title=T('Light / dark theme','Motyw jasny / ciemny');document.getElementById('theme').setAttribute('aria-label',T('Dark theme','Ciemny motyw'));
-  $('#q').placeholder=T('Search the content…','Szukaj w treści…');$('#q').setAttribute('aria-label',T('Search','Szukaj'));
+  $('#q').placeholder=T('Search processes, messages, requirements…','Szukaj w treści…');
+  {const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),k=$('#qkbd');k.textContent=mac?'⌘K':'Ctrl K';k.title=T('Press / or '+(mac?'⌘K':'Ctrl+K')+' to search','')}$('#q').setAttribute('aria-label',T('Search','Szukaj'));
   document.title=T('EV Intelligence: knowledge browser','EV Intelligence: przeglądarka wiedzy')}
 function setTheme(dark,save){const r=document.documentElement;if(dark)r.dataset.theme='dark';else delete r.dataset.theme;
   labels();
@@ -2338,7 +2394,7 @@ function syncState(){if(!SRV)return;get('api/status','json').then(st=>{const el=
   tx.textContent=text;el.title=tip;el.setAttribute('aria-label',text+'. '+tip);el.classList.toggle('warn',warn);el.hidden=false})
   .catch(()=>{})}
 if(SRV){syncState();setInterval(()=>{if(!document.hidden)syncState()},300000)}
-const NARROW=matchMedia('(max-width:860px)').matches;if(NARROW)document.querySelector('.treewrap').open=false;
+const NARROW=matchMedia('(max-width:860px)').matches;TW.open=false;   // open only for a page without JavaScript
 addEventListener('hashchange',onHash);onHash();   // :target bywa gotowe dopiero po load
 </script></body></html>
 """
