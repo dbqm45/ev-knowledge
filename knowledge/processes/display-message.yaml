@@ -1,0 +1,97 @@
+id: display-message
+title: "Messages on the station display set by the CSO (OCPP 2.0.1 and 2.1: O01 to O06)"
+summary: "How the CSO puts its own messages on the display of a station, next to the messages in the station firmware: the CSMS configures a message (O01), optionally for one transaction (O02), reads the configured messages, all of them (O03) or by id, priority or state (O04), removes one (O05) or replaces one by sending the same id again (O06). The station decides when to show a message from its priority, state, start and end time and, in OCPP 2.1, the language of the user. Rules for the CSMS and the station are in the requirements topic display-message."
+confidence: verified
+last_verified: 2026-12-10
+actors: [cpo, csms, evse, driver]
+steps:
+  - id: cso-configures
+    name: The CSO prepares a message in the CSMS
+    boundary: user-backend
+    from: cpo
+    to: csms
+    description: "The CSO configures the CSMS to send a request that sets, replaces or removes a message on a station. The maximum number of messages the station can store is in NumberOfDisplayMessages.maxLimit; the supported formats, priorities and states are reported by the station (DisplayMessageSupportedFormats, DisplayMessageSupportedPriorities, DisplayMessageSupportedStates), and in OCPP 2.1 the default and supported languages in DisplayMessageLanguage."
+    sources: ["[201-P2 O01]", "[21-P2 O01]", "[201-P2 O05]", "[21-P2 O05]", "[21-P2 Variables §2.13.7]"]
+    not_specified:
+      - "How the CSO works with the CSMS: outside the scope of OCPP."
+  - id: set-display-message
+    name: The CSMS sets a message on the station
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/SetDisplayMessage, ocpp-2.0.1/SetDisplayMessageResponse, ocpp-2.1/SetDisplayMessage, ocpp-2.1/SetDisplayMessageResponse]
+    description: "The CSMS sends SetDisplayMessageRequest with a MessageInfoType: id, priority, optional state, start and end time, transactionId (only for a message tied to a transaction), the content and, for stations with several displays, the display. The station answers Accepted, or NotSupportedPriority, NotSupportedState or NotSupportedMessageFormat for unsupported values, UnknownTransaction for an unknown transactionId and Rejected when the number of messages would exceed NumberOfDisplayMessages.maxLimit. A message with the id of an existing message replaces it with all its new parameters (O06). In OCPP 2.1 messageExtra adds up to four languages; a language outside DisplayMessageLanguage gives LanguageNotSupported, and messageExtra without that variable gives Rejected."
+    sources: ["[201-P2 O01.FR.01]", "[21-P2 O01.FR.01]", "[201-P2 O01.FR.02]", "[21-P2 O01.FR.02]", "[201-P2 O01.FR.03]", "[21-P2 O01.FR.03]", "[201-P2 O01.FR.04]", "[21-P2 O01.FR.04]", "[201-P2 O01.FR.11]", "[21-P2 O01.FR.11]", "[201-P2 O02.FR.01]", "[21-P2 O02.FR.01]", "[201-P2 O06.FR.01]", "[21-P2 O06.FR.01]", "[21-P2 O01.FR.18]", "[21-P2 O01.FR.19]"]
+  - id: station-shows-message
+    name: The station shows the message to the driver
+    boundary: evse-local
+    from: evse
+    to: driver
+    description: "The station keeps the message in persistent storage and shows it from its start time until its end time, after which it removes it. NormalCycle messages are shown in the normal cycle, InFront messages in front of it (several are cycled), and an AlwaysFront message always in front, not overridden by the station's own messages and replaced by a newer AlwaysFront message. When the station knows the language of the driver it shows that language if available, otherwise English is recommended. In OCPP 2.1, with DisplayMessageLanguage present, the display rules apply only to messages with content in the selected or default language."
+    sources: ["[201-P2 O01.FR.05]", "[21-P2 O01.FR.05]", "[201-P2 O01.FR.06]", "[21-P2 O01.FR.06]", "[201-P2 O01.FR.07]", "[21-P2 O01.FR.07]", "[201-P2 O01.FR.08]", "[21-P2 O01.FR.08]", "[201-P2 O01.FR.09]", "[21-P2 O01.FR.09]", "[201-P2 O01.FR.10]", "[21-P2 O01.FR.10]", "[201-P2 O01.FR.12]", "[21-P2 O01.FR.12]", "[201-P2 O01.FR.13]", "[21-P2 O01.FR.13]", "[201-P2 O01.FR.14]", "[21-P2 O01.FR.14]", "[201-P2 O01.FR.15]", "[21-P2 O01.FR.15]", "[201-P2 O01.FR.16]", "[21-P2 O01.FR.16]", "[201-P2 O01.FR.17]", "[21-P2 O01.FR.17]", "[21-P2 O01.FR.24]", "[21-P2 O02.FR.19]"]
+  - id: transaction-message-removed
+    name: The station removes a transaction message when the transaction ends
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "A message set for a transaction is shown during that transaction, and the station removes it from its list when the transaction ends."
+    sources: ["[201-P2 O02]", "[21-P2 O02]", "[201-P2 O02.FR.02]", "[21-P2 O02.FR.02]"]
+  - id: get-display-messages
+    name: The CSMS asks for configured messages
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/GetDisplayMessages, ocpp-2.0.1/GetDisplayMessagesResponse, ocpp-2.1/GetDisplayMessages, ocpp-2.1/GetDisplayMessagesResponse]
+    description: "The CSMS sends GetDisplayMessagesRequest with a requestId, either without other fields (all messages, O03) or with ids, a priority or a state (O04). The station answers Accepted when matching messages are configured and Unknown when none are. Only messages configured over OCPP can be read; messages in the station firmware are outside this mechanism."
+    sources: ["[201-P2 O03]", "[21-P2 O03]", "[201-P2 O04]", "[21-P2 O04]", "[201-P2 O03.FR.01]", "[21-P2 O03.FR.01]", "[201-P2 O03.FR.06]", "[21-P2 O03.FR.06]", "[201-P2 O04.FR.01]", "[21-P2 O04.FR.01]", "[201-P2 O04.FR.02]", "[21-P2 O04.FR.02]"]
+  - id: notify-display-messages
+    name: The station reports the messages
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/NotifyDisplayMessages, ocpp-2.0.1/NotifyDisplayMessagesResponse, ocpp-2.1/NotifyDisplayMessages, ocpp-2.1/NotifyDisplayMessagesResponse]
+    description: "After Accepted the station sends the matching messages in NotifyDisplayMessagesRequest with the requestId of the request, split over several messages when they do not fit in one, with tbc true on all but the last. The CSMS answers NotifyDisplayMessagesResponse."
+    sources: ["[201-P2 O03.FR.02]", "[21-P2 O03.FR.02]", "[201-P2 O03.FR.03]", "[21-P2 O03.FR.03]", "[201-P2 O03.FR.04]", "[21-P2 O03.FR.04]", "[201-P2 O03.FR.05]", "[21-P2 O03.FR.05]"]
+  - id: clear-display-message
+    name: The CSMS removes a message
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/ClearDisplayMessage, ocpp-2.0.1/ClearDisplayMessageResponse, ocpp-2.1/ClearDisplayMessage, ocpp-2.1/ClearDisplayMessageResponse]
+    description: "The CSMS sends ClearDisplayMessageRequest with the id of the message. The station removes it and answers Accepted, or answers Unknown when no message with that id exists. In OCPP 2.1 it answers Rejected when it cannot execute the request."
+    sources: ["[201-P2 O05]", "[21-P2 O05]", "[201-P2 O05.FR.01]", "[21-P2 O05.FR.01]", "[201-P2 O05.FR.02]", "[21-P2 O05.FR.02]", "[21-P2 O05.FR.03]"]
+variants:
+  - id: set-message
+    title: Set a message (O01)
+    condition: "No message with the same id is configured"
+    sequence: [cso-configures, set-display-message, station-shows-message]
+    sources: ["[201-P2 O01]", "[21-P2 O01]"]
+  - id: set-message-for-transaction
+    title: Set a message for a transaction (O02)
+    condition: "The message carries the transactionId of an ongoing transaction"
+    sequence: [cso-configures, set-display-message, station-shows-message, transaction-message-removed]
+    sources: ["[201-P2 O02]", "[21-P2 O02]"]
+  - id: get-all-messages
+    title: Get all messages (O03)
+    condition: "The CSMS omits all fields except requestId"
+    sequence: [get-display-messages, notify-display-messages]
+    sources: ["[201-P2 O03]", "[21-P2 O03]"]
+  - id: get-specific-messages
+    title: Get specific messages (O04)
+    condition: "The CSMS gives ids, a priority or a state"
+    sequence: [get-display-messages, notify-display-messages]
+    sources: ["[201-P2 O04]", "[21-P2 O04]"]
+  - id: clear-message
+    title: Clear a message (O05)
+    condition: "The CSO wants to remove a message configured over OCPP"
+    sequence: [cso-configures, clear-display-message]
+    sources: ["[201-P2 O05]", "[21-P2 O05]"]
+  - id: replace-message
+    title: Replace a message (O06)
+    condition: "A message with the same id is already configured"
+    sequence: [cso-configures, set-display-message, station-shows-message]
+    sources: ["[201-P2 O06]", "[21-P2 O06]"]

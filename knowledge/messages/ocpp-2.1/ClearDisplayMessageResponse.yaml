@@ -1,0 +1,31 @@
+name: ClearDisplayMessageResponse
+protocol: ocpp-2.1
+title: ClearDisplayMessageResponse, whether the station removed the message
+role: response
+statuses:
+- Accepted
+- Unknown
+- Rejected
+sender: evse
+receiver: csms
+fields:
+- name: status
+  required: true
+  type: ClearMessageStatusEnumType
+  note: Accepted when the message existed and was removed, Unknown when no message with the id exists; 2.1 adds Rejected when
+    the station cannot execute the request
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: detailed status information. In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: ClearDisplayMessageResponse.json
+sources:
+- '[21-P2 Messages §1.13]'
+- '[21-P2 O05.FR.01]'
+- '[21-P2 O05.FR.02]'
+- '[21-P2 O05.FR.03]'
+- '[21-P2 Enumerations §3.21]'
+- '[21-P2 Datatypes §2.93]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'
