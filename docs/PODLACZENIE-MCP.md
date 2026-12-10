@@ -19,16 +19,16 @@ Wybierz wariant:
 
 Windows (PowerShell):
 ```powershell
-git clone https://github.com/circlek-global/evnm-service-knowledge-intelligence.git
-cd evnm-service-knowledge-intelligence
+git clone https://github.com/dbqm45/ev-knowledge.git
+cd ev-knowledge
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r tools\requirements-mcp.txt
 ```
 
 macOS / Linux:
 ```bash
-git clone https://github.com/circlek-global/evnm-service-knowledge-intelligence.git
-cd evnm-service-knowledge-intelligence
+git clone https://github.com/dbqm45/ev-knowledge.git
+cd ev-knowledge
 python3 -m venv .venv
 .venv/bin/python -m pip install -r tools/requirements-mcp.txt
 ```
