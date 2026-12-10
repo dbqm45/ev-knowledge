@@ -90,7 +90,7 @@ steps:
     boundary: ev-evse
     from: evse
     to: ev
-    description: "In dynamic control mode the station sends no charging schedule to the vehicle; it updates the power limit over time in AC or DC ChargeLoopRes to match the CSMS profile, a limit or a setpoint of the current period. The CSMS profile need not have chargingProfileKind Dynamic: an Absolute profile with several periods works too. After a change of needs (K20) the station follows the new profile the same way."
+    description: "In dynamic control mode the station sends no charging schedule to the vehicle; it updates the power limit over time in AC or DC ChargeLoopRes to match the CSMS profile, a limit or a setpoint of the current period. The CSMS profile need not have chargingProfileKind Dynamic: an Absolute profile with several periods works too. Dynamic profiles and their updates are described in the process smart-charging-dynamic (K28, K29). After a change of needs (K20) the station follows the new profile the same way."
     sources: ["[21-P2 K19]", "[21-P2 K20]", "[21-P2 K20.FR.04]"]
     unavailable: ["ISO 15118"]
 variants:
