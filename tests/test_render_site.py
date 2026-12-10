@@ -424,7 +424,9 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("StatusNotification</a> <span class=\"muted\">→</span>", sec)
         self.assertIn(">Driver<", sec)                                # actor labels in English, as in the Actors view
         self.assertNotIn(">Kierowca<", sec)
-        self.assertIn('class="card vcard" open', sec)                 # the first variant is open
+        self.assertIn('class="card vcard vpanel on" data-v="0"', sec)   # the first variant is shown
+        self.assertIn('class="ptabs js-on" role="tablist"', sec)
+        self.assertIn('class="glance"', sec)
         self.assertIn("Technical", self.body[self.body.index('<section id="techniczny">'):][:400])
 
     def test_graph_starts_filtered_with_legend_above_the_canvas(self):
