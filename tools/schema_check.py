@@ -32,7 +32,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 LITERAL_PROPS = ("triggerReason", "stoppedReason", "chargingState", "eventType")
 # Wartości, które w knowledge/ są celowo cytowane ze źródła mimo błędu w źródle (uzasadnienie przy każdej).
-QUOTED_SOURCE_TYPOS = {"Deauthorzed": "literówka w diagramie E05 [201-P2 E05], opisana w procesie ac-charging-rfid"}
+QUOTED_SOURCE_TYPOS = {
+    "Deauthorzed": "literówka w diagramie E05 [201-P2 E05], opisana w procesie ac-charging-rfid",
+    "LimitChanged": "diagram C23 [21-P2 C23] zamiast LimitSet z C23.FR.02, opisany w procesie payment-ad-hoc",
+}
 MAX_MEMBER = 5_000_000
 MAX_MEMBERS = 2000
 

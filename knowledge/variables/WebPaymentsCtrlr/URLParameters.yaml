@@ -1,0 +1,18 @@
+component: WebPaymentsCtrlr
+name: URLParameters
+title: Query parameters the station can add to the QR code URL (OCPP 2.1)
+required: false
+mutability: readonly
+datatype: MemberList
+values:
+- maxtime
+- maxenergy
+- maxcost
+protocol: ocpp-2.1
+description: New in OCPP 2.1. Lists which of the query parameters maxtime (seconds), maxenergy (Wh) and maxcost the station supports; the driver enters these limits before the QR code is shown. When absent, none is supported.
+sources:
+- '[21-P2 Variables §2.4.2]'
+- '[21-P2 C25]'
+- '[21-P2 C25.FR.03]'
+confidence: verified
+last_verified: '2026-12-10'

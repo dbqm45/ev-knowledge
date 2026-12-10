@@ -1,0 +1,14 @@
+component: PaymentCtrlr
+name: IncrementalAuthorizationThreshold
+title: Margin before the reservation runs out (OCPP 2.1)
+required: false
+mutability: readwrite
+datatype: decimal
+protocol: ocpp-2.1
+description: New in OCPP 2.1. The station increases the authorization when the transaction costs exceed the current authorization amount minus this threshold. When the variable is absent the implementation defines the threshold.
+sources:
+- '[21-P2 Variables §2.4.1]'
+- '[21-P2 C23]'
+- '[21-P2 C23.FR.01]'
+confidence: verified
+last_verified: '2026-12-10'

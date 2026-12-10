@@ -1,0 +1,15 @@
+component: PaymentCtrlr
+name: IncrementalAuthorizationAmount
+title: Amount by which the payment terminal increases the reservation (OCPP 2.1)
+required: false
+mutability: readwrite
+datatype: decimal
+protocol: ocpp-2.1
+description: New in OCPP 2.1. Amount by which the station asks the payment terminal to increase the authorization amount when the transaction costs approach it, and by which it raises transactionLimit.maxCost. Value 0 means incremental authorization is not allowed; the variable is absent when the station or the terminal does not support it.
+sources:
+- '[21-P2 Variables §2.4.1]'
+- '[21-P2 C23]'
+- '[21-P2 C23.FR.01]'
+- '[21-P2 C23.FR.02]'
+confidence: verified
+last_verified: '2026-12-10'
