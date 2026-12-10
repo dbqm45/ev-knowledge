@@ -1,0 +1,52 @@
+topic: smart-charging-priority
+title: "Priority charging requested remotely or locally (OCPP 2.1, K21 and K22)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: smart-charging-priority.01
+    text: "The station answers UsePriorityChargingRequest with activate true: Accepted when the transaction is ongoing and a PriorityCharging profile is installed on EVSE 0 or the EVSE of the transaction; NoProfile (optional reasonCode NotFound) without such a profile."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K21.FR.01]", "[21-P2 K21.FR.03]"]
+  - id: smart-charging-priority.02
+    text: "The station answers UsePriorityChargingRequest Rejected (optional reasonCode TxNotFound) when the transactionId matches no ongoing transaction."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K21.FR.02]"]
+  - id: smart-charging-priority.03
+    text: "On activation, remote or local, the station stops applying the TxDefaultProfile or TxProfile to the transaction and applies the PriorityCharging profile instead; a ChargingStationMaxProfile stays in effect."
+    kind: must
+    artifacts: [code]
+    check_hint: "Does the composite schedule of the transaction still respect the ChargingStationMaxProfile during priority charging?"
+    sources: ["[21-P2 K21.FR.04]", "[21-P2 K22.FR.02]"]
+  - id: smart-charging-priority.04
+    text: "After switching to the priority profile the station sends NotifyPriorityChargingRequest with activated true and the transactionId; after switching back it sends activated false. The CSMS answers NotifyPriorityChargingResponse."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K21.FR.05]", "[21-P2 K21.FR.08]", "[21-P2 K21.FR.09]", "[21-P2 K22.FR.03]", "[21-P2 K22.FR.05]", "[21-P2 K22.FR.06]"]
+  - id: smart-charging-priority.05
+    text: "With activate false for an ongoing transaction the station answers Accepted; when priority charging is active it stops applying the PriorityCharging profile and applies the TxDefaultProfile or TxProfile again (if present). Without active priority charging this has no effect."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K21.FR.06]", "[21-P2 K21.FR.07]"]
+  - id: smart-charging-priority.06
+    text: "The CSMS supports sending UsePriorityChargingRequest. The station reports support for the PriorityCharging purpose in SmartChargingCtrlr.SupportedAdditionalPurposes; when the variable is absent or empty, the purpose is not supported."
+    kind: must
+    artifacts: [code]
+    check_hint: "Does the CSMS read SupportedAdditionalPurposes before it offers priority charging for a station?"
+    sources: ["[21-P2 K21.FR.10]", "[21-P2 Variables §2.10.17]"]
+  - id: smart-charging-priority.07
+    text: "When the user asks for priority charging at the station and no PriorityCharging profile valid for the EVSE is present, the station tells the user it cannot do priority charging. The UI should not offer to end priority charging when it is not in effect."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[21-P2 K22.FR.01]", "[21-P2 K22.FR.04]"]
+  - id: smart-charging-priority.08
+    text: "The priority profile stays in effect until the transaction ends or priority charging is stopped. When the station is offline during a local request it switches anyway and queues NotifyPriorityChargingRequest until it is back online."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K21]", "[21-P2 K22]"]
+  - id: smart-charging-priority.09
+    text: "For offline operation the CSMS can install two PriorityCharging profiles: one with maxOfflineDuration and a higher stack level for higher power while online, and one without maxOfflineDuration and a lower stack level with safer lower power when offline."
+    kind: may
+    artifacts: [design]
+    sources: ["[21-P2 K21]"]
