@@ -1,0 +1,123 @@
+id: smart-charging-iso15118-20
+title: "Smart charging with ISO 15118-20: scheduled and dynamic control mode, changed needs (OCPP 2.1: K18, K19, K20)"
+summary: "The OCPP side of smart charging when station and vehicle talk ISO 15118-20, new in OCPP 2.1. In scheduled control mode (K18) the CSMS sends a TxProfile with up to three schedules, the station turns them into schedules for the vehicle, the vehicle picks one and returns its power profile, and the station forwards that profile to the CSMS. In dynamic control mode (K19) the CSMS sends one schedule, the vehicle only gets the optional price schedule, the station keeps adjusting the power limit itself and reports the CSMS schedule back. K20 covers a change of departure time or energy need during the session, from the vehicle or from the station. The exchange between vehicle and station (ScheduleExchange, PowerDelivery, ChargeLoop) belongs to ISO 15118-20, which this base cannot check. ISO 15118-2 sessions follow the process smart-charging-iso15118 (K15 to K17); renegotiation started by the CSMS (K16) is described there too."
+confidence: verified
+last_verified: 2026-12-10
+actors: [csms, evse, ev]
+steps:
+  - id: transaction-started-early
+    name: The transaction starts before the vehicle sends its needs
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    variables: [TxCtrlr.TxStartPoint]
+    description: "Both station and vehicle support ISO 15118-20 in the chosen control mode. The source recommends configuring the station so that a TransactionEvent with the idToken goes out before NotifyEVChargingNeedsRequest, so the CSMS can take the user into account; this can be done by setting TxStartPoint to Authorized, EVConnected or PowerPathClosed."
+    sources: ["[21-P2 K18]", "[21-P2 K18.FR.16]", "[21-P2 K19]", "[21-P2 K19.FR.12]"]
+  - id: ev-schedule-exchange
+    name: The vehicle reports its energy needs and departure time
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "Vehicle and station exchange charge parameters (AC or DC ChargeParameterDiscovery), then the vehicle sends its energy needs and departure time in ScheduleExchangeReq. The response to that request has a timeout of 60 seconds. In K20 the vehicle sends a new departure time or target energy in ScheduleExchangeReq (scheduled control mode) or in AC or DC ChargeLoopReq (dynamic control mode); in dynamic control mode the station can also change the departure time in ChargeLoopRes, for example after a change by the user at the station."
+    sources: ["[21-P2 K18]", "[21-P2 K19]", "[21-P2 K20]"]
+    unavailable: ["ISO 15118"]
+    not_specified:
+      - "Content and timing of the ISO 15118-20 messages: OCPP only names them. The maximum number of schedule entries comes from MaximumSupportedPoints in ScheduleExchangeReq according to the note of K18.FR.07; its exact meaning is in ISO 15118-20."
+  - id: notify-ev-charging-needs
+    name: NotifyEVChargingNeeds with the control mode
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifyEVChargingNeeds, ocpp-2.1/NotifyEVChargingNeedsResponse]
+    description: "The station sends NotifyEVChargingNeedsRequest with controlMode ScheduledControl (K18) or DynamicControl (K19) and the ISO 15118-20 parameters in V2XChargingParametersType instead of the AC or DC parameters. It should add a timestamp when it was offline as the needs arrived. The CSMS answers Accepted (a schedule follows), Processing (a schedule follows later and triggers a renegotiation as in K16; the station does not wait for it), NoChargingProfile (no schedule: the station uses a TxDefaultProfile or a schedule with unlimited power in K18, the maximum power of the EVSE in K19) or Rejected when it does not accept the requestedEnergyTransfer. In K20 the station sends new needs with the new departureTime and, in v2xChargingParameters, the new evTargetEnergyRequest."
+    sources: ["[21-P2 K18.FR.01]", "[21-P2 K18.FR.02]", "[21-P2 K18.FR.03]", "[21-P2 K18.FR.04]", "[21-P2 K18.FR.05]", "[21-P2 K18.FR.06]", "[21-P2 K18.FR.21]", "[21-P2 K18.FR.22]", "[21-P2 K19.FR.01]", "[21-P2 K19.FR.02]", "[21-P2 K19.FR.03]", "[21-P2 K19.FR.04]", "[21-P2 K19.FR.05]", "[21-P2 K19.FR.06]", "[21-P2 K19.FR.14]", "[21-P2 K19.FR.15]", "[21-P2 K20.FR.01]", "[21-P2 K20.FR.05]"]
+    not_specified:
+      - "NoChargingProfile instead of Rejected: the notes of K18.FR.04 and K19.FR.04 point out that the status differs from K15.FR.04, where Rejected means no schedule [21-P2 K15.FR.04]."
+  - id: needs-rejected-stop
+    name: The station ends the transaction after Rejected
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "When the CSMS answered Rejected because it does not accept the requested energy transfer, the station ends the transaction with a TransactionEventRequest with eventType Ended, triggerReason AbnormalCondition and stoppedReason ReqEnergyTransferRejected."
+    sources: ["[21-P2 K18.FR.23]", "[21-P2 K19.FR.16]"]
+  - id: set-tx-profile
+    name: The CSMS sends a TxProfile for the vehicle
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/SetChargingProfile, ocpp-2.1/SetChargingProfileResponse]
+    variables: [SmartChargingCtrlr.PeriodsPerSchedule]
+    description: "The CSMS sends SetChargingProfileRequest with purpose TxProfile and the transactionId, and should do so within 60 seconds of the needs because of the ScheduleExchangeReq timeout. In scheduled control mode (after Accepted or Processing) the profile has at most three schedules of at most PeriodsPerSchedule periods each, optionally with an absolutePriceSchedule or priceLevelSchedule, each with no more entries than maxScheduleTuples; the source recommends a single schedule so it is clear which one the vehicle follows. In dynamic control mode it has one schedule with optional price information, which in total has no more periods than maxScheduleTuples and PeriodsPerSchedule allow. A profile that arrives right after the start of the transaction but before the station sent the needs should be rejected (accepting it does no harm if the CSMS sends a profile again after the needs). In K20 the CSMS calculates a new profile for the changed needs."
+    sources: ["[21-P2 K18.FR.07]", "[21-P2 K18.FR.08]", "[21-P2 K18.FR.17]", "[21-P2 K18.FR.18]", "[21-P2 K19.FR.07]", "[21-P2 K19.FR.08]", "[21-P2 K19.FR.13]", "[21-P2 K20.FR.03]"]
+    not_specified:
+      - "Reason code of the early profile: K18.FR.17 and K19.FR.13 write reasonCode InvalidMessageSequence, while K15.FR.17 and the reason codes of the appendix write InvalidMessageSeq and the schema limits reasonCode to 20 characters, which InvalidMessageSequence (22) exceeds [21-P2 K18.FR.17] [21-P2 K19.FR.13] [21-P2 K15.FR.17] [21-APP §5] [21-P3]. Resolution: InvalidMessageSeq, the only form the schema accepts."
+      - "Signed price schedules: the remarks of K18 and K19 say they are carried in the signatureValue field of ChargingProfileType, but ChargingProfileType in OCPP 2.1 has no such field; the field for the ISO 15118-20 signature of the price schedules is priceScheduleSignature [21-P2 K18] [21-P2 K19] [21-P2 Datatypes §2.17] [21-P3]. Resolution: priceScheduleSignature, the field of the data type and the schema."
+  - id: schedule-exchange-response
+    name: The station answers the vehicle with schedules or prices
+    boundary: ev-evse
+    from: evse
+    to: ev
+    description: "The station builds the ScheduleExchangeRes from the profile of the CSMS. In scheduled control mode it returns the charging schedules and the optional price schedules, converted to the ScheduleTupleType format of ISO 15118-20 from the composite schedule of the EVSE (taking a ChargingStationMaxProfile or ChargingStationExternalConstraints into account); with several valid TxProfiles of different stack levels that carry more than one schedule it builds up to three composite schedules (first with first, second with second, third with third). In dynamic control mode it returns only the optional price schedule. When the profile does not arrive in time or the CSMS answered Processing, the station answers with a schedule that matches profiles already active on the EVSE, such as a TxDefaultProfile or ChargingStationMaxProfile; after NoChargingProfile or when offline it uses the TxDefaultProfile (if present) within the limits of its composite schedule. A profile sent later triggers a renegotiation as in K16."
+    sources: ["[21-P2 K18]", "[21-P2 K18.FR.07]", "[21-P2 K18.FR.15]", "[21-P2 K18.FR.20]", "[21-P2 K18.FR.24]", "[21-P2 K19]", "[21-P2 K19.FR.09]", "[21-P2 K19.FR.11]"]
+    unavailable: ["ISO 15118"]
+    not_specified:
+      - "Precondition of K18.FR.15: it reads K18.FR.03 AND (K18.FR.04 OR offline), which joins Accepted with NoChargingProfile; the matching K19.FR.11 starts from K19.FR.01 instead [21-P2 K18.FR.15] [21-P2 K19.FR.11]. Wniosek: read K18.FR.15 like K19.FR.11 (needs sent, then NoChargingProfile or offline)."
+  - id: ev-power-delivery
+    name: The vehicle starts power delivery with its power profile
+    boundary: ev-evse
+    from: ev
+    to: evse
+    description: "The vehicle sends PowerDeliveryReq with its EVPowerProfile. In scheduled control mode it also returns the SelectedScheduleTupleId of the chosen schedule, and the station verifies that the power profile stays within that schedule from the CSMS. In dynamic control mode the power profile is the fastest way the vehicle could charge with the charge parameters and ignores the CSMS profile. The contactor closes and the transaction is updated with a TransactionEvent (triggerReason ChargingStateChanged, chargingState Charging)."
+    sources: ["[21-P2 K18]", "[21-P2 K18.FR.09]", "[21-P2 K19]"]
+    unavailable: ["ISO 15118"]
+  - id: notify-ev-charging-schedule
+    name: NotifyEVChargingSchedule to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifyEVChargingSchedule, ocpp-2.1/NotifyEVChargingScheduleResponse]
+    description: "In scheduled control mode the station sends the EVPowerProfile of the vehicle as chargingSchedule with selectedChargingScheduleId set to the schedule the vehicle chose; if the vehicle sent no power profile, which should not happen, the source recommends sending the selected schedule. The CSMS checks it against its own schedule: Accepted when it fits (the station should then take it into account in the composite schedule), Rejected when it does not, after which the CSMS starts a renegotiation as in K16. In dynamic control mode the station ignores the power profile of the vehicle and sends the schedule from the CSMS, with selectedChargingScheduleId set to its id, because that is the schedule the vehicle will be made to follow."
+    sources: ["[21-P2 K18.FR.10]", "[21-P2 K18.FR.11]", "[21-P2 K18.FR.12]", "[21-P2 K18.FR.13]", "[21-P2 K18.FR.14]", "[21-P2 K18.FR.19]", "[21-P2 K19]", "[21-P2 K19.FR.10]"]
+  - id: dynamic-charge-loop
+    name: The station controls the power in the charge loop
+    boundary: ev-evse
+    from: evse
+    to: ev
+    description: "In dynamic control mode the station sends no charging schedule to the vehicle; it updates the power limit over time in AC or DC ChargeLoopRes to match the CSMS profile, a limit or a setpoint of the current period. The CSMS profile need not have chargingProfileKind Dynamic: an Absolute profile with several periods works too. After a change of needs (K20) the station follows the new profile the same way."
+    sources: ["[21-P2 K19]", "[21-P2 K20]", "[21-P2 K20.FR.04]"]
+    unavailable: ["ISO 15118"]
+variants:
+  - id: scheduled-control
+    title: Scheduled control mode (K18)
+    condition: "Station and vehicle use ISO 15118-20 scheduled control mode and the CSMS provides a schedule"
+    sequence: [transaction-started-early, ev-schedule-exchange, notify-ev-charging-needs, set-tx-profile, schedule-exchange-response, ev-power-delivery, notify-ev-charging-schedule]
+    sources: ["[21-P2 K18]"]
+  - id: dynamic-control
+    title: Dynamic control mode (K19)
+    condition: "Station and vehicle use ISO 15118-20 dynamic control mode and the CSMS provides a schedule"
+    sequence: [transaction-started-early, ev-schedule-exchange, notify-ev-charging-needs, set-tx-profile, schedule-exchange-response, ev-power-delivery, notify-ev-charging-schedule, dynamic-charge-loop]
+    sources: ["[21-P2 K19]"]
+  - id: energy-transfer-rejected
+    title: The CSMS rejects the requested energy transfer (K18, K19)
+    condition: "The CSMS does not accept requestedEnergyTransfer in the charging needs"
+    sequence: [transaction-started-early, ev-schedule-exchange, notify-ev-charging-needs, needs-rejected-stop]
+    sources: ["[21-P2 K18.FR.22]", "[21-P2 K18.FR.23]", "[21-P2 K19.FR.15]", "[21-P2 K19.FR.16]"]
+  - id: needs-change-scheduled
+    title: Changed needs in scheduled control mode (K20, scenario 1)
+    condition: "An ISO 15118-20 session in scheduled control mode is active and the vehicle sends a new departure time or target energy"
+    sequence: [ev-schedule-exchange, notify-ev-charging-needs, set-tx-profile, schedule-exchange-response, ev-power-delivery, notify-ev-charging-schedule]
+    sources: ["[21-P2 K20]", "[21-P2 K20.FR.02]"]
+    not_specified:
+      - "K20.FR.02 says the behaviour is as described in K17 (renegotiation started by the vehicle), which is in the process smart-charging-iso15118."
+  - id: needs-change-dynamic
+    title: Changed needs in dynamic control mode (K20, scenarios 2 and 3)
+    condition: "An ISO 15118-20 session in dynamic control mode is active and the vehicle or the station changes the departure time or target energy"
+    sequence: [ev-schedule-exchange, notify-ev-charging-needs, set-tx-profile, dynamic-charge-loop]
+    sources: ["[21-P2 K20]", "[21-P2 K20.FR.03]", "[21-P2 K20.FR.04]"]
