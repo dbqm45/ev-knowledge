@@ -1,0 +1,26 @@
+# Retrieval benchmark, natural-language set (owner approval 2026-12-10 to extend the baseline): questions phrased the way
+# a developer or analyst asks them, in Polish and English, without the record names. Used for tuning the search.
+# DRAFT, written by the agent and NOT yet approved by an expert (F4-08). The expected files are records of this base,
+# chosen by looking at the records; they test the search, not the facts. A hit counts when its file ends with one of
+# the `expect` paths.
+questions:
+  - {id: n01, lang: pl, q: "co się dzieje gdy kierowca odłączy kabel w trakcie ładowania", expect: [knowledge/requirements/ev-side-disconnect.yaml, knowledge/variables/TxCtrlr/StopTxOnEVSideDisconnect.yaml, knowledge/processes/ac-charging-rfid.yaml]}
+  - {id: n02, lang: en, q: "what happens when the driver unplugs the cable during charging", expect: [knowledge/requirements/ev-side-disconnect.yaml, knowledge/variables/TxCtrlr/StopTxOnEVSideDisconnect.yaml, knowledge/processes/ac-charging-rfid.yaml]}
+  - {id: n03, lang: pl, q: "płatność kodem QR na stacji", expect: [knowledge/processes/payment-ad-hoc.yaml, knowledge/requirements/payment-ad-hoc.yaml]}
+  - {id: n04, lang: en, q: "pay with a credit card at the charger", expect: [knowledge/processes/payment-ad-hoc.yaml, knowledge/requirements/payment-ad-hoc.yaml]}
+  - {id: n05, lang: pl, q: "jak stacja zgłasza się do CSMS po włączeniu", expect: [knowledge/processes/cold-boot.yaml, knowledge/requirements/cold-boot.yaml]}
+  - {id: n06, lang: en, q: "how often does the station send a heartbeat", expect: [knowledge/variables/OCPPCommCtrlr/HeartbeatInterval.yaml, knowledge/variables/OCPP16/HeartbeatInterval.yaml]}
+  - {id: n07, lang: pl, q: "jak ograniczyć moc ładowania z centrali", expect: [knowledge/processes/smart-charging-central.yaml, knowledge/requirements/smart-charging-central.yaml]}
+  - {id: n08, lang: en, q: "the station lost its connection, what happens to transactions", expect: [knowledge/requirements/offline-transactions.yaml, knowledge/requirements/message-retry.yaml]}
+  - {id: n09, lang: pl, q: "kierowca nie ma środków na karcie przedpłaconej", expect: [knowledge/processes/payment-ad-hoc.yaml, knowledge/requirements/payment-ad-hoc.yaml]}
+  - {id: n10, lang: en, q: "show a message on the charger display", expect: [knowledge/processes/display-message.yaml, knowledge/requirements/display-message.yaml]}
+  - {id: n11, lang: pl, q: "wyświetlanie komunikatu na ekranie ładowarki", expect: [knowledge/processes/display-message.yaml, knowledge/requirements/display-message.yaml]}
+  - {id: n12, lang: en, q: "update the software of a charger remotely", expect: [knowledge/processes/firmware-update.yaml, knowledge/actions/update-firmware.yaml, knowledge/requirements/firmware-update.yaml]}
+  - {id: n13, lang: pl, q: "rezerwacja ładowarki przez aplikację", expect: [knowledge/processes/reservation.yaml, knowledge/actions/reservation.yaml, knowledge/requirements/reservation.yaml]}
+  - {id: n14, lang: en, q: "how is the price of a charging session calculated in roaming", expect: [knowledge/requirements/ocpi-tariffs.yaml, knowledge/requirements/ocpi-cdr.yaml]}
+  - {id: n15, lang: pl, q: "certyfikat kontraktu do Plug and Charge", expect: [knowledge/processes/plug-and-charge.yaml, knowledge/requirements/plug-and-charge.yaml]}
+  - {id: n16, lang: en, q: "the driver asks for priority charging", expect: [knowledge/processes/smart-charging-priority.yaml, knowledge/requirements/smart-charging-priority.yaml]}
+  - {id: n17, lang: pl, q: "dynamiczny profil ładowania aktualizowany przez system zewnętrzny", expect: [knowledge/processes/smart-charging-dynamic.yaml, knowledge/requirements/smart-charging-dynamic.yaml]}
+  - {id: n18, lang: en, q: "VAT number on the receipt", expect: [knowledge/messages/ocpp-2.1/VatNumberValidation.yaml, knowledge/requirements/payment-ad-hoc.yaml, knowledge/processes/payment-ad-hoc.yaml]}
+  - {id: n19, lang: pl, q: "kabel zablokował się w gnieździe, jak go zdalnie odblokować", expect: [knowledge/actions/unlock-connector.yaml, knowledge/requirements/unlock-connector.yaml]}
+  - {id: n20, lang: en, q: "get the logs from a station for diagnostics", expect: [knowledge/processes/log-upload.yaml, knowledge/requirements/log-upload.yaml]}
