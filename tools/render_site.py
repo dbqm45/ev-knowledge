@@ -1305,15 +1305,15 @@ def view_explore(d: dict) -> str:
     for a in kb["actions"].values():
         by_cat[a.get("category", "")] += 1
     tiles = "".join(f'<a class="tile" href="#akcje"><b>{L(en, pl)}</b><span class="muted">{L(f"{by_cat[c]} actions", f"{by_cat[c]} akcji")}</span></a>'
-                    for c, (en, pl) in CATEGORIES.items())
+                    for c, (en, pl) in CATEGORIES.items() if by_cat[c])
     protos = []
     for x in protocol_ids(d):
         n_p = sum(1 for p in kb["processes"].values() if x in _proc_protocols(p))
         n_m = sum(1 for m in kb["messages"].values() if m.get("protocol") == x)
         protos.append(f'<a class="tile" href="#protokol--{_e(x)}"><b>{_e(_proto_name(x))}</b>'
-                      f'<span class="muted">{_n(n_p, "process", "processes")} · {_n(n_m, "message")}</span></a>')
-    roles = "".join(f'<a class="tile" href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b><span class="muted">{_n(len(_actor_steps(d, a)), "step")}</span></a>'
-                    for a in actor_ids(d))
+                      f'<span class="muted">{" · ".join(x for x in (_n(n_p, "process", "processes") if n_p else "", _n(n_m, "message") if n_m else "") if x)}</span></a>')
+    roles = "".join(f'<a class="tile" href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b><span class="muted">{_n(n, "step")}</span></a>'
+                    for a in actor_ids(d) for n in [len(_actor_steps(d, a))] if n)
     procs = "".join(_proc_card(i, p) for i, p in kb["processes"].items())
     doms = "".join(f'<a class="tile" href="#dom--{_e(x["id"])}"><b>{_e(x["name"])}</b><span class="muted">{_e(x["id"])}</span></a>' for x in d["domains"])
     n_un = sum(1 for p in kb["processes"].values() for s in p.get("steps") or [] if s.get("unavailable"))
@@ -1600,6 +1600,7 @@ h1 .lang{vertical-align:6px}
   .sidebar{position:static;height:auto;flex:none;border-right:0;border-bottom:1px solid var(--line);padding:8px 10px}
   .sidebar>summary{display:block;font-weight:600;padding:6px 8px;cursor:pointer}
   .sidebar:not([open]){padding-bottom:6px}
+  html.js .sidebar:not([open]){display:none}   /* with scripts the Menu button of the bottom bar opens it */
   main{min-height:0}
   .topbar{flex-wrap:wrap;padding:10px 14px}
   .top-search{width:100%;margin-left:0;order:3}
@@ -2073,6 +2074,9 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
                       for k, items in (("proces", kb["processes"]), ("akcja", kb["actions"]), ("komunikat", kb["messages"]),
                                        ("wymagania", kb["requirements"]))
                       for i, x in items.items()]}
+    # the same query words as ev_search: stop words, short terms and the query glossary (tools/search_glossary.yaml)
+    js_data["q"] = {"stop": sorted(ev_kb.STOP | ev_kb.QUESTION_STOP), "short": sorted(ev_kb.SHORT_TERMS),
+                    "expand": [[k, v] for k, v in ev_kb.glossary()]}
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
@@ -2216,22 +2220,42 @@ function loadTexts(){if(!TXP)TXP=get('api/texts','json').then(t=>{TX=t;return t}
 function ftext(f){if(f.text===undefined){if(SRV){if(!TX)return '';f.text=TX[f.skill+'--'+f.file]||''}
   else{const t=tpl('plik--'+f.skill+'--'+f.file),a=t&&t.content.querySelector('article');f.text=a?a.textContent.replace(/\s+/g,' '):''}}
   return f.text}
+// Query words as in ev_search: groups of alternatives (the word, its stem, the glossary words); a record scores
+// per matched group, more in the title, weighted by how rare the group is (idf); weak matches below a share of the best drop out.
+function qwords(q){const Q=D.q||{stop:[],short:[],expand:[]},st=new Set(Q.stop),sh=new Set(Q.short);
+  const w=(q.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}._-]*/gu)||[]).map(x=>x.replace(/[.-]+$/,'')).filter(x=>(x.length>=3||sh.has(x)));
+  const keep=w.filter(x=>!st.has(x));return keep.length?keep:w}
+function qstem(w){return w.length<=5||!/^\p{L}+$/u.test(w)?w:w.slice(0,Math.max(5,w.length-3))}
+function qgroups(q){const Q=D.q||{expand:[]};return qwords(q).map(w=>{const alts=[w],e=Q.expand.find(([k])=>w.startsWith(k)),s=qstem(w);
+  if(s!==w&&!e)alts.push(s);   // a glossary word brings its own variants; a bare stem could mean something else (płatność ~ płatny)
+  if(e){for(const x of e[1])if(!alts.includes(x))alts.push(x);
+    for(const [k,v] of Q.expand)if(k!==e[0]&&k.slice(0,3)===w.slice(0,3)&&v.every(x=>e[1].includes(x))&&!alts.includes(k))alts.push(k)}   // other forms of the same word: kabel ~ kabl
+  return {w,alts}})}
+const QN=new Map();   // normalized texts: words separated by single spaces, so a query word matches only at a word start
+function qnorm(t){let v=QN.get(t);if(v===undefined){v=' '+t.replace(/[^\p{L}\p{N}]+/gu,' ');if(QN.size>5000)QN.clear();QN.set(t,v)}return v}
+function qrank(G,list){const n=list.length||1,hit=(g,t)=>{t=qnorm(t);return g.alts.some(a=>t.includes(' '+a))};
+  const idf=G.map(g=>{let df=0;for(const [,,t] of list)if(hit(g,t))df++;return df?Math.log(1+n/df):0});
+  const sc=list.map(([x,ti,t])=>{let s=0,m=0;G.forEach((g,i)=>{if(hit(g,t)){m++;s+=idf[i]*(hit(g,ti)?2.5:1)}});
+    return [x,m===G.length?s*1.5:s]}).filter(([,s])=>s>0);
+  const top=Math.max(0,...sc.map(([,s])=>s));return sc.filter(([,s])=>s>=top*0.35).sort((a,b)=>b[1]-a[1]).map(([x])=>[x])}
 function szukaj(q){
   q=q.trim();const out=$('#wyniki');if(!out)return;
   if(SRV&&!TX&&q.length>=2)loadTexts().then(t=>{if(t)szukaj($('#q').value)});   // files join the results once loaded
   if(q.length<2){out.innerHTML='<p class="muted">'+T('Type at least 2 characters.','Wpisz co najmniej 2 znaki.')+'</p>';return}
-  const words=q.toLowerCase().split(/\s+/).filter(Boolean),all=t=>words.every(w=>t.includes(w));
+  const G=qgroups(q),words=G.flatMap(g=>g.alts).filter((w,i,a)=>a.indexOf(w)===i);
+  if(!G.length){out.innerHTML='<p class="muted">'+T('Type a more specific word.','Wpisz konkretniejsze słowo.')+'</p>';return}
   const re=new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
-  const snip=(text,lo)=>{const i=lo.indexOf(words[0]);return '<br><span class="muted">…'+esc(text.slice(Math.max(0,i-90),i+200)).replace(re,'<mark>$1</mark>')+'…</span>'};
+  const rank=list=>qrank(G,list);
+  const snip=(text,lo)=>{const i=Math.max(0,words.map(w=>lo.indexOf(w)).filter(n=>n>=0).sort((a,b)=>a-b)[0]||0);return '<br><span class="muted">…'+esc(text.slice(Math.max(0,i-90),i+200)).replace(re,'<mark>$1</mark>')+'…</span>'};
   // fragment tylko z pól opisowych (bez list aktorów i identyfikatorów); gdy słowa tam nie ma, początek opisu
   const psnip=x=>{const t=x.snip||'',lo=t.toLowerCase(),i=words.map(w=>lo.indexOf(w)).filter(n=>n>=0).sort((a,b)=>a-b)[0];
     if(!t)return '';if(i===undefined)return '<br><span class="muted">'+esc(t.slice(0,200))+(t.length>200?'…':'')+'</span>';
     return '<br><span class="muted">'+(i>90?'…':'')+esc(t.slice(Math.max(0,i-90),i+200)).replace(re,'<mark>$1</mark>')+'…</span>'};
   const KIND={proces:['Process','Proces'],akcja:['Action','Akcja'],komunikat:['Message','Komunikat'],wymagania:['Requirements','Wymagania']};
   const href=x=>x.k==='komunikat'?'#komunikat--'+x.id.replace('/','--'):'#'+x.k+'--'+x.id;
-  const kbAll=D.kb.map(x=>[x,(x.id+' '+x.title+' '+x.text).toLowerCase()]).filter(([x,lo])=>all(lo)),
-    src=Object.entries(D.sources).filter(([i,s])=>all((i+' '+s.title+' '+s.title_en).toLowerCase())),hits=[];
-  for(const f of D.files){const low=ftext(f).toLowerCase();if(all(low))hits.push([f,low])}
+  const kbAll=rank(D.kb.map(x=>[x,(x.id+' '+x.title).toLowerCase(),(x.id+' '+x.title+' '+x.text).toLowerCase()])),
+    src=rank(Object.entries(D.sources).map(([i,s])=>[[i,s],(i+' '+s.title+' '+s.title_en).toLowerCase(),(i+' '+s.title+' '+s.title_en).toLowerCase()])).map(([x])=>x),
+    hits=rank(D.files.map(f=>{const low=ftext(f).toLowerCase();return [[f,low],(f.skill+' '+f.file+' '+f.title+' '+f.title_en).toLowerCase(),low]})).map(([x])=>x);
   const cnt={all:kbAll.length+src.length+hits.length,src:src.length,files:hits.length};
   for(const k in KIND)cnt[k]=kbAll.filter(([x])=>x.k===k).length;
   const F=[['all','All'],['proces','Processes'],['akcja','Actions'],['komunikat','Messages'],['wymagania','Requirements'],['src','Sources'],['files','Skill files']];
@@ -2293,8 +2317,10 @@ document.getElementById('theme').addEventListener('click',()=>setTheme(document.
 function syncCrumbs(){const s=CUR(),c=s&&s.querySelector('.crumb');
   document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:'';const cc=document.querySelector('#crumbs .crumb-current');if(cc)cc.title=cc.textContent}
 labels();
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+window.addEventListener('load',()=>setTimeout(()=>window.scrollTo(0,0),0));
 async function onHash(){const id=curId(),s=await show(id);if(!s)return;
-  syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0);
+  syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
   if(id==='aktualizacje')syncState()}
 // "Knowledge synced" (F5-15): computed from last_successful_sync_at of the sources in the platform database, from
 // /site/api/status. A static file has no such data, so the indicator stays hidden there.
