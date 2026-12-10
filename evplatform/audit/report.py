@@ -47,6 +47,9 @@ def build(conn: Any, audit_run_id: Any) -> dict:
     if row is None:
         raise ValueError(f"unknown audit run {audit_run_id}")
     rid, atype, scope, status, started, completed, requested_by = row
+    if requested_by is None and isinstance(scope, dict) and scope.get("requested_by"):
+        # `--by` names no user in iam.users: the run keeps the name only in its scope, so say so instead of "-"
+        requested_by = f"{scope['requested_by']} (not a registered user)"
     snapshots = [{"repository": n, "commit_sha": sha, "branch": b, "indexed_at": t}
                  for n, sha, b, t in conn.execute(
                      "SELECT r.name, s.commit_sha, s.branch_name, s.indexed_at FROM audit.audit_run_snapshots a "
