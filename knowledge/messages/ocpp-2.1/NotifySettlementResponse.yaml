@@ -1,0 +1,22 @@
+name: NotifySettlementResponse
+protocol: ocpp-2.1
+title: NotifySettlementResponse, optionally with a receipt from the CSMS
+role: response
+sender: csms
+receiver: evse
+fields:
+- name: receiptUrl
+  required: false
+  type: string[0..2000]
+  note: URL of the receipt when the CSMS generates it; the station can show it as a QR code. Required in the response when PaymentCtrlr.ReceiptByCSMS is true
+- name: receiptId
+  required: false
+  type: string[0..50]
+  note: id of the receipt when the CSMS generates it
+schema_file: NotifySettlementResponse.json
+sources:
+- '[21-P2 Messages §1.57]'
+- '[21-P2 C21.FR.03]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

@@ -15,9 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PROCESSES = ROOT / "knowledge" / "processes"
 
 # (process, step) -> the 2.1 use case that explains why the step stays 2.0.1 only; the step cites it in not_specified.
-EXCEPTIONS = {
-    ("ac-charging-rfid", "authorize-payment-card"): "[21-P2 C03]",   # C03 moved to C24 in OCPP 2.1
-}
+# Empty since the payment card step lists OCPP 2.1 (C03 became C24, which also uses RequestStartTransaction).
+EXCEPTIONS = {}
 
 
 def ocpp_steps():

@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: PaymentDetails
+title: Payment details the station puts in the idToken (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: MemberList
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. The valuesList lists the details the payment terminal can provide: PspRef, SessionRef, MerchantRef, PaymentBrand, ReadingMethod, PaymentRecognition, CardBin, CardLast4Digits, CardExpiryDate, HashedCardNr, WalletUserId. The actual value, set by the CSMS, decides which of them the station adds as additionalInfo elements of the DirectPayment idToken."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C18]", "[21-P2 C18.FR.04]", "[21-APP §6]"]
+confidence: verified
+last_verified: 2026-12-10
