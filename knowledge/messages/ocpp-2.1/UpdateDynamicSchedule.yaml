@@ -1,0 +1,24 @@
+name: UpdateDynamicSchedule
+protocol: ocpp-2.1
+title: UpdateDynamicScheduleRequest, the CSMS updates the limit or setpoint of a dynamic charging profile
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/UpdateDynamicScheduleResponse
+fields:
+- name: chargingProfileId
+  required: true
+  type: integer
+  note: id of the charging profile to update
+- name: scheduleUpdate
+  required: true
+  type: ChargingScheduleUpdateType
+  note: "new values for the single schedule period (ChargingScheduleUpdateType): limit, dischargeLimit, setpoint and setpointReactive, each optionally per phase (_L2, _L3). dischargeLimit values are zero or negative; setpoint is negative for discharging"
+schema_file: UpdateDynamicScheduleRequest.json
+sources:
+- '[21-P2 Messages §1.88]'
+- '[21-P2 Datatypes §2.20]'
+- '[21-P2 K28]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'
