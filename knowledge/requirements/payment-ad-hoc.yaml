@@ -1,5 +1,5 @@
 topic: payment-ad-hoc
-title: "Ad hoc payment with a payment card (OCPP 2.1, C18 to C22 and C24)"
+title: "Payment at the station: prepaid cards, payment cards and QR codes (OCPP 2.1, C17 to C25)"
 confidence: verified
 last_verified: 2026-12-10
 requirements:
@@ -85,3 +85,61 @@ requirements:
     kind: must
     artifacts: [code]
     sources: ["[21-P2 C19]", "[21-P2 C20]", "[21-P2 Enumerations §3.76]"]
+  - id: payment-ad-hoc.17
+    text: "For an idToken of a prepaid account the CSMS answers AuthorizeResponse Accepted when the balance is positive and NoCredit when it is not, both with cacheExpiryDateTime set to the current time, so the token does not stay in the authorization cache. The station offers energy only with Accepted."
+    kind: must
+    artifacts: [code]
+    check_hint: "Does the station drop the prepaid token from its authorization cache right away?"
+    sources: ["[21-P2 C17.FR.01]", "[21-P2 C17.FR.02]", "[21-P2 C17.FR.04]", "[21-P2 C17.FR.05]"]
+  - id: payment-ad-hoc.18
+    text: "For a TransactionEventRequest with the idToken of a prepaid account with a positive balance, the CSMS includes once transactionLimit.maxCost, set to the maximum amount that may be spent, in the TransactionEventResponse; the station then behaves as in E16."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C17.FR.03]", "[21-P2 C17]"]
+  - id: payment-ad-hoc.19
+    text: "With PaymentCtrlr.IncrementalAuthorizationAmount present and above 0, the station asks the terminal to increase the authorization when the total costs exceed the current authorization amount minus IncrementalAuthorizationThreshold (or a threshold of its own when that variable is absent)."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C23.FR.01]", "[21-P2 Variables §2.4.1]"]
+  - id: payment-ad-hoc.20
+    text: "After a successful increase the station sends TransactionEventRequest with triggerReason LimitSet and transactionLimit.maxCost raised by IncrementalAuthorizationAmount. The C23 diagram writes LimitChanged, which TriggerReasonEnumType does not have."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C23.FR.02]", "[21-P2 C23]", "[21-P2 Enumerations §3.104]"]
+  - id: payment-ad-hoc.21
+    text: "With WebPaymentsCtrlr enabled the station shows a dynamic QR code whose URL template contains {chargingstationid} or {roamingevseid}, {totp} and {version}; it replaces them with SecurityCtrlr.Identity, WebPaymentsCtrlr.RoamingEvseId, the one-time password and its version, and {evse} with the EVSE number."
+    kind: must
+    artifacts: [code]
+    check_hint: "C25.FR.01 names Enabled, which the WebPaymentsCtrlr variable table does not list."
+    sources: ["[21-P2 C25.FR.01]", "[21-P2 C25.FR.50]", "[21-P2 C25.FR.51]", "[21-P2 C25.FR.52]", "[21-P2 C25.FR.53]", "[21-P2 Variables §2.4.2]"]
+  - id: payment-ad-hoc.22
+    text: "When the station supports WebPaymentsCtrlr.URLParameters it lets the driver enter a maximum time, energy or cost before the code is shown, appends maxtime (seconds), maxenergy (Wh) or maxcost to the URL and enforces the limit as transactionLimit, as in E16."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C25.FR.03]", "[21-P2 C25.FR.04]", "[21-P2 C25.FR.05]", "[21-P2 C25.FR.06]", "[21-P2 C25.FR.56]", "[21-P2 C25.FR.57]", "[21-P2 C25.FR.58]"]
+  - id: payment-ad-hoc.23
+    text: "The one-time password v1 is an HMAC-SHA256, keyed with SharedSecret, of the big-endian number of ValidityTime intervals since the Unix epoch, mapped from an offset given by the last hash byte to Length base62 characters (the C# version loops i < Length)."
+    kind: must
+    artifacts: [code]
+    check_hint: "Compare the station and CSMS implementations against the C# reference of C25 for a fixed time and secret."
+    sources: ["[21-P2 C25]", "[21-P2 Variables §2.4.2]"]
+  - id: payment-ad-hoc.24
+    text: "The CSMS validates the one-time password in the URL against the current, previous and next time interval. If none matches it does not forward the driver to the PSP and does not authorize charging; otherwise it decodes the URL parameters."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C25]", "[21-P2 C25.FR.07]", "[21-P2 C25.FR.08]", "[21-P2 C25.FR.09]"]
+  - id: payment-ad-hoc.25
+    text: "The CSMS accepts the query parameters maxenergy, maxtime and maxcost in a QR code URL and may ignore one it does not support; the station applies a limit the driver gave regardless."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C25.FR.59]", "[21-P2 C25.FR.60]"]
+  - id: payment-ad-hoc.26
+    text: "After decoding the URL the CSMS forwards the driver to a PSP payment page and may send NotifyWebPaymentStartedRequest with the EVSE and a timeout. The station answers without parameters and should show that the code was scanned and block local use of that EVSE until the timeout or RequestStartTransactionRequest."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C25.FR.20]", "[21-P2 C25.FR.21]", "[21-P2 C25.FR.22]", "[21-P2 C25.FR.27]"]
+  - id: payment-ad-hoc.27
+    text: "After the web payment the CSMS starts the transaction with RequestStartTransactionRequest (idToken PspRef, type DirectPayment), answers the start with transactionLimit, which the station includes once in the next TransactionEventRequest, then settles with the PSP and may show the receipt URL with SetDisplayMessageRequest."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C25.FR.23]", "[21-P2 C25.FR.24]", "[21-P2 C25.FR.25]", "[21-P2 C25.FR.26]", "[21-P2 C25.FR.40]", "[21-P2 C25.FR.41]"]

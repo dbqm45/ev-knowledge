@@ -1,6 +1,6 @@
 id: payment-ad-hoc
-title: "Ad hoc payment with a payment card at the station (OCPP 2.1: C18 to C22, C24)"
-summary: "How a driver pays a charging session with a debit or credit card in OCPP 2.1. With a payment terminal integrated in the station (C18 to C22) the terminal reserves an amount with the payment service provider (PSP), the station uses the PSP reference (PspRef) as an idToken of type DirectPayment, optionally asks the CSMS to approve it, starts the transaction with that amount as cost limit, and at the end settles the cost via the terminal (or the CSMS settles it with the PSP) and reports the result with NotifySettlementRequest; a payment can also be canceled before or right after the start. With a stand-alone payment terminal (C24, use case C03 in OCPP 2.0.1) the terminal tells the CSMS, which starts the transaction remotely. The interfaces between terminal, PSP, station and CSMS other than OCPP are out of scope. Actor payment-provider stands for the payment terminal and the PSP. Out of scope here: prepaid cards (C17), increasing the authorization amount (C23), QR codes (C25) and the tariffs used for local cost calculation (I07 to I12)."
+title: "Payment at the station: prepaid cards, payment cards and QR codes (OCPP 2.1: C17 to C25)"
+summary: "How a driver pays a charging session at the station in OCPP 2.1 without a charging contract. With a prepaid card (C17) the CSMS checks the balance at every authorization (NoCredit when it is not positive) and sets it as cost limit of the transaction. With a payment terminal integrated in the station (C18 to C22) the terminal reserves an amount with the payment service provider (PSP), the station uses the PSP reference (PspRef) as an idToken of type DirectPayment, optionally asks the CSMS to approve it, starts the transaction with that amount as cost limit, and at the end settles the cost via the terminal (or the CSMS settles it with the PSP) and reports the result with NotifySettlementRequest; a payment can also be canceled before or right after the start. With a stand-alone payment terminal (C24, use case C03 in OCPP 2.0.1) the terminal tells the CSMS, which starts the transaction remotely. The interfaces between terminal, PSP, station and CSMS other than OCPP are out of scope. Actor payment-provider stands for the payment terminal and the PSP. When the costs approach the reserved amount the station can ask the terminal to increase it (C23). With a QR code (C25) the driver opens a payment web page of the CSMS, which checks the time-based one-time password of a dynamic code, lets the driver pay with a PSP and starts the transaction remotely as with a kiosk. Out of scope here: the tariffs used for local cost calculation (I07 to I12)."
 confidence: verified
 last_verified: 2026-12-10
 actors: [driver, payment-provider, evse, csms]
@@ -136,27 +136,32 @@ steps:
     to: evse
     protocols: [ocpp-2.1]
     messages: [ocpp-2.1/RequestStartTransaction, ocpp-2.1/RequestStartTransactionResponse]
-    description: "The CSMS sends RequestStartTransactionRequest to the station, with the EVSE when known, and idToken PspRef with type DirectPayment. The station continues as in F07 (remote start with fixed cost); the driver may need to select the EVSE at the station."
-    sources: ["[21-P2 C24]", "[21-P2 C24.FR.01]"]
+    description: "After a kiosk payment (C24) or a web payment via a QR code (C25) the CSMS sends RequestStartTransactionRequest to the station, with the EVSE when known, and idToken PspRef with type DirectPayment. The station continues as in F07 (remote start with fixed cost); the driver may need to select the EVSE at the station or plug in the cable."
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.01]", "[21-P2 C25]", "[21-P2 C25.FR.23]"]
     not_specified:
-      - "The note of C24.FR.01 says additionalInfo elements for payment details such as cardBin and cardLast4Digits need to be sent to the station, but does not say how."
-  - id: kiosk-transaction-limit
-    name: The CSMS sets the cost limit of the transaction
+      - "The note of C24.FR.01 and C25.FR.23 says additionalInfo elements for payment details such as cardBin and cardLast4Digits need to be sent to the station, but does not say how."
+      - "C25.FR.23 repeats C24.FR.01 word for word, including the precondition of a message from the Payment Kiosk; in C25 the payment is authorized by a PSP via a web page, and step 7 of scenario 1 says the PSP sends the payment details to the CSMS [21-P2 C25.FR.23] [21-P2 C24.FR.01] [21-P2 C25]."
+  - id: remote-transaction-limit
+    name: The CSMS sets the limit of the remotely started transaction
     boundary: evse-csms
     from: evse
     to: csms
     protocols: [ocpp-2.1]
     messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
-    description: "When the station reports the started transaction, the CSMS answers TransactionEventResponse with transactionLimit (maxCost, maxEnergy, maxTime or maxSoC). The station then sends a TransactionEventRequest with triggerReason LimitSet and the limit once in transactionInfo.transactionLimit, and behaves as in E16 (transactions with fixed cost, energy, SoC or time)."
-    sources: ["[21-P2 C24]", "[21-P2 C24.FR.02]", "[21-P2 C24.FR.03]", "[21-P2 C24.FR.04]"]
-  - id: kiosk-settlement
-    name: The CSMS settles the kiosk payment
+    description: "When the station reports the started transaction, the CSMS answers TransactionEventResponse with transactionLimit (maxCost, maxEnergy, maxTime or maxSoC). The station includes the limit once in transactionInfo.transactionLimit of the next TransactionEventRequest (for C24 with triggerReason LimitSet) and behaves as in E16 (transactions with fixed cost, energy, SoC or time). With a QR code the maxCost of the CSMS is the payment authorization amount and caps the cost regardless of a value the driver entered."
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.02]", "[21-P2 C24.FR.03]", "[21-P2 C24.FR.04]", "[21-P2 C25]", "[21-P2 C25.FR.24]", "[21-P2 C25.FR.25]", "[21-P2 C25.FR.26]"]
+    not_specified:
+      - "C24.FR.03 requires triggerReason LimitSet for that request; C25.FR.25 names no triggerReason [21-P2 C24.FR.03] [21-P2 C25.FR.25]."
+  - id: csms-settles-remote-payment
+    name: The CSMS settles the remote payment
     boundary: payment
     from: csms
     to: payment-provider
-    description: "After the transaction ends (with costDetails when the cost was calculated locally, or with totalCost and updatedPersonalMessage in the response when centrally) the CSMS sends a message to the kiosk or the PSP to settle the cost, depending on the implementation."
-    sources: ["[21-P2 C24]", "[21-P2 C24.FR.10]"]
-  - id: kiosk-receipt
+    description: "After the transaction ends (with costDetails when the cost was calculated locally, or with totalCost and updatedPersonalMessage in the response when centrally) the CSMS sends a message to settle the cost: for a kiosk payment to the kiosk or the PSP, depending on the implementation, for a web payment to the PSP using the PspRef."
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.10]", "[21-P2 C25]", "[21-P2 C25.FR.40]"]
+    not_specified:
+      - "The interfaces between CSMS, kiosk and PSP: not specified by OCPP."
+  - id: receipt-display
     name: The CSMS shows where to find the receipt
     boundary: evse-csms
     from: csms
@@ -164,9 +169,86 @@ steps:
     protocols: [ocpp-2.1]
     messages: [ocpp-2.1/SetDisplayMessage, ocpp-2.1/SetDisplayMessageResponse]
     description: "When the CSMS receives receipt data or a URL to a receipt from the kiosk or the PSP, it may send SetDisplayMessageRequest with a URL where the driver can download the receipt (process display-message). The CSO may offer other ways too."
-    sources: ["[21-P2 C24]", "[21-P2 C24.FR.11]"]
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.11]", "[21-P2 C25]", "[21-P2 C25.FR.41]"]
     not_specified:
-      - "The sequence diagram of C24 writes DisplayMessageRequest; the message is SetDisplayMessageRequest, as in step 5 of the scenario and C24.FR.11 [21-P2 C24] [21-P2 C24.FR.11]."
+      - "The sequence diagrams of C24 and C25 write DisplayMessageRequest; the message is SetDisplayMessageRequest, as in C24.FR.11 and C25.FR.41 [21-P2 C24] [21-P2 C25] [21-P2 C24.FR.11] [21-P2 C25.FR.41]."
+  - id: prepaid-authorize
+    name: The CSMS checks the prepaid balance
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
+    description: "The driver presents an RFID card linked to an account with a prepaid balance and the station sends AuthorizeRequest with the idToken read from the card. The CSMS answers Invalid for an invalid card, NoCredit for a valid card whose balance is not positive and Accepted for a positive balance; with NoCredit and Accepted it sets cacheExpiryDateTime to the current time, so that the token does not stay in the authorization cache and every authorization fetches the current balance. With Accepted the station offers energy, with NoCredit it does not; a transaction that already started (TxStartPoint EVConnected) stops when the cable is disconnected. This is a version of C01."
+    sources: ["[21-P2 C17]", "[21-P2 C17.FR.01]", "[21-P2 C17.FR.02]", "[21-P2 C17.FR.04]", "[21-P2 C17.FR.05]", "[21-P2 Enumerations §3.3]"]
+  - id: prepaid-transaction-limit
+    name: The CSMS limits the transaction to the prepaid balance
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "The station sends TransactionEventRequest with the idToken of the prepaid card: eventType Started when the authorization starts the transaction, or when the cable is connected within EVConnectionTimeout, and Updated when the transaction had already started. The CSMS includes once transactionLimit.maxCost, set to the credit left in the account, in the TransactionEventResponse, and the station behaves as in E16, so energy transfer stops when the balance is reached."
+    sources: ["[21-P2 C17]", "[21-P2 C17.FR.03]"]
+  - id: increase-authorization
+    name: The station asks the terminal to increase the reserved amount
+    boundary: payment
+    from: evse
+    to: payment-provider
+    variables: [PaymentCtrlr.IncrementalAuthorizationAmount, PaymentCtrlr.IncrementalAuthorizationThreshold]
+    description: "When PaymentCtrlr.IncrementalAuthorizationAmount exists and is above 0, and the total transaction costs exceed the current authorization amount minus PaymentCtrlr.IncrementalAuthorizationThreshold (or a threshold of the implementation when that variable is absent), the station asks the payment terminal to increase the authorization by IncrementalAuthorizationAmount. Without incremental authorization the energy flow halts when maxCost is reached."
+    sources: ["[21-P2 C23]", "[21-P2 C23.FR.01]"]
+  - id: limit-increased
+    name: The station reports the higher cost limit
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "When the increase succeeded the station sends TransactionEventRequest with triggerReason LimitSet and transactionLimit.maxCost increased by IncrementalAuthorizationAmount."
+    sources: ["[21-P2 C23]", "[21-P2 C23.FR.02]", "[21-P2 Enumerations §3.104]"]
+    not_specified:
+      - "The sequence diagram of C23 writes triggerReason LimitChanged, C23.FR.02 LimitSet; TriggerReasonEnumType has LimitSet and no LimitChanged [21-P2 C23] [21-P2 C23.FR.02] [21-P2 Enumerations §3.104]."
+      - "The description of C23 writes transactionInfo.maxCost; the field is transactionInfo.transactionLimit.maxCost, as in its sequence diagram [21-P2 C23]."
+  - id: qr-code-displayed
+    name: The station shows a payment QR code
+    boundary: evse-local
+    from: evse
+    to: driver
+    variables: [WebPaymentsCtrlr.URLTemplate, WebPaymentsCtrlr.URLParameters, WebPaymentsCtrlr.TOTPVersion, WebPaymentsCtrlr.RoamingEvseId, WebPaymentsCtrlr.ValidityTime, WebPaymentsCtrlr.SharedSecret, WebPaymentsCtrlr.Length]
+    description: "A dynamic QR code holds a URL built from WebPaymentsCtrlr.URLTemplate: the station replaces {chargingstationid} with SecurityCtrlr.Identity (or {roamingevseid} with RoamingEvseId when the URL points to an external party such as an eMSP), {evse} with the EVSE number, {totp} with the time-based one-time password and {version} with its algorithm version, and shows a new code periodically. When URLParameters lists them, the driver can first enter a maximum time, energy or cost, which the station appends as maxtime (seconds), maxenergy (Wh) or maxcost and enforces as transactionLimit. The TOTP (version v1) is an HMAC-SHA256 of the current time interval (ValidityTime seconds) keyed with SharedSecret, mapped to Length base62 characters. A static QR code (often a sticker) holds a fixed URL with the station identity and optionally the EVSE; it is susceptible to fraud with a fake sticker."
+    sources: ["[21-P2 C25]", "[21-P2 C25.FR.01]", "[21-P2 C25.FR.03]", "[21-P2 C25.FR.04]", "[21-P2 C25.FR.05]", "[21-P2 C25.FR.06]", "[21-P2 C25.FR.50]", "[21-P2 C25.FR.51]", "[21-P2 C25.FR.52]", "[21-P2 C25.FR.53]", "[21-P2 C25.FR.56]", "[21-P2 C25.FR.57]", "[21-P2 C25.FR.58]", "[21-P2 Variables §2.4.2]"]
+    not_specified:
+      - "C25.FR.01 requires a dynamic QR code when WebPaymentsCtrlr has Enabled = true, but the variable table of WebPaymentsCtrlr does not list Enabled [21-P2 C25.FR.01] [21-P2 Variables §2.4.2]."
+      - "The pseudocode of the TOTP v1 algorithm loops for i from 0 to totpLength, the C# version for i < totpLength; the C# version gives a password of exactly Length characters [21-P2 C25]."
+      - "The requirement IDs of C25 skip C25.FR.02 [21-P2 C25]."
+  - id: qr-url-validated
+    name: The CSMS checks the URL from the QR code
+    boundary: user-backend
+    from: driver
+    to: csms
+    description: "The driver scans the code and opens the payment web page of the CSMS. For a dynamic code the CSMS validates the one-time password: it is valid when it equals the password the CSMS calculates for the current time interval, or else for the previous or the next interval. With an invalid password the CSMS does not forward the driver to the PSP and does not authorize charging; with a valid one it decodes the URL parameters (at least the station identity, optionally the EVSE). The CSMS accepts maxenergy, maxtime and maxcost and may ignore a parameter it does not support; the station applies the limit anyway."
+    sources: ["[21-P2 C25]", "[21-P2 C25.FR.07]", "[21-P2 C25.FR.08]", "[21-P2 C25.FR.09]", "[21-P2 C25.FR.59]", "[21-P2 C25.FR.60]"]
+    not_specified:
+      - "A URL may also point to an external party such as an eMSP, which then decodes it and asks the CSMS via a roaming protocol to start the session; that path is not described in this process."
+  - id: notify-web-payment-started
+    name: The CSMS tells the station that a web payment started
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifyWebPaymentStarted, ocpp-2.1/NotifyWebPaymentStartedResponse]
+    description: "The CSMS may send NotifyWebPaymentStartedRequest with the EVSE decoded from the URL and a timeout in seconds. The station answers NotifyWebPaymentStartedResponse without parameters, should tell the driver that the code was scanned and should prevent local interactions with that EVSE until the timeout expires or RequestStartTransactionRequest arrives."
+    sources: ["[21-P2 C25.FR.21]", "[21-P2 C25.FR.22]", "[21-P2 C25.FR.27]"]
+  - id: web-payment-psp
+    name: The driver pays on the web page of the PSP
+    boundary: payment
+    from: csms
+    to: payment-provider
+    description: "After a successful decoding the CSMS forwards the driver to a web page of the PSP, where the driver enters payment credentials. On approval the PSP returns the PspRef and sends the payment details (PspRef, cardBin, cardLast4Digits) to the CSMS."
+    sources: ["[21-P2 C25]", "[21-P2 C25.FR.20]"]
+    not_specified:
+      - "The protocol between PSP and CSMS and how a receipt reaches the driver: out of scope of OCPP."
 variants:
   - id: integrated-terminal
     title: Payment at the integrated terminal without CSMS approval (C18, C21)
@@ -201,5 +283,35 @@ variants:
   - id: stand-alone-terminal
     title: Payment at a stand-alone payment terminal (C24)
     condition: "A payment kiosk serves the station and can communicate with the CSMS"
-    sequence: [kiosk-payment, remote-start-direct-payment, kiosk-transaction-limit, transaction-ended, kiosk-settlement, kiosk-receipt]
+    sequence: [kiosk-payment, remote-start-direct-payment, remote-transaction-limit, transaction-ended, csms-settles-remote-payment, receipt-display]
     sources: ["[21-P2 C24]"]
+  - id: prepaid-card
+    title: Prepaid card with a positive balance (C17)
+    condition: "The idToken belongs to a prepaid account with a positive balance"
+    sequence: [prepaid-authorize, prepaid-transaction-limit]
+    sources: ["[21-P2 C17]"]
+  - id: prepaid-no-credit
+    title: Prepaid card without credit (C17)
+    condition: "The prepaid balance is not positive, or the card is invalid"
+    sequence: [prepaid-authorize]
+    sources: ["[21-P2 C17]", "[21-P2 C17.FR.02]", "[21-P2 C17.FR.05]"]
+  - id: incremental-authorization
+    title: Increasing the reserved amount during the transaction (C23)
+    condition: "PaymentCtrlr.IncrementalAuthorizationAmount exists and is above 0, and the costs approach the authorization amount"
+    sequence: [card-authorized-by-psp, transaction-started, increase-authorization, limit-increased, transaction-ended, settle-via-terminal, notify-settlement]
+    sources: ["[21-P2 C23]"]
+  - id: dynamic-qr-code
+    title: Payment via a dynamic QR code (C25)
+    condition: "WebPaymentsCtrlr is configured and the station shows a QR code with a time-based one-time password"
+    sequence: [qr-code-displayed, qr-url-validated, notify-web-payment-started, web-payment-psp, remote-start-direct-payment, remote-transaction-limit, transaction-ended, csms-settles-remote-payment, receipt-display]
+    sources: ["[21-P2 C25]"]
+  - id: static-qr-code
+    title: Payment via a static QR code (C25)
+    condition: "The station has a static QR code, for example a sticker"
+    sequence: [qr-url-validated, web-payment-psp, remote-start-direct-payment, remote-transaction-limit, transaction-ended, csms-settles-remote-payment]
+    sources: ["[21-P2 C25]"]
+  - id: qr-code-rejected
+    title: Invalid one-time password in the QR code URL (C25)
+    condition: "The one-time password does not match the current, previous or next time interval, or the URL cannot be decoded"
+    sequence: [qr-code-displayed, qr-url-validated]
+    sources: ["[21-P2 C25.FR.08]"]
