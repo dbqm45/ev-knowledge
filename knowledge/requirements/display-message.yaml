@@ -1,62 +1,90 @@
 topic: display-message
-title: "Messages on the station display set by the CSO (OCPP 2.0.1 DisplayMessage)"
+title: "Messages on the station display set by the CSO (OCPP 2.0.1 and 2.1 DisplayMessage)"
 confidence: verified
-last_verified: 2026-12-07
+last_verified: 2026-12-10
 requirements:
   - id: display-message.01
     text: "Only messages configured over OCPP can be read with GetDisplayMessagesRequest or removed with ClearDisplayMessageRequest; messages that are part of the station firmware are outside this mechanism."
     kind: must
     artifacts: [design, story]
     check_hint: "A screen or story that lets the operator edit every text on the station display assumes more than OCPP offers."
-    sources: ["[201-P2 O03]", "[201-P2 O04]", "[201-P2 O05]"]
+    sources: ["[201-P2 O03]", "[21-P2 O03]", "[201-P2 O04]", "[21-P2 O04]", "[201-P2 O05]", "[21-P2 O05]"]
   - id: display-message.02
     text: "The station rejects a message whose priority, state or format it does not support, with NotSupportedPriority, NotSupportedState or NotSupportedMessageFormat. The supported values are listed in DisplayMessageSupportedPriorities, DisplayMessageSupportedStates and DisplayMessageSupportedFormats."
     kind: must
     artifacts: [code, design]
     check_hint: "The operator UI should offer only the priorities, states and formats the station reports, or show the rejection."
-    sources: ["[201-P2 O01.FR.01]", "[201-P2 O01.FR.02]", "[201-P2 O01.FR.03]"]
+    sources: ["[201-P2 O01.FR.01]", "[21-P2 O01.FR.01]", "[201-P2 O01.FR.02]", "[21-P2 O01.FR.02]", "[201-P2 O01.FR.03]", "[21-P2 O01.FR.03]"]
   - id: display-message.03
     text: "When the station would hold more messages than NumberOfDisplayMessages.maxLimit after the request, it answers Rejected."
     kind: must
     artifacts: [code, design]
-    sources: ["[201-P2 O01.FR.11]", "[201-P2 O02.FR.11]"]
+    sources: ["[201-P2 O01.FR.11]", "[21-P2 O01.FR.11]", "[201-P2 O02.FR.11]", "[21-P2 O02.FR.11]"]
   - id: display-message.04
     text: "A message may have a start and end time. The station does not show it before the start and removes it after the end."
     kind: must
     artifacts: [code, design, story]
-    sources: ["[201-P2 O01.FR.05]", "[201-P2 O01.FR.06]", "[201-P2 O01.FR.07]"]
+    sources: ["[201-P2 O01.FR.05]", "[21-P2 O01.FR.05]", "[201-P2 O01.FR.06]", "[21-P2 O01.FR.06]", "[201-P2 O01.FR.07]", "[21-P2 O01.FR.07]"]
   - id: display-message.05
     text: "Priority decides how a message is shown: NormalCycle in the normal cycle of messages; InFront at the configured moment outside the normal cycle, and several InFront messages at the same time are cycled; AlwaysFront at the configured moment, not cycled and not overridden by the station's own messages. A new AlwaysFront message replaces the previous one."
     kind: must
     artifacts: [code, design, story]
-    sources: ["[201-P2 O01.FR.12]", "[201-P2 O01.FR.13]", "[201-P2 O01.FR.14]", "[201-P2 O01.FR.15]", "[201-P2 O01.FR.16]"]
+    sources: ["[201-P2 O01.FR.12]", "[21-P2 O01.FR.12]", "[201-P2 O01.FR.13]", "[21-P2 O01.FR.13]", "[201-P2 O01.FR.14]", "[21-P2 O01.FR.14]", "[201-P2 O01.FR.15]", "[21-P2 O01.FR.15]", "[201-P2 O01.FR.16]", "[21-P2 O01.FR.16]"]
   - id: display-message.06
     text: "When the station knows the driver's preferred language, it shows the message in that language if available; otherwise English is recommended as fall-back if available. Languages are given as RFC 5646 tags, for example en-US."
     kind: must
     artifacts: [code, design, story]
-    sources: ["[201-P2 O01.FR.08]", "[201-P2 O01.FR.09]", "[201-P2 O01.FR.17]"]
+    sources: ["[201-P2 O01.FR.08]", "[21-P2 O01.FR.08]", "[201-P2 O01.FR.09]", "[21-P2 O01.FR.09]", "[201-P2 O01.FR.17]", "[21-P2 O01.FR.17]"]
   - id: display-message.07
     text: "Configured messages are kept in persistent storage and survive a power cycle or reboot of the station."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 O01.FR.10]", "[201-P2 O02.FR.10]"]
+    sources: ["[201-P2 O01.FR.10]", "[21-P2 O01.FR.10]", "[201-P2 O02.FR.10]", "[21-P2 O02.FR.10]"]
   - id: display-message.08
     text: "A message for a transaction carries its transactionId; a message not tied to a transaction leaves the field out. An unknown transactionId gives UnknownTransaction, and the station removes the message when the transaction ends."
     kind: must
     artifacts: [code, story]
-    sources: ["[201-P2 O01.FR.04]", "[201-P2 O02.FR.01]", "[201-P2 O02.FR.02]"]
+    sources: ["[201-P2 O01.FR.04]", "[21-P2 O01.FR.04]", "[201-P2 O02.FR.01]", "[21-P2 O02.FR.01]", "[201-P2 O02.FR.02]", "[21-P2 O02.FR.02]"]
   - id: display-message.09
     text: "On a station with several displays, a message without a display element should go to the main display, a message for a known display only to that display, and a message for an unknown display should be rejected."
     kind: should
     artifacts: [code, design]
-    sources: ["[201-P2 O01.FR.20]", "[201-P2 O01.FR.22]", "[201-P2 O01.FR.23]"]
+    sources: ["[201-P2 O01.FR.20]", "[21-P2 O01.FR.20]", "[201-P2 O01.FR.22]", "[21-P2 O01.FR.22]", "[201-P2 O01.FR.23]", "[21-P2 O01.FR.23]"]
   - id: display-message.10
     text: "GetDisplayMessagesRequest answers Accepted when matching messages exist and Unknown when none exist. The station then sends the messages in NotifyDisplayMessagesRequest, split over several messages if needed, with tbc true on all but the last and the requestId of the request."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 O03.FR.01]", "[201-P2 O03.FR.03]", "[201-P2 O03.FR.04]", "[201-P2 O03.FR.05]", "[201-P2 O03.FR.06]", "[201-P2 O04.FR.01]", "[201-P2 O04.FR.02]"]
+    sources: ["[201-P2 O03.FR.01]", "[21-P2 O03.FR.01]", "[201-P2 O03.FR.03]", "[21-P2 O03.FR.03]", "[201-P2 O03.FR.04]", "[21-P2 O03.FR.04]", "[201-P2 O03.FR.05]", "[21-P2 O03.FR.05]", "[201-P2 O03.FR.06]", "[21-P2 O03.FR.06]", "[201-P2 O04.FR.01]", "[21-P2 O04.FR.01]", "[201-P2 O04.FR.02]", "[21-P2 O04.FR.02]"]
   - id: display-message.11
     text: "ClearDisplayMessageRequest answers Accepted when a message with the id exists and Unknown when it does not. SetDisplayMessageRequest with the id of an existing message replaces that message with all its new parameters and answers Accepted."
     kind: must
     artifacts: [code, design]
-    sources: ["[201-P2 O05.FR.01]", "[201-P2 O05.FR.02]", "[201-P2 O06.FR.01]"]
+    sources: ["[201-P2 O05.FR.01]", "[21-P2 O05.FR.01]", "[201-P2 O05.FR.02]", "[21-P2 O05.FR.02]", "[201-P2 O06.FR.01]", "[21-P2 O06.FR.01]"]
+  - id: display-message.12
+    text: "OCPP 2.1: DisplayMessageLanguage gives the default language and, in its valuesList, the supported languages. messageExtra carries up to four extra languages. A language outside the valuesList gives LanguageNotSupported; messageExtra without the variable gives Rejected."
+    kind: must
+    artifacts: [code, design]
+    check_hint: "Does the operator UI offer only the languages the station reports?"
+    sources: ["[21-P2 O01]", "[21-P2 O01.FR.18]", "[21-P2 O01.FR.19]", "[21-P2 Variables §2.13.7]", "[21-P2 Datatypes §2.67]", "[21-P3]"]
+  - id: display-message.13
+    text: "OCPP 2.1: when DisplayMessageLanguage is present, the display rules of O01 and O02 apply only to messages with content in message or messageExtra in the language the user selected, or in the default language when none was selected."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[21-P2 O01.FR.24]", "[21-P2 O02.FR.19]"]
+  - id: display-message.14
+    text: "OCPP 2.1: when the station cannot execute ClearDisplayMessageRequest it answers Rejected, a status 2.0.1 does not have (only Accepted and Unknown)."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 O05.FR.03]", "[21-P2 Enumerations §3.21]", "[201-P3]", "[21-P3]"]
+  - id: display-message.15
+    text: "OCPP 2.1: message content may hold up to 1024 characters (512 in 2.0.1); format adds QRCODE, a text (usually a URL) shown as a static QR code that should not be used for payments; state adds Suspended and Discharging."
+    kind: must
+    artifacts: [code, design]
+    check_hint: "A CSMS that sends QRCODE or the new states to a 2.0.1 station fails schema validation."
+    sources: ["[21-P2 Datatypes §2.66]", "[21-P2 Enumerations §3.60]", "[21-P2 Enumerations §3.62]", "[201-P3]", "[21-P3]"]
+  - id: display-message.16
+    text: "Discrepancy in OCPP 2.1: DisplayMessageLanguage is marked Required yes, while the remark of O01 and O01.FR.19 describe a station without it. Its definition table names component DisplayMessageCtrlr and variable Language, as does the appendix."
+    kind: should
+    artifacts: [code]
+    check_hint: "Wniosek: a CSMS should handle stations that do not report DisplayMessageCtrlr.Language and then send no messageExtra."
+    sources: ["[21-P2 Variables §2.13.7]", "[21-P2 O01]", "[21-P2 O01.FR.19]", "[21-APP §3.1.8]"]
