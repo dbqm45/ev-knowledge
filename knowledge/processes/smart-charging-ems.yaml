@@ -1,0 +1,136 @@
+id: smart-charging-ems
+title: "Smart charging with an energy management system and local generation (OCPP 2.1: K23 to K27)"
+summary: "OCPP 2.1 describes how a building energy management system (EMS) limits charging so that the local grid connection is not overloaded: the EMS measures other loads and local generation and sets a limit on a station (K23), on a Local Controller that balances its stations (K24), or acts as the Local Controller itself, on site (K25) or split between a cloud and a local part (K26). K27 adds capacity from local generation, such as solar panels, as a charging profile with purpose LocalGeneration that adds to the other limits. The requirements of K23 to K26 are those of K11, K12 and K14 (process smart-charging-local-external); K27 has requirements of its own. Actor dso stands for the EMS, as in smart-charging-local-external. The interface between the EMS and the station or Local Controller is not specified by OCPP."
+confidence: verified
+last_verified: 2026-12-10
+actors: [csms, evse, dso]
+steps:
+  - id: ems-limit-to-station
+    name: The EMS sets a limit on the station
+    boundary: evse-local
+    from: dso
+    to: evse
+    variables: [SmartChargingCtrlr.ExternalControlSignalsEnabled]
+    description: "The EMS measures the consumption of other loads in the building, determines the power available for charging from the capacity of the grid connection, the other loads and the local generation, and sets a power or current limit on the station over a direct connection; ExternalControlSignalsEnabled is true. The station represents the limit, a single value or a schedule, as a charging profile with purpose ChargingStationExternalConstraints. The setting of the limit follows K11 and K12."
+    sources: ["[21-P2 K23]", "[21-P2 K11]", "[21-P2 K12]"]
+    not_specified:
+      - "The protocol between EMS and station: the source calls it not relevant for the use case."
+  - id: ems-limit-to-local-controller
+    name: The EMS sets a limit on the Local Controller
+    boundary: evse-local
+    from: dso
+    to: evse
+    description: "The EMS sets a power or current limit for the cluster of stations on the Local Controller (here the evse actor) over a direct connection. The Local Controller represents the limit as a charging profile with purpose ChargingStationExternalConstraints, a single value or a schedule. The setting of the limit follows K14."
+    sources: ["[21-P2 K24]", "[21-P2 K14]"]
+    not_specified:
+      - "The remarks of K24 and K25 say the chargingProfilePurpose must not be ChargingStationExternalConstraints, because the Local Controller acts as a local CSMS and is not an external control system, while step 4 of K24 has the Local Controller represent the EMS limit with exactly that purpose [21-P2 K24] [21-P2 K25]. Wniosek: the remark concerns the profiles the Local Controller sends to its stations (ChargingStationMaxProfile in step 6), not the limit it keeps for itself."
+  - id: ems-local-controller-schedules
+    name: The EMS as Local Controller calculates a profile per station
+    boundary: evse-local
+    from: dso
+    to: evse
+    description: "The EMS and the Local Controller are one component (K25), or the EMS has a cloud and a local part (K26). The EMS measures other loads, optionally collects data about ongoing transactions from the OCPP traffic that passes through it (schedules imposed by the CSMS, state of charge, planned departure), and calculates a power profile for each station from these data, the capacity of the grid connection and the local generation. In K26 the local part measures the loads and protects the grid connection as a fail-safe, and the Local Controller function runs either in the cloud part (scenario 1) or in the local part, with the cloud part only scheduling (scenario 2); in scenario 2 the cloud part knows about transactions only when the local part passes the data on. The source finds the cloud more convenient for the Local Controller function."
+    sources: ["[21-P2 K25]", "[21-P2 K26]"]
+    not_specified:
+      - "The interface between the cloud and the local part of the EMS: not specified by OCPP."
+  - id: lc-set-max-profiles
+    name: The Local Controller sends a ChargingStationMaxProfile to each station
+    boundary: evse-csms
+    from: evse
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/SetChargingProfile, ocpp-2.1/SetChargingProfileResponse]
+    description: "The Local Controller balances the available power across its stations and sends each an updated charging profile with purpose ChargingStationMaxProfile in SetChargingProfileRequest, in addition to the profiles (if any) the CSMS sends to the stations."
+    sources: ["[21-P2 K24]", "[21-P2 K25]", "[21-P2 K26]"]
+  - id: notify-charging-limit
+    name: The station or Local Controller reports the limit to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifyChargingLimit, ocpp-2.1/NotifyChargingLimitResponse]
+    variables: [SmartChargingCtrlr.LimitChangeSignificance]
+    description: "When the received limit changed by more than LimitChangeSignificance, the component that received it sends NotifyChargingLimitRequest with chargingLimitSource EMS and optionally the schedule of the limits. With a Local Controller (K24 to K26) only the Local Controller sends it, not the individual stations."
+    sources: ["[21-P2 K23]", "[21-P2 K24]", "[21-P2 K25]", "[21-P2 K26]", "[21-APP §7.2]"]
+  - id: charging-rate-changed
+    name: The station records the limitation in the transaction
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "When a transaction is ongoing and the limits it receives changed by more than LimitChangeSignificance, the station recalculates its schedule and sends TransactionEventRequest with triggerReason ChargingRateChanged to record that a power limitation occurred during the transaction."
+    sources: ["[21-P2 K23]", "[21-P2 K24]", "[21-P2 K11.FR.04]"]
+    not_specified:
+      - "K23 to K26 write trigger = ChargingRateChanged; the field of TransactionEventRequest is triggerReason [21-P2 K23] [21-P2 K11.FR.04] [21-P3]."
+  - id: tx-default-profile
+    name: The CSMS has set a TxDefaultProfile
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/SetChargingProfile, ocpp-2.1/SetChargingProfileResponse]
+    description: "In the example of K27 the CSMS has set a TxDefaultProfile of kind Relative with rate unit W and one period with a limit of 5000 W."
+    sources: ["[21-P2 K27]"]
+  - id: local-generation-profile
+    name: The EMS reports local generation and the station adds it
+    boundary: evse-local
+    from: dso
+    to: evse
+    variables: [SmartChargingCtrlr.ExternalControlSignalsEnabled, SmartChargingCtrlr.SupportedAdditionalPurposes]
+    description: "The EMS measures (and possibly predicts) the local generation and sends it to the station in a way the station recognizes as local generation; ExternalControlSignalsEnabled is true. The station treats it as a charging profile with purpose LocalGeneration: an Absolute profile replaced with the same id on each change (for example a predicted schedule of 2 kW, then 1 kW), or a Dynamic profile with one period with operationMode ExternalLimits whose limit is updated. The choice is up to the station. The composite schedule then allows the TxDefaultProfile plus the local generation: 7000 W and later 6000 W in the example; all EVSEs together stay within ChargingStationMaxProfile plus LocalGeneration. A LocalGeneration profile is rejected (optionally UnsupportedPurpose) when the purpose is not in SupportedAdditionalPurposes."
+    sources: ["[21-P2 K27]", "[21-P2 K27.FR.01]", "[21-P2 Variables §2.10.17]", "[21-P2 K04.FR.05]", "[21-P2 K01.FR.120]"]
+  - id: notify-local-generation
+    name: The station reports local generation to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifyChargingLimit, ocpp-2.1/NotifyChargingLimitResponse]
+    variables: [SmartChargingCtrlr.LimitChangeSignificance, SmartChargingCtrlr.NotifyChargingLimitWithSchedules]
+    description: "When a LocalGeneration profile changes the charging limit by more than LimitChangeSignificance (at a new schedule period or on a dynamic update), the station sends NotifyChargingLimitRequest with chargingLimitSource EMS or Other and isLocalGeneration true; with NotifyChargingLimitWithSchedules true it includes the schedules as the external system set them. LocalGeneration schedules and ChargingStationExternalConstraints schedules go in separate requests, the latter with isLocalGeneration false or absent, because the CSMS cannot tell from a schedule whether it is local generation or a limit."
+    sources: ["[21-P2 K27]", "[21-P2 K27.FR.03]", "[21-P2 K27.FR.04]", "[21-P2 K27.FR.05]"]
+  - id: get-charging-profiles
+    name: The CSMS asks for the installed profiles
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/GetChargingProfiles, ocpp-2.1/GetChargingProfilesResponse]
+    description: "The CSMS sends GetChargingProfilesRequest (process smart-charging-central)."
+    sources: ["[21-P2 K27.FR.02]"]
+  - id: report-charging-profiles
+    name: The station includes the LocalGeneration profile in its report
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/ReportChargingProfiles, ocpp-2.1/ReportChargingProfilesResponse]
+    description: "The station includes the charging profile with purpose LocalGeneration (if it exists) in the reported charging profiles."
+    sources: ["[21-P2 K27.FR.02]"]
+variants:
+  - id: ems-at-station
+    title: EMS connected to the stations (K23)
+    condition: "An EMS controls the power of the stations directly and ExternalControlSignalsEnabled is true"
+    sequence: [ems-limit-to-station, notify-charging-limit, charging-rate-changed]
+    sources: ["[21-P2 K23]"]
+  - id: ems-at-local-controller
+    title: EMS connected to a Local Controller (K24)
+    condition: "An EMS sets a limit on a Local Controller that can balance the load across the stations"
+    sequence: [ems-limit-to-local-controller, notify-charging-limit, lc-set-max-profiles, charging-rate-changed]
+    sources: ["[21-P2 K24]"]
+  - id: ems-as-local-controller
+    title: EMS acting as Local Controller, on site or hybrid cloud and local (K25, K26)
+    condition: "EMS and Local Controller are integrated and the Local Controller part can balance the load"
+    sequence: [ems-local-controller-schedules, lc-set-max-profiles, notify-charging-limit, charging-rate-changed]
+    sources: ["[21-P2 K25]", "[21-P2 K26]"]
+  - id: local-generation
+    title: Capacity from local generation (K27)
+    condition: "The EMS can measure or predict local generation and send it so the station recognizes it, and ExternalControlSignalsEnabled is true"
+    sequence: [tx-default-profile, local-generation-profile, notify-local-generation]
+    sources: ["[21-P2 K27]"]
+  - id: local-generation-report
+    title: Reporting the LocalGeneration profile (K27)
+    condition: "The station holds a LocalGeneration profile and the CSMS asks for the installed profiles"
+    sequence: [local-generation-profile, get-charging-profiles, report-charging-profiles]
+    sources: ["[21-P2 K27.FR.02]"]
