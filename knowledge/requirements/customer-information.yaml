@@ -1,0 +1,50 @@
+topic: customer-information
+title: "Getting and clearing customer information stored in the station (OCPP 2.0.1: N09, N10)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: customer-information.01
+    text: "The CSMS refers to the customer in CustomerInformationRequest by exactly one of idToken, customerCertificate or customerIdentifier; the station answers Invalid when the request has none of them or more than one."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N09.FR.04]", "[201-P2 N10.FR.08]", "[201-P2 N09.FR.09]", "[201-P2 Enumerations §3.25]"]
+  - id: customer-information.02
+    text: "To retrieve customer information the CSMS sets the report flag to true; to clear it, the clear flag."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N09.FR.01]", "[201-P2 N10.FR.03]"]
+  - id: customer-information.03
+    text: "The station answers CustomerInformationRequest with Accepted when it is in a state where it can process the request, and with Rejected when it cannot."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N09.FR.02]", "[201-P2 N09.FR.03]", "[201-P2 N10.FR.01]", "[201-P2 N10.FR.05]"]
+  - id: customer-information.04
+    text: "A request with both report and clear set to false is recommended to be answered Rejected."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 N09.FR.07]", "[201-P2 N10.FR.07]"]
+  - id: customer-information.05
+    text: "After an accepted report request the station sends the stored information about the customer in one or more NotifyCustomerInformationRequest messages; with nothing stored it sends one such message with an empty data field."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N09.FR.05]", "[201-P2 N09.FR.06]"]
+  - id: customer-information.06
+    text: "After an accepted clear request the station removes all data about the customer except the Local Authorization List. With report true it sends the cleared data in one or more NotifyCustomerInformationRequest messages, or one saying that no data was found; with report false it sends one message saying that the data was cleared."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 N10.FR.03]", "[201-P2 N10.FR.04]", "[201-P2 N10.FR.06]"]
+  - id: customer-information.07
+    text: "When the customer is on the Local Authorization List of the station, the CSMS updates that list with SendLocalListRequest (D01): only the CSMS changes the list, which keeps its versions consistent."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 N10.FR.02]"]
+  - id: customer-information.08
+    text: "When the customer is referred to by customerCertificate, the CSMS uses the hashAlgorithm with which the certificate was installed; after a new firmware the source recommends asking GetInstalledCertificateIdsRequest first to be sure of it."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N09.FR.08]", "[201-P2 N10.FR.09]"]
+  - id: customer-information.09
+    text: "Which data counts as customer information, and how long the station keeps it, OCPP does not specify; N10 names compliance with local privacy laws only as an example of why the CSMS clears it."
+    kind: undefined
+    artifacts: [design]
+    sources: ["[201-P2 N10.FR.03]"]

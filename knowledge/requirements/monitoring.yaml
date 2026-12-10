@@ -1,0 +1,81 @@
+topic: monitoring
+title: "Monitors on Device Model variables: base, setting, level and clearing (OCPP 2.0.1: N03–N06)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: monitoring.01
+    text: "On SetMonitoringBaseRequest the station answers Accepted when it accepts the request and NotSupported for a monitoringBase it does not support."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N03.FR.01]", "[201-P2 N03.FR.02]"]
+  - id: monitoring.02
+    text: "After an accepted monitoringBase All the station activates all preconfigured monitors and leaves every installed custom monitor intact, changed preconfigured monitors included."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N03.FR.03]"]
+  - id: monitoring.03
+    text: "After an accepted monitoringBase FactoryDefault the station deletes all custom monitors (overruled preconfigured ones included) and activates its preconfigured monitors; after HardWiredOnly it clears all custom and disables all preconfigured monitors, so only hard-wired monitors stay active."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N03.FR.04]", "[201-P2 N03.FR.05]"]
+  - id: monitoring.04
+    text: "SetVariableMonitoringResponse has one SetMonitoringResult for every SetMonitoringData of the request, each with the component and variable of one of the request elements."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N04.FR.01]", "[201-P2 N04.FR.02]"]
+  - id: monitoring.05
+    text: "The station sets attributeStatus to UnknownComponent for an unknown component, UnknownVariable for a variable unknown for the given component, UnsupportedMonitorType for a monitor type the variable does not support, and Accepted when it could set the value."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N04.FR.03]", "[201-P2 N04.FR.04]", "[201-P2 N04.FR.05]", "[201-P2 N04.FR.08]"]
+  - id: monitoring.06
+    text: "An UpperThreshold or LowerThreshold monitor whose value lies below minLimit or above maxLimit of the variable is Rejected; the note of the source warns that an UpperThreshold at maxLimit or a LowerThreshold at minLimit never triggers."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N04.FR.06]"]
+  - id: monitoring.07
+    text: "A Delta monitor with a negative value is Rejected; the station should also reject a Delta value of zero. For a Delta monitor on a non-numeric variable the CSMS is recommended to use the value 1, since every change triggers it."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N04.FR.14]", "[201-P2 N04.FR.20]", "[201-P2 N04.FR.17]"]
+  - id: monitoring.08
+    text: "A monitor of the same type and severity on a component/variable that already has one with a different id is answered Duplicate; the station may reject a monitor that conflicts with safety requirements, for example one overriding factory security monitoring."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N04.FR.10]", "[201-P2 N04.FR.07]"]
+  - id: monitoring.09
+    text: "A request with the id of an existing monitor and the same component/variable replaces that monitor, and a replaced preconfigured monitor counts as a custom monitor until a SetMonitoringBaseRequest resets it. An id that matches no monitor, a different component/variable, or a hard-wired monitor is Rejected and the monitor is not replaced."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N04.FR.12]", "[201-P2 N04.FR.15]", "[201-P2 N04.FR.13]", "[201-P2 N04.FR.16]", "[201-P2 N04.FR.18]"]
+  - id: monitoring.10
+    text: "For an accepted monitor sent without an id the station generates an id and returns it in the response; the source states this without SHALL or SHOULD."
+    kind: undefined
+    artifacts: [code]
+    sources: ["[201-P2 N04.FR.11]"]
+  - id: monitoring.11
+    text: "The size and number of monitoringData in one SetVariableMonitoringRequest are bounded by ItemsPerMessageSetVariableMonitoring and BytesPerMessageSetVariableMonitoring; the CSMS must not put more ids in a ClearVariableMonitoringRequest than ItemsPerMessageClearVariableMonitoring and BytesPerMessageClearVariableMonitoring allow."
+    kind: must
+    artifacts: [code, design]
+    sources: ["[201-P2 N04.FR.09]", "[201-P2 N06.FR.04]"]
+    check_hint: "The limit for SetVariableMonitoring has no SHALL in the source; the one for ClearVariableMonitoring is a SHALL NOT for the CSMS."
+  - id: monitoring.12
+    text: "After the station rebooted, the CSMS is recommended to send GetMonitoringReportRequest for a new list of monitors: custom monitors persist, but their ids may have changed."
+    kind: should
+    artifacts: [code, story]
+    sources: ["[201-P2 N04.FR.19]"]
+  - id: monitoring.13
+    text: "On SetMonitoringLevelRequest the station answers Accepted, or Rejected for a severity out of range; after Accepted it reports by NotifyEventRequest only monitors with a severity number lower than or equal to the given one."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N05.FR.01]", "[201-P2 N05.FR.02]", "[201-P2 N05.FR.03]"]
+  - id: monitoring.14
+    text: "ClearVariableMonitoringResponse has a clearMonitoringResult for every id of the request: Accepted, NotFound for an id that does not exist, Rejected for a monitor that cannot be cleared (for example a hard-coded one)."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 N06.FR.01]", "[201-P2 N06.FR.02]", "[201-P2 N06.FR.03]", "[201-P2 N06.FR.05]"]
+  - id: monitoring.15
+    text: "For a ClearVariableMonitoringRequest with more ids or bytes than ItemsPerMessageClearVariableMonitoring or BytesPerMessageClearVariableMonitoring allow, the station may answer CALLERROR OccurenceConstraintViolation or FormatViolation."
+    kind: may
+    artifacts: [code]
+    sources: ["[201-P2 N06.FR.06]", "[201-P2 N06.FR.07]"]

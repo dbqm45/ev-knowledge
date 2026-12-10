@@ -1,0 +1,20 @@
+topic: offline-idle
+title: "An idle station after a connection loss: which statuses it reports (OCPP 2.0.1: B04)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: offline-idle.01
+    text: "When the connection returns after an offline period longer than OfflineThreshold, the station sends StatusNotificationRequest with the current status of all its connectors."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B04.FR.01]"]
+  - id: offline-idle.02
+    text: "When the offline period does not exceed OfflineThreshold, the station sends StatusNotificationRequest only for the connectors whose state changed while it was offline."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 B04.FR.02]"]
+  - id: offline-idle.03
+    text: "B04 assumes a BootNotification accepted before the connection loss and a station able to operate stand-alone; the station handles the offline mode by trying to re-establish the connection, and the use case ends with Heartbeat once it is back. B04 sets no requirement on how often the station retries."
+    kind: undefined
+    artifacts: [story, design]
+    sources: ["[201-P2 B04]"]

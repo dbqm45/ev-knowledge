@@ -1,0 +1,35 @@
+topic: data-transfer
+title: "Vendor-specific DataTransfer in both directions (OCPP 2.0.1: P01, P02)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: data-transfer.01
+    text: "CSMS and station use DataTransferRequest only for a function that OCPP does not support."
+    kind: must
+    artifacts: [code, design]
+    sources: ["[201-P2 P01.FR.01]", "[201-P2 P02.FR.02]"]
+  - id: data-transfer.02
+    text: "vendorId should be a reversed DNS name whose top tiers match the publicly registered primary DNS name of the vendor; in a request from the station it should be known to the station and identify the vendor-specific implementation uniquely."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 P01.FR.02]", "[201-P2 P02.FR.03]", "[201-P2 P02.FR.01]"]
+  - id: data-transfer.03
+    text: "messageId may name a specific message or implementation; the length of data in request and response is not defined, and the parties are recommended to agree on it."
+    kind: may
+    artifacts: [code, design]
+    sources: ["[201-P2 P01.FR.03]", "[201-P2 P01.FR.04]", "[201-P2 P02.FR.04]", "[201-P2 P02.FR.05]"]
+  - id: data-transfer.04
+    text: "A recipient with no implementation for the vendorId returns the unknown-vendor status, and on a messageId mismatch (when messageId is used) UnknownMessageId."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 P01.FR.05]", "[201-P2 P01.FR.06]", "[201-P2 P02.FR.06]", "[201-P2 P02.FR.07]"]
+  - id: data-transfer.05
+    text: "Discrepancy: P01.FR.05 and P02.FR.06 name the status UnknownVendor, while DataTransferStatusEnumType lists UnknownVendorId [201-P2 Enumerations §3.27], as does the enum of the 2.0.1 JSON schema DataTransferResponse.json [201-P3]. Resolution: the enum in the schema decides; a recipient sends UnknownVendorId, since UnknownVendor fails schema validation."
+    kind: undefined
+    artifacts: [code]
+    sources: ["[201-P2 P01.FR.05]", "[201-P2 Enumerations §3.27]", "[201-P3]"]
+  - id: data-transfer.06
+    text: "When Accepted or Rejected is used and what the data element holds is part of the vendor-specific agreement between the parties; OCPP does not define it."
+    kind: must
+    artifacts: [design]
+    sources: ["[201-P2 P01.FR.07]", "[201-P2 P02.FR.08]"]
