@@ -30,11 +30,11 @@ requirements:
     artifacts: [code]
     sources: ["[21-P2 K21.FR.06]", "[21-P2 K21.FR.07]"]
   - id: smart-charging-priority.06
-    text: "The CSMS supports sending UsePriorityChargingRequest. The station reports support for the PriorityCharging purpose in SmartChargingCtrlr.SupportedAdditionalPurposes; when the variable is absent or empty, the purpose is not supported."
+    text: "The CSMS supports sending UsePriorityChargingRequest. The station reports support for the PriorityCharging purpose in SmartChargingCtrlr.SupportedAdditionalPurposes; when the variable is absent or empty, the purpose is not supported, and the station rejects a PriorityCharging profile (optionally reasonCode UnsupportedPurpose)."
     kind: must
     artifacts: [code]
     check_hint: "Does the CSMS read SupportedAdditionalPurposes before it offers priority charging for a station?"
-    sources: ["[21-P2 K21.FR.10]", "[21-P2 Variables §2.10.17]"]
+    sources: ["[21-P2 K21.FR.10]", "[21-P2 Variables §2.10.17]", "[21-P2 K01.FR.120]"]
   - id: smart-charging-priority.07
     text: "When the user asks for priority charging at the station and no PriorityCharging profile valid for the EVSE is present, the station tells the user it cannot do priority charging. The UI should not offer to end priority charging when it is not in effect."
     kind: must
