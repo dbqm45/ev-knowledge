@@ -1,0 +1,16 @@
+name: NotifyPriorityChargingResponse
+protocol: ocpp-2.1
+title: NotifyPriorityChargingResponse, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified:
+- Response fields. The source states that the response has an empty body.
+schema_file: NotifyPriorityChargingResponse.json
+sources:
+- '[21-P2 Messages §1.55]'
+- '[21-P2 K21.FR.09]'
+- '[21-P2 K22.FR.06]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'
