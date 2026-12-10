@@ -1,0 +1,17 @@
+name: NotifyEVChargingSchedule
+protocol: ocpp-2.1
+title: NotifyEVChargingScheduleRequest, the station passes the charging schedule planned by the EV to the CSMS
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/NotifyEVChargingScheduleResponse
+fields:
+  - {name: timeBase, required: true, type: dateTime, note: "moment the periods of the schedule count from"}
+  - {name: evseId, required: true, type: integer, note: "EVSE the schedule applies to; above 0"}
+  - {name: selectedChargingScheduleId, required: false, type: integer, note: "new in 2.1: id of the chargingSchedule the vehicle selected from the profile it was given; the station should set it [21-P2 K15.FR.21] [21-P2 K16.FR.14] [21-P2 K17.FR.18]"}
+  - {name: powerToleranceAcceptance, required: false, type: boolean, note: "new in 2.1: true when the vehicle accepts the power tolerance; taken from the ISO 15118-20 PowerDeliveryReq"}
+  - {name: chargingSchedule, required: true, type: ChargingScheduleType, note: "planned consumption of the vehicle over time, relative to timeBase. In 2.1 the schedule adds limitAtSoC, powerTolerance, signatureId, digestValue, useLocalTime, randomizedDelay, absolutePriceSchedule and priceLevelSchedule"}
+schema_file: NotifyEVChargingScheduleRequest.json
+sources: ["[21-P2 Messages §1.51]", "[21-P2 K15.FR.10]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-10
