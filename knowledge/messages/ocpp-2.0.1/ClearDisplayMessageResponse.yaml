@@ -1,0 +1,27 @@
+name: ClearDisplayMessageResponse
+protocol: ocpp-2.0.1
+title: ClearDisplayMessageResponse, whether the station removed the message
+role: response
+statuses:
+- Accepted
+- Unknown
+sender: evse
+receiver: csms
+fields:
+- name: status
+  required: true
+  type: ClearMessageStatusEnumType
+  note: Accepted when the message existed and was removed, Unknown when no message with the id exists
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: detailed status information
+schema_file: ClearDisplayMessageResponse.json
+sources:
+- '[201-P2 Messages §1.8]'
+- '[201-P2 O05.FR.01]'
+- '[201-P2 O05.FR.02]'
+- '[201-P2 Enumerations §3.19]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-10'

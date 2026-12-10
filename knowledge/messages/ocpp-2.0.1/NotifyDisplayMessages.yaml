@@ -1,0 +1,38 @@
+name: NotifyDisplayMessages
+protocol: ocpp-2.0.1
+title: NotifyDisplayMessagesRequest, the station reports configured messages
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.0.1/NotifyDisplayMessagesResponse
+fields:
+- name: requestId
+  required: true
+  type: integer
+  note: id of the GetDisplayMessagesRequest that asked for this report
+- name: tbc
+  required: false
+  type: boolean
+  note: true when another part of the report follows; default false
+- name: messageInfo
+  required: false
+  type: MessageInfoType (0..*)
+  note: 'the requested messages as configured in the station. MessageInfoType: id, priority (AlwaysFront, InFront, NormalCycle),
+    optional state (Charging, Faulted, Idle, Unavailable), startDateTime, endDateTime, transactionId (the message is removed
+    when the transaction ends), message (MessageContentType: format ASCII, HTML, URI, UTF8, optional language as RFC 5646
+    tag, content up to 512 characters) and display (ComponentType, for stations with several displays)'
+schema_file: NotifyDisplayMessagesRequest.json
+sources:
+- '[201-P2 Messages §1.35]'
+- '[201-P2 O03.FR.02]'
+- '[201-P2 O03.FR.03]'
+- '[201-P2 O03.FR.04]'
+- '[201-P2 O03.FR.05]'
+- '[201-P2 Datatypes §2.31]'
+- '[201-P2 Datatypes §2.30]'
+- '[201-P2 Enumerations §3.52]'
+- '[201-P2 Enumerations §3.53]'
+- '[201-P2 Enumerations §3.51]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-10'
