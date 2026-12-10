@@ -303,6 +303,7 @@ steps:
     sources: ["[201-P2 C03]", "[201-P2 C03.FR.01]", "[201-P2 C03.FR.02]"]
     not_specified:
       - "Interfejs między składnikami systemu płatniczego a CSMS jest poza zakresem OCPP."
+      - "Krok dotyczy tylko OCPP 2.0.1: w OCPP 2.1 przypadek C03 przeniesiono do nowego przypadku C24 (płatność ad hoc przez samodzielny terminal płatniczy) [21-P2 C03] [21-P2 C24]; ten proces go nie opisuje."
   - id: authorize-pin-code
     name: Authorization with a PIN code
     boundary: evse-csms
