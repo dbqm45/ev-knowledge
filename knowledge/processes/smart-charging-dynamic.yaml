@@ -1,0 +1,92 @@
+id: smart-charging-dynamic
+title: "Dynamic charging profiles: limit or setpoint updates without a schedule (OCPP 2.1: K28, K29)"
+summary: "OCPP 2.1 adds charging profiles of kind Dynamic: one schedule with a single period whose limit or setpoint changes without replacing the profile. The CSMS pushes new values with UpdateDynamicScheduleRequest, or the station pulls them at an interval with PullDynamicScheduleUpdateRequest (K28). An external system such as an energy management system can update the values directly, either in a ChargingStationExternalConstraints profile the station creates for it or in a CSMS profile whose period has operationMode ExternalLimits or ExternalSetpoint (K29). When no update arrives within the duration of the schedule, the station falls back to the next valid profile. The source notes that dynamic profiles fit the ISO 15118-20 dynamic control mode and are suboptimal with ISO 15118-2 or the scheduled control mode, where every change causes a renegotiation (processes smart-charging-iso15118 and smart-charging-iso15118-20). Profiles with schedules are in smart-charging-central and smart-charging-local-external."
+confidence: verified
+last_verified: 2026-12-10
+actors: [csms, evse, dso]
+steps:
+  - id: set-dynamic-profile
+    name: The CSMS installs a dynamic charging profile
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/SetChargingProfile, ocpp-2.1/SetChargingProfileResponse]
+    description: "The CSMS sends SetChargingProfileRequest with chargingProfileKind Dynamic and exactly one schedule with exactly one period, with startPeriod 0, so it is active on receipt. Without dynUpdateInterval the CSMS pushes updates; with dynUpdateInterval (for example 60 seconds) the station pulls them. For K29 the period has operationMode ExternalLimits or ExternalSetpoint, telling the station that an external system will provide the values (purpose TxProfile or TxDefaultProfile). The station rejects a dynamic profile with more schedules or periods or another startPeriod (optionally reasonCode InvalidSchedule) and a profile of another kind that carries dynUpdateInterval (optionally InvalidProfile). On acceptance it applies the limit and sets dynUpdateTime to the current time when it is not set."
+    sources: ["[21-P2 K28]", "[21-P2 K28.FR.01]", "[21-P2 K28.FR.02]", "[21-P2 K28.FR.03]", "[21-P2 K28.FR.04]", "[21-P2 K28.FR.05]", "[21-P2 K29]", "[21-P2 K29.FR.01]", "[21-P2 K29.FR.02]", "[21-P2 K29.FR.03]", "[21-P2 Datatypes §2.17]"]
+    not_specified:
+      - "The sequence diagram of K28 writes updateInterval = 60 and the one of K29 operationMode = ExternalLimit; the field of ChargingProfileType is dynUpdateInterval and the enumeration value is ExternalLimits [21-P2 K28] [21-P2 K29] [21-P2 Datatypes §2.17] [21-P2 Enumerations §3.75]. Resolution: the names of the data type and the enumeration."
+  - id: update-dynamic-schedule
+    name: The CSMS pushes a new limit or setpoint
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/UpdateDynamicSchedule, ocpp-2.1/UpdateDynamicScheduleResponse]
+    description: "When the CSMS wants to change the value it sends UpdateDynamicScheduleRequest with the chargingProfileId and a ChargingScheduleUpdateType with the new limit, dischargeLimit, setpoint or setpointReactive. For a dynamic profile the station answers Accepted, applies the values at once and sets dynUpdateTime to the current time; for a profile of another kind it answers Rejected, optionally with reasonCode InvalidProfile."
+    sources: ["[21-P2 K28]", "[21-P2 K28.FR.06]", "[21-P2 K28.FR.09]", "[21-P2 K28.FR.11]", "[21-P2 Messages §1.88]", "[21-P2 Datatypes §2.20]"]
+  - id: pull-dynamic-schedule-update
+    name: The station pulls a new limit or setpoint
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/PullDynamicScheduleUpdate, ocpp-2.1/PullDynamicScheduleUpdateResponse]
+    description: "When dynUpdateInterval is above 0 and dynUpdateTime plus dynUpdateInterval is reached, the station sends PullDynamicScheduleUpdateRequest with the chargingProfileId. The CSMS answers Accepted with the values to use, or Rejected (optionally InvalidProfile) when the profile does not exist or is not dynamic; without data the response holds only the status. The station applies the values at once and sets dynUpdateTime to the current time."
+    sources: ["[21-P2 K28]", "[21-P2 K28.FR.07]", "[21-P2 K28.FR.08]", "[21-P2 K28.FR.09]", "[21-P2 K28.FR.10]", "[21-P2 K28.FR.12]", "[21-P2 Messages §1.62]"]
+    not_specified:
+      - "The precondition of K28.FR.10 reads dynUpdateTime + dynUpdateInterval >= current time, which holds before the interval has passed; the scenario sends the request when the time is dynUpdateTime + dynUpdateInterval, and the field description says the interval runs after the last update [21-P2 K28.FR.10] [21-P2 K28] [21-P2 Datatypes §2.17]. Wniosek: read it as current time >= dynUpdateTime + dynUpdateInterval."
+  - id: external-system-update
+    name: An external system updates the limit or setpoint
+    boundary: evse-local
+    from: dso
+    to: evse
+    description: "An external system (for example an energy management system; actor dso stands for any such system) sends a single current or power limit or setpoint over an interface OCPP does not specify. When the CSMS profile has operationMode ExternalLimits or ExternalSetpoint, the station uses the received value as the limit or setpoint of that profile. Otherwise, when ExternalConstraintsProfileDisallowed is false or absent, the station keeps it as a ChargingStationExternalConstraints profile of kind Dynamic with a single period (the alternative with kind Absolute is K11.FR.06). On every update the station changes the value in that profile and sets dynUpdateTime to the current time. The source advises a profile with a lower stack level to fall back to."
+    sources: ["[21-P2 K29]", "[21-P2 K29.FR.03]", "[21-P2 K29.FR.04]", "[21-P2 K29.FR.05]", "[21-P2 K29.FR.06]", "[21-P2 Variables §2.10.8]"]
+    variables: [SmartChargingCtrlr.ExternalConstraintsProfileDisallowed]
+    not_specified:
+      - "The interface between the external system and the station: not specified by OCPP."
+      - "The precondition of K29.FR.04 refers to K29.FR.05, which describes the updates that follow the creation of the profile; the description of K29 and scenario 1 show the intended order (create the profile, then update it) [21-P2 K29.FR.04] [21-P2 K29.FR.05] [21-P2 K29]."
+  - id: notify-charging-limit
+    name: The station reports a significant change to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifyChargingLimit, ocpp-2.1/NotifyChargingLimitResponse]
+    variables: [SmartChargingCtrlr.LimitChangeSignificance]
+    description: "When an update from the external system changes the charging limit by more than LimitChangeSignificance, the station sends NotifyChargingLimitRequest, optionally with the limit set, as in use case K11."
+    sources: ["[21-P2 K29]", "[21-P2 K11]", "[21-P2 Variables §2.10.12]"]
+  - id: dynamic-profile-expiry
+    name: The profile lapses without updates and revives with the next one
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "When the schedule has a duration and the current time is past dynUpdateTime plus duration, the station considers the profile invalid and uses the next valid profile; this is the fallback when the CSMS or external system stops answering. A later update by UpdateDynamicScheduleRequest, PullDynamicScheduleUpdateResponse or the external system makes the profile valid again, unless a profile of higher stack level applies. Without duration the schedule stays valid until the profile is cleared or replaced."
+    sources: ["[21-P2 K28]", "[21-P2 K28.FR.13]", "[21-P2 K28.FR.14]", "[21-P2 K28.FR.15]", "[21-P2 K29]", "[21-P2 K29.FR.07]", "[21-P2 K29.FR.08]"]
+variants:
+  - id: push-by-csms
+    title: Updates sent by the CSMS (K28, scenario 1)
+    condition: "The station supports dynamic profiles and the CSMS sends a dynamic profile without dynUpdateInterval"
+    sequence: [set-dynamic-profile, update-dynamic-schedule]
+    sources: ["[21-P2 §5.5]", "[21-P2 K28]"]
+  - id: pull-by-station
+    title: Updates requested by the station (K28, scenario 2)
+    condition: "The CSMS sends a dynamic profile with dynUpdateInterval above 0"
+    sequence: [set-dynamic-profile, pull-dynamic-schedule-update]
+    sources: ["[21-P2 K28]", "[21-P2 K28.FR.10]"]
+  - id: push-lapses
+    title: No update within the duration (K28)
+    condition: "The dynamic schedule has a duration and no update arrives in time"
+    sequence: [set-dynamic-profile, dynamic-profile-expiry, update-dynamic-schedule]
+    sources: ["[21-P2 K28.FR.13]", "[21-P2 K28.FR.14]"]
+  - id: external-in-csms-profile
+    title: CSMS profile with values from an external system (K29, scenario 2)
+    condition: "The CSMS sends a dynamic TxProfile or TxDefaultProfile with operationMode ExternalLimits or ExternalSetpoint"
+    sequence: [set-dynamic-profile, external-system-update, notify-charging-limit]
+    sources: ["[21-P2 K29]", "[21-P2 K29.FR.03]"]
+  - id: external-constraints-profile
+    title: External constraints profile from an external system (K29, scenario 1)
+    condition: "ExternalConstraintsProfileDisallowed is false or absent and an external system provides a single limit"
+    sequence: [external-system-update, notify-charging-limit]
+    sources: ["[21-P2 K29]", "[21-P2 K29.FR.04]"]
