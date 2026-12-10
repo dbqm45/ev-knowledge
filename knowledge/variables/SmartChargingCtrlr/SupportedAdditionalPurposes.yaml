@@ -1,0 +1,12 @@
+component: SmartChargingCtrlr
+name: SupportedAdditionalPurposes
+title: Charging profile purposes new in OCPP 2.1 that the station supports
+required: false
+mutability: readonly
+datatype: MemberList
+values: [PriorityCharging, LocalGeneration]
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. Lists the charging profile purposes introduced in OCPP 2.1 that the station supports. When the variable is absent or an empty list, PriorityCharging and LocalGeneration are not supported. The station reports support for priority charging requested by the CSMS (UsePriorityChargingRequest) here."
+sources: ["[21-P2 Variables §2.10.17]", "[21-APP §4]", "[21-P2 K21.FR.10]"]
+confidence: verified
+last_verified: 2026-12-10
