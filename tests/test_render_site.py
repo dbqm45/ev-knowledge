@@ -439,6 +439,23 @@ class TestModelViews(unittest.TestCase):
         self.assertNotIn("text", blob["files"][0])                    # search reads the text from the file's section
         self.assertIn("function ftext(f)", self.page)
 
+    def test_search_uses_the_query_glossary_and_ranks(self):
+        """The page search splits the query like ev_search: stop words out, glossary words added, results ranked."""
+        blob = json.loads(self.page[self.page.index('id="data" type="application/json">') + 34:self.page.index("</script>", self.page.index('id="data"'))].replace("<\\/", "</"))
+        expand = dict((k, v) for k, v in blob["q"]["expand"])
+        self.assertIn("payment", expand["płatnoś"])
+        self.assertIn("dzieje", blob["q"]["stop"])
+        self.assertIn("qr", blob["q"]["short"])
+        for fn in ("function qgroups(q)", "function qrank(G,list)", "function qnorm(t)"):
+            self.assertIn(fn, self.page)
+
+    def test_explore_hides_empty_counts(self):
+        sec = self.body[self.body.index('<section id="start">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertNotIn(">0 steps<", sec)
+        self.assertNotIn("0 processes", sec)
+        self.assertNotIn(">0 actions<", sec)
+
     def test_mobile_navigation_skip_link_and_polish_marker(self):
         for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):
             self.assertIn(needle, self.page)
