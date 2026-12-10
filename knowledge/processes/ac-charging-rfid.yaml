@@ -297,13 +297,12 @@ steps:
     boundary: payment
     from: payment-provider
     to: csms
-    protocols: [ocpp-2.0.1]
-    messages: [ocpp-2.0.1/RequestStartTransaction, ocpp-2.0.1/RequestStartTransactionResponse]
-    description: "Kierowca płaci kartą w terminalu stacji albo w centralnym terminalu. System płatniczy autoryzuje użytkownika i wysyła wiadomość do CSMS, a CSMS generuje unikalny identyfikator jako IdToken i wysyła RequestStartTransaction. Dla tokenu typu Central stacja nie wysyła AuthorizeRequest i nie zapisuje go w cache autoryzacji. Opis jest przykładem użycia istniejących komunikatów, a nie wymogiem wdrożenia płatności kartą w ten sposób."
-    sources: ["[201-P2 C03]", "[201-P2 C03.FR.01]", "[201-P2 C03.FR.02]"]
+    protocols: [ocpp-2.0.1, ocpp-2.1]
+    messages: [ocpp-2.0.1/RequestStartTransaction, ocpp-2.0.1/RequestStartTransactionResponse, ocpp-2.1/RequestStartTransaction, ocpp-2.1/RequestStartTransactionResponse]
+    description: "Kierowca płaci kartą w terminalu stacji albo w centralnym terminalu. System płatniczy autoryzuje użytkownika i wysyła wiadomość do CSMS, a CSMS generuje unikalny identyfikator jako IdToken i wysyła RequestStartTransaction. Dla tokenu typu Central stacja nie wysyła AuthorizeRequest i nie zapisuje go w cache autoryzacji. Opis jest przykładem użycia istniejących komunikatów, a nie wymogiem wdrożenia płatności kartą w ten sposób. W OCPP 2.1 ten przypadek to C24 (samodzielny terminal płatniczy): CSMS wysyła RequestStartTransactionRequest z idToken równym referencji płatności PspRef i typem DirectPayment, a nie z tokenem typu Central; pełny przebieg opisuje proces payment-ad-hoc."
+    sources: ["[201-P2 C03]", "[201-P2 C03.FR.01]", "[201-P2 C03.FR.02]", "[21-P2 C03]", "[21-P2 C24]", "[21-P2 C24.FR.01]"]
     not_specified:
       - "Interfejs między składnikami systemu płatniczego a CSMS jest poza zakresem OCPP."
-      - "Krok dotyczy tylko OCPP 2.0.1: w OCPP 2.1 przypadek C03 przeniesiono do nowego przypadku C24 (płatność ad hoc przez samodzielny terminal płatniczy) [21-P2 C03] [21-P2 C24]; ten proces go nie opisuje."
   - id: authorize-pin-code
     name: Authorization with a PIN code
     boundary: evse-csms

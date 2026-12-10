@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: ReceiptByCSMS
+title: Whether the CSMS provides the receipt URL (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. When true, the CSMS returns the receipt URL in NotifySettlementResponse; when false, the payment terminal provides it and the station puts it with the receipt id in NotifySettlementRequest."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C21.FR.03]", "[21-P2 C21.FR.04]"]
+confidence: verified
+last_verified: 2026-12-10

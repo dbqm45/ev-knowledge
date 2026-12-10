@@ -1,0 +1,87 @@
+topic: payment-ad-hoc
+title: "Ad hoc payment with a payment card (OCPP 2.1, C18 to C22 and C24)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: payment-ad-hoc.01
+    text: "When a payment card is presented, the station instructs its payment terminal to request authorization from the PSP and to reserve the amount in PaymentCtrlr.AuthorizationAmount. The protocols between station, terminal and PSP are not part of OCPP."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C18.FR.01]", "[21-P2 C18.FR.02]"]
+  - id: payment-ad-hoc.02
+    text: "When the PSP authorizes the card and PaymentCtrlr.AuthorizeDirectPayment is false, the station authorizes the EV to charge without asking the CSMS."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C18.FR.03]"]
+  - id: payment-ad-hoc.03
+    text: "With AuthorizeDirectPayment true the station sends AuthorizeRequest with idToken PspRef, type DirectPayment, and additionalInfo with the types set in PaymentCtrlr.PaymentDetails. With Accepted it authorizes the EV; otherwise it has the terminal release the amount and cancel the payment."
+    kind: must
+    artifacts: [code]
+    check_hint: "Is the payment also canceled when the status is Accepted but the EVSE is not on the list of allowed EVSEs (C01.FR.21)?"
+    sources: ["[21-P2 C18.FR.04]", "[21-P2 C18.FR.05]", "[21-P2 C18.FR.07]"]
+  - id: payment-ad-hoc.04
+    text: "The next TransactionEventRequest after the authorization carries idToken PspRef with type DirectPayment, additionalInfo with the configured payment details and transactionLimit.maxCost set to PaymentCtrlr.AuthorizationAmount."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C18.FR.06]"]
+  - id: payment-ad-hoc.05
+    text: "The station may send VatNumberValidationRequest any time before settlement. The CSMS answers Accepted for a valid VAT number (optionally with the company address) and Rejected for an invalid one, and returns the same evseId when the request had one."
+    kind: may
+    artifacts: [code]
+    sources: ["[21-P2 C18.FR.08]", "[21-P2 C18.FR.09]", "[21-P2 C18.FR.10]"]
+  - id: payment-ad-hoc.06
+    text: "When the driver stops before a transaction starts, or the EVConnectionTimeout occurs, the station has the terminal release the amount and cancel the payment; with AuthorizeDirectPayment true it then sends NotifySettlementRequest with pspRef, status Canceled and settlementTime now."
+    kind: must
+    artifacts: [code]
+    check_hint: "C19.FR.02 writes idToken = <pspRef>; the request has only the field pspRef."
+    sources: ["[21-P2 C19.FR.01]", "[21-P2 C19.FR.02]", "[21-P2 Messages §1.57]"]
+  - id: payment-ad-hoc.07
+    text: "When a transaction started but no cost arose, the station ends it with triggerReason StopAuthorized (driver stops) or EVConnectTimeout (vehicle not connected in time), with costDetails totalCost 0 and totalUsage 0 if cost is calculated locally; with central cost calculation the CSMS answers totalCost 0."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C20.FR.01]", "[21-P2 C20.FR.02]", "[21-P2 C20.FR.03]", "[21-P2 C20.FR.06]"]
+  - id: payment-ad-hoc.08
+    text: "After such a transaction the station has the terminal release the amount and cancel the payment, then sends NotifySettlementRequest with the transactionId, pspRef, status Canceled and settlementTime now."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C20.FR.04]", "[21-P2 C20.FR.05]"]
+  - id: payment-ad-hoc.09
+    text: "With SettlementByCSMS absent or false the station settles the total cost via the payment terminal and then sends NotifySettlementRequest with status, settlementAmount, settlementTime, transactionId and pspRef, optionally vatNumber and vatCompany."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C21.FR.01]", "[21-P2 C21.FR.02]"]
+  - id: payment-ad-hoc.10
+    text: "With ReceiptByCSMS true the CSMS answers NotifySettlementResponse with receiptUrl; with ReceiptByCSMS false the station puts the receipt URL in receiptUrl and the receipt ID in receiptId of the request."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C21.FR.03]", "[21-P2 C21.FR.04]"]
+  - id: payment-ad-hoc.11
+    text: "With SettlementByCSMS true the CSMS settles the total cost with the PSP using the PspRef in the idToken, the station does not settle via the terminal, and the station may show PaymentCtrlr.ReceiptServerUrl as the place to get a receipt later."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C21.FR.05]", "[21-P2 C21.FR.06]", "[21-P2 C21.FR.07]"]
+  - id: payment-ad-hoc.12
+    text: "When the terminal reports a rejected settlement the station sends NotifySettlementRequest with status Rejected, and for a technical failure with status Failed, each with settlementAmount, settlementTime, transactionId and pspRef but without receipt information."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C22.FR.01]", "[21-P2 C22.FR.02]"]
+  - id: payment-ad-hoc.13
+    text: "For a stand-alone payment kiosk the CSMS starts the transaction with RequestStartTransactionRequest to the station (and EVSE when known) with idToken PspRef and type DirectPayment. The protocol between kiosk and CSMS is not specified by OCPP."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C24.FR.01]"]
+  - id: payment-ad-hoc.14
+    text: "When that transaction starts the CSMS answers with transactionLimit (maxCost, maxEnergy, maxTime or maxSoC); the station sends one TransactionEventRequest with triggerReason LimitSet and the limit in transactionInfo.transactionLimit, and behaves as in E16."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C24.FR.02]", "[21-P2 C24.FR.03]", "[21-P2 C24.FR.04]"]
+  - id: payment-ad-hoc.15
+    text: "After the kiosk transaction ends the CSMS sends a message to the kiosk or the PSP to settle the cost, and may send SetDisplayMessageRequest with a URL where the driver can download the receipt."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C24.FR.10]", "[21-P2 C24.FR.11]"]
+  - id: payment-ad-hoc.16
+    text: "Discrepancy: the text of C19 and C20 writes the status Canceled, their sequence diagrams write Cancelled. The enumeration PaymentStatusEnumType has Canceled, so implementations send Canceled."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C19]", "[21-P2 C20]", "[21-P2 Enumerations §3.76]"]

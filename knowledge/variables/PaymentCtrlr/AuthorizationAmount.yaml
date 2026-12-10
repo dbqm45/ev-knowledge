@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: AuthorizationAmount
+title: Amount reserved on the payment card (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: decimal
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. Amount the payment terminal reserves on the card when it authorizes it. The station sends it as transactionLimit.maxCost in the first TransactionEventRequest of the ad hoc transaction."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C18.FR.01]", "[21-P2 C18.FR.06]"]
+confidence: verified
+last_verified: 2026-12-10
