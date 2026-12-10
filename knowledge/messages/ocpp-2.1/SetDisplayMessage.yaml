@@ -1,0 +1,31 @@
+name: SetDisplayMessage
+protocol: ocpp-2.1
+title: SetDisplayMessageRequest, the CSMS configures a message for the station display
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/SetDisplayMessageResponse
+fields:
+- name: message
+  required: true
+  type: MessageInfoType
+  note: 'message to configure. MessageInfoType: id, priority (AlwaysFront, InFront, NormalCycle), optional state (Charging,
+    Faulted, Idle, Unavailable, and in 2.1 Suspended and Discharging), startDateTime, endDateTime, transactionId (the message
+    is removed when the transaction ends), message (MessageContentType: format ASCII, HTML, URI, UTF8 and in 2.1 QRCODE (a
+    text, usually a URL, shown as a static QR code, not for payments), optional language as RFC 5646 tag, content up to 1024
+    characters) and display (ComponentType, for stations with several displays); 2.1 adds messageExtra with up to four MessageContentType
+    elements for extra languages'
+schema_file: SetDisplayMessageRequest.json
+sources:
+- '[21-P2 Messages §1.76]'
+- '[21-P2 O01]'
+- '[21-P2 O02]'
+- '[21-P2 O06]'
+- '[21-P2 Datatypes §2.67]'
+- '[21-P2 Datatypes §2.66]'
+- '[21-P2 Enumerations §3.61]'
+- '[21-P2 Enumerations §3.62]'
+- '[21-P2 Enumerations §3.60]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

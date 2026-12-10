@@ -1,0 +1,30 @@
+name: GetDisplayMessagesResponse
+protocol: ocpp-2.1
+title: GetDisplayMessagesResponse, whether matching messages exist
+role: response
+statuses:
+- Accepted
+- Unknown
+sender: evse
+receiver: csms
+fields:
+- name: status
+  required: true
+  type: GetDisplayMessagesStatusEnumType
+  note: Accepted when messages match all criteria (they follow in NotifyDisplayMessagesRequest), Unknown when none match
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: detailed status information. In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: GetDisplayMessagesResponse.json
+sources:
+- '[21-P2 Messages §1.30]'
+- '[21-P2 O03.FR.01]'
+- '[21-P2 O03.FR.06]'
+- '[21-P2 O04.FR.01]'
+- '[21-P2 O04.FR.02]'
+- '[21-P2 Enumerations §3.47]'
+- '[21-P2 Datatypes §2.93]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'
