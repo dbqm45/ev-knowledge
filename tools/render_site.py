@@ -1091,16 +1091,18 @@ def protocol_ids(d: dict) -> list[str]:
 
 
 def _proc_card(i: str, p: dict) -> str:
-    """Karta procesu: metadane nad tytułem, tytuł bez listy komunikatów (ta w szarym podtytule), chipy protokołów, opis
-    przycięty do kilku linii (pełny opis jest na stronie procesu)."""
+    """Process card (redesign stage 3): protocol chips on top, the title, the messages or use cases in a grey line, the
+    summary cut to three lines, and a footer with the participants and the counts. The whole card opens the process."""
     main, sub = _split_title(str(p.get("title", i)))
-    sub = sub.partition(":")[2].strip()               # protokół jest w chipach; zostaje lista komunikatów po dwukropku
+    sub = sub.partition(":")[2].strip()               # the protocol is in the chips; the list of messages stays
     steps, variants = p.get("steps") or [], p.get("variants") or []
-    meta = f'{_n(len(steps), "step")} · {_n(len(variants), "variant")} · ' + ", ".join(_e(_actor_name(a)) for a in p.get("actors") or [])
-    return (f'<div class="card pcard"><div class="pmeta muted">{meta}</div><a href="#proces--{_e(i)}"><b>{_e(main)}</b></a>{_pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))}'
+    actors = " · ".join(_e(_actor_name(a)) for a in p.get("actors") or [])
+    return (f'<div class="card pcard"><div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
+            f'<h3><a href="#proces--{_e(i)}">{_e(main)}</a>{_pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))}</h3>'
             + (f'<div class="psub muted" title="{_e(sub)}">{_e(sub)}</div>' if sub else "")
-            + f'<div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
-            + f'<p class="clamp">{_e(p.get("summary", ""))}</p></div>')
+            + f'<p class="clamp">{_e(p.get("summary", ""))}</p>'
+            f'<div class="pfoot"><span class="pact">{actors}</span><span class="pnum"><b>{len(steps)}</b> {"step" if len(steps) == 1 else "steps"}'
+            f' · <b>{len(variants)}</b> {"variant" if len(variants) == 1 else "variants"}</span></div></div>')
 
 
 def view_procesy(d: dict) -> str:
@@ -1306,6 +1308,10 @@ def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
     return _note([_a("wymagania", L("Requirements", "Wymagania")), _e(r.get("title", tid))], art)
 
 
+# Example questions under the query box on the Explore page; each one runs the page search.
+EXAMPLE_QUERIES = ("QR code payment", "BootNotification Pending", "CDR correction", "offline authorization", "reservation expired")
+
+
 def view_explore(d: dict) -> str:
     kb = d["kb"]
     by_cat: dict[str, int] = defaultdict(int)
@@ -1314,24 +1320,41 @@ def view_explore(d: dict) -> str:
     tiles = "".join(f'<a class="tile" href="#akcje"><b>{L(en, pl)}</b><span class="muted">{L(f"{by_cat[c]} actions", f"{by_cat[c]} akcji")}</span></a>'
                     for c, (en, pl) in CATEGORIES.items() if by_cat[c])
     protos = []
-    for x in protocol_ids(d):
+    for x in sorted(protocol_ids(d), key=lambda x: (not x.startswith("ocpp"), [int(n) if n.isdigit() else n for n in re.split(r"[.-]", x)])):
         n_p = sum(1 for p in kb["processes"].values() if x in _proc_protocols(p))
         n_m = sum(1 for m in kb["messages"].values() if m.get("protocol") == x)
-        protos.append(f'<a class="tile" href="#protokol--{_e(x)}"><b>{_e(_proto_name(x))}</b>'
-                      f'<span class="muted">{" · ".join(x for x in (_n(n_p, "process", "processes") if n_p else "", _n(n_m, "message") if n_m else "") if x)}</span></a>')
+        name, _, ver = _proto_name(x).partition(" ")
+        v = PROTO_VAR.get(x)
+        protos.append(f'<a class="proto" href="#protokol--{_e(x)}"{f' style="--c:var({v})"' if v else ""}><span class="pn">{_e(name)}</span>'
+                      f'<span class="pv">{_e(ver)}</span>'
+                      f'<span class="muted">{" · ".join(t for t in (_n(n_p, "process", "processes") if n_p else "", _n(n_m, "message") if n_m else "") if t)}</span></a>')
     roles = "".join(f'<a class="tile" href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b><span class="muted">{_n(n, "step")}</span></a>'
                     for a in actor_ids(d) for n in [len(_actor_steps(d, a))] if n)
     procs = "".join(_proc_card(i, p) for i, p in kb["processes"].items())
     doms = "".join(f'<a class="tile" href="#dom--{_e(x["id"])}"><b>{_e(x["name"])}</b><span class="muted">{_e(x["id"])}</span></a>' for x in d["domains"])
+    n_proc, n_msg = len(kb["processes"]), len(kb["messages"])
+    n_var = sum(len(p.get("variants") or []) for p in kb["processes"].values())
+    n_ver = len({m.get("protocol") for m in kb["messages"].values() if m.get("protocol")})
+    n_req = sum(len(r.get("requirements") or []) for r in kb["requirements"].values())
     n_un = sum(1 for p in kb["processes"].values() for s in p.get("steps") or [] if s.get("unavailable"))
-    art = (f'<h1>{L("Explore", "Przeglądaj")}</h1>'
-           + _props(L(f"{len(kb['processes'])} processes", f"{len(kb['processes'])} procesów"), L(f"{len(kb['actions'])} actions", f"{len(kb['actions'])} akcji"),
-                    L(f"{len(kb['messages'])} messages", f"{len(kb['messages'])} komunikatów"),
-                    L(f"{n_un} steps need unavailable standards", f"{n_un} kroków wymaga norm niedostępnych"))
-           + f'<p class="muted js-on">{LH("Search everything with the box at the top (press <kbd class=kbd>/</kbd>), or start from a protocol or a role.", "Szukaj polem u góry (klawisz /) albo zacznij od protokołu lub roli.")}</p>'
-           + f'<h2>{L("By protocol", "Według protokołu")}</h2><div class="tiles">{"".join(protos)}</div>'
-           + f'<h2>{L("By role", "Według roli")}</h2><div class="tiles">{roles}</div>'
+    stats = "".join(f'<a class="stat" href="#{h}"><b>{b}</b><span>{t}</span></a>' for h, b, t in (
+        ("procesy", n_proc, f"processes · {_n(n_var, 'variant')}"),
+        ("start", n_msg, f"message cards in {n_ver} protocol versions"),
+        ("wymagania", n_req, f"requirements in {_n(len(kb['requirements']), 'topic')}"),
+        ("niedostepne", n_un, "steps need unavailable standards")))
+    chips = "".join(f'<button type="button" class="qchip" data-q="{_e(q)}">{_e(q)}</button>' for q in EXAMPLE_QUERIES)
+    hero = (f'<section class="hero"><div class="eyebrow">OCPP · OCPI · AFIR · every fact with its source</div>'
+            f'<h1>Ask the standards.<br><em>Get the answer with the clause.</em></h1>'
+            f'<p class="sub">{n_proc} reference processes, {n_msg} messages and {n_req} requirements, each checked against '
+            f'official documents of the standard owners and EU institutions.</p>'
+            f'<form class="ask js-on" role="search" id="askf">{_ico("search", 20)}'
+            f'<input type="search" id="ask" autocomplete="off" placeholder="What happens when a reservation expires?" aria-label="Ask the knowledge base">'
+            f'<kbd class="kbd">Enter</kbd></form><div class="qchips js-on">{chips}</div>'
+            f'<div class="stats">{stats}</div></section>')
+    art = (hero
+           + f'<h2>{L("By protocol", "Według protokołu")}</h2><div class="protos">{"".join(protos)}</div>'
            + f'<h2>{L("Processes", "Procesy")}</h2><div class="grid">{procs or "—"}</div>'
+           + f'<h2>{L("By role", "Według roli")}</h2><div class="tiles">{roles}</div>'
            + f'<h2>{L("Action categories", "Kategorie akcji")}</h2><div class="tiles">{tiles}</div>'
            + f'<h2>{L("Knowledge domains", "Domeny wiedzy")}</h2><div class="tiles">{doms}</div>'
            + f'<p class="muted">{L("The technical browser (skills, files, sources, coverage map) is under Technical.", "Przeglądarka techniczna (skille, pliki, źródła, mapa pokrycia) jest w widoku Technical.")}</p>')
@@ -1575,8 +1598,45 @@ html[data-theme="dark"] .bd{background:rgba(255,255,255,.07);color:var(--fg2);bo
 a.sk{white-space:nowrap}
 .cols>article td a{overflow-wrap:normal}
 .clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.pcard{display:flex;flex-direction:column;gap:2px}.pcard .pmeta{font-size:12.5px;margin-bottom:4px}
-.pcard .psub{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard{position:relative;display:flex;flex-direction:column;gap:4px;padding:18px 20px}
+.pcard:hover{border-color:var(--accent)}
+.pcard .pchips{margin:0 0 4px;position:relative;z-index:1}
+.pcard h3{font-size:16px;line-height:1.35;font-weight:600;margin:0;letter-spacing:-.005em}
+.pcard h3 a{text-decoration:none}.pcard h3 a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.pcard h3 a:focus-visible{outline:none}.pcard:has(h3 a:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.pcard .lang{margin-left:8px;vertical-align:2px}
+.pcard .psub{font:12px/1.5 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .clamp{-webkit-line-clamp:3;color:var(--fg2);font-size:13.5px;margin:4px 0 0}
+.pfoot{display:flex;gap:12px;justify-content:space-between;align-items:baseline;margin-top:auto;padding-top:12px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+.pfoot .pact{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfoot .pnum{flex:none}.pfoot b{color:var(--fg);font-weight:600}
+/* Explore page (redesign stage 3) */
+.hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:24px;padding:40px 44px 32px;margin:4px 0 8px;box-shadow:var(--shadow);
+  background:radial-gradient(700px 280px at 90% -20%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 60%),var(--card)}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.45;background-size:36px 36px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%)}
+.hero>*{position:relative;z-index:1}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.hero h1{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.025em;margin:14px 0 10px;max-width:820px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero .sub{color:var(--muted);font-size:16px;max-width:660px;margin:0 0 24px}
+.ask{display:flex;align-items:center;gap:12px;max-width:780px;background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:12px 16px;box-shadow:0 4px 16px rgba(16,24,40,.06)}
+.ask:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-dim)}
+.ask svg{flex:none;color:var(--accent)}
+.ask input,.ask input:focus,.ask input:focus-visible{flex:1;min-width:0;border:0;outline:none;box-shadow:none;background:transparent;font:inherit;font-size:16px;color:var(--fg);padding:4px 0;-webkit-appearance:none;appearance:none}
+.qchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.qchip{font:inherit;font-size:13px;color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.qchip::before{content:"↳ ";color:var(--accent)}.qchip:hover{border-color:var(--accent);color:var(--fg)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
+.stat{display:block;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none!important;color:var(--fg)}
+.stat:hover{border-color:var(--accent)}
+.stat b{display:block;font-size:28px;line-height:1.2;letter-spacing:-.02em;font-weight:700}.stat span{color:var(--muted);font-size:12.5px}
+.protos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.proto{--c:var(--accent);position:relative;overflow:hidden;display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;box-shadow:var(--shadow);text-decoration:none!important;color:var(--fg)}
+.proto::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
+.proto:hover{border-color:var(--c)}
+.proto .pn{font:600 11px var(--mono);letter-spacing:.08em;color:var(--c)}.proto .pv{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.proto .muted{font-size:12.5px}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 a.pchip{--c:var(--accent-ink);font:600 11px/1.6 var(--mono);background:color-mix(in srgb,var(--c) 10%,var(--card));color:var(--c);border-radius:999px;padding:1px 9px;text-decoration:none!important}
 a.pchip:hover{background:var(--act)}
@@ -1591,6 +1651,7 @@ h1 .lang{vertical-align:6px}
 .skip{position:absolute;left:-9999px;top:8px;z-index:20;background:var(--card);color:var(--fg);border:1px solid var(--accent);border-radius:var(--r-m);padding:8px 14px;font-weight:600}
 .skip:focus{left:12px}
 .bnav{display:none}
+@media (max-width:860px){.hero{padding:26px 20px 22px;border-radius:18px}.stats{grid-template-columns:repeat(2,1fr);gap:10px}.stat b{font-size:22px}.hero .sub{font-size:14.5px}.eyebrow{font-size:10.5px;letter-spacing:.08em;line-height:1.4}.ask .kbd{display:none}.qchip{font-size:12.5px;padding:5px 10px}.protos{grid-template-columns:repeat(2,1fr)}}
 /* Icon rail and the tree as a panel (wide screens, with JavaScript). Without JavaScript the tree stays a sidebar. */
 .rail{display:none}
 @media (min-width:861px){
@@ -2317,6 +2378,10 @@ function szukaj(q){
   if(show('files'))html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
   if(SRV&&!TX)html+='<p class="muted">'+T('Searching skill files…','')+'</p>';
   out.innerHTML=html}
+// The query box on the Explore page and its example questions run the same search as the box at the top.
+function ask(v){v=(v||'').trim();if(!v)return;$('#q').value=v;$('#q').dispatchEvent(new Event('input'))}
+document.addEventListener('submit',e=>{if(e.target.id==='askf'){e.preventDefault();ask($('#ask').value)}});
+document.addEventListener('click',e=>{const c=e.target.closest('.qchip');if(c)ask(c.dataset.q)});
 let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj').then(()=>szukaj(e.target.value));if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
   if((e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();$('#q').focus();$('#q').select()}
