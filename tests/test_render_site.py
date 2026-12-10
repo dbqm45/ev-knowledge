@@ -151,6 +151,20 @@ class TestRenderSite(unittest.TestCase):
                                  "sources": [], "changes": []})
         self.assertIn("never", empty)
         self.assertIn("No document has been ingested yet", empty)
+        src = {"source": "S1", "name": "One", "enabled": True, "delivery": "fetched", "update_frequency": "monthly",
+               "sync_status": "needs_human", "attention": ["host is blocked"], "last_checked_at": None,
+               "last_successful_sync_at": None, "current_version": "2026-11-07", "pending_versions": 0}
+        ok = dict(src, source="S2", sync_status="ok", attention=[], last_successful_sync_at="2026-12-10T10:00:00+00:00")
+        full = rs.view_updates({"database": "ok", "summary": {"sources": 2, "enabled": 2, "synced": 1, "never_synced": 1,
+                                                              "failed": 1, "running": 0, "pending_versions": 0,
+                                                              "last_successful_sync_at": "2026-12-10T10:00:00+00:00",
+                                                              "oldest_successful_sync_at": None},
+                                "sources": [src, ok], "changes": []})
+        for text in ('<div class="stat warn"><b>1</b><span>failed or waiting for a person</span></div>',
+                     '<span class="bd st st-bad">needs a person</span>', '<span class="bd st st-ok">ok</span>',
+                     '<i style="width:50.0%">', 'data-target="sync-sources"', '<tr data-f="attention never">',
+                     '<tr data-f="synced">', 'data-f="attention" aria-pressed=false>Needs attention<span>1</span>'):
+            self.assertIn(text, full)
         page = rs.render(self.data)
         self.assertIn('<section id="aktualizacje">', page)
         self.assertIn('href="#aktualizacje"', page)
@@ -171,12 +185,15 @@ class TestRenderSite(unittest.TestCase):
             "dependencies": [{"source": "gateway", "target": "<b>", "type": "calls_api"}]}]})
         self.assertIn("calls the API of <code>&lt;b&gt;</code>", sys_page)
         self.assertIn("proposals with evidence", sys_page)
+        self.assertIn('<b>1</b><span>inferred dependencies</span>', sys_page)
+        self.assertIn('<span class="htag" title="Commit of the latest ready snapshot">cccccccccccc</span>', sys_page)
         self.assertNotIn("<code><b>", sys_page)
         runs = rs.view_audits({"database": "ok", "runs": [{
             "audit_run_id": "0123456789", "audit_type": "message_trace", "run_status": "failed", "protocol": "ocpp-2.0.1",
             "process": None, "input": "trace.json", "created_at": "2026-12-08T10:00:00+00:00", "completed_at": None,
             "error": "the input trace.json is missing", "findings_by_status": {"open": 2}}]})
-        for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="gap">failed</span>', "open 2",
+        for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="bd st st-bad">failed</span>', "open 2",
+                     '<div class="stat warn"><b>1</b><span>failed</span></div>', '<tr data-f="failed">',
                      "01234567"):
             self.assertIn(text, runs)
         more = rs.view_audits({"database": "ok", "runs": [{
@@ -201,7 +218,8 @@ class TestRenderSite(unittest.TestCase):
                           "imported_by": "author@test"},
                          {"version": 1, "status": "approved", "valid_from": None, "steps": 3, "format": "yaml",
                           "imported_by": None}]}]})
-        for text in ("ACME &lt;boot&gt;", '<span class="gap">in review</span>', "v1 <span class=\"muted\">approved</span>",
+        for text in ("ACME &lt;boot&gt;", '<span class="bd st st-warn">in review</span>', 'v1 <span class="bd st st-ok">approved</span>',
+                     '<b>1</b><span>versions in review</span>', '1 domain without a company process',
                      '<span class="gap">1 fail</span>', "structure", "approve nothing", "Coverage per domain",
                      '<a href="#dom--D03">D03 Charging</a>', '<a href="#sub--D03.02">D03.02 Sessions</a>',
                      '<tr data-dom="D03">', '<option value="D03">D03 Charging (1)</option>'):
