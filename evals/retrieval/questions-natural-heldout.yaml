@@ -1,0 +1,16 @@
+# Retrieval benchmark, natural-language held-out set: written before the search changes of 2026-12-10 and not used for
+# tuning, so it shows whether a change generalises. Same rules as questions-natural.yaml.
+# DRAFT, written by the agent and NOT yet approved by an expert (F4-08).
+questions:
+  - {id: m01, lang: pl, q: "stacja nie dostała odpowiedzi na zgłoszenie po starcie, co dalej", expect: [knowledge/processes/cold-boot.yaml, knowledge/requirements/cold-boot.yaml]}
+  - {id: m02, lang: en, q: "limit the cost of a session paid by card", expect: [knowledge/processes/payment-ad-hoc.yaml, knowledge/requirements/payment-ad-hoc.yaml]}
+  - {id: m03, lang: pl, q: "anulowanie płatności przed rozpoczęciem ładowania", expect: [knowledge/processes/payment-ad-hoc.yaml, knowledge/requirements/payment-ad-hoc.yaml]}
+  - {id: m04, lang: en, q: "an energy management system on site controls the chargers", expect: [knowledge/processes/smart-charging-ems.yaml, knowledge/requirements/smart-charging-ems.yaml]}
+  - {id: m05, lang: pl, q: "jak usunąć wiadomość z wyświetlacza stacji", expect: [knowledge/processes/display-message.yaml, knowledge/requirements/display-message.yaml, knowledge/messages/ocpp-2.0.1/ClearDisplayMessage.yaml, knowledge/messages/ocpp-2.1/ClearDisplayMessage.yaml]}
+  - {id: m06, lang: en, q: "the driver stops charging with the RFID card", expect: [knowledge/processes/ac-charging-rfid.yaml, knowledge/requirements/transaction-start-stop.yaml]}
+  - {id: m07, lang: pl, q: "ładowanie prądem stałym a potrzeby pojazdu", expect: [knowledge/processes/dc-charging.yaml, knowledge/requirements/dc-charging.yaml]}
+  - {id: m08, lang: en, q: "the payment provider rejects the settlement", expect: [knowledge/processes/payment-ad-hoc.yaml, knowledge/requirements/payment-ad-hoc.yaml]}
+  - {id: m09, lang: pl, q: "jak często stacja wysyła odczyty licznika w trakcie transakcji", expect: [knowledge/variables/SampledDataCtrlr/TxUpdatedInterval.yaml]}
+  - {id: m10, lang: en, q: "the eMSP authorizes a token in real time", expect: [knowledge/requirements/ocpi-tokens.yaml]}
+  - {id: m11, lang: pl, q: "limit mocy ustawiony lokalnie przez operatora sieci", expect: [knowledge/processes/smart-charging-local-external.yaml, knowledge/requirements/smart-charging-local-external.yaml]}
+  - {id: m12, lang: en, q: "install a new contract certificate for the car", expect: [knowledge/processes/plug-and-charge.yaml, knowledge/requirements/plug-and-charge.yaml]}
