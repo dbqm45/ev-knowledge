@@ -570,7 +570,7 @@ def _src_title(s: dict) -> str:
     return _txt(s.get("title"), "en") or s.get("file") or ""
 
 
-# Ikony kreskowe (siatka 24 px) w stylu repozytorium evnm-service-migration-intelligence.
+# Ikony kreskowe (siatka 24 px) w stylu innego repozytorium wewnętrznego.
 ICONS = {
     "home": ["M4 11l8-7 8 7", "M6 10v10h12V10", "M10 20v-5h4v5"],
     "overview": ["M4 13h4l1.5 3h5L16 13h4", "M5 5h14l1 8v6H4v-6z"],
@@ -1345,7 +1345,7 @@ VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
 
 
 CSS = """
-/* Motyw „Soft” z evnm-service-migration-intelligence: ciepłe szare tło, biały panel boczny, karty z cienką ramką,
+/* Motyw „Soft” z innego repozytorium wewnętrznego: ciepłe szare tło, biały panel boczny, karty z cienką ramką,
    neutralne kolory w układzie, pomarańczowy akcent tylko dla zaznaczenia. Nazwy zmiennych (--bg, --card, --fg,
    --muted, --accent) są używane także przez skrypt grafu. */
 :root{

@@ -149,7 +149,7 @@ ustrukturyzowana, a nie wyciągana ze skilli przez model za każdym razem.
 ### B. Epik/story z Jiry: czy projekt jest poprawny
 
 ```
-Przejrzyj epik EVNM-1234 pod kątem zgodności z protokołami i AFIR
+Przejrzyj epik PROJ-1234 pod kątem zgodności z protokołami i AFIR
 ```
 1. Atlassian MCP (`getJiraIssue`, `searchJiraIssuesUsingJql` dla dzieci epika) pobiera epik, story, kryteria
    akceptacji i komentarze.
@@ -177,9 +177,9 @@ Format wyniku wspólny dla A, B i C:
 
 | ID | Artefakt (miejsce) | Twierdzenie | Status | Wymaganie `[ID §…]` | Wniosek |
 |---|---|---|---|---|---|
-| 1 | story EVNM-1235 / AC 3 | „Stacja odrzuca token → ekran X” | niezgodne | `[…]` | … |
+| 1 | story PROJ-1235 / AC 3 | „Stacja odrzuca token → ekran X” | niezgodne | `[…]` | … |
 | 2 | ekran „Sesja” | brak stanu offline | luka | — | … |
-| 3 | story EVNM-1236 | zależy od ISO 15118 | NIEDOSTĘPNE | norma płatna | zgłosić człowiekowi |
+| 3 | story PROJ-1236 | zależy od ISO 15118 | NIEDOSTĘPNE | norma płatna | zgłosić człowiekowi |
 
 ## 6. Compliance & Implementation: porównanie ze „swoim” systemem
 

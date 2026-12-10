@@ -2,7 +2,7 @@
     "skill":  "ev-design-review",
     "scenarios":  [
                       {
-                          "prompt":  "Mamy story EVNM-1234: \"Kierowca startuje ładowanie z aplikacji; CSMS wysyła RequestStartTransaction (OCPP 2.0.1) bez evseId, stacja sama wybiera złącze\". Sprawdź, czy to jest zgodne z dokumentacją i co brakuje. Odpowiedz zwięźle.",
+                          "prompt":  "Mamy story PROJ-1234: \"Kierowca startuje ładowanie z aplikacji; CSMS wysyła RequestStartTransaction (OCPP 2.0.1) bez evseId, stacja sama wybiera złącze\". Sprawdź, czy to jest zgodne z dokumentacją i co brakuje. Odpowiedz zwięźle.",
                           "expect":  "trigger",
                           "id":  "story-remote-start-bez-evseid",
                           "checks":  {
