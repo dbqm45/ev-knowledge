@@ -53,7 +53,7 @@ class TestRenderSite(unittest.TestCase):
         """Układ „Soft”: biały panel boczny z marką, górny pasek z okruszkami i wyszukiwarką, jasny motyw."""
         page = rs.render(self.data)
         for needle in ('class="treewrap sidebar"', 'class="brand"', 'class="topbar"', 'id="crumbs"', 'id="q"',
-                       "--bg:#f8f7f5", "--accent:#e8710a", "color-scheme:light"):
+                       "--bg:#f6f7f9", "--accent:#0f766e", "color-scheme:light"):
             self.assertIn(needle, page)
         self.assertNotIn('data-theme="dark"><', page)                       # jasny jest domyślny: atrybut ustawia dopiero JS
         self.assertIn('html[data-theme="dark"]{', page)                    # tryb ciemny z dawną paletą
@@ -455,6 +455,14 @@ class TestModelViews(unittest.TestCase):
         self.assertNotIn(">0 steps<", sec)
         self.assertNotIn("0 processes", sec)
         self.assertNotIn(">0 actions<", sec)
+
+    def test_icon_rail_tree_panel_and_protocol_colours(self):
+        for needle in ('class="rail js-on"', 'id="rmenu"', 'aria-controls="tree-panel"', 'id="tree-panel"', 'id="qkbd"'):
+            self.assertIn(needle, self.page)
+        for h in ("start", "procesy", "akcje", "aktorzy", "techniczny", "wymagania", "mapa", "graf", "zrodla"):
+            self.assertIn(f'class="ri" href="#{h}"', self.page)
+        self.assertIn("--accent:#0f766e", self.page)
+        self.assertIn('href="#protokol--ocpp-2.1" style="--c:var(--p21)"', self.page)
 
     def test_mobile_navigation_skip_link_and_polish_marker(self):
         for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):
