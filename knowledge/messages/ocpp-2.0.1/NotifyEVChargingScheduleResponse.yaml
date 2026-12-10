@@ -8,7 +8,9 @@ statuses: [Accepted, Rejected]
 fields:
   - {name: status, required: true, type: GenericStatusEnumType, note: "the CSMS checks the schedule itself, although the station already did: Accepted when it fits within the schedule the CSMS sent, Rejected otherwise, after which the CSMS starts a renegotiation (K16)"}
   - {name: statusInfo, required: false, type: StatusInfoType}
+not_specified:
+  - "Discrepancy: the message description says status only tells whether the CSMS processed the message and implies no approval of the schedule [201-P2 Messages §1.37], while the requirements give Accepted for a schedule within the limits of the CSMS and Rejected for one outside them [201-P2 K15.FR.11] [201-P2 K15.FR.12]. Resolution: the requirements are normative (SHALL) and decide in K15 to K17; Wniosek: a station should read Rejected as a schedule outside the limits, not as a processing error."
 schema_file: NotifyEVChargingScheduleResponse.json
 sources: ["[201-P2 Messages §1.37]", "[201-P2 K15.FR.11]", "[201-P2 K15.FR.12]", "[201-P2 K15.FR.13]", "[201-P3]"]
 confidence: verified
-last_verified: 2026-12-07
+last_verified: 2026-12-10
