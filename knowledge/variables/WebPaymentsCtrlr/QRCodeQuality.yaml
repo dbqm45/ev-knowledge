@@ -1,0 +1,17 @@
+component: WebPaymentsCtrlr
+name: QRCodeQuality
+title: Error correction level of the QR code (OCPP 2.1)
+required: false
+mutability: either
+datatype: OptionList
+values:
+- Low
+- Medium
+- Quartile
+- High
+protocol: ocpp-2.1
+description: 'New in OCPP 2.1. Error correction level of the QR code: Low, Medium, Quartile or High. The source gives the mutability as RO/RW, so it is up to the implementation.'
+sources:
+- '[21-P2 Variables §2.4.2]'
+confidence: verified
+last_verified: '2026-12-10'

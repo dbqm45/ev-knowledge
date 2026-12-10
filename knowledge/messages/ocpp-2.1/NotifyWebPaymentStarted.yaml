@@ -1,0 +1,25 @@
+name: NotifyWebPaymentStarted
+protocol: ocpp-2.1
+title: NotifyWebPaymentStartedRequest, the CSMS tells the station that a web payment for an EVSE has started
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/NotifyWebPaymentStartedResponse
+fields:
+- name: evseId
+  required: true
+  type: integer (>= 0)
+  note: EVSE decoded from the QR code URL, for which the transaction is requested
+- name: timeout
+  required: true
+  type: integer
+  note: seconds after which no result of the web payment is expected any more; until then the station should keep the EVSE free of locally started transactions
+schema_file: NotifyWebPaymentStartedRequest.json
+sources:
+- '[21-P2 Messages §1.58]'
+- '[21-P2 C25]'
+- '[21-P2 C25.FR.21]'
+- '[21-P2 C25.FR.22]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

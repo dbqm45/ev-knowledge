@@ -1,0 +1,15 @@
+name: NotifyWebPaymentStartedResponse
+protocol: ocpp-2.1
+title: NotifyWebPaymentStartedResponse, acknowledgement without fields
+role: response
+sender: evse
+receiver: csms
+not_specified:
+- Response fields. The source defines none, and C25.FR.27 requires a response without parameters.
+schema_file: NotifyWebPaymentStartedResponse.json
+sources:
+- '[21-P2 Messages §1.58]'
+- '[21-P2 C25.FR.27]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

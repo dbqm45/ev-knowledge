@@ -1,0 +1,17 @@
+component: WebPaymentsCtrlr
+name: URLTemplate
+title: URL template of the dynamic payment QR code (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: string
+protocol: ocpp-2.1
+description: New in OCPP 2.1. Template of the URL in the dynamic QR code. It contains the placeholders {chargingstationid} or {roamingevseid}, {totp} and {version}, and may contain {evse}; the station replaces them with SecurityCtrlr.Identity, WebPaymentsCtrlr.RoamingEvseId, the one-time password, the TOTP version and the EVSE number.
+sources:
+- '[21-P2 Variables §2.4.2]'
+- '[21-P2 C25]'
+- '[21-P2 C25.FR.50]'
+- '[21-P2 C25.FR.51]'
+- '[21-P2 C25.FR.52]'
+- '[21-P2 C25.FR.53]'
+confidence: verified
+last_verified: '2026-12-10'

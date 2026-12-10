@@ -32,7 +32,7 @@ CONFIDENCE = ("official", "verified", "observed", "hypothesis")
 REQ_KINDS = ("must", "should", "may", "undefined")
 ARTIFACTS = ("code", "story", "design")
 MSG_ROLES = ("request", "response", "notification")
-MUTABILITY = ("readonly", "readwrite", "either")
+MUTABILITY = ("readonly", "readwrite", "writeonly", "either")
 TYPE_KINDS = ("enum", "class")          # data types of message fields (G-015)
 SYSTEM_ACTORS = ("ev", "evse", "csms")      # uczestnicy techniczni, których nie ma w fasecie actor
 
