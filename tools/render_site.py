@@ -19,7 +19,7 @@ import json
 import re
 import sys
 import urllib.parse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import yaml
@@ -839,10 +839,30 @@ def view_file(d: dict, f: dict) -> str:
 
 
 def _stats(items) -> str:
-    """Row of stat tiles (redesign stage 5): (number, label, optional href)."""
-    return '<div class="stats sstats">' + "".join(
-        (f'<a class="stat" href="#{h}">' if h else '<div class="stat">') + f'<b>{n}</b><span>{_e(t)}</span>' + ("</a>" if h else "</div>")
-        for n, t, h in items) + "</div>"
+    """Row of stat tiles (redesign stage 5): (number, label, optional href[, tone "warn" | "ok"])."""
+    out = []
+    for it in items:
+        n, t, h = it[:3]
+        cls = "stat" + (f" {it[3]}" if len(it) > 3 and it[3] else "")
+        out.append((f'<a class="{cls}" href="#{h}">' if h else f'<div class="{cls}">') + f'<b>{n}</b><span>{_e(t)}</span>'
+                   + ("</a>" if h else "</div>"))
+    return '<div class="stats sstats">' + "".join(out) + "</div>"
+
+
+def _badge(label: str, tone: str = "") -> str:
+    """A status badge of the database views: tone ok, warn, bad, run or muted."""
+    return f'<span class="bd st{" st-" + tone if tone else ""}">{_e(label)}</span>'
+
+
+def _fchips(target: str, chips) -> str:
+    """Filter chips over the rows of table `target` (rows carry data-f with their keys): (key, label, count).
+    Chips with no rows are left out; without JavaScript the chips are hidden and every row shows."""
+    shown = [(k, t, n) for k, t, n in chips if n or not k]
+    if len(shown) < 3:
+        return ""
+    return (f'<div class="fchips js-on" role="group" aria-label="{_e(L("Filter"))}" data-target="{_e(target)}">'
+            + "".join(f'<button type="button" data-f="{_e(k)}"{" class=on aria-pressed=true" if not k else " aria-pressed=false"}>'
+                      f'{_e(t)}<span>{n}</span></button>' for k, t, n in shown) + "</div>")
 
 
 KINDS = ("must", "should", "may", "undefined")
@@ -1781,7 +1801,7 @@ h1 .lang{vertical-align:6px}
 .skip:focus{left:12px}
 .bnav{display:none}
 /* Other views (redesign stage 5) */
-.sstats{margin:10px 0 18px}
+.sstats{margin:10px 0 18px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
 .cols h2[id]{scroll-margin-top:84px}
 .jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .jump a{font:12px/1.6 var(--mono);color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 10px;text-decoration:none}
@@ -1797,6 +1817,26 @@ h1 .lang{vertical-align:6px}
 html[data-theme="dark"] .bd.kind{color:#0c0e11}
 .rcard .pfoot .pact{font-size:12px}
 td.rid{white-space:nowrap}
+/* Database views (Knowledge updates, Company systems, Audit runs, Company processes): badges, filter chips, sync bar */
+.stat.warn b{color:var(--gap)}.stat.ok b{color:var(--ok)}
+.bd.st.st-ok{background:var(--ok-bg);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+.bd.st.st-bad{background:var(--gap-bg);color:var(--gap);border-color:var(--gap-bd)}
+.bd.st.st-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.bd.st.st-run{background:var(--accent-dim);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.bd.st.st-muted{background:transparent;color:var(--muted)}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.fchips button{font:inherit;font-size:12.5px;color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer}
+.fchips button span{color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
+.fchips button:hover{border-color:var(--accent)}
+.fchips button.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}.fchips button.on span{color:inherit}
+.syncbar{display:flex;align-items:center;gap:12px;max-width:620px;font-size:12.5px;color:var(--muted);margin:-6px 0 18px}.syncbar .cov{flex:1;height:8px}
+td.nw,th.nw{white-space:nowrap}
+details.more-doms{margin:4px 0 14px}details.more-doms>summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:8px}
+.rhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.rhead .htag{font-weight:500}
+.dbmeta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+details.finding{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 8px}
+details.finding>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+details.finding[open]>summary{margin-bottom:6px}
 .rkinds{display:flex;align-items:center;gap:14px;max-width:560px;margin:0 0 14px;font-size:12.5px}.rkinds .kbar{flex:1;margin:0}
 .gbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:6px 0 10px;font-size:13.5px}
 .gbar input[type=number]{height:30px}
@@ -2003,13 +2043,19 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
 
     def src_link(key: str) -> str:
         return _a_src(key) if f"zrodlo--{key}" in known else f"<code>{_e(key)}</code>"
-    parts = [_n(sm["enabled"], "fetched source"), f'{sm["synced"]} synced',
-             _n(sm.get("manual", 0), "manual source") if sm.get("manual") else "",
-             f'{sm["never_synced"]} never synced' if sm["never_synced"] else "",
-             f'<span class="gap">{sm["failed"]} failed or waiting for a person</span>' if sm["failed"] else "",
-             f'{sm["running"]} running' if sm["running"] else "",
-             _n(sm["pending_versions"], "version") + " waiting for review" if sm["pending_versions"] else ""]
-    h = [head, _props(*parts),
+    tiles = [(sm["enabled"], L("fetched sources"), ""), (sm["synced"], L("synced"), "", "ok" if sm["synced"] else ""),
+             (sm["never_synced"], L("never synced"), ""),
+             (sm["failed"], L("failed or waiting for a person"), "", "warn" if sm["failed"] else "")]
+    if sm.get("manual"):
+        tiles.append((sm["manual"], L("manual sources"), ""))
+    if sm["running"]:
+        tiles.append((sm["running"], L("running"), ""))
+    if sm["pending_versions"]:
+        tiles.append((sm["pending_versions"], L("versions waiting for review"), "", "warn"))
+    share = 100 * sm["synced"] / sm["enabled"] if sm["enabled"] else 0
+    h = [head, _stats(tiles),
+         f'<div class="syncbar"><span class="cov" title="{sm["synced"]}/{sm["enabled"]}"><i style="width:{share:.1f}%"></i></span>'
+         f'<span>{sm["synced"]} {L("of")} {sm["enabled"]} {L("fetched sources synced")}</span></div>',
          f'<p>{L("Last successful sync")}: {_when(sm["last_successful_sync_at"])}'
          + (f' · {L("oldest")}: {_when(sm["oldest_successful_sync_at"])}'
             if sm["oldest_successful_sync_at"] and sm["oldest_successful_sync_at"] != sm["last_successful_sync_at"] else "")
@@ -2033,26 +2079,36 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
             if imp:
                 note += (f'<br><span class="muted">{L("Impact")}: {imp.get("processes", 0)} {L("processes")}, '
                          f'{imp.get("requirements", 0)} {L("requirements")}, {imp.get("tests", 0)} {L("OCA tests")}</span>')
-            h.append(f'<tr><td>{src_link(c["document"] or "")}</td><td>{ver}</td><td>{_when(c["finished_at"] or c["created_at"])}</td>'
+            h.append(f'<tr><td>{src_link(c["document"] or "")}</td><td>{ver}</td><td class="nw">{_when(c["finished_at"] or c["created_at"])}</td>'
                      f'<td>{_e(c["sections"] if c["sections"] is not None else "—")}</td><td>{delta}{note}</td><td>{rec}</td></tr>')
         h.append("</table></div>")
     else:
         h.append(f'<p class="muted">{L("No document has been ingested yet.")}</p>')
     h.append(f'<h2>{L("Sources")}</h2>')
     if sources:
-        h.append(f'<div class="tbl"><table><tr><th>{L("Source")}</th><th>{L("Delivery")}</th>'
-                 f'<th>{L("Status")}</th><th>{L("Last checked")}</th>'
-                 f'<th>{L("Last successful sync")}</th><th>{L("Current version")}</th></tr>')
+        keys = []
         for r in sources:
-            st = SYNC_STATUS.get(r["sync_status"], r["sync_status"])
-            st = f'<span class="gap">{_e(st)}</span>' if r["sync_status"] in ("failed", "needs_human") else _e(st)
-            off = f' <span class="muted">({L("disabled")})</span>' if not r["enabled"] else ""
+            k = {"attention" if r["sync_status"] in ("failed", "needs_human") else "",
+                 "synced" if r["last_successful_sync_at"] else ("never" if r["enabled"] and r["delivery"] == "fetched" else ""),
+                 "disabled" if not r["enabled"] else "", "manual" if r["delivery"] == "manual" else ""} - {""}
+            keys.append(k)
+        h.append(_fchips("sync-sources", [("", L("All"), len(sources))] + [
+            (k, L(t), sum(1 for x in keys if k in x)) for k, t in (
+                ("attention", "Needs attention"), ("synced", "Synced"), ("never", "Never synced"),
+                ("manual", "Manual"), ("disabled", "Disabled"))]))
+        h.append(f'<div class="tbl"><table id="sync-sources"><tr><th>{L("Source")}</th><th>{L("Delivery")}</th>'
+                 f'<th>{L("Status")}</th><th class="nw">{L("Last checked")}</th>'
+                 f'<th class="nw">{L("Last successful sync")}</th><th class="nw">{L("Current version")}</th></tr>')
+        for r, k in zip(sources, keys):
+            tone = {"ok": "ok", "failed": "bad", "needs_human": "bad", "running": "run"}.get(r["sync_status"], "muted")
+            st = _badge(SYNC_STATUS.get(r["sync_status"], r["sync_status"]), tone)
+            off = f' {_badge(L("disabled"), "muted")}' if not r["enabled"] else ""
             pend = f'<br><span class="muted">{_n(r["pending_versions"], "version")} waiting for review</span>' if r["pending_versions"] else ""
             why = "".join(f'<br><span class="muted">{_e(_cut(x, 140))}</span>' for x in r.get("attention") or [])
-            h.append(f'<tr><td>{src_link(r["source"])}{off}<br><span class="muted">{_e(_cut(r["name"], 70))}</span></td>'
+            h.append(f'<tr data-f="{" ".join(sorted(k))}"><td>{src_link(r["source"])}{off}<br><span class="muted">{_e(_cut(r["name"], 70))}</span></td>'
                      f'<td>{_e(r["delivery"])}<br><span class="muted">{_e(r["update_frequency"])}</span></td><td>{st}{why}</td>'
-                     f'<td>{_when(r["last_checked_at"])}</td><td>{_when(r["last_successful_sync_at"])}</td>'
-                     f'<td>{_e(r["current_version"] or "—")}{pend}</td></tr>')
+                     f'<td class="nw">{_when(r["last_checked_at"])}</td><td class="nw">{_when(r["last_successful_sync_at"])}</td>'
+                     f'<td class="nw">{_e(r["current_version"] or "—")}{pend}</td></tr>')
         h.append("</table></div>")
     else:
         h.append(f'<p class="muted">{L("No sources in the database yet (import the registry first).")}</p>')
@@ -2096,16 +2152,23 @@ def view_systems(state: dict | None = None) -> str:
     if not repos:
         return _note(crumb, head + f'<p class="muted">{LH("No repository has been imported yet "
                                                           "(<code>python -m evplatform.system.catalog import</code>).")}</p>')
-    h = [head]
+    comps = [c for r in repos for c in r["components"]]
+    h = [head, _stats([(len(repos), L("repositories"), ""), (len(comps), L("components"), ""),
+                       (sum(c["endpoints"] for c in comps), L("endpoints"), ""), (sum(c["tables"] for c in comps), L("tables"), ""),
+                       (sum(len(r["dependencies"]) for r in repos), L("inferred dependencies"), "")])]
+    if len(repos) > 1:
+        h.append('<div class="jump">' + "".join(f'<a href="#sys-{_e(r["repository"])}" data-jump="sys-{_e(r["repository"])}">'
+                                                f'{_e(r["repository"])}<span>{len(r["components"])}</span></a>' for r in repos) + "</div>")
     for r in repos:
-        h.append(f'<h2>{_e(r["repository"])} <span class="muted">· <code>{_e(r["commit"][:12])}</code></span></h2>')
+        h.append(f'<h2 class="rhead" id="sys-{_e(r["repository"])}">{_e(r["repository"])} '
+                 f'<span class="htag" title="{_e(L("Commit of the latest ready snapshot"))}">{_e(r["commit"][:12])}</span></h2>')
         h.append(f'<div class="tbl"><table><tr><th>{L("Component")}</th><th>{L("Language")}</th>'
                  f'<th>{L("Endpoints")}</th><th>{L("Tables")}</th><th>{L("Depends on")}</th></tr>')
         out: dict[str, list[str]] = {}
         for e in r["dependencies"]:
             out.setdefault(e["source"], []).append(f'{_e(DEP_TYPES.get(e["type"], e["type"]))} <code>{_e(e["target"])}</code>')
         for c in r["components"]:
-            h.append(f'<tr><td><code>{_e(c["component"])}</code></td><td>{_e(c["language"] or "—")}</td>'
+            h.append(f'<tr><td><code>{_e(c["component"])}</code></td><td>{_badge(c["language"], "") if c["language"] else "—"}</td>'
                      f'<td>{c["endpoints"]}</td><td>{c["tables"]}</td>'
                      f'<td>{"<br>".join(out.get(c["component"], [])) or "<span class=muted>—</span>"}</td></tr>')
         h.append("</table></div>")
@@ -2114,6 +2177,9 @@ def view_systems(state: dict | None = None) -> str:
 
 RUN_STATUS = {"queued": "queued", "running": "running", "awaiting_review": "awaiting review", "completed": "completed",
               "failed": "failed", "cancelled": "cancelled"}
+RUN_TONE = {"queued": "muted", "running": "run", "awaiting_review": "warn", "completed": "ok", "failed": "bad",
+            "cancelled": "muted"}
+FINDING_TONE = {"open": "warn", "confirmed": "bad", "rejected": "muted"}
 
 
 def view_audits(state: dict | None = None) -> str:
@@ -2129,12 +2195,18 @@ def view_audits(state: dict | None = None) -> str:
     runs = state.get("runs") or []
     if not runs:
         return _note(crumb, head + f'<p class="muted">{L("No audit run yet.")}</p>')
-    h = [head, f'<div class="tbl"><table><tr><th>{L("Created")}</th><th>{L("Scope")}</th><th>{L("Status")}</th>'
-               f'<th>{L("Findings by review status")}</th><th>{L("Not checkable here")}</th><th>{L("Run")}</th></tr>']
+    by = Counter(r["run_status"] for r in runs)
+    open_f = sum((r["findings_by_status"] or {}).get("open", 0) for r in runs)
+    h = [head, _stats([(len(runs), L("runs"), ""),
+                       (by["awaiting_review"], L("awaiting review"), "", "warn" if by["awaiting_review"] else ""),
+                       (open_f, L("open findings"), "", "warn" if open_f else ""),
+                       (by["completed"], L("completed"), "", "ok" if by["completed"] else ""),
+                       (by["failed"], L("failed"), "", "warn" if by["failed"] else "")]),
+         _fchips("audit-runs", [("", L("All"), len(runs))] + [(k, L(v), by[k]) for k, v in RUN_STATUS.items()]),
+         f'<div class="tbl"><table id="audit-runs"><tr><th class="nw">{L("Created")}</th><th>{L("Scope")}</th><th>{L("Status")}</th>'
+         f'<th>{L("Findings by review status")}</th><th>{L("Not checkable here")}</th><th>{L("Run")}</th></tr>']
     for r in runs:
-        st = _e(RUN_STATUS.get(r["run_status"], r["run_status"]))
-        if r["run_status"] in ("failed", "awaiting_review"):
-            st = f'<span class="gap">{st}</span>'
+        st = _badge(RUN_STATUS.get(r["run_status"], r["run_status"]), RUN_TONE.get(r["run_status"], "muted"))
         err = f'<br><span class="muted">{_e(_cut(r["error"], 140))}</span>' if r.get("error") else ""
         scope = " · ".join(_e(x) for x in (r["protocol"], r["process"], r["input"]) if x) or "—"
         counts = ", ".join(f"{_e(k)} {v}" for k, v in sorted(r["findings_by_status"].items())) or '<span class="muted">0</span>'
@@ -2151,7 +2223,7 @@ def view_audits(state: dict | None = None) -> str:
         unav = (f'<a href="#niedostepne"><span class="gap">{unav}</span></a>' if unav
                 else f'<span class="muted">{L("none")}</span>')
         sk = " ".join(f'<a class="skill" href="#skill--{_e(s)}"><code>{_e(s)}</code></a>' for s in r.get("skills") or [])
-        h.append(f'<tr><td>{_when(r["created_at"])}</td><td>{_e(r["audit_type"])}<br><span class="muted">{scope}</span>'
+        h.append(f'<tr data-f="{_e(r["run_status"])}"><td class="nw">{_when(r["created_at"])}</td><td>{_e(r["audit_type"])}<br><span class="muted">{scope}</span>'
                  + (f"<br>{sk}" if sk else "") + f'</td><td>{st}{err}</td><td>{counts}</td><td>{unav}</td>'
                  f'<td><a href="#audit-report--{_e(r["audit_run_id"])}" title="{L("Report of this run")}">'
                  f'<code>{_e(r["audit_run_id"][:8])}</code></a></td></tr>')
@@ -2187,11 +2259,21 @@ def view_audit_report(state: dict | None, run_id: str) -> str:
     dl = " ".join(f'<a class="btn" download data-site-href="reports/{_e(run["id"])}.{ext}" '
                   f'href="site/reports/{_e(run["id"])}.{ext}">{L(label)}</a>'
                   for ext, label in (("json", "Download JSON"), ("md", "Download Markdown"), ("pdf", "Download PDF")))
+    sc = run.get("scope") or {}
+    head += ('<div class="dbmeta">' + _badge(RUN_STATUS.get(run["status"], run["status"]), RUN_TONE.get(run["status"], "muted"))
+             + "".join(f'<span class="htag">{_e(x)}</span>' for x in (run["type"], sc.get("protocol"), sc.get("process")) if x)
+             + "</div>")
     h = [head, '<p class="muted">'
          + LH("The report as the platform stores it: evidence is given as a reference (locator and SHA-256), never as an "
               "excerpt of a log, code or standard. Every finding is a proposal until a reviewer decides it; this page "
               "only reads.") + "</p>", f'<p class="dl">{dl}</p>']
-    st = _e(RUN_STATUS.get(run["status"], run["status"]))
+    st = _badge(RUN_STATUS.get(run["status"], run["status"]), RUN_TONE.get(run["status"], "muted"))
+    bs = s["by_status"]
+    h.append(_stats([(s["findings"], L("findings"), ""),
+                     (s["awaiting_review"], L("awaiting review"), "", "warn" if s["awaiting_review"] else ""),
+                     (bs.get("confirmed", 0), L("confirmed by a reviewer"), "", "warn" if bs.get("confirmed") else ""),
+                     (bs.get("rejected", 0), L("rejected by a reviewer"), ""),
+                     (s["proposed_tests"], L("proposed tests"), "")]))
     h.append(f'<div class="tbl"><table><tr><th>{L("Audit type")}</th><td><code>{_e(run["type"])}</code></td></tr>'
              f'<tr><th>{L("Status")}</th><td>{st}</td></tr>' + _scope_rows(run.get("scope") or {})
              + f'<tr><th>{L("Requested by")}</th><td>{_e(run.get("requested_by") or "—")}</td></tr>'
@@ -2208,9 +2290,6 @@ def view_audit_report(state: dict | None, run_id: str) -> str:
     if snaps:
         h.append(f'<p>{L("Code snapshots")}: ' + ", ".join(f'<code>{_e(x["repository"])}@{_e(str(x["commit_sha"])[:12])}</code>'
                                                     for x in snaps) + "</p>")
-    counts = ", ".join(f"{_e(k)} {v}" for k, v in sorted(s["by_status"].items())) or "0"
-    h.append(f'<h2>{L("Summary")}</h2><p>{s["findings"]} {L("findings")} ({counts}); {s["awaiting_review"]} '
-             f'{L("awaiting review")}; {s["proposed_tests"]} {L("proposed tests")}.</p>')
     cov = r.get("coverage")
     if cov:
         h.append(f'<p>{L("Requirement coverage")}: '
@@ -2219,9 +2298,8 @@ def view_audit_report(state: dict | None, run_id: str) -> str:
     if not r["findings"]:
         h.append(f'<p class="muted">{L("No findings.")}</p>')
     for f in r["findings"]:
-        fst = _e(FINDING_STATUS.get(f["status"], f["status"]))
-        if f["status"] == "open":
-            fst = f'<span class="gap">{fst}</span>'
+        fst = _badge(FINDING_STATUS.get(f["status"], f["status"]), FINDING_TONE.get(f["status"], "muted"))
+        sev = _badge(f["severity"], {"high": "bad", "critical": "bad", "medium": "warn"}.get(f["severity"], "muted"))
         ev = "".join(
             f'<tr><td>{_e(e["type"])}</td><td>{_e(e["source_ref"].get("tag") or _cut(json.dumps(e["source_ref"], sort_keys=True, ensure_ascii=False), 160))}</td>'
             f'<td><code>{_e(_cut(json.dumps(e["locator"], sort_keys=True, ensure_ascii=False), 120))}</code></td>'
@@ -2234,7 +2312,7 @@ def view_audit_report(state: dict | None, run_id: str) -> str:
                          + "</li>" for t in f["proposed_tests"])
         extra += "".join(f'<li>{L("Remediation")} ({_e(m["status"])}): {_e(m["recommendation"])}</li>'
                          for m in f["remediation"])
-        h.append(f'<details class="finding"><summary>{fst} · {_e(f["severity"])} · {_e(f["title"])}</summary>'
+        h.append(f'<details class="finding"><summary>{fst} {sev} <span>{_e(f["title"])}</span></summary>'
                  f'<p class="muted"><code>{_e(f["key"])}</code> · {_e(f["classification"])} · '
                  f'{L("confidence")} {_e(f["confidence"])} · {L("evidence level")} {_e(f["evidence_level"])}</p>'
                  f'<p>{_e(f["description"])}</p>'
@@ -2263,16 +2341,31 @@ def view_company_processes(state: dict | None = None) -> str:
         return _note(crumb, head + f'<p class="muted">{LH("No company process has been imported yet "
                                                           "(<code>evplatform.process.library</code>).")}</p>')
     doms = state.get("domains") or []
-    h = [head]
+    approved = sum(1 for p in procs if any(v["status"] == "approved" for v in p["versions"]))
+    in_review = sum(1 for p in procs for v in p["versions"] if v["status"] == "review")
+    tiles = [(len(procs), L("company processes"), ""), (approved, L("with an approved version"), "", "ok" if approved else ""),
+             (in_review, L("versions in review"), "", "warn" if in_review else "")]
     if doms:
-        h.append(f'<h2>{L("Coverage per domain")}</h2><div class="tbl"><table><tr><th>{L("Domain")}</th>'
-                 f'<th>{L("Company processes")}</th><th>{L("With an approved version")}</th><th>{L("Skills")}</th></tr>')
-        for dm in doms:
-            sk = " ".join(f'<a class="skill" href="#skill--{_e(s)}"><code>{_e(s)}</code></a>' for s in dm["skills"])
-            n = dm["processes"]
-            h.append(f'<tr><td><a href="#dom--{_e(dm["domain"])}">{_e(dm["domain"])} {_e(dm["name"])}</a></td>'
-                     f'<td>{n if n else "<span class=muted>0</span>"}</td><td>{dm["approved"]}</td><td>{sk or "—"}</td></tr>')
-        h.append("</table></div>")
+        tiles.append((f'{sum(1 for dm in doms if dm["processes"])}/{len(doms)}', L("domains with a company process"), ""))
+    h = [head, _stats(tiles)]
+    if doms:
+        def dom_rows(rows):
+            out = []
+            for dm in rows:
+                sk = " ".join(f'<a class="skill" href="#skill--{_e(s)}"><code>{_e(s)}</code></a>' for s in dm["skills"])
+                n = dm["processes"]
+                out.append(f'<tr><td><a href="#dom--{_e(dm["domain"])}">{_e(dm["domain"])} {_e(dm["name"])}</a></td>'
+                           f'<td>{n if n else "<span class=muted>0</span>"}</td><td>{dm["approved"]}</td><td>{sk or "—"}</td></tr>')
+            return "".join(out)
+        th = (f'<tr><th>{L("Domain")}</th><th>{L("Company processes")}</th><th>{L("With an approved version")}</th>'
+              f'<th>{L("Skills")}</th></tr>')
+        covered, empty = [dm for dm in doms if dm["processes"]], [dm for dm in doms if not dm["processes"]]
+        h.append(f'<h2>{L("Coverage per domain")}</h2>')
+        if covered:
+            h.append(f'<div class="tbl"><table>{th}{dom_rows(covered)}</table></div>')
+        if empty:
+            h.append(f'<details class="more-doms"><summary>{_n(len(empty), "domain")} {L("without a company process")}</summary>'
+                     f'<div class="tbl"><table>{th}{dom_rows(empty)}</table></div></details>')
         opts = "".join(f'<option value="{_e(dm["domain"])}">{_e(dm["domain"])} {_e(dm["name"])} ({dm["processes"]})</option>'
                        for dm in doms if dm["processes"])
         h.append(f'<p><label>{L("Domain")}: <select onchange="for(const r of this.closest(\'section\')'
@@ -2282,8 +2375,9 @@ def view_company_processes(state: dict | None = None) -> str:
              f'<th>{L("Checks of the newest version")}</th></tr>')
     for p in procs:
         vers = "<br>".join(
-            f'v{v["version"]} <span class="{"gap" if v["status"] == "review" else "muted"}">'
-            f'{_e(PROCESS_STATUS.get(v["status"], v["status"]))}</span> · {v["steps"]} {L("steps")}'
+            f'v{v["version"]} ' + _badge(PROCESS_STATUS.get(v["status"], v["status"]),
+                                         {"approved": "ok", "review": "warn"}.get(v["status"], "muted"))
+            + f' · {v["steps"]} {L("steps")}'
             + (f' · {_e(v["imported_by"])}' if v.get("imported_by") else "") for v in p["versions"][:10])
         val = p.get("validation")
         if val:
@@ -2602,6 +2696,9 @@ document.addEventListener('click',e=>{
       sm.parentElement.open=true;sm.scrollIntoView({block:'center'});sm.focus()}return}
   const xb=e.target.closest('.xall');if(xb){const g=xb.closest('h2').nextElementSibling,open=xb.getAttribute('aria-expanded')!=='true';
     g.querySelectorAll(':scope>details').forEach(x=>x.open=open);xb.setAttribute('aria-expanded',open);xb.textContent=open?T('Collapse all','Zwiń wszystkie'):T('Expand all','Rozwiń wszystkie')}});
+document.addEventListener('click',e=>{const b=e.target.closest('.fchips button');if(!b)return;const g=b.parentElement,t=document.getElementById(g.dataset.target);
+  g.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
+  if(t)t.querySelectorAll('tr[data-f]').forEach(r=>r.hidden=!!b.dataset.f&&!r.dataset.f.split(' ').includes(b.dataset.f))});
 const G={};
 document.addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(!j)return;e.preventDefault();
   const t=document.getElementById(j.dataset.jump);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
