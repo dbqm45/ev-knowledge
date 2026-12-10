@@ -99,6 +99,26 @@ class TestUnavailable(unittest.TestCase):
         self.assertTrue(any(h["file"] == "sources/niedostepne.yaml" for h in hits))
 
 
+class TestSearchUnits(unittest.TestCase):
+    def test_yaml_records_are_separate_units_with_the_file_title(self):
+        units = ev_kb.yaml_blocks(ROOT / "knowledge" / "processes" / "payment-ad-hoc.yaml")
+        self.assertGreater(len(units), 10)                 # header, every step and every variant
+        line, text = next(u for u in units if "id: kiosk-payment" in u[1])
+        self.assertTrue(text.startswith("Payment at the station"))
+        self.assertEqual((ROOT / "knowledge" / "processes" / "payment-ad-hoc.yaml").read_text(encoding="utf-8")
+                         .splitlines()[line - 1].strip(), "- id: kiosk-payment")
+
+    def test_plain_question_finds_a_step_not_line_one(self):
+        hits = ev_kb.cmd_search("płatność kodem QR na stacji", 10, ev_kb.load_sources())
+        proc = [h for h in hits if h["file"] == "knowledge/processes/payment-ad-hoc.yaml"]
+        self.assertTrue(proc)
+        self.assertTrue(all(h["line"] > 1 for h in proc))
+
+    def test_file_named_by_the_query_is_raised(self):
+        self.assertTrue(ev_kb._names_file(Path("HeartbeatInterval.yaml"), {"heartbeat", "interval", "ocpp"}))
+        self.assertFalse(ev_kb._names_file(Path("HeartbeatInterval.yaml"), {"heartbeat"}))
+
+
 class TestUnavailableNotice(unittest.TestCase):
     def test_matches_paid_norms_but_not_years_or_registered_docs(self):
         names = lambda q: [m["nazwa"] for m in ev_kb.unavailable_matches(q)]   # noqa: E731

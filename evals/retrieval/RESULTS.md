@@ -1,8 +1,54 @@
 # Retrieval benchmark results
 
 Questions: `evals/retrieval/questions.yaml` (26 questions, 16 in English and 10 in Polish; draft, not yet approved by an
-expert, F4-08). A hit counts when one of the expected records of the base is in the first five results. Command:
+expert, F4-08), the held-out set and, since 2026-12-10, the plain-language sets `questions-natural.yaml` and
+`questions-natural-heldout.yaml` (`--set`). A hit counts when one of the expected records of the base is in the first five results. Command:
 `python -m evplatform.knowledge.benchmark --configs` with `EV_DB_URL`. No model is called.
+
+## 2026-12-10: plain-language questions and relevance ranking
+
+A smoke test of the MCP server showed that `ev_search` handled questions with record names well but plain questions
+badly: "co się dzieje gdy kierowca odłączy kabel w trakcie ładowania" put a firmware update first in the `database` arm,
+"płatność kodem QR" did not find the payment process, and the `files` arm returned whole YAML files from line 1. Two new
+question sets measure this: `questions-natural.yaml` (20 questions, 10 Polish and 10 English, used for tuning) and
+`questions-natural-heldout.yaml` (12 questions, written before the changes). The owner approved extending the baseline.
+
+Changes, in both arms unless noted:
+
+- **Query glossary** `tools/search_glossary.yaml`: a Polish or English word beginning adds the words the records use
+  (odłącz → disconnect, unplug; płatnoś → payment). Not knowledge: it only widens the query. Added words weigh 0.7.
+- **Question words** ("dzieje", "trakcie", "when", "happens") are dropped; the two-letter terms QR, AC and DC are kept.
+- `files`: **YAML records** (process steps, variants, requirements, message fields, unavailable entries) are separate
+  units headed by the file title, so a hit points to the step; **BM25** ranking (rarity of a word and length of the
+  unit); a file the query names (HeartbeatInterval) is raised by 1.5.
+- `database`: **prefix matching** for words of five letters or more (Polish inflection, plurals); **relevance first**:
+  per term weight × rarity (idf) × text rank normalised by the number of unique words, raised for a record the query
+  names (by 0.6 per word of its name), for the version the query names (1.2) and slightly by the authority of the kind
+  (requirements and messages 1.1, skills 0.8 to 0.9). The kind order and the named version are no longer hard tiers.
+  A process hit names its best matching step (`step`).
+- Both: the third and later hits of one file are lowered (`database`: score × 0.75; `files`: behind other files), so one
+  topic does not fill the first five results.
+- `database`: `errata` of a hit lists only the errata of the hit's own version.
+
+| Set | Arm | recall@5 before → after | MRR before → after | nDCG@5 before → after |
+|---|---|---|---|---|
+| tuning (26) | files | 0.500 → 0.808 | 0.338 → 0.617 | 0.282 → 0.520 |
+| tuning (26) | database | 0.808 → 0.962 | 0.788 → 0.869 | 0.583 → 0.688 |
+| held out (24) | files | 0.458 → 0.917 | 0.242 → 0.692 | 0.236 → 0.607 |
+| held out (24) | database | 0.708 → 0.917 | 0.618 → 0.840 | 0.484 → 0.708 |
+| natural (20) | files | 0.500 → 0.800 | 0.312 → 0.610 | 0.292 → 0.485 |
+| natural (20) | database | 0.350 → 0.900 | 0.206 → 0.752 | 0.141 → 0.653 |
+| natural held out (12) | files | 0.417 → 0.583 | 0.271 → 0.479 | 0.265 → 0.423 |
+| natural held out (12) | database | 0.333 → 0.583 | 0.183 → 0.486 | 0.135 → 0.435 |
+
+No question found before is lost in any set or arm. Caveat: the parameters (rank normalisation, saturation, name boost)
+were chosen by measuring all four sets, so only the natural held-out set was not looked at while the glossary was
+written; it gains least (0.333 → 0.583 in `database`) and is the honest estimate for new plain questions. Remaining
+misses there, in the `database` arm: m01 ("zgłoszenie" is not covered by the glossary key "zgłasz"), m03 ("anulowanie"
+→ cancel puts the CancelReservation messages first), m06 ("RFID card" puts the OCPI Capability types first), m09 and
+m10 (related records first: transaction-start-stop.04 on meter values, the OCPI token sync process and AuthorizeToken,
+not the expected variable and requirement file). A vector arm (F4-04) would address this kind of miss; it still needs
+the cost decision D-10 for embeddings.
 
 ## 2026-12-07: text search configuration (plan F4-03)
 
@@ -91,6 +137,9 @@ Baseline changes:
   "get composite schedule" and h03 "security event notification", above the expected 2.0.1 cards (rank 1 to 2) in the
   `database` arm. Held-out set, `database` arm: MRR 0.660 to 0.618, nDCG@5 0.511 to 0.484; recall@5, the misses, the
   tuning set and the `files` arm are unchanged.
+
+- 2026-12-10, owner approved: two plain-language sets added (`natural`, `natural_held_out`) and the ranking changed in
+  both arms (section "2026-12-10" above); every metric of every set and arm rose, and no question found before is lost.
 
 A change of model, prompt or embedding (also named in F9-05) is not covered: the platform calls no model in retrieval
 today, and answer metrics need one (D-10).
