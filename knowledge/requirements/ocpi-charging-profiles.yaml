@@ -1,7 +1,7 @@
 topic: ocpi-charging-profiles
 title: 'OCPI 2.3.0: charging profiles sent by an eMSP or SCSP to the CPO (ChargingProfiles module)'
 confidence: verified
-last_verified: '2026-12-07'
+last_verified: '2026-12-10'
 requirements:
 - id: ocpi-charging-profiles.01
   text: A charging profile can be created by the owner of the token on the sessions of that token. The CPO may reject profiles
@@ -120,3 +120,33 @@ requirements:
   sources:
   - '[OCPI230 §14]'
   - '[OCPI230 §14.3]'
+- id: ocpi-charging-profiles.13
+  text: An OCPI ChargingProfilePeriod has start_period and a required limit, in W as the total power or in A per phase. An
+    OCPP 2.0.1 period also requires a limit. In OCPP 2.1 the limit is optional when the operationMode does not need it, a
+    period may add limit_L2, limit_L3, discharge limits and setpoints, and with W and per-phase values the limit is phase L1
+    only.
+  kind: must
+  artifacts:
+  - code
+  sources:
+  - '[OCPI230 §14.6.2]'
+  - '[OCPI230 §14.6.4]'
+  - '[201-P2 Datatypes §2.11]'
+  - '[21-P2 Datatypes §2.18]'
+- id: ocpi-charging-profiles.14
+  text: 'Wniosek from ocpi-charging-profiles.12 and .13: every OCPI period has an OCPP 2.1 counterpart (startPeriod and limit, the same meaning of W and A). The
+    reverse, an ActiveChargingProfile from an OCPP 2.1 schedule, cannot carry periods without a limit, discharge limits or
+    setpoints; with W and per-phase limits the CPO has to add the phases to get the total power that OCPI expects.'
+  kind: should
+  artifacts:
+  - code
+  - design
+  check_hint: Check how the CPO builds the ActiveChargingProfile from an OCPP 2.1 station schedule that uses per-phase limits,
+    setpoints or an operationMode without a limit.
+  sources:
+  - '[OCPI230 §14]'
+  - '[OCPI230 §14.6.1]'
+  - '[OCPI230 §14.6.2]'
+  - '[OCPI230 §14.6.4]'
+  - '[21-P2 Datatypes §2.18]'
+  - '[21-P2 Enumerations §3.17]'
