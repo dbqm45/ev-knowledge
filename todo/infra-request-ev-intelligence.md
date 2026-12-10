@@ -1,6 +1,6 @@
 # Draft: infrastructure request for the EV Intelligence service
 
-Status: draft for the owner. Nothing here has been sent or created. It is meant to become a Jira story (project PROJ) and a pull request to `infrastructure-repo`, and it follows what that repository and the the company naming convention (Confluence: "naming convention") already do.
+Status: draft for the owner. Nothing here has been sent or created. It is meant to become a Jira story (project PROJ) and a pull request to the infrastructure repository `infrastructure-repo`, and it follows what that repository and the company naming convention (Confluence: "naming convention") already do.
 
 Decisions behind it (`todo/plan-extended.md`): variant B (MCP servers, ingestion, asynchronous audit, no own chat), Claude through MCP (no model access from the AWS accounts), only locators and paraphrases of source content (small data), Terraform in `infrastructure-repo` (D-13).
 
@@ -38,7 +38,7 @@ Names follow the pattern already used by `existing-service` (`<product>-<env>-<a
 4. **Deployment pattern.** `infrastructure-repo` keeps a dummy task definition and leaves image deployment to the application repository. Which reusable workflow should our repository use to build the image, push to ECR and update the ECS service, and which CodeBuild runner label?
 5. **Naming and product id.** We assume product id `<product>` and application name `ev-intelligence` (names above). Please confirm or correct.
 6. **Review and tracking.** We will open a Jira story in PROJ and a PR from a `feature/PROJ-xxxx-...` branch. Anything else required by the two admin teams (they are code owners of the whole repository)?
-7. **Read access for the audit (later phases).** Read-only access to the Watch accounts (OpenSearch and Prometheus), via a cross-account role, and a read-only GitHub App for `company-org` repositories. Who owns those requests?
+7. **Read access for the audit (later phases).** Read-only access to the Watch accounts (OpenSearch and Prometheus), via a cross-account role, and a read-only GitHub App for the company GitHub organization's repositories. Who owns those requests?
 
 ## 3a. Questions for the AIGW (Claude apps gateway) product owner
 
