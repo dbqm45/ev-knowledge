@@ -1,0 +1,11 @@
+component: SmartChargingCtrlr
+name: SupportsDynamicProfiles
+title: Whether the station supports charging profiles of kind Dynamic (OCPP 2.1)
+required: false
+mutability: readonly
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. When true, the station supports charging profiles of kind Dynamic, which implies that it supports the fields dynUpdateInterval and dynUpdateTime of ChargingProfileType. When absent or false, dynamic profiles are not supported. Naming: the section heading and the list of standardized variables in the appendices write SupportsDynamicProfiles, while the definition table gives variableName SupportsFeature with instanceName DynamicProfiles."
+sources: ["[21-P2 Variables §2.10.18]", "[21-APP §4]", "[21-P2 K28]"]
+confidence: verified
+last_verified: 2026-12-10
