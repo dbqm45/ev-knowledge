@@ -30,6 +30,30 @@ class TestPure(unittest.TestCase):
     def test_terms_are_bounded(self):
         self.assertEqual(len(ks.terms(" ".join(f"word{i}" for i in range(40)))), ks.MAX_TERMS)
 
+    def test_query_terms_drop_question_words_and_add_glossary_words(self):
+        q = dict(ks.query_terms("co się dzieje gdy kierowca odłączy kabel w trakcie ładowania"))
+        self.assertNotIn("dzieje", q)
+        self.assertNotIn("trakcie", q)
+        self.assertEqual(q["kabel"], 1.0)
+        self.assertLess(q["disconnect"], 1.0)               # glossary words weigh less than the words of the question
+        self.assertIn("cable", q)
+        self.assertNotIn("payment", dict(ks.query_terms("ISO 15118 norma płatna")))   # "płatna" is "paid", not payment
+
+    def test_prefix_query_for_long_words_only(self):
+        self.assertEqual(ks.tsquery_of("ładowania")[1], "ładowa:*")
+        self.assertEqual(ks.tsquery_of("qr")[0], "plainto_tsquery('simple', %s)")
+        self.assertEqual(ks.tsquery_of("2.0.1")[0], "plainto_tsquery('simple', %s)")
+
+    def test_diversify_lowers_the_third_hit_of_one_file(self):
+        hits = [{"file": "a", "score": 10}, {"file": "a", "score": 9.9}, {"file": "a", "score": 9.8},
+                {"file": "b", "score": 8}]
+        self.assertEqual([h["file"] for h in ks.diversify(hits)], ["a", "a", "b", "a"])
+
+    def test_best_step_of_a_process(self):
+        steps = [{"id": "plug-in", "name": "Vehicle plugged in"}, {"id": "unplug", "name": "Cable disconnected"}]
+        self.assertEqual(ks.best_step(steps, [("cable", 1.0), ("disconnected", 1.0)])["id"], "unplug")
+        self.assertIsNone(ks.best_step(steps, [("absent", 1.0)]))
+
     def test_sections_follow_markdown_headings(self):
         text = "---\nname: x\n---\n# Title\nintro\n## Alpha\nseqNo here\n```\n# not a heading\n```\n### Beta\nother\n"
         secs = ks.sections(text)
@@ -133,11 +157,28 @@ class TestDatabase(unittest.TestCase):
             self.assertTrue(line.rstrip("# ").endswith(h["section"]["heading"].split(" > ")[-1]), (h["file"], line))
         self.assertTrue(all("section" not in h for h in r["hits"] if not h["kind"].startswith("skill")))
 
-    def test_requirements_rank_before_skills(self):
+    def test_named_records_rank_before_skills(self):
+        """Relevance orders the result (2026-12-10); a record the query names is raised, so the named requirements and
+        messages of "Reset" come before any skill file, and the result is sorted by score."""
         with self.conn() as c:
             r = ks.search(c, "Reset", 30)
-        order = [(not h.get("name_match", False), ks.KIND_RANK.get(h["kind"], 9)) for h in r["hits"]]
-        self.assertEqual(order, sorted(order))             # named records first, then the authority order
+        hits = r["hits"]
+        self.assertTrue(hits[0].get("name_match"))
+        skills = [i for i, h in enumerate(hits) if h["kind"].startswith("skill")]
+        named = [i for i, h in enumerate(hits) if h.get("name_match") and h["kind"] in ("requirement", "message")]
+        self.assertTrue(named)
+        self.assertTrue(not skills or max(named) < min(skills))
+
+    def test_natural_language_question_finds_the_topic(self):
+        """A question in plain Polish, without record names, reaches the records through the query glossary and prefix
+        matching; a process hit names the step that matches best."""
+        with self.conn() as c:
+            pl = ks.search(c, "co się dzieje gdy kierowca odłączy kabel w trakcie ładowania", 5)["hits"]
+            en = ks.search(c, "the driver stops charging with the RFID card", 10)["hits"]
+        self.assertTrue(any(h["file"].endswith("requirements/ev-side-disconnect.yaml") for h in pl), pl)
+        procs = [h for h in en if h["kind"] == "process"]
+        self.assertTrue(procs)
+        self.assertTrue(all(h.get("step", {}).get("id") for h in procs))
 
     def test_records_the_query_names_come_first(self):
         with self.conn() as c:
