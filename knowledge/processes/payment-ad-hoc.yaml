@@ -1,0 +1,205 @@
+id: payment-ad-hoc
+title: "Ad hoc payment with a payment card at the station (OCPP 2.1: C18 to C22, C24)"
+summary: "How a driver pays a charging session with a debit or credit card in OCPP 2.1. With a payment terminal integrated in the station (C18 to C22) the terminal reserves an amount with the payment service provider (PSP), the station uses the PSP reference (PspRef) as an idToken of type DirectPayment, optionally asks the CSMS to approve it, starts the transaction with that amount as cost limit, and at the end settles the cost via the terminal (or the CSMS settles it with the PSP) and reports the result with NotifySettlementRequest; a payment can also be canceled before or right after the start. With a stand-alone payment terminal (C24, use case C03 in OCPP 2.0.1) the terminal tells the CSMS, which starts the transaction remotely. The interfaces between terminal, PSP, station and CSMS other than OCPP are out of scope. Actor payment-provider stands for the payment terminal and the PSP. Out of scope here: prepaid cards (C17), increasing the authorization amount (C23), QR codes (C25) and the tariffs used for local cost calculation (I07 to I12)."
+confidence: verified
+last_verified: 2026-12-10
+actors: [driver, payment-provider, evse, csms]
+steps:
+  - id: default-tariff
+    name: An ad hoc tariff is set as default tariff
+    boundary: evse-csms
+    from: csms
+    to: evse
+    description: "The station has an ad hoc tariff as its default tariff, set as described in use case I07, and supports local cost calculation. The use case can also work with central cost calculation, but then the station cannot stop exactly at the maxCost amount."
+    sources: ["[21-P2 C18]"]
+    not_specified:
+      - "SetDefaultTariffRequest and local cost calculation (I07 to I12) are not described in this base yet."
+  - id: card-authorized-by-psp
+    name: The integrated terminal reserves an amount on the card
+    boundary: payment
+    from: driver
+    to: payment-provider
+    variables: [PaymentCtrlr.AuthorizationAmount, PaymentCtrlr.PaymentDetails]
+    description: "The driver presents a payment card to the payment terminal in the station. The station instructs the terminal to request authorization from the PSP for the amount in PaymentCtrlr.AuthorizationAmount. On approval the PSP returns a unique reference for the payment, called PspRef in OCPP, and the terminal passes PspRef and the card details (for example cardBin, cardLast4Digits) to the station; which details the station adds was set by the CSMS in PaymentCtrlr.PaymentDetails. When the PSP does not authorize the card or the terminal fails to communicate, the driver is not authorized and no AuthorizeRequest is sent."
+    sources: ["[21-P2 C18]", "[21-P2 C18.FR.01]", "[21-P2 C18.FR.02]", "[21-P2 Variables §2.4.1]"]
+    not_specified:
+      - "The interfaces between station and payment terminal and between terminal and PSP: only described at an abstract level, not part of OCPP."
+      - "Step 2 of the C18 scenario writes PaymentCtrlr.Authorization amount; the variable is AuthorizationAmount [21-P2 C18] [21-P2 Variables §2.4.1]."
+  - id: authorize-direct-payment
+    name: The station asks the CSMS to approve the payment
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/Authorize, ocpp-2.1/AuthorizeResponse]
+    variables: [PaymentCtrlr.AuthorizeDirectPayment]
+    description: "With AuthorizeDirectPayment true the station sends AuthorizeRequest with idToken PspRef, type DirectPayment, and additionalInfo with the configured payment details. With Accepted (and the EVSE on the list of allowed EVSEs) the station authorizes the driver; the CSMS may return a tariff when the default tariff does not apply. Otherwise the station instructs the terminal to release the amount and cancel the payment. With AuthorizeDirectPayment false the station authorizes the idToken itself and the CSMS is not involved before the transaction."
+    sources: ["[21-P2 C18]", "[21-P2 C18.FR.03]", "[21-P2 C18.FR.04]", "[21-P2 C18.FR.05]", "[21-P2 C18.FR.07]", "[21-APP §7.1]", "[21-APP §6]"]
+    not_specified:
+      - "The sequence diagram of C18 writes additionInfo and additionalToken; the fields of IdTokenType are additionalInfo and, inside it, additionalIdToken [21-P2 C18] [21-P2 Datatypes §2.61] [21-P2 Datatypes §2.3]."
+  - id: vat-number-validation
+    name: The station checks a VAT number for the receipt
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/VatNumberValidation, ocpp-2.1/VatNumberValidationResponse]
+    description: "At any time before settlement the station may send VatNumberValidationRequest with a VAT number the driver entered, for the receipt. The CSMS checks it in a local database or online service and answers Accepted (optionally with the company address) or Rejected, with the same evseId when the request had one."
+    sources: ["[21-P2 C18]", "[21-P2 C18.FR.08]", "[21-P2 C18.FR.09]", "[21-P2 C18.FR.10]"]
+  - id: transaction-started
+    name: The transaction starts with the authorized amount as cost limit
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "When the driver plugs in, the station starts the transaction. Its next TransactionEventRequest carries idToken PspRef with type DirectPayment, additionalInfo with the configured payment details and transactionLimit.maxCost set to the authorization amount, and the CSMS answers TransactionEventResponse."
+    sources: ["[21-P2 C18]", "[21-P2 C18.FR.06]"]
+  - id: cancel-before-transaction
+    name: The payment is canceled before the transaction starts
+    boundary: payment
+    from: evse
+    to: payment-provider
+    description: "Before a transaction exists (TxStartPoint PowerPathClosed or EVConnected and the vehicle not plugged in), the driver stops the session or the EVConnectionTimeout occurs. The station instructs the terminal to release the authorization amount and cancel the payment, and ends the authorization of the idToken."
+    sources: ["[21-P2 C19]", "[21-P2 C19.FR.01]"]
+  - id: notify-canceled
+    name: The station reports the cancelation to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifySettlement, ocpp-2.1/NotifySettlementResponse]
+    description: "The station sends NotifySettlementRequest with pspRef, status Canceled and settlementTime set to the current time; after a started transaction also with its transactionId. Before a transaction this happens only with AuthorizeDirectPayment true, because otherwise the CSMS does not know the idToken."
+    sources: ["[21-P2 C19]", "[21-P2 C19.FR.02]", "[21-P2 C20.FR.05]", "[21-P2 Enumerations §3.76]"]
+    not_specified:
+      - "Status: the text of C19 and C20 writes Canceled, the sequence diagrams write Cancelled; the enumeration value is Canceled [21-P2 C19] [21-P2 C20] [21-P2 Enumerations §3.76]."
+      - "C19.FR.02 writes idToken = <pspRef>; NotifySettlementRequest has no idToken field, the reference goes in pspRef [21-P2 C19.FR.02] [21-P2 Messages §1.57]."
+  - id: cancel-after-start
+    name: The transaction ends without cost
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "A transaction was started but no energy was delivered and no other cost arose. When the driver stops the session the station sends TransactionEventRequest with eventType Ended and triggerReason StopAuthorized; when the vehicle is not connected in time, triggerReason EVConnectTimeout. With local cost calculation the request has costDetails with totalCost 0 and totalUsage 0; with central cost calculation the CSMS answers with totalCost 0. The station then instructs the terminal to release the amount and cancel the payment."
+    sources: ["[21-P2 C20]", "[21-P2 C20.FR.01]", "[21-P2 C20.FR.02]", "[21-P2 C20.FR.03]", "[21-P2 C20.FR.04]", "[21-P2 C20.FR.06]"]
+  - id: transaction-ended
+    name: The transaction ends with the cost breakdown
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "When the transaction ends the station sends TransactionEventRequest with eventType Ended and costDetails, and shows the cost breakdown to the driver."
+    sources: ["[21-P2 C21]", "[21-P2 C22]"]
+  - id: settle-via-terminal
+    name: The station settles the cost via the payment terminal
+    boundary: payment
+    from: evse
+    to: payment-provider
+    variables: [PaymentCtrlr.SettlementByCSMS]
+    description: "With SettlementByCSMS absent or false the station settles the total cost via the payment terminal, which settles it with the PSP. The PSP can reject the settlement, or the terminal can fail to reach the PSP; the terminal may retry on its own (not an OCPP setting)."
+    sources: ["[21-P2 C21]", "[21-P2 C21.FR.01]", "[21-P2 C22]"]
+  - id: notify-settlement
+    name: The station reports the settlement result
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifySettlement, ocpp-2.1/NotifySettlementResponse]
+    variables: [PaymentCtrlr.ReceiptByCSMS]
+    description: "The station sends NotifySettlementRequest with status, settlementAmount, settlementTime, transactionId and pspRef, optionally vatNumber and vatCompany. With Settled and ReceiptByCSMS true the CSMS answers with receiptUrl, which the station shows to the driver; with ReceiptByCSMS false the station adds receiptUrl and receiptId from the terminal. With Rejected or Failed the request carries no receipt information; the CSO can then try to collect the amount with the PSP using the PspRef."
+    sources: ["[21-P2 C21.FR.02]", "[21-P2 C21.FR.03]", "[21-P2 C21.FR.04]", "[21-P2 C22]", "[21-P2 C22.FR.01]", "[21-P2 C22.FR.02]"]
+    not_specified:
+      - "Showing the receipt URL after settlement is problematic with TxStopPoint ParkingBayOccupancy, because the driver has already left [21-P2 C21]."
+  - id: settle-by-csms
+    name: The CSMS settles the cost with the PSP
+    boundary: payment
+    from: csms
+    to: payment-provider
+    variables: [PaymentCtrlr.SettlementByCSMS, PaymentCtrlr.ReceiptServerUrl]
+    description: "With SettlementByCSMS true the CSMS settles the total cost directly with the PSP, using the PspRef in the idToken, and the station does not settle via the terminal. There is no receipt feedback to the driver: the CSO offers another way, and the station may show ReceiptServerUrl, for example right after authorization or when stopping."
+    sources: ["[21-P2 C21]", "[21-P2 C21.FR.05]", "[21-P2 C21.FR.06]", "[21-P2 C21.FR.07]"]
+  - id: kiosk-payment
+    name: The driver pays at a stand-alone payment terminal
+    boundary: payment
+    from: payment-provider
+    to: csms
+    description: "The driver presents a card at a payment kiosk that serves one or more stations. The kiosk gets approval and the PspRef from the PSP and sends the station, optionally the EVSE, and the payment details (PspRef, cardBin, cardLast4Digits) to the CSMS. This was use case C03 in OCPP 2.0.1."
+    sources: ["[21-P2 C24]"]
+    not_specified:
+      - "The interface between payment kiosk and CSMS: not specified by OCPP."
+  - id: remote-start-direct-payment
+    name: The CSMS starts the transaction remotely
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/RequestStartTransaction, ocpp-2.1/RequestStartTransactionResponse]
+    description: "The CSMS sends RequestStartTransactionRequest to the station, with the EVSE when known, and idToken PspRef with type DirectPayment. The station continues as in F07 (remote start with fixed cost); the driver may need to select the EVSE at the station."
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.01]"]
+    not_specified:
+      - "The note of C24.FR.01 says additionalInfo elements for payment details such as cardBin and cardLast4Digits need to be sent to the station, but does not say how."
+  - id: kiosk-transaction-limit
+    name: The CSMS sets the cost limit of the transaction
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/TransactionEvent, ocpp-2.1/TransactionEventResponse]
+    description: "When the station reports the started transaction, the CSMS answers TransactionEventResponse with transactionLimit (maxCost, maxEnergy, maxTime or maxSoC). The station then sends a TransactionEventRequest with triggerReason LimitSet and the limit once in transactionInfo.transactionLimit, and behaves as in E16 (transactions with fixed cost, energy, SoC or time)."
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.02]", "[21-P2 C24.FR.03]", "[21-P2 C24.FR.04]"]
+  - id: kiosk-settlement
+    name: The CSMS settles the kiosk payment
+    boundary: payment
+    from: csms
+    to: payment-provider
+    description: "After the transaction ends (with costDetails when the cost was calculated locally, or with totalCost and updatedPersonalMessage in the response when centrally) the CSMS sends a message to the kiosk or the PSP to settle the cost, depending on the implementation."
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.10]"]
+  - id: kiosk-receipt
+    name: The CSMS shows where to find the receipt
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/SetDisplayMessage, ocpp-2.1/SetDisplayMessageResponse]
+    description: "When the CSMS receives receipt data or a URL to a receipt from the kiosk or the PSP, it may send SetDisplayMessageRequest with a URL where the driver can download the receipt (process display-message). The CSO may offer other ways too."
+    sources: ["[21-P2 C24]", "[21-P2 C24.FR.11]"]
+    not_specified:
+      - "The sequence diagram of C24 writes DisplayMessageRequest; the message is SetDisplayMessageRequest, as in step 5 of the scenario and C24.FR.11 [21-P2 C24] [21-P2 C24.FR.11]."
+variants:
+  - id: integrated-terminal
+    title: Payment at the integrated terminal without CSMS approval (C18, C21)
+    condition: "PaymentCtrlr.AuthorizeDirectPayment is false and SettlementByCSMS is absent or false"
+    sequence: [default-tariff, card-authorized-by-psp, transaction-started, transaction-ended, settle-via-terminal, notify-settlement]
+    sources: ["[21-P2 C18]", "[21-P2 C21]"]
+  - id: integrated-terminal-csms-approval
+    title: Payment at the integrated terminal with CSMS approval and VAT number (C18, C21)
+    condition: "PaymentCtrlr.AuthorizeDirectPayment is true"
+    sequence: [default-tariff, card-authorized-by-psp, authorize-direct-payment, vat-number-validation, transaction-started, transaction-ended, settle-via-terminal, notify-settlement]
+    sources: ["[21-P2 C18]", "[21-P2 C21]"]
+  - id: settlement-by-csms
+    title: Settlement by the CSMS (C21)
+    condition: "PaymentCtrlr.SettlementByCSMS is true"
+    sequence: [card-authorized-by-psp, transaction-started, transaction-ended, settle-by-csms]
+    sources: ["[21-P2 C21]", "[21-P2 C21.FR.05]"]
+  - id: canceled-before-transaction
+    title: Cancellation before the transaction (C19)
+    condition: "AuthorizeDirectPayment is true and the driver cancels, or the EVConnectionTimeout occurs, before a transaction exists"
+    sequence: [card-authorized-by-psp, authorize-direct-payment, cancel-before-transaction, notify-canceled]
+    sources: ["[21-P2 C19]"]
+  - id: canceled-after-start
+    title: Cancellation after the start of the transaction (C20)
+    condition: "A transaction was started but no cost arose, and the driver cancels or the EVConnectionTimeout occurs"
+    sequence: [card-authorized-by-psp, transaction-started, cancel-after-start, notify-canceled]
+    sources: ["[21-P2 C20]"]
+  - id: settlement-fails
+    title: Settlement rejected or failed (C22)
+    condition: "The PSP rejects the settlement or the terminal cannot reach it"
+    sequence: [transaction-ended, settle-via-terminal, notify-settlement]
+    sources: ["[21-P2 C22]"]
+  - id: stand-alone-terminal
+    title: Payment at a stand-alone payment terminal (C24)
+    condition: "A payment kiosk serves the station and can communicate with the CSMS"
+    sequence: [kiosk-payment, remote-start-direct-payment, kiosk-transaction-limit, transaction-ended, kiosk-settlement, kiosk-receipt]
+    sources: ["[21-P2 C24]"]

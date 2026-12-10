@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: AuthorizeDirectPayment
+title: Whether an ad hoc payment needs an AuthorizeRequest to the CSMS (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. When true, the station sends an AuthorizeRequest with the DirectPayment idToken to the CSMS to approve the payment, which lets the CSMS reject ad hoc payments or give a non-default tariff; when false, the station authorizes the idToken itself after the PSP approved the card and the CSMS learns of it only from the transaction."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C18.FR.03]", "[21-P2 C18.FR.04]", "[21-P2 C19]"]
+confidence: verified
+last_verified: 2026-12-10
