@@ -464,6 +464,16 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("--accent:#0f766e", self.page)
         self.assertIn('href="#protokol--ocpp-2.1" style="--c:var(--p21)"', self.page)
 
+    def test_explore_hero_stats_and_protocol_cards(self):
+        for needle in ('class="hero"', 'id="askf"', 'id="ask"', 'class="qchip" data-q="QR code payment"', 'class="stats"',
+                       'class="proto" href="#protokol--ocpp-2.1" style="--c:var(--p21)"'):
+            self.assertIn(needle, self.body)
+        kb = self.data["kb"]
+        self.assertIn(f'<b>{len(kb["processes"])}</b>', self.body)
+        self.assertIn(f'<b>{sum(len(r.get("requirements") or []) for r in kb["requirements"].values())}</b>', self.body)
+        self.assertLess(self.body.index("#protokol--ocpp-1.6\" style"), self.body.index("#protokol--ocpi-2.2.1\" style"))
+        self.assertIn('class="pfoot"', self.body)
+
     def test_mobile_navigation_skip_link_and_polish_marker(self):
         for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):
             self.assertIn(needle, self.page)
