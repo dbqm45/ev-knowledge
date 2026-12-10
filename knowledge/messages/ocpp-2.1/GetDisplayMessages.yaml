@@ -1,0 +1,34 @@
+name: GetDisplayMessages
+protocol: ocpp-2.1
+title: GetDisplayMessagesRequest, the CSMS asks which messages are configured
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/GetDisplayMessagesResponse
+fields:
+- name: id
+  required: false
+  type: integer (0..*)
+  note: ids of the messages to return; not more ids than NumberOfDisplayMessages.maxLimit
+- name: requestId
+  required: true
+  type: integer
+  note: id of this request, repeated in NotifyDisplayMessagesRequest
+- name: priority
+  required: false
+  type: MessagePriorityEnumType
+  note: return only messages with this priority
+- name: state
+  required: false
+  type: MessageStateEnumType
+  note: return only messages with this state (Charging, Faulted, Idle, Unavailable, and in 2.1 Suspended and Discharging)
+schema_file: GetDisplayMessagesRequest.json
+sources:
+- '[21-P2 Messages §1.30]'
+- '[21-P2 O03]'
+- '[21-P2 O04]'
+- '[21-P2 Enumerations §3.61]'
+- '[21-P2 Enumerations §3.62]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'
