@@ -1216,6 +1216,135 @@ def _ptabs(key: str, tabs: list[tuple[str, str, str]]) -> str:
     return f'<div class="ptabs js-on" role="tablist">{bar}</div><div class="ppanels">{panels}</div>'
 
 
+def _natkey(s: str) -> list:
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", s)]
+
+
+def _mind_map(d: dict, pid: str, p: dict) -> str:
+    """Mind map tab: the process as a tree (variants, steps by boundary, messages by protocol, configuration variables,
+    cited sections, unavailable standards). Every node comes from the process data, nothing is generated. The page
+    carries the tree as a nested list (shown as is without JavaScript); the script draws it as an SVG map. Descriptions
+    of the nodes are stored once in `.mmdata` and the nodes point at them with `data-i`."""
+    steps = p.get("steps") or []
+    variants_ = p.get("variants") or []
+    info: dict[str, str] = {}
+
+    def node(label: str, kind: str, children: list | None = None, ref: str = "", color: str = "", count: int | None = None) -> str:
+        # `count` replaces the number of children shown on the node where that number would mislead (groups of steps)
+        attrs = (f' data-k="{kind}"' + (f' data-i="{_e(ref)}"' if ref else "") + (f' data-c="{color}"' if color else "")
+                 + (f' data-n="{count}"' if count is not None else ""))
+        sub = "<ul>" + "".join(children) + "</ul>" if children else ""
+        return f'<li{attrs}><span class="mml">{_e(label)}</span>{sub}</li>'
+
+    def step_link(s: dict) -> str:
+        return f'<a href="#proces--{_e(pid)}" data-step="{_e(s["id"])}">{_e(s["name"])}</a>'
+
+    def steps_list(head: str, sts: list) -> str:
+        return f'<p>{head}</p><ul>' + "".join(f"<li>{step_link(s)}</li>" for s in sts) + "</ul>" if sts else ""
+
+    for s in steps:
+        info[f's:{s["id"]}'] = (f'<p>{_bd(s.get("boundary"))}</p>'
+                                + (f'<p class="muted">{L("Messages")}: ' + ", ".join(_a_msg(m) for m in s["messages"]) + "</p>"
+                                   if s.get("messages") else "")
+                                + f'<p><a href="#proces--{_e(pid)}" data-step="{_e(s["id"])}">{L("Open the step")} →</a></p>')
+
+    def step_node(s: dict) -> str:
+        return node(s["name"], "un-step" if s.get("unavailable") else "step", ref=f's:{s["id"]}')
+
+    by_id = {s["id"]: s for s in steps}
+    branches = []
+    if variants_:
+        vs = []
+        for k, v in enumerate(variants_):
+            seq = [by_id[i] for i in v.get("sequence") or [] if i in by_id]
+            info[f'w:{v["id"]}'] = (f'<p><span class="muted">{L("When")}:</span> {_e(v.get("condition", ""))}</p>'
+                                    f'<p><a href="#proces--{_e(pid)}" data-mmv="{k}">{L("Show in Sequence")} →</a></p>')
+            vs.append(node(str(v.get("title", v["id"])), "var", [step_node(s) for s in seq], f'w:{v["id"]}'))
+        branches.append(node(L("Variants"), "br", vs))
+    groups: dict[str, list] = {}
+    for s in steps:
+        groups.setdefault(s.get("boundary") or "", []).append(s)
+    order = [b for b in BOUNDARIES if b in groups] + [b for b in groups if b not in BOUNDARIES]
+    if steps:
+        branches.append(node(L("Steps by boundary"), "br",
+                             [node(BOUNDARIES.get(b, (b or "Other",))[0], "grp", [step_node(s) for s in groups[b]]) for b in order], count=len(steps)))
+    # Messages by protocol version; a response is folded into its request when the request is in the process too.
+    used: dict[str, list] = {}
+    for s in steps:
+        for m in s.get("messages") or []:
+            used.setdefault(m, []).append(s)
+    protos: dict[str, list] = {}
+    for m in used:
+        proto, _, name = m.partition("/")
+        if name.endswith("Response") and f"{proto}/{name[:-8]}" in used:
+            continue
+        protos.setdefault(proto, []).append(m)
+    if protos:
+        pn = []
+        for proto, ms in protos.items():
+            leaves = []
+            for m in ms:
+                resp = m + "Response"
+                sts = list({s['id']: s for s in used[m] + used.get(resp, [])}.values())
+                info[f"m:{m}"] = (steps_list(f'{L("Used in")} {_n(len(sts), "step")} {L("of this process")}:', sts)
+                                  + (f'<p class="muted">{L("With its response")} <code>{_e(resp.partition("/")[2])}</code>.</p>' if resp in used else "")
+                                  + f'<p><a href="#komunikat--{_e(proto)}--{_e(m.partition("/")[2])}">{L("Open the message card")} →</a></p>')
+                leaves.append(node(m.partition("/")[2], "msg", ref=f"m:{m}", color=PROTO_VAR.get(proto, "")))
+            pn.append(node(_proto_name(proto), "proto", leaves, color=PROTO_VAR.get(proto, "")))
+        branches.append(node(L("Messages"), "br", pn, count=sum(len(ms) for ms in protos.values())))
+    vars_: dict[str, list] = {}
+    for s in steps:
+        for v in s.get("variables") or []:
+            vars_.setdefault(v, []).append(s)
+    if vars_:
+        ctrl: dict[str, list] = {}
+        for v in sorted(vars_):
+            c, dot, _ = v.partition(".")
+            ctrl.setdefault(c if dot else "Other", []).append(v)
+        for v, sts in vars_.items():
+            info[f"v:{v}"] = f'<p><code>{_e(v)}</code></p>' + steps_list(f'{L("Named in")} {_n(len(sts), "step")}:', sts)
+        branches.append(node(L("Configuration variables"), "br",
+                             [node(c, "grp", [node(v.partition(".")[2] or v, "dmv", ref=f"v:{v}") for v in vs]) for c, vs in ctrl.items()], count=len(vars_)))
+    cites: dict[str, dict[str, list]] = {}
+    for s in steps:
+        for t in s.get("sources") or []:
+            inner = str(t).strip().strip("[]")
+            head, _, rest = inner.partition(" ")
+            cites.setdefault(head, {}).setdefault(rest, []).append(s)
+    if cites:
+        docs = []
+        for head, secs in cites.items():
+            src = d["sources"].get(head)
+            info[f"d:{head}"] = ((f'<p>{_e(_txt(src["title"], "en"))}</p><p><a href="#zrodlo--{_e(head)}">{L("Open the source")} →</a></p>')
+                                 if src else f'<p><span class="tag tag-bad">[{_e(head)}]</span> {L("not in the source register")}</p>')
+            leaves = []
+            for rest in sorted(secs, key=_natkey):
+                sts = list({s['id']: s for s in secs[rest]}.values())
+                key = f"t:{head} {rest}".strip()
+                info[key] = f'<p>{_tag_refs(d, [f"[{head} {rest}]".replace(" ]", "]")])}</p>' + steps_list(f'{L("Cited in")} {_n(len(sts), "step")}:', sts)
+                leaves.append(node(rest or L("whole document"), "sec", ref=key))
+            docs.append(node(head, "doc", leaves, f"d:{head}"))
+        branches.append(node(L("Sources"), "br", docs))
+    unav: dict[str, list] = {}
+    for s in steps:
+        for n in s.get("unavailable") or []:
+            unav.setdefault(n, []).append(s)
+    if unav:
+        for n, sts in unav.items():
+            info[f"u:{n}"] = _unavail(d, [n]) + steps_list(f'{L("Steps that depend on it")}:', sts)
+        branches.append(node(L("Unavailable standards"), "br-un", [node(n, "un", ref=f"u:{n}") for n in unav]))
+    tree = '<ul class="mmtree">' + node(pid, "root", branches) + "</ul>"
+    data = "".join(f'<div data-i="{_e(k)}">{v}</div>' for k, v in info.items())
+    bar = (f'<div class="mmbar js-on"><button type="button" data-mm="expand">{L("Expand all")}</button>'
+           f'<button type="button" data-mm="collapse">{L("Collapse")}</button><button type="button" data-mm="fit">{L("Fit")}</button>'
+           f'<input type="search" class="mmq" placeholder="{L("Find a node…")}" aria-label="{L("Find a node in the map")}"></div>')
+    view = (f'<div class="mmview js-on"><svg class="mmsvg" role="img" aria-label="{L("Mind map of the process")} {_e(pid)}"></svg>'
+            f'<aside class="mminfo" hidden></aside><div class="mmleg"><i class="lg-br"></i>{L("branch")} <i class="lg-un"></i>{L("unavailable standard")}'
+            f' <span>· {L("click a node to open it · drag to move · wheel to zoom")}</span></div></div>')
+    note = (f'<p class="muted">{L("The map is built from the process data above: every node links to a step, a message, a variable or a cited section.")}</p>')
+    return f'<div class="mm">{note}{bar}{view}{tree}<div class="mmdata" hidden>{data}</div></div>'
+
+
 def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
     steps = p.get("steps") or []
     by_id = {s["id"]: s for s in steps}
@@ -1284,6 +1413,8 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
     tabs.append(("src", L("Sources", "Źródła") + f' <span class="cnt">{len(tags)}</span>',
                  f'<h2>{L("Sources cited by the steps", "Źródła cytowane w krokach")}</h2><p class="tagcloud">{_tag_refs(d, tags)}</p>'
                  + f'<h2>{L("Communication boundaries", "Granice komunikacji")}</h2><p>{legend}</p>'))
+    if steps:
+        tabs.append(("mm", L("Mind map"), f'<h2>{L("Mind map")}</h2>' + _mind_map(d, pid, p)))
     head_tags = ("".join(_a_proto(x) for x in _proc_protocols(p))
                  + f'<span class="htag ok">{L("verified", "sprawdzono")} {_e(p.get("last_verified", ""))}</span>'
                  + f'<span class="htag">{L("confidence", "pewność")}: {_e(p.get("confidence", ""))}</span><span class="htag id">{_e(pid)}</span>')
@@ -1887,6 +2018,28 @@ html.js p.lead.long:not(.open){display:-webkit-box;-webkit-line-clamp:4;-webkit-
 html.js .pt>h2:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 html.js .pt>h2:first-child:has(.xall){position:static;width:auto;height:auto;overflow:visible;clip:auto;font-size:0;display:flex;justify-content:flex-end;margin:10px 0}
 html.js .pt>h2:first-child .xall{font-size:13px}
+.mm{position:relative}.mmdata{display:none}html.js .mmtree{display:none}
+.mmbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 8px}
+.mmbar button{font-size:13px;border-radius:999px;padding:5px 12px}.mmbar button:hover{border-color:var(--accent)}
+.mmq{margin-left:auto;width:min(240px,100%)}
+.mmview{position:relative;height:min(72vh,680px);min-height:420px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);overflow:hidden}
+.mmsvg{display:block;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none}.mmsvg.drag{cursor:grabbing}
+.mmlink{fill:none;stroke:var(--line2);stroke-width:1.4}
+.mmn{cursor:pointer;outline:none}.mmn>rect.b{fill:var(--card);stroke:var(--line2);stroke-width:1}
+.mmn text{font:13px var(--font);fill:var(--fg)}.mmn text.cnt{font:600 11px var(--mono);fill:var(--muted)}
+.mmn.k-root>rect.b{fill:var(--accent);stroke:var(--accent)}.mmn.k-root text{fill:var(--card);font-weight:600}.mmn.k-root text.cnt{fill:var(--card);opacity:.8}
+.mmn.k-br>rect.b{fill:var(--accent-dim);stroke:var(--num-bd)}.mmn.k-br text{font-weight:600}
+.mmn.k-br-un>rect.b,.mmn.k-un>rect.b{fill:var(--gap-bg);stroke:var(--gap-bd)}.mmn.k-br-un text,.mmn.k-un text{fill:var(--gap);font-weight:600}
+.mmn.k-un-step>rect.b{stroke:var(--gap);stroke-dasharray:4 3}
+.mmn .tg circle{fill:var(--chip);stroke:var(--line2)}.mmn .tg text{font:600 12px var(--font);fill:var(--fg2)}
+.mmn.sel>rect.b,.mmn:focus-visible>rect.b{stroke:var(--accent);stroke-width:2.2}.mmn.hit>rect.b{stroke:var(--warn);stroke-width:2.2}
+.mminfo{position:absolute;top:12px;right:12px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--shadow-l);padding:12px 14px;font-size:13.5px}
+.mminfo h4{margin:0 26px 2px 0;font-size:15px}.mminfo p{margin:8px 0}.mminfo ul{margin:4px 0;padding-left:18px}
+.mminfo .mmx{position:absolute;top:8px;right:8px;border:0;background:none;padding:2px 8px;font-size:16px;color:var(--muted)}
+.mmleg{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted);background:var(--card);border-radius:var(--r-s);padding:3px 8px;opacity:.95}
+.mmleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px -1px 8px}.mmleg i:first-child{margin-left:0}
+.mmleg .lg-br{background:var(--accent-dim);border:1px solid var(--num-bd)}.mmleg .lg-un{background:var(--gap-bg);border:1px solid var(--gap-bd)}
+@media (max-width:860px){.mmview{height:68vh}.mmleg span{display:none}.mminfo{top:auto;bottom:0;left:0;right:0;width:auto;max-height:55%;border-radius:var(--r-m) var(--r-m) 0 0}.mminfo:not([hidden])~.mmleg{display:none}}
 .vtabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 6px}
 .vtabs button{font:inherit;font-size:13px;color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vtabs button:hover{border-color:var(--accent)}
@@ -2716,7 +2869,64 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const o=docum
 // Page tabs and variant toggles on the process page.
 function ptab(b){const bar=b.parentElement,sec=bar.nextElementSibling;
   bar.querySelectorAll('button').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1});
-  sec.querySelectorAll(':scope>.pt').forEach(p=>p.classList.toggle('on',p.dataset.tab===b.dataset.tab))}
+  sec.querySelectorAll(':scope>.pt').forEach(p=>p.classList.toggle('on',p.dataset.tab===b.dataset.tab));
+  if(b.dataset.tab==='mm'){const m=sec.querySelector(':scope>.pt.on .mm');if(m)mmInit(m)}}
+// Mind map tab: draws the nested list the page carries (.mmtree) as an SVG tree. Click opens a node and shows its
+// description from .mmdata; drag moves the map, the wheel zooms.
+const MMK={root:'Process',br:'Branch','br-un':'Branch',grp:'Group','var':'Variant',step:'Step','un-step':'Step',proto:'Protocol',
+  msg:'Message',dmv:'Configuration variable',doc:'Source document',sec:'Cited section',un:'Unavailable standard'};
+function mmInit(box){if(box.dataset.on)return;box.dataset.on=1;
+  const NS='http://www.w3.org/2000/svg',svg=box.querySelector('.mmsvg'),info=box.querySelector('.mminfo'),data=box.querySelector('.mmdata');
+  const parse=(li,d,up)=>{const n={l:li.querySelector(':scope>.mml').textContent,k:li.dataset.k,c:li.dataset.c||'',i:li.dataset.i||'',d,up,o:false};
+    const u=li.querySelector(':scope>ul');n.ch=u?[...u.children].map(x=>parse(x,d+1,n)):[];n.n=li.dataset.n||String(n.ch.length);return n};
+  const R=parse(box.querySelector('.mmtree>li'),0,null);R.o=true;
+  const mb=R.ch.find(x=>x.ch.some(y=>y.k==='proto'));if(mb){mb.o=true;mb.ch[0].o=true}
+  const all=f=>{(function w(n){f(n);n.ch.forEach(w)})(R)};
+  const cv=document.createElement('canvas').getContext('2d'),ff=getComputedStyle(svg).fontFamily;
+  const tw=(t,b)=>{cv.font=(b?'600 ':'')+'13px '+ff;return cv.measureText(t).width};
+  all(n=>{const b=['root','br','br-un','un'].includes(n.k);let t=n.l;if(tw(t,b)>300){while(t.length>4&&tw(t+'…',b)>300)t=t.slice(0,-1);t+='…'}
+    n.t=t;n.lw=tw(t,b);n.cw=n.ch.length?tw(n.n,1)+10:0;n.w=Math.round(12+n.lw+n.cw+(n.ch.length?30:14))});
+  const g=document.createElementNS(NS,'g');svg.appendChild(g);const V={x:0,y:0,k:1};let sel=null;
+  const ap=()=>g.setAttribute('transform','translate('+V.x+','+V.y+') scale('+V.k+')');
+  function lay(){const cw=[];let row=0;(function w(n){cw[n.d]=Math.max(cw[n.d]||0,n.w);if(n.o)n.ch.forEach(w)})(R);
+    const xs=[0];cw.forEach((w,i)=>xs[i+1]=xs[i]+w+56);
+    (function p(n){n.x=xs[n.d];if(n.o&&n.ch.length){n.ch.forEach(p);n.y=(n.ch[0].y+n.ch[n.ch.length-1].y)/2}else n.y=row++*34})(R)}
+  function draw(){lay();g.textContent='';const L=document.createElementNS(NS,'g');g.appendChild(L);let ps='';
+    (function f(n){if(!n.o)return;n.ch.forEach(c=>{const x1=n.x+n.w,x2=c.x,m=(x1+x2)/2;ps+='M'+x1+','+n.y+'C'+m+','+n.y+' '+m+','+c.y+' '+x2+','+c.y;f(c)})})(R);
+    const pa=document.createElementNS(NS,'path');pa.setAttribute('class','mmlink');pa.setAttribute('d',ps);L.appendChild(pa);
+    (function f(n){const e=document.createElementNS(NS,'g');e.setAttribute('class','mmn k-'+n.k+(n===sel?' sel':'')+(n.hit?' hit':''));
+      e.setAttribute('transform','translate('+n.x+','+(n.y-13)+')');e.setAttribute('tabindex','0');e.setAttribute('role','button');
+      if(n.ch.length)e.setAttribute('aria-expanded',n.o);e._n=n;
+      e.innerHTML='<title></title><rect class="b" width="'+n.w+'" height="26" rx="13"/>'+(n.c?'<rect x="1" y="4" width="4" height="18" rx="2" style="fill:var('+n.c+')"/>':'')
+        +'<text x="12" y="17.5"></text>'+(n.ch.length?'<text class="cnt" x="'+(18+n.lw)+'" y="17.5">'+n.n+'</text><g class="tg" transform="translate('+(n.w-15)+',13)"><circle r="8"/><text y="4.5" text-anchor="middle">'+(n.o?'−':'+')+'</text></g>':'');
+      e.querySelector('text').textContent=n.t;e.querySelector('title').textContent=n.l+' ('+(MMK[n.k]||n.k)+')';g.appendChild(e);if(n.o)n.ch.forEach(f)})(R);ap()}
+  function show(n){sel=n;const src=n.i&&[...data.children].find(x=>x.dataset.i===n.i);
+    info.innerHTML='<button type="button" class="mmx" aria-label="Close">×</button><h4></h4><div class="muted"></div>'+(src?src.innerHTML:'');
+    info.querySelector('h4').textContent=n.l;info.querySelector('.muted').textContent=(MMK[n.k]||n.k)+(n.k==='msg'&&n.up?' · '+n.up.l:'')+(n.ch.length?' · '+n.n+' '+(n.n==='1'?'item':'items'):'');info.hidden=false}
+  function keep(n,f){const x=n.x,y=n.y;f();draw();V.x-=(n.x-x)*V.k;V.y-=(n.y-y)*V.k;ap()}
+  function fit(){const bb=g.getBBox(),W=svg.clientWidth,H=svg.clientHeight;V.k=Math.max(.3,Math.min(1,(W-40)/bb.width,(H-40)/bb.height));
+    V.x=(W-bb.width*V.k)/2-bb.x*V.k;V.y=(H-bb.height*V.k)/2-bb.y*V.k;ap()}
+  draw();{const bb=g.getBBox(),H=svg.clientHeight;V.x=20-bb.x;V.y=bb.height+40<H?(H-bb.height)/2-bb.y:H/2-R.y;ap()}
+  let drag=null,moved=0;
+  svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y};moved=0});
+  svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));
+    if(moved>4){if(!svg.classList.contains('drag')){svg.classList.add('drag');svg.setPointerCapture(e.pointerId)}V.x=drag.vx+dx;V.y=drag.vy+dy;ap()}});
+  const end=()=>{drag=null;svg.classList.remove('drag')};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,k=Math.max(.3,Math.min(2,V.k*(e.deltaY<0?1.1:1/1.1)));
+    V.x=px-(px-V.x)*k/V.k;V.y=py-(py-V.y)*k/V.k;V.k=k;ap()},{passive:false});
+  const act=n=>{show(n);if(n.ch.length)keep(n,()=>{n.o=!n.o});else draw()};
+  svg.addEventListener('click',e=>{if(moved>4)return;const el=e.target.closest('.mmn');if(el)act(el._n)});
+  svg.addEventListener('keydown',e=>{const el=e.target.closest('.mmn');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const n=el._n;act(n);
+    const f=[...g.querySelectorAll('.mmn')].find(x=>x._n===n);if(f)f.focus()}});
+  info.addEventListener('click',e=>{if(e.target.closest('.mmx')){info.hidden=true;sel=null;draw()}});
+  box.querySelector('.mmbar').addEventListener('click',e=>{const b=e.target.closest('[data-mm]');if(!b)return;const a=b.dataset.mm;
+    if(a==='expand'){all(n=>n.o=true);draw();fit()}else if(a==='collapse'){all(n=>n.o=n===R);draw();fit()}else fit()});
+  box.querySelector('.mmq').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();let first=null;
+    all(n=>{n.hit=q.length>1&&n.l.toLowerCase().includes(q);if(n.hit){first=first||n;for(let u=n.up;u;u=u.up)u.o=true}});draw();
+    if(first){V.x=svg.clientWidth/2-(first.x+first.w/2)*V.k;V.y=svg.clientHeight/2-first.y*V.k;ap()}})}
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-mmv]');if(!a)return;e.preventDefault();const sec=a.closest('section');if(!sec)return;
+  const t=sec.querySelector('.ptabs button[data-tab="seq"]');if(t)ptab(t);const v=sec.querySelector('.vtabs button[data-v="'+a.dataset.mmv+'"]');
+  if(v){v.click();v.scrollIntoView({block:'center'})}});
 document.addEventListener('click',e=>{const b=e.target.closest('.ptabs button');if(b)ptab(b);
   const mr=e.target.closest('.more');if(mr){const l=mr.previousElementSibling,o=!l.classList.contains('open');l.classList.toggle('open',o);mr.setAttribute('aria-expanded',o);mr.textContent=o?'Show less':'Read more'}
   const v=e.target.closest('.vtabs button');if(v){const bar=v.parentElement;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===v));
