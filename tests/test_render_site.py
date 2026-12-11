@@ -447,6 +447,28 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('class="glance"', sec)
         self.assertIn("Technical", self.body[self.body.index('<section id="techniczny">'):][:400])
 
+    def test_process_page_has_a_mind_map_tab_built_from_the_process_data(self):
+        sec = self.body[self.body.index('<section id="proces--ac-charging-rfid">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertIn('data-tab="mm">Mind map</button>', sec)
+        tree = sec[sec.index('<ul class="mmtree">'):sec.index('<div class="mmdata"')]
+        self.assertIn('<li data-k="root"><span class="mml">ac-charging-rfid</span>', tree)
+        for branch in ("Variants", "Steps by boundary", "Messages", "Configuration variables", "Sources"):
+            self.assertIn(f'<span class="mml">{branch}</span>', tree)
+        self.assertIn('<li data-k="br-un"', tree)                    # unavailable standards are their own branch
+        self.assertRegex(tree, r'data-k="br" data-n="39"><span class="mml">Steps by boundary')   # counts steps, not groups
+        # A response is folded into its request: Authorize is a node, AuthorizeResponse is not.
+        self.assertIn('data-i="m:ocpp-2.0.1/Authorize" data-c="--p201"><span class="mml">Authorize</span>', tree)
+        self.assertNotIn(">AuthorizeResponse<", tree)
+        data = sec[sec.index('<div class="mmdata"'):]
+        auth = data[data.index('<div data-i="m:ocpp-2.0.1/Authorize">'):]
+        auth = auth[:auth.index('<div data-i=', 10)]
+        self.assertIn("Used in 7 steps of this process", auth)
+        self.assertIn('href="#komunikat--ocpp-2.0.1--Authorize"', auth)
+        self.assertIn('data-i="u:ISO 15118"', data)                   # the unavailable standard keeps its card
+        self.assertIn("function mmInit(box)", self.page)
+        self.assertIn("a[data-mmv]", self.page)                      # a variant node opens the variant in Sequence
+
     def test_graph_starts_filtered_with_legend_above_the_canvas(self):
         self.assertIn('id="gmin" value="3"', self.page)
         self.assertLess(self.page.index('id="glegend"'), self.page.index('<canvas id="gc"'))
