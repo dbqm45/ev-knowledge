@@ -1970,6 +1970,8 @@ input[type=number],input[type=search]{font:inherit;color:var(--fg);background:va
 .cols:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
 .cols>article{position:relative;padding:28px 32px 64px;min-width:0}
 .cols>article p,.cols>article>ul,.cols>article>ol{max-width:82ch}
+.cols>article .card p,.card .warn-box{max-width:none}   /* inside a card the text uses the card width, like its lists */
+.card>h3:first-child{margin-top:0}
 .cols>aside{padding:28px 32px 28px 0;font-size:13px;min-width:0}
 article h1{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.025em;margin:0 0 .5em}
 article h2{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:1.8em 0 .5em}
