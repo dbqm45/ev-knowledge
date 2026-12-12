@@ -117,10 +117,27 @@ Checked in the cached text on 2026-12-12.
     stays without a catalogue entry.
   - IEC 61851-23 is recorded in `sources/niedostepne.yaml` as blocked (webstore.iec.ch refused by the proxy, edition
     and price not checked); no registered document refers to it. Buying it stays an owner decision (below).
-- [ ] **S5. Grid side and site energy.** Register the sources for the grid connection, main switchboard, site
+- [x] **S5. Grid side and site energy.** Register the sources for the grid connection, main switchboard, site
   metering, PV and storage, or record them as unavailable.
   - Map the `ElectricalFeed`, `LocalEnergyStorage`, `FiscalMetering` and `ControlMetering` components to them.
-- [ ] **S6. Illustration library.** Move the isometric generator into `tools/` with tests.
+  - Done 2026-12-12. Sources used: OCPP 2.1 K23 and K27 (EMS, grid connection capacity, local generation as a
+    `LocalGeneration` profile), OCPP 2.1 block R (DER control through the CSO as aggregator), PL-R1316 (supply network,
+    protections, technical description with connection capacity) and SunSpec models 203, 713 and 802 (site meter,
+    storage). PL-R1316 and the three SunSpec models were downloaded again and indexed (SHA-256 matches the register).
+  - Newly registered: the Energy Law as `PL-PE` (consolidated text Dz.U. 2026 poz. 43), for the definitions of network
+    and installation that PL-R1316 § 2 takes from it. Later amending acts were listed by the API but not read.
+  - Newly unavailable: EN 50549-1:2019 (paid, CENELEC), listed in the OCPP 2.1 references `[21-P2 General §2.5.1]`.
+    The other grid standards were already recorded (IEEE 1547, IEC 61850, UL 1741 / SAE J3072, VDE-AR-N 4105,
+    IEC 60364-7-722, ISO 15118).
+  - Three new site configurations: `ems-local-generation`, `der-controlled-station`, `grid-connection-switchboard-pl`.
+    The four components got the mapping in `not_specified` (marked Conclusion where it is not in a source).
+  - Gaps that stay open: no registered source covers the DSO connection conditions, the site main switchboard, PV or
+    stationary battery installations, or the Polish DER registration. OCPP 2.1 Part 2 never uses `LocalEnergyStorage`.
+    MID could not be re-read today (eur-lex returned HTTP 202 with an empty body), so the billing meter only points
+    to `skills/ev-compliance-expert/references/metrologia.md`.
+  - Noted in passing: in the OCPP 2.1 reference table `[21-P2 General §2.5.1]` the row `[IEC60870-5-104]` carries the
+    title of IEC 61850-7-420; the separate row `[IEC 61850-7-420]` repeats it. Not used in any fact.
+- [x] **S6. Illustration library.** Move the isometric generator into `tools/` with tests.
   - The drawing kit: station, EVSE, connector, dispenser, cabinet, transformer, kiosk, storage, vehicle, person.
   - Each drawn object takes its id from S1, and the presentation opens its catalogue entry on click.
   - Objects without an entry are drawn with the "illustrative" label.
@@ -130,6 +147,16 @@ Checked in the cached text on 2026-12-12.
     - local controller with several stations,
     - power cabinet with dispensers (after S4),
     - site with EMS, PV and storage.
+  - Done 2026-12-12: `tools/ev_iso.py` (`list`, `render`, `check`), tests in `tests/test_ev_iso.py`, warm grey palette
+    of the previews. All five variants are drawn, each tied to a site configuration (`direct-to-csms`,
+    `multi-evse-station`, `local-controller`, `shared-power-station`, `ems-local-generation`). Linked objects carry
+    `data-equipment`: station, EVSE, connector (the cable), local controller, storage, vehicle. Cabinet, dispenser,
+    transformer, switchboard, kiosk, PV and EMS carry `data-illustrative` and one "illustrative" label per kind and
+    picture; the person is an actor, not equipment, and has no label.
+  - Interactive page (owner's request 2026-12-12): `ev_iso.py html` writes one offline page with a tab per variant;
+    hovering highlights an object and dims the rest, clicking opens its equipment entry (description, variables,
+    sources, not specified) or the reason it is illustrative; the object list in the panel highlights the picture.
+    Left for S7: serving it from `tools/ev_web.py` and linking it from the presentation.
 - [ ] **S7. Application and presentation.** Add the equipment layer and the configuration switch to the presentation.
   Serve it from `tools/ev_web.py` and keep `skill_check.py` and the tests green.
 
