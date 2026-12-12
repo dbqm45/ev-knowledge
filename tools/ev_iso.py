@@ -405,19 +405,38 @@ VARIANTS: dict[str, Variant] = {v.id: v for v in (
 )}
 
 
-def render(variant_id: str, W: int = 1040, H: int = 700) -> str:
-    v = VARIANTS[variant_id]
+def scene(variant_id: str) -> Scene:
     s = Scene(360, 200, k=0.92)
-    v.build(s)
+    VARIANTS[variant_id].build(s)
+    return s
+
+
+def render(variant_id: str, W: int = 1040, H: int = 700, framed: bool = True) -> str:
+    """The picture as SVG. framed=False leaves out the title, subtitle and footer (the page around it shows them)."""
+    v = VARIANTS[variant_id]
+    body = scene(variant_id).render()
+    if not framed:
+        return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 96 {W} 580' role='img' "
+                f"aria-label='{_esc(v.title)}' data-variant='{v.id}' data-site='{v.site}'>"
+                f"<rect y='96' width='{W}' height='580' fill='{BG}'/>{body}</svg>")
     return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' width='{W}' height='{H}' "
             f"data-variant='{v.id}' data-site='{v.site}'>"
             f"<rect width='{W}' height='{H}' fill='{BG}'/>"
             f"<text x='40' y='52' font-size='24' font-weight='700' fill='{TEXT}' {FONT}>{_esc(v.title)}</text>"
             f"<text x='40' y='78' font-size='13' fill='{MUTED}' {FONT}>{_esc(v.subtitle)}</text>"
-            + s.render() +
+            + body +
             f"<text x='40' y='{H - 20}' font-size='11' fill='#a59e95' {FONT}>Schematic illustration, not to scale. "
             f"Objects marked {ILLUSTRATIVE} have no equipment entry. The set of objects is an example, not a "
             f"requirement of any standard.</text></svg>")
+
+
+def variant_for_site(site_id: str) -> str | None:
+    return next((v.id for v in VARIANTS.values() if v.site == site_id), None)
+
+
+def kinds_in(variant_id: str) -> list[str]:
+    """Kit objects drawn in a variant, in drawing order, each once."""
+    return list(dict.fromkeys(k for k, _ in scene(variant_id).objects))
 
 
 def _yaml(path: Path) -> dict:

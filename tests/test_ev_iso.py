@@ -99,6 +99,50 @@ class HtmlTest(unittest.TestCase):
         self.assertEqual(len(json.loads(data)["variants"]), len(ev_iso.VARIANTS))
 
 
+class AppViewTest(unittest.TestCase):
+    """The site configuration views of the knowledge browser (tools/render_site.py, served by tools/ev_web.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import render_site
+        cls.rs = render_site
+        cls.data = render_site.build_data(ROOT)
+        cls.views = dict(render_site._views(cls.data))
+
+    def test_every_site_configuration_has_a_view_and_the_index_links_it(self):
+        sites = ev_iso.site_ids()
+        self.assertIn("konfiguracje", self.views)
+        for sid in sites:
+            self.assertIn(f"konfiguracja--{sid}", self.views)
+            self.assertIn(f'href="#konfiguracja--{sid}"', self.views["konfiguracje"])
+
+    def test_every_object_in_a_picture_has_a_panel(self):
+        for v in ev_iso.VARIANTS.values():
+            html = self.views[f"konfiguracja--{v.site}"]
+            self.assertIn(f"data-variant='{v.id}'", html)
+            panels = set(re.findall(r'class="iso-entry" data-key="([^"]+)"', html))
+            for kind in ev_iso.kinds_in(v.id):
+                key = ev_iso.KIT[kind] or f"kit:{kind}"
+                self.assertIn(key, panels, (v.id, kind))
+            items = set(re.findall(r'<li data-key="([^"]+)"', html))
+            self.assertEqual(items, panels, v.id)
+
+    def test_configuration_without_a_picture_still_lists_its_equipment(self):
+        html = self.views["konfiguracja--der-controlled-station"]
+        self.assertNotIn("class=\"iso\"", html)
+        self.assertIn('data-key="ac-dc-converter"', html)
+
+    def test_process_view_links_its_site_configurations(self):
+        html = self.views["proces--smart-charging-local-external"]
+        self.assertIn('href="#konfiguracja--ems-local-generation"', html)
+
+    def test_navigation_has_the_view(self):
+        self.assertIn('href="#konfiguracje"', self.rs.tree(self.data))
+
+    def test_page_script_has_the_picture_handlers(self):
+        self.assertIn("function isoPick", self.rs.render(self.data))
+
+
 class CliTest(unittest.TestCase):
     def test_render_all_writes_one_file_per_variant(self):
         with tempfile.TemporaryDirectory() as d:

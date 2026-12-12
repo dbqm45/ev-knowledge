@@ -157,8 +157,18 @@ Checked in the cached text on 2026-12-12.
     hovering highlights an object and dims the rest, clicking opens its equipment entry (description, variables,
     sources, not specified) or the reason it is illustrative; the object list in the panel highlights the picture.
     Left for S7: serving it from `tools/ev_web.py` and linking it from the presentation.
-- [ ] **S7. Application and presentation.** Add the equipment layer and the configuration switch to the presentation.
+- [x] **S7. Application and presentation.** Add the equipment layer and the configuration switch to the presentation.
   Serve it from `tools/ev_web.py` and keep `skill_check.py` and the tests green.
+  - Done 2026-12-12. The knowledge browser (`tools/render_site.py`, served by `tools/ev_web.py` like every other view)
+    has a "Site configurations" entry in the navigation: an index of all site configurations and one view per
+    configuration with its summary, processes, sources, unavailable standards and what the sources do not specify.
+  - The five illustrated configurations show the interactive picture from `tools/ev_iso.py`, with tabs to switch
+    configuration. Hovering highlights an object and shows its name; clicking it, or its row in the side list, opens
+    the equipment entry (description, variables, sources) or the reason it is illustrative. The list also works from
+    the keyboard. Configurations without a picture list their equipment in the same panel.
+  - Each process view links to the site configurations that use it. The standalone page (`ev_iso.py html`) stays for
+    offline use. The earlier process presentation was a preview outside the repository and was not merged; the
+    process views of the browser remain the place for step-by-step flows.
 
 ## Decisions for the owner
 

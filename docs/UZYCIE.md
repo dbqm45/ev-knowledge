@@ -117,6 +117,10 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   `.dsl` w `site/structurizr/`. Każdy wariant to widok dynamiczny z numerowanymi krokami; źródła są w komentarzach, a kroki
   z normami niedostępnymi mają dopisek UNAVAILABLE. Plik otwierasz w Structurizr Lite albo on-premises w organizacji; nic
   nie jest wysyłane do usługi zewnętrznej. Kroki wewnątrz jednego uczestnika są komentarzem, nie strzałką.
+- **Konfiguracje stacji** (menu „Site configurations”): lista konfiguracji z `knowledge/site-configurations/` i widok
+  każdej z nich (opis, procesy, źródła, normy niedostępne). Pięć ma interaktywny rzut izometryczny: najechanie
+  podświetla obiekt, kliknięcie obiektu albo wiersza listy w panelu otwiera wpis z katalogu sprzętu; zakładki
+  przełączają konfiguracje. Strona procesu linkuje do konfiguracji, które go używają.
 - **Ilustracje konfiguracji:** `python3 tools/ev_iso.py render all --out <katalog>` zapisuje izometryczne SVG pięciu
   wariantów (`list` pokazuje warianty i konfiguracje z `knowledge/site-configurations/`, `check` sprawdza powiązania).
   Obiekt z wpisem w `knowledge/equipment/` ma atrybut `data-equipment`; obiekt bez wpisu (szafa mocy, dystrybutor,

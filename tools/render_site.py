@@ -514,6 +514,7 @@ def build_data(root: Path = ROOT) -> dict:
                 collect(v)
     collect(model)
     kb = {k: model[k] for k in ("processes", "actions", "messages", "requirements", "variables")}
+    kb["equipment"], kb["sites"] = model.get("equipment") or {}, model.get("site-configurations") or {}
     kb["unav"] = unav
     version = (root / "VERSION").read_text(encoding="utf-8").strip() if (root / "VERSION").exists() else ""
     return {"version": version, "taxonomy_version": str((tax.get("taxonomy") or {}).get("version", "")),
@@ -674,6 +675,7 @@ def tree(d: dict) -> str:
     h = ['<nav class="tree" aria-label="Categories">', _a("start", L("Explore", "Przeglądaj"), "top", icon="search"),
          _a("procesy", L("Processes", "Procesy"), "top", icon="flow"), _a("akcje", L("Actions", "Akcje"), "top", icon="bolt"),
          _a("aktorzy", L("Actors", "Uczestnicy"), "top", icon="users"), _a("techniczny", L("Technical", "Technical"), "top", icon="code"),
+         _a("konfiguracje", L("Site configurations"), "top", icon="home"),
          '<div class="sb-sep" role="separator"></div>',
          _a("wymagania", L("Requirements", "Wymagania"), "top", icon="file"),
          _a("mapa", L("Coverage map", "Mapa pokrycia"), "top", icon="overview"),
@@ -1179,8 +1181,11 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
             if i in d["sources"]]
     doc_rows = "".join(f'<div class="li" title="{_e(_src_title(d["sources"][i]))}">{_a_src(i)}'
                        f' <span class="muted">· {_e(_cut(_src_title(d["sources"][i]), 60))}</span></div>' for i in docs)
+    sites = [(i, c) for i, c in d["kb"].get("sites", {}).items() if pid in (c.get("processes") or [])]
+    site_rows = "".join(f'<div class="li">{_a(f"konfiguracja--{i}", _e(c.get("title", i)))}</div>' for i, c in sites)
     aside = (_panel(L("Messages in this process", "Komunikaty w tym procesie"), "".join(rows))
-             + _panel(L("Source documents", "Dokumenty źródłowe"), doc_rows))
+             + _panel(L("Source documents", "Dokumenty źródłowe"), doc_rows)
+             + (_panel(L("Site configurations"), site_rows) if site_rows else ""))
     return _note([_a("procesy", L("Processes", "Procesy")), _e(p.get("title", pid))], art, aside)
 
 
@@ -1297,6 +1302,98 @@ def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
            + f'<div class="tbl"><table><tr><th>ID</th><th>{L("Strength", "Siła")}</th><th>{L("Requirement", "Wymaganie")}</th>'
              f'<th>{L("For", "Dla")}</th><th>{L("Sources", "Źródła")}</th></tr>{rows}</table></div>')
     return _note([_a("wymagania", L("Requirements", "Wymagania")), _e(r.get("title", tid))], art)
+
+
+# ───────────── site configurations with interactive isometric pictures (G-059 S7, library tools/ev_iso.py) ─────────────
+def _ev_iso():
+    import ev_iso
+    return ev_iso
+
+
+def view_konfiguracje(d: dict) -> str:
+    iso, cards = _ev_iso(), []
+    for i, c in d["kb"].get("sites", {}).items():
+        meta = ", ".join(_e(_actor_name(a)) for a in c.get("actors") or [])
+        if iso.variant_for_site(i):
+            meta = f'{L("illustrated")} · ' + meta
+        cards.append(f'<div class="card pcard"><div class="pmeta muted">{meta}</div>'
+                     f'<a href="#konfiguracja--{_e(i)}"><b>{_e(c.get("title", i))}</b></a>'
+                     f'<div class="pchips">{"".join(_a_proto(x) for x in c.get("protocols") or [])}</div>'
+                     f'<p class="clamp">{_e(c.get("summary", ""))}</p></div>')
+    art = (f'<h1>{L("Site configurations")}</h1><p class="muted">'
+           + LH("How a charging site is put together: equipment, supply, controllers and back office, each configuration "
+                "with its sources. Illustrated configurations have an interactive picture: hover an object to highlight "
+                "it, click it to open its equipment entry.") + '</p><div class="grid">' + ("".join(cards) or "—") + "</div>")
+    return _note(L("Site configurations"), art)
+
+
+def _iso_entry(d: dict, key: str, name: str, body: str) -> str:
+    back = f'<button type="button" class="iso-back">&larr; {L("All objects")}</button>'
+    return f'<div class="iso-entry" data-key="{_e(key)}" data-name="{_e(name)}" hidden>{back}<h3>{_e(name)}</h3>{body}</div>'
+
+
+def _equipment_entry(d: dict, eid: str) -> str:
+    e = d["kb"]["equipment"].get(eid) or {}
+    chips = " ".join(f"<code>{_e(x)}</code>" for x in e.get("device_model_variables") or [])
+    body = (_props(L("OCPP component") + f': <code>{_e(e.get("ocpp_component", ""))}</code>', _e(e.get("category", "")),
+                   L("verified", "sprawdzono") + f' {_e(e.get("last_verified", ""))}')
+            + f'<p>{_e(e.get("description", ""))}</p>'
+            + (f'<h4>{L("Device model variables")}</h4><p class="iso-chips">{chips}</p>' if chips else "")
+            + _not_specified(e.get("not_specified")) + _unavail(d, e.get("unavailable"))
+            + f'<h4>{L("Sources", "Źródła")}</h4><p>{_tag_refs(d, e.get("sources"))}</p>'
+            + f'<p class="muted">knowledge/equipment/{_e(eid)}.yaml</p>')
+    return _iso_entry(d, eid, str(e.get("title", eid)), body)
+
+
+def view_konfiguracja(d: dict, sid: str, c: dict) -> str:
+    iso = _ev_iso()
+    vid = iso.variant_for_site(sid)
+    kinds = iso.kinds_in(vid) if vid else []
+    keys: dict[str, str] = {}                         # panel key -> name, in display order
+    for k in kinds:
+        eid = iso.KIT[k]
+        keys[eid or f"kit:{k}"] = (d["kb"]["equipment"].get(eid) or {}).get("title", eid) if eid else iso.ILLUSTRATIVE_NAMES[k][0]
+    for eid in c.get("equipment") or []:
+        keys.setdefault(eid, (d["kb"]["equipment"].get(eid) or {}).get("title", eid))
+    tabs = "".join(f'<a class="iso-tab{" on" if v.site == sid else ""}" href="#konfiguracja--{_e(v.site)}"'
+                   f'{" aria-current=page" if v.site == sid else ""}>{_e(v.title)}</a>' for v in iso.VARIANTS.values())
+    picture = ""
+    if vid:
+        picture = (f'<div class="iso" data-variant="{_e(vid)}"><div class="iso-stage">{iso.render(vid, framed=False)}'
+                   f'<div class="iso-tip" hidden></div></div>'
+                   f'<p class="muted iso-help">{L("Hover an object to highlight it; click it to open its entry on the "
+                                                  "right. Objects marked illustrative have no equipment entry. "
+                                                  "Schematic, not to scale; the set of objects is an example.")}</p></div>')
+    procs = ", ".join(_a(f"proces--{p}", _e((d["kb"]["processes"].get(p) or {}).get("title", p)), "wl")
+                      for p in c.get("processes") or [])
+    actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in c.get("actors") or [])
+    art = (f'<nav class="iso-tabs" aria-label="{L("Illustrated configurations")}">{tabs}</nav>'
+           f'<h1>{_e(c.get("title", sid))} <span class="id">{_e(sid)}</span></h1>'
+           + _props(L("participants", "uczestnicy") + ": " + actors,
+                    L("confidence", "pewność") + f": {_e(c.get('confidence', ''))}",
+                    L("verified", "sprawdzono") + f" {_e(c.get('last_verified', ''))}")
+           + f'<div class="pchips">{"".join(_a_proto(x) for x in c.get("protocols") or [])}</div>'
+           + picture + f'<p>{_e(c.get("summary", ""))}</p>'
+           + (f'<h2>{L("Other elements")}</h2>{_list(c.get("other_elements"))}' if c.get("other_elements") else "")
+           + (f'<h2>{L("Processes", "Procesy")}</h2><p>{procs}</p>' if procs else "")
+           + _not_specified(c.get("not_specified"))
+           + _unavail(d, c.get("unavailable"))
+           + f'<h2>{L("Sources", "Źródła")}</h2><p>{_tag_refs(d, c.get("sources"))}</p>')
+    items = "".join(f'<li data-key="{_e(k)}" tabindex="0" role="button"><span>{_e(n)}</span>'
+                    f'<span class="pill{" iso-link" if not k.startswith("kit:") else ""}">'
+                    f'{L("entry") if not k.startswith("kit:") else L("illustrative")}</span></li>' for k, n in keys.items())
+    entries = []
+    for k in keys:
+        if k.startswith("kit:"):
+            kind = k[4:]
+            entries.append(_iso_entry(d, k, iso.ILLUSTRATIVE_NAMES[kind][0],
+                                      f'<p><span class="pill">{L("illustrative")}</span></p>'
+                                      f'<div class="warn-box">{_e(iso.ILLUSTRATIVE_NAMES[kind][1])}</div>'))
+        else:
+            entries.append(_equipment_entry(d, k))
+    aside = (f'<div class="iso-default">' + _panel(L("Objects and equipment"), f'<ul class="iso-list">{items}</ul>') + "</div>"
+             + f'<div class="iso-panel">{"".join(entries)}</div>')
+    return _note([_a("konfiguracje", L("Site configurations")), _e(c.get("title", sid))], art, aside)
 
 
 def view_explore(d: dict) -> str:
@@ -1444,6 +1541,16 @@ input[type=number],input[type=search]{font:inherit;color:var(--fg);background:va
 
 /* treść i prawy panel */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+.iso{margin:14px 0}.iso-stage{position:relative;border-radius:12px;overflow:hidden;background:#eeeae4}.iso-stage svg{display:block;width:100%;height:auto}
+.iso [data-kit]{cursor:pointer;transition:opacity .15s,filter .15s}.iso svg.focus [data-kit]:not(.hot){opacity:.35}
+.iso [data-kit].hot{filter:drop-shadow(0 0 5px rgba(242,140,0,.9))}.iso [data-kit].sel{filter:drop-shadow(0 0 3px #f28c00) drop-shadow(0 0 9px rgba(242,140,0,.8))}
+.iso-tip{position:absolute;pointer-events:none;background:#3b3733;color:#fff;padding:4px 9px;border-radius:7px;font-size:12px;white-space:nowrap;transform:translate(-50%,-135%)}
+.iso-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.iso-tab{border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13px;text-decoration:none;color:var(--fg)}
+.iso-tab.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.iso-list{list-style:none;margin:0;padding:0}.iso-list li{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer}
+.iso-list li:hover,.iso-list li.hot,.iso-list li:focus-visible{background:var(--hover,rgba(127,127,127,.12))}.iso-list li.sel{background:rgba(242,140,0,.18)}
+.iso-link{background:rgba(242,140,0,.18)}.iso-back{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font:inherit}
+.iso-chips code{display:inline-block;margin:0 4px 4px 0}.iso-entry h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .cols:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
 .cols>article{padding:28px 32px 64px;min-width:0;max-width:1000px}
 .cols>aside{padding:28px 32px 28px 0;font-size:13px;min-width:0}
@@ -2014,6 +2121,8 @@ def _views(d: dict) -> list[tuple[str, str]]:
     sections += [(f"aktor--{a}", view_aktor(d, a)) for a in actor_ids(d)]
     sections += [(f"protokol--{x}", view_protokol(d, x)) for x in protocol_ids(d)]
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
+    sections += [("konfiguracje", view_konfiguracje(d))]
+    sections += [(f"konfiguracja--{i}", view_konfiguracja(d, i, c)) for i, c in kb["sites"].items()]
     sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
                 ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d)),
                 ("aktualizacje", view_updates(None)), ("systems", view_systems(None)), ("audits", view_audits(None)),
@@ -2080,13 +2189,42 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
             .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
             .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
                                   f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
-            .replace("__GRAPH__", GRAPH_JS).replace("__BNAV__", BNAV))
+            .replace("__GRAPH__", GRAPH_JS + ISO_JS).replace("__BNAV__", BNAV))
 
 
 BNAV = ('<nav class="bnav" aria-label="Main views">'
         + "".join(f'<a href="#{h}">{_ico(i, 22)}<span>{t}</span></a>' for h, i, t in
                   (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"), ("aktorzy", "users", "Actors")))
         + f'<button type="button" class="js-on" id="bmenu" aria-expanded="false">{_ico("menu", 22)}<span>Menu</span></button></nav>')
+
+
+# Site configuration pictures: delegated handlers on <main>, so they work for views loaded later from the server.
+ISO_JS = r"""
+const ISO_SEL='.iso svg [data-kit]';
+function isoKey(el){return el.dataset.key||el.dataset.equipment||('kit:'+el.dataset.kit)}
+function isoHot(sec,k){const svg=sec&&sec.querySelector('.iso svg');if(!svg)return;svg.classList.toggle('focus',!!k);
+  svg.querySelectorAll('[data-kit]').forEach(g=>g.classList.toggle('hot',!!k&&isoKey(g)===k));
+  sec.querySelectorAll('.iso-list li').forEach(li=>li.classList.toggle('hot',!!k&&li.dataset.key===k))}
+function isoPick(sec,k){if(!sec)return;let shown=null;
+  sec.querySelectorAll('.iso-entry').forEach(p=>{p.hidden=p.dataset.key!==k;if(!p.hidden)shown=p});
+  const def=sec.querySelector('.iso-default');if(def)def.hidden=!!shown;
+  sec.querySelectorAll(ISO_SEL).forEach(g=>g.classList.toggle('sel',!!shown&&isoKey(g)===k));
+  sec.querySelectorAll('.iso-list li').forEach(li=>li.classList.toggle('sel',!!shown&&li.dataset.key===k));
+  if(shown&&NARROW)shown.scrollIntoView({block:'nearest'})}
+function isoTip(sec,el,ev){const tip=sec.querySelector('.iso-tip');if(!tip)return;
+  if(!el){tip.hidden=true;return}const p=sec.querySelector('.iso-entry[data-key="'+CSS.escape(isoKey(el))+'"]');
+  if(!p){tip.hidden=true;return}tip.textContent=p.dataset.name;tip.hidden=false;
+  const r=sec.querySelector('.iso-stage').getBoundingClientRect();tip.style.left=(ev.clientX-r.left)+'px';tip.style.top=(ev.clientY-r.top)+'px'}
+MAIN.addEventListener('mouseover',e=>{const t=e.target.closest(ISO_SEL+',.iso-list li');if(!t)return;const sec=t.closest('section');
+  isoHot(sec,isoKey(t));if(t.dataset.kit)isoTip(sec,t,e)});
+MAIN.addEventListener('mousemove',e=>{const t=e.target.closest(ISO_SEL);if(t)isoTip(t.closest('section'),t,e)});
+MAIN.addEventListener('mouseout',e=>{const t=e.target.closest(ISO_SEL+',.iso-list li');if(!t||(e.relatedTarget&&t.contains(e.relatedTarget)))return;
+  const sec=t.closest('section');isoHot(sec,null);isoTip(sec,null)});
+MAIN.addEventListener('click',e=>{const b=e.target.closest('.iso-back');if(b){isoPick(b.closest('section'),null);return}
+  const t=e.target.closest(ISO_SEL+',.iso-list li');if(t){isoPick(t.closest('section'),isoKey(t));return}
+  if(e.target.closest('.iso svg'))isoPick(e.target.closest('section'),null)});
+MAIN.addEventListener('keydown',e=>{const t=e.target.closest('.iso-list li');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();isoPick(t.closest('section'),t.dataset.key)}});
+"""
 
 
 GRAPH_JS = r"""function initGraf(){
