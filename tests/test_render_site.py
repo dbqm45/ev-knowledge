@@ -467,7 +467,7 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('href="#komunikat--ocpp-2.0.1--Authorize"', auth)
         self.assertIn('data-i="u:ISO 15118"', data)                   # the unavailable standard keeps its card
         self.assertIn("function mmInit(box)", self.page)
-        self.assertIn("a[data-mmv]", self.page)                      # a variant node opens the variant in Sequence
+        self.assertIn("a[data-mmv]", self.page)                      # a variant node opens the variant in Scenarios
 
     def test_graph_starts_filtered_with_legend_above_the_canvas(self):
         self.assertIn('id="gmin" value="3"', self.page)
