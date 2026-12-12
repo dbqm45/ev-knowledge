@@ -139,6 +139,14 @@ normy_platne:
     temat: "przyłączanie wytwórców do sieci nN (DE), krzywe Q(U), cos φ(P)"
     przywolana_przez: ["21-P2 R §2.7"]
     przywolana_w: [ev-energy-smart-charging-expert]
+  - norma: "EN 50549-1:2019"
+    wydawca: CENELEC
+    wydawcy: [cenelec]
+    dostep: platna
+    temat: "wymagania dla jednostek wytwórczych pracujących równolegle z siecią dystrybucyjną nN (do typu B włącznie); dotyczy stacji dwukierunkowych traktowanych jako DER"
+    przywolana_przez: ["21-P2 General §2.5.1"]
+    przywolana_w: []
+    uwaga: "Dodane w G-059 S5 (2026-12-12). OCPP 2.1 wymienia normę tylko w liście odnośników; w treści rozdziałów K, Q i R jej nie przywołuje. Wydania i ceny nie sprawdzano (sklepy CENELEC i komitetów krajowych nie były próbowane)."
   - norma: "IEC 62443, ISO/IEC 27001, EN 18031"
     wydawca: IEC / ISO / CEN-CENELEC
     wydawcy: [iec, iso, cenelec]
@@ -253,7 +261,7 @@ niezarejestrowane:
     temat: "D07.04 kto może serwisować stację: grupy i zakres uprawnień, egzamin, BHP"
     przywolana_przez: ["PL-R1316 § 14"]
     przywolana_w: [ev-charging-operations-expert]
-    uwaga: "Akty dostępne bezpłatnie w ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl są dopuszczone); do pobrania i zarejestrowania (2026-12-01)."
+    uwaga: "Akty dostępne bezpłatnie w ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl są dopuszczone); do pobrania i zarejestrowania (2026-12-01). Sama ustawa jest zarejestrowana od 2026-12-12 jako PL-PE (sources/pl-prawo.yaml); przepisów o świadectwach kwalifikacyjnych w niej nie opracowano, a rozporządzenie wykonawcze i przepisy BHP pozostają niezarejestrowane."
   - dokument: "Ustawa o prawach konsumenta, Kodeks cywilny (rękojmia, reklamacje), zasady schematów kartowych (chargeback)"
     dostep: niezarejestrowana
     klucze: [chargeback, prawa konsumenta, reklamacja usługi ładowania]

@@ -176,7 +176,7 @@ class TestDatabase(unittest.TestCase):
             self.assertEqual(n("SELECT count(*) FROM taxonomy.domains"), 152)
             self.assertEqual(n("SELECT count(*) FROM source.sources"), len(PLAN.sources))
             self.assertEqual(n("SELECT count(*) FROM source.documents"), PLAN.counts()["documents"])
-            self.assertEqual(n("SELECT count(*) FROM source.unavailable_documents"), 39)
+            self.assertEqual(n("SELECT count(*) FROM source.unavailable_documents"), 40)
             self.assertGreater(n("SELECT count(*) FROM knowledge.entity_sources WHERE unavailable_id IS NOT NULL"), 0)
             self.assertGreater(n("SELECT count(*) FROM knowledge.entity_refs"), 0)
 

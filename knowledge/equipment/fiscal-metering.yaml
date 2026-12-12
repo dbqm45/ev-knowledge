@@ -28,5 +28,8 @@ sources:
 - '[21-APP §3.2.31]'
 not_specified:
 - Legal metrology requirements for the billing meter are not part of the appendix.
+- >-
+  For the legal metrology of the billing meter see skills/ev-compliance-expert/references/metrologia.md, which covers
+  the MID directive (registered as MID) and the documents that are not available.
 confidence: verified
 last_verified: 2026-12-12

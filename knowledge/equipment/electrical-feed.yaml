@@ -23,5 +23,24 @@ device_model_variables:
 sources:
 - '[201-APP §3.2.24]'
 - '[21-APP §3.2.24]'
+- '[PL-R1316 § 2]'
+- '[PL-R1316 § 21]'
+- '[21-P2 K23]'
+- '[21-P2 K27]'
+not_specified:
+- >-
+  Conclusion: in Poland the connection capacity, the rated voltage and the system of the supply network, which PL-R1316
+  § 21 asks for in the technical description of a station, fit the ElectricalFeed ratings. PL-R1316 counts an
+  installation with another source of electricity as a possible supply network (§ 2), so a feed from local generation or
+  storage is also covered. See site configuration grid-connection-switchboard-pl.
+- >-
+  OCPP 2.1 use cases K23 and K27 refer to what the local grid connection can carry and to local generation, but neither
+  names the ElectricalFeed component. Conclusion: a station with a separate feed from local generation can describe it
+  as a second ElectricalFeed (site configuration ems-local-generation).
+- >-
+  Grid connection requirements of the distribution system operator and installation standards are not covered: IEC
+  60364-7-722 is not available, and the connection conditions were not reviewed in any registered source.
+unavailable:
+- IEC 60364-7-722
 confidence: verified
 last_verified: 2026-12-12

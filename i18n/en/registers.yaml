@@ -40,6 +40,9 @@ unavailable:
     topic: "certification of inverters and AC V2G vehicles (USA)"
   - name: "VDE-AR-N 4105"
     topic: "connecting generators to the LV grid (DE), Q(U) and cos φ(P) curves"
+  - name: "EN 50549-1:2019"
+    topic: "requirements for generating plants operating in parallel with an LV distribution network (up to and including type B); relevant to bidirectional stations treated as a DER"
+    note: "Added in G-059 S5 (2026-12-12). OCPP 2.1 lists the standard only among its references; the text of blocks K, Q and R does not cite it. Edition and price not checked (the stores of CENELEC and the national committees were not tried)."
   - name: "IEC 62443, ISO/IEC 27001, EN 18031"
     topic: "industrial cybersecurity, ISMS, RED requirements for radio equipment"
   - name: "IEC 63110, IEC 63119"
@@ -101,7 +104,7 @@ unavailable:
   - name: "Prawo energetyczne (przepisy o świadectwach kwalifikacyjnych) i rozporządzenie w sprawie kwalifikacji osób zajmujących się eksploatacją urządzeń, przepisy BHP przy urządzeniach energetycznych"
     name_en: "The Energy Law (provisions on qualification certificates) and the regulation on the qualifications of persons operating equipment; OHS rules for energy equipment"
     topic: "D07.04 who may service a station: groups and scope of qualifications, the exam, OHS"
-    note: "The acts are available free of charge in ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl are allowed); to be downloaded and registered (2026-12-01)."
+    note: "The acts are available free of charge in ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl are allowed); to be downloaded and registered (2026-12-01). The act itself has been registered since 2026-12-12 as PL-PE (sources/pl-prawo.yaml); its provisions on qualification certificates have not been covered, and the implementing regulation and the OHS rules remain unregistered."
   - name: "Ustawa o prawach konsumenta, Kodeks cywilny (rękojmia, reklamacje), zasady schematów kartowych (chargeback)"
     name_en: "The Consumer Rights Act, the Civil Code (statutory warranty, complaints), card scheme rules (chargeback)"
     topic: "D07.06 the deadline and form for handling a driver's complaint, refunds outside PSD2"
@@ -170,6 +173,7 @@ source_notes:
   EIPA-STAT: "Last row: 07.11.2026. Columns: charge points (locations, stations, points), CNG/LNG refuelling points (locations, stations, points). The page does not define the columns beyond the headers."
   EIPA-API: "A link from the page https://eipa.udt.gov.pl/operator/docs. The user manual (EIPA-instrukcja-obslugi-1205.pdf) was downloaded, not reviewed and not registered."
   PL-EMOB: "The base act DU/2018/317 has the status IN_FORCE; after the consolidated text 2026/1243 the API shows no further amending acts (as of 2026-11-07). The act implements, among others, Directive 2014/94/EU, repealed by AFIR Article 25 from 13.04.2024."
+  PL-PE: "Downloaded 2026-12-12 (G-059 S5). The base act DU/1997/348 has the status IN_FORCE. After this consolidated text the API lists the amending acts DU/2026/516, 607, 900, 1347, 1348 (as of 2026-12-12); their content was not checked. Referred to by PL-R1316 § 2 (art. 3 pkt 10 and 11), § 14 and § 20."
   PL-R1316: "Status in the API: in force (2026-11-07); legal basis: Article 17(1) of the electromobility act."
   PL-DOST: "Implements Directive (EU) 2019/882 (EAA). Status in the API: in force, entry into force 2025-06-28 (as of 2026-11-07). The original text; the consolidated text was not checked."
   OCMF: "A data format for signed meter readings; FV in the example = 1.4. The public key and signature verification are outside the scope of the format (out-of-band)."
@@ -234,6 +238,7 @@ titles:
   EIPA-STAT: 'EIPA: Statistics (number of locations, stations and charge points and CNG/LNG refuelling points, as at the end of the month since 31.12.2019), snapshot of 2026-11-07'
   EIPA-API: 'EIPA REST API 2.1: the OpenAPI specification for operators of publicly accessible charging and refuelling stations'
   PL-EMOB: 'Act of 11 January 2018 on electromobility and alternative fuels: consolidated text (Announcement of the Marshal of the Sejm of 1.09.2026, Dz.U. 2026 item 1243)'
+  PL-PE: 'Act of 10 April 1997, the Energy Law: consolidated text (Announcement of the Marshal of the Sejm of 5.12.2025, Dz.U. 2026 item 43)'
   PL-R1316: Regulation of the Minister of Energy of 26 June 2019 on technical requirements for charging stations and charge points that form part of the road public transport charging infrastructure (Dz.U. 2019 item 1316)
   PL-DOST: Act of 26 April 2024 on ensuring that economic operators meet the accessibility requirements of certain products and services (Dz.U. 2024 item 731)
 

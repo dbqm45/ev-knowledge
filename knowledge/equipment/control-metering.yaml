@@ -15,5 +15,13 @@ device_model_variables:
 sources:
 - '[201-APP §3.2.20]'
 - '[21-APP §3.2.20]'
+- '[SUNSPEC-M203]'
+- '[21-P2 K23]'
+not_specified:
+- >-
+  The appendix does not say where the meter sits. Conclusion: a meter at the grid connection that the EMS reads, as in
+  K23 where the EMS measures the other loads, is outside the station and not a ControlMetering component of it. Such a
+  site meter can be read over Modbus; SunSpec model 203 describes a three-phase wye-connected meter with currents,
+  voltages, frequency and power per phase.
 confidence: verified
 last_verified: 2026-12-12
