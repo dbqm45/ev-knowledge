@@ -44,10 +44,10 @@ Checked in the cached text on 2026-12-12.
 
 - **Power cabinet and dispenser (split DC system).** The words "dispenser", "power cabinet", "power unit" and
   "satellite" do not occur in any cached OCA document (OCPP 1.6, 2.0.1, 2.1 parts and appendices, searched
-  2026-12-12). OCPI and OICP texts were not in the cache during this search and still need checking.
+  2026-12-12). OCPI 2.3.0, OICP 2.3 and AFIR were checked later (S4, 2026-12-12) with the same result.
   - Candidate sources, to be checked (hints, not facts):
     - IEC 61851-23 (DC charging station; probably a paid standard),
-    - AFIR definitions of recharging point, station and pool (`sources/eu-afir.yaml`; text blocked, G-004),
+    - AFIR definitions of recharging point, station and pool (`sources/eu-afir.yaml`; checked in S4),
     - OCPI 2.3.0 Locations.
   - Until a source is found, the presentation must not present the split system as described by a standard.
   - **Conclusion** (to verify against the sources): in OCPP terms a power cabinet with several dispensers can be one
@@ -103,11 +103,20 @@ Checked in the cached text on 2026-12-12.
     configuration `integrated-payment-terminal` and the OCPI process `payment-terminal` link to it.
   - Not in this package: C17 (prepaid card, no terminal), C24 (stand-alone kiosk, described as a site configuration
     only), C25 (QR code with `WebPaymentsCtrlr`), and the `TariffCostCtrlr` variables of the default tariff (I07).
-- [ ] **S4. Split DC system.** Search OCPI 2.3.0, OICP and the registered EU acts for a definition of a dispenser or
+- [x] **S4. Split DC system.** Search OCPI 2.3.0, OICP and the registered EU acts for a definition of a dispenser or
   power cabinet.
   - Add paid standards to `sources/niedostepne.yaml` with the skills and files that need them.
   - Until then, the equipment catalogue gets no power cabinet entry. The picture may show one only with the label
     "illustrative, no source".
+  - Done 2026-12-12. Searched the registered texts of OCPI 2.3.0, OICP 2.3 (CPO data types and services) and AFIR
+    (all downloaded with matching SHA-256 and indexed) besides the OCA documents: none defines a power cabinet or a
+    dispenser for charging; AFIR uses "dispenser" only for hydrogen. What the sources do give: an EVSE / recharging
+    point serves one vehicle at a time (`[OCPI230 §2.2]`, `[AFIR art. 2 pkt 48]`), AFIR power output exists per point,
+    station and pool (`[AFIR art. 2 pkt 44]`), and OCPP internal load balancing lets the EVSEs of one station share a
+    fixed limit (`[201-P2 K04]`). This is the new site configuration `shared-power-station`; the power cabinet itself
+    stays without a catalogue entry.
+  - IEC 61851-23 is recorded in `sources/niedostepne.yaml` as blocked (webstore.iec.ch refused by the proxy, edition
+    and price not checked); no registered document refers to it. Buying it stays an owner decision (below).
 - [ ] **S5. Grid side and site energy.** Register the sources for the grid connection, main switchboard, site
   metering, PV and storage, or record them as unavailable.
   - Map the `ElectricalFeed`, `LocalEnergyStorage`, `FiscalMetering` and `ControlMetering` components to them.

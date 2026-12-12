@@ -126,6 +126,10 @@ unavailable:
   - name: "EVRF „E-mobility ID-codes: the purpose of IDs, ID usage and ID format”, eMI3 V1.0 Part 2, DIN SPEC 91286:2011-11, ISO 3166-1, ITU-T E.164"
     topic: "EVSE ID and contract ID formats (eMA ID, EvcoID), country codes and telephone numbering in identifiers"
     note: "The EVRF document may be downloadable from evroaming.org and is a candidate for registration. The EMAID check digit cannot be verified today."
+  - name: "IEC 61851-23 (stacja ładowania DC; wydanie nieustalone)"
+    name_en: "IEC 61851-23 (DC charging station; edition not established)"
+    topic: "construction of a DC charging station, possibly split into a power cabinet and dispensers; a hint where to look, the content of the standard is unknown"
+    note: "Candidate from todo/plan-site-equipment.md (S4). No registered document refers to part 23 without a further number (AFIR and the OCPP appendices refer only to EN 61851-23-1, entry above). webstore.iec.ch refused by the session proxy (403, 2026-12-12), so neither the edition nor the price was checked. The words 'dispenser' and 'power cabinet' do not occur in OCPP 1.6/2.0.1/2.1, OCPI 2.3.0, OICP 2.3 (data types and CPO services) or AFIR (except for a hydrogen dispenser)."
 
 source_notes:
   BNETZA-LIS: "An XLSX sheet; tools/ev_kb.py does not index it, so cite without a locator. Reporting obligation: public points > 3.7 kW commissioned since 17.03.2016; points > 22 kW complete."

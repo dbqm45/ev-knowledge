@@ -14,8 +14,8 @@ processes: [smart-charging-central]
 sources: ['[201-P1 §7.1]', '[201-P1 §7.2]', '[201-APP §3.2.24]', '[21-APP §3.2.24]']
 not_specified:
 - >-
-  Conclusion: a split DC system (power cabinet with dispensers) has no own description in the cached OCA documents; whether
-  it is modelled as one station with several EVSEs is open (work package S4 in todo/plan-site-equipment.md).
+  A split DC system (power cabinet with dispensers) is not described in any registered document; the sourced part
+  of it, several EVSEs sharing one limit, is the site configuration shared-power-station.
 - The OCPP 2.1 version of Part 1 is not in the source registry; the numbering rules are taken from 2.0.1.
 confidence: verified
 last_verified: 2026-12-12

@@ -18,7 +18,7 @@
 #   (gdy nazwa zawiera słowo, które dotyczy też dokumentów dostępnych, np. „SunSpec”).
 # - `przywolana_w`: skille, które wymieniają dokument (stan 2026-11-07). Aktualizuj przy zmianach.
 
-updated: 2026-12-03
+updated: 2026-12-12
 
 # Decyzja właściciela projektu (2026-12-03): projekt na razie nie przewiduje zakupu norm płatnych. Luki zostają oznaczone
 # (status NIEDOSTĘPNE, znacznik „płatna”, link do wydawcy), a treści norm nie uzupełniamy z pamięci. Ewentualny zakup
@@ -298,6 +298,19 @@ niezarejestrowane:
     przywolana_w: [ev-domain-expert, ev-ocpi-roaming-expert, ev-product-designer]
     uwaga: "Dokument EVRF może być do pobrania z evroaming.org — kandydat do rejestracji. Cyfry kontrolnej EMAID nie da się dziś sprawdzić."
 
+  - norma: "IEC 61851-23 (stacja ładowania DC; wydanie nieustalone)"
+    wydawca: IEC
+    wydawcy: [iec]
+    dostep: zablokowany
+    temat: "budowa stacji ładowania DC, w tym możliwy podział na szafę mocy (power cabinet) i dystrybutory (dispensers); to wskazówka, gdzie szukać, treści normy nie znamy"
+    przywolana_przez: []
+    przywolana_w: []
+    uwaga: >-
+      Kandydat z todo/plan-site-equipment.md (S4). Żaden zarejestrowany dokument nie przywołuje części 23 bez dalszego
+      numeru (AFIR i dodatki OCPP przywołują tylko EN 61851-23-1, wpis powyżej). webstore.iec.ch odrzucony przez proxy
+      sesji (403, 2026-12-12), więc nie sprawdzono ani wydania, ani ceny. Słów „dispenser” i „power cabinet” nie ma
+      w OCPP 1.6/2.0.1/2.1, OCPI 2.3.0, OICP 2.3 (typy danych i usługi CPO) ani w AFIR (poza dystrybutorem wodoru).
+
 hosty_zablokowane:
   - host: modelcontextprotocol.io
     data: 2026-11-07
@@ -317,6 +330,9 @@ hosty_zablokowane:
   - host: eur-lex.europa.eu
     data: 2026-11-18
     obejscie: "brak — zapora CloudFront (HTTP 202, x-amzn-waf-action: challenge); publications.europa.eu odrzucony przez proxy; docs/DO-ZROBIENIA.md"
+  - host: webstore.iec.ch
+    data: 2026-12-12
+    obejscie: "brak — odmowa proxy sesji (403); katalog i ceny norm IEC (m.in. IEC 61851-23) niesprawdzone"
   - host: modbus.org
     data: 2026-12-01
   - host: www.modbus.org
