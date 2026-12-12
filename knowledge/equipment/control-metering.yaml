@@ -1,0 +1,19 @@
+id: control-metering
+title: Control metering
+ocpp_component: ControlMetering
+category: metering
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A meter of energy, power, current or voltage. Unlike FiscalMetering, the appendix does not describe it as the
+  basis for billing.
+device_model_variables:
+- Power
+- ACCurrent
+- DCCurrent
+- DCVoltage
+sources:
+- '[201-APP §3.2.20]'
+- '[21-APP §3.2.20]'
+confidence: verified
+last_verified: 2026-12-12

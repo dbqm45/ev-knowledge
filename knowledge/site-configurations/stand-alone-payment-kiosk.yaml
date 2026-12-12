@@ -1,0 +1,20 @@
+id: stand-alone-payment-kiosk
+title: Stand-alone payment kiosk for one or more stations (OCPP 2.1)
+summary: >-
+  A central payment terminal or kiosk, not built into the station, serves one station or a group. After the PSP approves the
+  card, the kiosk sends the station or EVSE and the payment details, including pspRef, to the CSMS. The CSMS starts the
+  transaction remotely with RequestStartTransactionRequest, optionally with an evseId, and an idToken of type DirectPayment;
+  the station then follows the remote start with fixed cost use case F07, and the driver may have to choose the EVSE at the
+  station. After the session the CSMS settles the cost through the kiosk or directly with the PSP, and may show a
+  receipt URL with SetDisplayMessageRequest.
+topology: direct
+protocols: [ocpp-2.1]
+actors: [driver, payment-provider, csms]
+equipment: [charging-station, evse, connector]
+other_elements:
+- Payment kiosk or stand-alone terminal shared by the site; it talks to the PSP and the CSMS, not to the station.
+sources: ['[21-P2 C24]', '[21-P2 C24.FR.10]', '[21-P2 C24.FR.11]']
+not_specified:
+- Part 2 states that the communication between the CSMS and the payment kiosk is out of scope [21-P2 C24].
+confidence: verified
+last_verified: 2026-12-12

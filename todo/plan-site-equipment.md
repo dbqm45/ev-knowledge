@@ -63,8 +63,16 @@ Checked in the cached text on 2026-12-12.
 
 ## Work packages
 
-- [ ] **S1. Equipment catalogue.** New kind `knowledge/equipment/<id>.yaml`, a model decision similar to the data
+- [x] **S1. Equipment catalogue.** New kind `knowledge/equipment/<id>.yaml`, a model decision similar to the data
   types in G-015.
+  - Done 2026-12-12: 55 files, one per physical component, each citing `[201-APP §3.2.N]` and `[21-APP §3.2.N]` (the
+    section numbers and the typical variable names are the same in both appendices). As built, the name field is
+    `title`, the variable names are in `device_model_variables`, and `variables` links to described files of
+    `knowledge/variables/`. Validated by `knowledge_check.py`, served by `ev_kb.py equipment` and the MCP tool
+    `ev_equipment`, stored as `equipment` records (migration 0019), tested in `tests/test_site_equipment.py`.
+  - The categories are `station`, `evse-connector`, `power`, `metering`, `protection`, `user-interface`,
+    `cooling-environment`, `tamper`, `site-parking`, `general`. **Conclusion:** this grouping is editorial; OCPP does
+    not group the components. A payment terminal is not a physical component of the appendix, so it has no entry (S3).
   - Fields: `id`, `name`, `category`, `ocpp_component`, `description`, `variables`, `sources`, `not_specified`,
     `unavailable`.
   - Supporting work: schema check in `knowledge_check.py`, a database migration and an `ev_kb` command.
@@ -73,10 +81,16 @@ Checked in the cached text on 2026-12-12.
     `ConnectedEV` `[201-APP §3.2.13]` and `LocalEnergyStorage` `[201-APP §3.2.40]`.
   - Category grouping (station, EVSE and connector, user interface and payment, metering, protection and safety,
     cooling and environment, site and parking) is editorial: mark it as **Conclusion**.
-- [ ] **S2. Site configurations.** New kind `knowledge/site-configurations/<id>.yaml` from `[201-P1 §8.1]` to
+- [x] **S2. Site configurations.** New kind `knowledge/site-configurations/<id>.yaml` from `[201-P1 §8.1]` to
   `[201-P1 §8.6]`, plus EVSE and connector numbering `[201-P1 §7.1]` and `[201-P1 §7.2]`.
   - Each configuration lists its equipment (S1), its actors and the processes that apply.
   - The OCPP 2.1 part 1 is not in the registry yet (G-005).
+  - Done 2026-12-12: 9 files. Six topologies (`direct-to-csms`, `local-proxy`, `local-controller`,
+    `non-ocpp-via-local-controller`, `dso-signals-to-csms`, `csms-and-ems-parallel`), `multi-evse-station` (numbering
+    and electrical feeds `[201-APP §3.2.24]`), and two OCPP 2.1 payment setups, `integrated-payment-terminal`
+    `[21-P2 C18]` and `stand-alone-payment-kiosk` `[21-P2 C24]`. Elements outside the catalogue (local proxy, EMS,
+    payment terminal) are named in `other_elements`. Served by `ev_kb.py site` and the MCP tool
+    `ev_site_configuration`, stored as `site_configuration` records linked to equipment and processes (migration 0019).
 - [ ] **S3. Payment terminal in OCPP 2.1.** New process for the locally connected payment terminal (`[21-P2 C17]` to
   `[21-P2 C21]`) with requirements, messages and the `WebPaymentsCtrlr` and `TariffCostCtrlr` variables.
   - Link it to the OCPI process `payment-terminal`.

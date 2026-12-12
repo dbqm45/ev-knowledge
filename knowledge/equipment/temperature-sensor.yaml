@@ -1,0 +1,18 @@
+id: temperature-sensor
+title: Temperature sensor
+ocpp_component: TemperatureSensor
+category: cooling-environment
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Measures temperature at a point inside the station; several measuring points of one sensor controller are reported
+  under different instance keys.
+device_model_variables:
+- Active
+- Problem
+- Temperature
+sources:
+- '[201-APP §3.2.50]'
+- '[21-APP §3.2.50]'
+confidence: verified
+last_verified: 2026-12-12

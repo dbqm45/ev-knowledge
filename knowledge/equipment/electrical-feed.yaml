@@ -1,0 +1,27 @@
+id: electrical-feed
+title: Electrical feed
+ocpp_component: ElectricalFeed
+category: power
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: 'An incoming power connection of the station: from the grid or distribution network, or from local generation
+  or storage. It can carry the ratings of that feed such as power, fusing and upstream metering. A station with several feeds
+  has to show which feed supplies each EVSE and which supplies the station''s own consumption; a station with one feed may
+  leave it out and report these values on ChargingStation.'
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- PowerType
+- Power
+- Energy
+- DCVoltage
+- SupplyPhases
+- PhaseRotation
+- ACVoltage
+sources:
+- '[201-APP §3.2.24]'
+- '[21-APP §3.2.24]'
+confidence: verified
+last_verified: 2026-12-12

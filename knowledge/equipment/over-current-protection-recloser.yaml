@@ -1,0 +1,20 @@
+id: over-current-protection-recloser
+title: Overcurrent protection recloser
+ocpp_component: OverCurrentProtectionRecloser
+category: protection
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Re-arms an overcurrent protection after it tripped, with a number of retries or on a remote command.
+device_model_variables:
+- Enabled
+- Active
+- Complete
+- Problem
+- Mode
+- Tries
+sources:
+- '[201-APP §3.2.42]'
+- '[21-APP §3.2.42]'
+confidence: verified
+last_verified: 2026-12-12

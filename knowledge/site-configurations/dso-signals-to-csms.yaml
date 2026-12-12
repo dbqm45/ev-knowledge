@@ -1,0 +1,17 @@
+id: dso-signals-to-csms
+title: Grid operator signals to the CSMS
+summary: >-
+  Only the CSMS talks to the stations. It receives smart charging signals from the DSO, mostly driven by grid limits, over a
+  protocol other than OCPP such as OpenADR or OSCP, and turns them into charging profiles or schedules for its stations.
+  Part 1 describes it as the setup for operators that want full control of the energy their stations use.
+topology: dso-signals
+protocols: [ocpp-2.0.1]
+actors: [dso, csms, cpo]
+equipment: [charging-station, evse]
+processes: [smart-charging-central]
+sources: ['[201-P1 §8.5]']
+unavailable: [OpenADR]
+not_specified:
+- The DSO to CSMS protocol is outside OCPP; Part 1 names OpenADR and OSCP only as examples.
+confidence: verified
+last_verified: 2026-12-12

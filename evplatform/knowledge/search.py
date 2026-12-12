@@ -27,8 +27,8 @@ CANDIDATES = 100
 NAME_CANDIDATES = 2000        # keys containing a query word; filtered in Python by the full name match
 STOP = {"the", "and", "for", "with", "what", "how", "does", "are", "is", "of", "to", "in", "a", "an", "on", "do", "can"}
 # Authority order of the result (F4-06): official requirements and messages first, then processes, then our skills.
-KIND_RANK = {"requirement": 0, "message": 1, "data_type": 2, "variable": 3, "action": 4, "process": 5, "skill_reference": 6,
-             "skill": 7}
+KIND_RANK = {"requirement": 0, "message": 1, "data_type": 2, "variable": 3, "action": 4, "process": 5,
+             "site_configuration": 6, "equipment": 7, "skill_reference": 8, "skill": 9}
 
 
 PROTOCOL_WORDS = {"ocpp", "ocpi", "oicp", "ocmf", "ocpp-j"}
@@ -217,7 +217,7 @@ def search(conn: Any, query: str, limit: int = 5, protocol: str | None = None, v
         h["names_match"] = names_the_record(toks, h["kind"], h["key"])
     hits.sort(key=lambda h: (not h["names_match"], bool(named) and h["version"] not in named,
                              -len(name_tokens(h["kind"], h["key"])) if h["names_match"] else 0,
-                             KIND_RANK.get(h["kind"], 9), -h["score"], h["key"]))
+                             KIND_RANK.get(h["kind"], 10), -h["score"], h["key"]))
     for h in hits:
         if not h.pop("names_match"):
             continue

@@ -1,0 +1,20 @@
+id: ground-isolation-protection
+title: Ground isolation protection
+ocpp_component: GroundIsolationProtection
+category: protection
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: An insulation tester used in the station's self-test to check, while no EV is connected, that floating circuits
+  are isolated.
+device_model_variables:
+- Enabled
+- Active
+- Complete
+- Problem
+- Impedance
+sources:
+- '[201-APP §3.2.33]'
+- '[21-APP §3.2.33]'
+confidence: verified
+last_verified: 2026-12-12

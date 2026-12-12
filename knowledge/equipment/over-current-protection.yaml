@@ -1,0 +1,17 @@
+id: over-current-protection
+title: Overcurrent protection
+ocpp_component: OverCurrentProtection
+category: protection
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Cuts the supply to protect the equipment when the current on any phase is well above its rating.
+device_model_variables:
+- Active
+- Operated
+- ACCurrent
+sources:
+- '[201-APP §3.2.41]'
+- '[21-APP §3.2.41]'
+confidence: verified
+last_verified: 2026-12-12

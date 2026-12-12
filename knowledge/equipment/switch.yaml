@@ -1,0 +1,18 @@
+id: switch
+title: Switch
+ocpp_component: Switch
+category: general
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A generic electromechanical input, optionally with remote resetting to a default. The kind of input is told apart
+  by the instance key of the variable.
+device_model_variables:
+- Enabled
+- Active
+- State
+sources:
+- '[201-APP §3.2.49]'
+- '[21-APP §3.2.49]'
+confidence: verified
+last_verified: 2026-12-12

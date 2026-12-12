@@ -65,7 +65,7 @@ PLATFORM_WRITE_TOOLS: frozenset[str] = frozenset()
 RULES = """Zasady: (1) nic z pamięci — fakty o protokołach, normach i regulacjach bierz z tych narzędzi i podawaj ze
 znacznikiem [ID §sekcja] oraz nazwą dokumentu słowami; (2) kolejność: ev_route → ev_skill (procedura, pułapki,
 references) → ev_search / ev_cite → ev_check gotowego tekstu (answer=true: reguły odpowiedzi); dane strukturalne: ev_process (przepływ i warianty),
-ev_action, ev_message (pola i statusy), ev_type (enumeracje i typy pól), ev_requirements (do przeglądów kodu, story i projektów), ev_variable; stan źródeł: ev_sources, ev_unavailable; pokrycie i kontrola procesu: ev_process_coverage, ev_process_validate; (3) rekomendacje oznaczaj „Wniosek”; (4) czego baza nie
+ev_action, ev_message (pola i statusy), ev_type (enumeracje i typy pól), ev_equipment i ev_site_configuration (urządzenia i konfiguracje stacji), ev_requirements (do przeglądów kodu, story i projektów), ev_variable; stan źródeł: ev_sources, ev_unavailable; pokrycie i kontrola procesu: ev_process_coverage, ev_process_validate; (3) rekomendacje oznaczaj „Wniosek”; (4) czego baza nie
 obejmuje, mów wprost; (5) gdy odpowiedź zależy od normy płatnej lub dokumentu niedostępnego (pole `unavailable`
 w wynikach, status UNAVAILABLE), napisz to w pierwszym zdaniu odpowiedzi: której normy nie da się sprawdzić i dlaczego;
 (6) źródła poufne (np. eMIP): tylko ev_confidential_check — podajesz werdykt, informację o poufności i link do wydawcy,
@@ -354,6 +354,26 @@ def ev_type(name: str | None = None, protocol: str | None = None, query: str | N
     separate files; pass `protocol` to get one of them. `query` searches names, titles, values and fields. Without
     arguments: the list of described types. A type that is not listed is not described here: do not fill it in."""
     return ev_kb_model.cmd_type(_clip(name, 200), _clip(protocol, 40), _clip(query, 300), ROOT)
+
+
+@server.tool(title="Charging site equipment", annotations=READ_ONLY)
+@_enveloped
+def ev_equipment(id: str | None = None, query: str | None = None, category: str | None = None) -> dict[str, Any]:
+    """A device or part of a charging site (e.g. id="ac-dc-converter" or the OCPP component name "AcDcConverter"):
+    what it is, its OCPP Device Model component and typical variables, and the site configurations that use it. `query`
+    searches names, descriptions and variables; `category` filters the editorial grouping (station, evse-connector, power,
+    metering, protection, user-interface, cooling-environment, tamper, site-parking, general). Without arguments: the
+    catalogue. Equipment that is not listed is not described here: do not fill it in."""
+    return ev_kb_model.cmd_equipment(_clip(id, 200), _clip(query, 300), _clip(category, 40), ROOT)
+
+
+@server.tool(title="Charging site configuration", annotations=READ_ONLY)
+@_enveloped
+def ev_site_configuration(id: str | None = None, query: str | None = None) -> dict[str, Any]:
+    """A charging site configuration (e.g. id="local-controller", "multi-evse-station", "integrated-payment-terminal"):
+    the topology from OCPP Part 1 or a payment setup from OCPP 2.1, with its equipment, actors, other elements outside
+    the catalogue and related processes. `query` searches titles and summaries. Without arguments: the list."""
+    return ev_kb_model.cmd_site_configuration(_clip(id, 200), _clip(query, 300), ROOT)
 
 
 @server.tool(title="Registered sources", annotations=READ_ONLY)
@@ -763,10 +783,10 @@ def ev_impact(document: str, locators: list[str] | None = None, job_id: str | No
 def ev_graph(kind: str, key: str, depth: int = 1, direction: str = "both",
              ref_types: list[str] | None = None) -> dict[str, Any]:
     """Records linked to one record of the current index build, by the explicit references the importer records (F4-07):
-    a process or an action uses messages and variables, a message uses data types and other messages. `kind` and `key`
+    a process or an action uses messages and variables, a message uses data types and other messages, a site configuration uses equipment and processes. `kind` and `key`
     as in the database (for example message, "ocpp-2.0.1/Reset"; process, "ac-charging-rfid"); `direction` is out (what
     the record uses), in (what uses it) or both; `depth` 1 to 4; `ref_types` limits the edge types (message, variable,
-    data_type …). Returns nodes with their distance and the typed edges between them; at most 500 nodes."""
+    data_type, equipment, process …). Returns nodes with their distance and the typed edges between them; at most 500 nodes."""
     from evplatform.knowledge import graph
     return _with_db(lambda c: graph.related(c, kind, key, depth, direction, ref_types))
 

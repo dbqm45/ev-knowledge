@@ -1,0 +1,19 @@
+id: connector-protection-release
+title: Connector protection release
+ocpp_component: ConnectorProtectionRelease
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: An outer guard, such as a shutter or a holster lock, that stops people from touching contacts which could become
+  live after some other fault.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- Tripped
+sources:
+- '[201-APP §3.2.18]'
+- '[21-APP §3.2.18]'
+confidence: verified
+last_verified: 2026-12-12

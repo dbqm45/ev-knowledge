@@ -1,0 +1,21 @@
+id: multi-evse-station
+title: One charging station with several EVSEs and connectors
+summary: >-
+  A station with more than one EVSE, each with one or more connectors. EVSEs are numbered 1, 2, 3 and so on without gaps,
+  and evseId 0 means the whole station (commands from the CSMS) or its main controller (reports from the station).
+  Connectors are numbered from 1 on every EVSE, again without gaps. If several electrical feeds supply the station, it has
+  to show which feed supplies each EVSE and which supplies its own consumption; with a single feed the feed data may be
+  reported on ChargingStation.
+topology: direct
+protocols: [ocpp-2.0.1, ocpp-2.1]
+actors: [csms, cpo]
+equipment: [charging-station, evse, connector, electrical-feed, power-contactor, fiscal-metering]
+processes: [smart-charging-central]
+sources: ['[201-P1 §7.1]', '[201-P1 §7.2]', '[201-APP §3.2.24]', '[21-APP §3.2.24]']
+not_specified:
+- >-
+  Conclusion: a split DC system (power cabinet with dispensers) has no own description in the cached OCA documents; whether
+  it is modelled as one station with several EVSEs is open (work package S4 in todo/plan-site-equipment.md).
+- The OCPP 2.1 version of Part 1 is not in the source registry; the numbering rules are taken from 2.0.1.
+confidence: verified
+last_verified: 2026-12-12

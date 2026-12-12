@@ -1,0 +1,16 @@
+id: local-energy-storage
+title: Local energy storage
+ocpp_component: LocalEnergyStorage
+category: power
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: An energy storage device at the site.
+device_model_variables:
+- EnergyCapacity
+- Identity
+sources:
+- '[201-APP §3.2.40]'
+- '[21-APP §3.2.40]'
+confidence: verified
+last_verified: 2026-12-12

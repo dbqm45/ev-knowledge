@@ -1,0 +1,17 @@
+id: shock-sensor
+title: Shock sensor
+ocpp_component: ShockSensor
+category: tamper
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Measures impacts and accelerations that may mean the station was damaged.
+device_model_variables:
+- Enabled
+- Active
+- Force
+sources:
+- '[201-APP §3.2.47]'
+- '[21-APP §3.2.47]'
+confidence: verified
+last_verified: 2026-12-12

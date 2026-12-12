@@ -1,0 +1,18 @@
+id: spaces-count-signage
+title: Spaces count signage
+ocpp_component: SpacesCountSignage
+category: site-parking
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: An electronic sign on which the controller of a large charging site shows passing traffic how many spaces are
+  free.
+device_model_variables:
+- Enabled
+- Active
+- Count
+sources:
+- '[201-APP §3.2.48]'
+- '[21-APP §3.2.48]'
+confidence: verified
+last_verified: 2026-12-12

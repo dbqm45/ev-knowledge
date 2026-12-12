@@ -1,0 +1,19 @@
+id: upstream-protection-trigger
+title: Upstream protection trigger
+ocpp_component: UpstreamProtectionTrigger
+category: protection
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Circuitry that makes a protection device upstream cut the power to the whole installation after a serious fault
+  was detected.
+device_model_variables:
+- Enabled
+- Active
+- Tripped
+- Problem
+sources:
+- '[201-APP §3.2.53]'
+- '[21-APP §3.2.53]'
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,20 @@
+id: local-controller
+title: Several charging stations behind a local controller
+summary: >-
+  A local controller sits between the CSMS and a group of stations and, unlike a proxy, can send messages to the stations
+  itself, for example to set charging limits in local smart charging. The CSMS addresses it by its own charging station
+  identity; for OCPP it is a charging station without EVSEs or connectors. Whether the CSMS knows the group from manual
+  configuration or works it out from IP addresses and BootNotification data is up to the CSMS implementation.
+topology: local-controller
+protocols: [ocpp-2.0.1]
+actors: [csms, cpo]
+equipment: [local-controller, charging-station, data-link, evse, connector]
+processes: [smart-charging-local-external, firmware-publish-local]
+sources: ['[201-P1 §8.3]', '[201-APP §3.2.39]']
+not_specified:
+- >-
+  Part 1 notes that the topology can be built in several ways; with websockets, a station that connects to the local
+  controller opens a connection with the same address to the CSMS, which can mean many connections between CSMS and
+  controller in large sites. Details are referred to the implementation guide in Part 4 [201-P1 §8.3].
+confidence: verified
+last_verified: 2026-12-12

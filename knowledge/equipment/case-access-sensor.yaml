@@ -1,0 +1,18 @@
+id: case-access-sensor
+title: Case access sensor
+ocpp_component: CaseAccessSensor
+category: tamper
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Reports that a door or service panel of the enclosure is open.
+device_model_variables:
+- Enabled
+- Active
+- Tripped
+- Problem
+sources:
+- '[201-APP §3.2.10]'
+- '[21-APP §3.2.10]'
+confidence: verified
+last_verified: 2026-12-12

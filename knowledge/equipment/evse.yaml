@@ -1,0 +1,35 @@
+id: evse
+title: EVSE
+ocpp_component: EVSE
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: The full chain of parts that carries energy from the incoming supply to the vehicle, or back.
+device_model_variables:
+- Enabled
+- Problem
+- Tripped
+- Overload
+- SupplyPhases
+- PhaseRotation
+- AllowReset
+- ACVoltage
+- ACCurrent
+- DCVoltage
+- DCCurrent
+- Power
+- VoltageImbalance
+- CurrentImbalance
+- ChargeProtocol
+- ChargingTime
+- PostChargingTime
+- Count[ChargingProfiles]
+- ISO15118EvseId
+variables:
+- EVSE.AllowReset
+sources:
+- '[201-APP §3.2.29]'
+- '[21-APP §3.2.29]'
+confidence: verified
+last_verified: 2026-12-12

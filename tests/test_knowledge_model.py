@@ -94,7 +94,7 @@ class TestDatabase(unittest.TestCase):
             c.execute(f'DROP DATABASE IF EXISTS "{cls.name}" WITH (FORCE)')
 
     def test_records_are_identical_to_the_files(self):
-        for kind in ("processes", "actions", "messages", "variables", "types"):
+        for kind in ("processes", "actions", "messages", "variables", "types", "equipment", "site-configurations"):
             self.assertEqual(set(self.db[kind]), set(self.files[kind]), kind)
             for key, data in self.files[kind].items():
                 self.assertEqual(self.db[kind][key], data, f"{kind}/{key}")
@@ -116,7 +116,9 @@ class TestDatabase(unittest.TestCase):
                  lambda: ev_kb_model.cmd_message("ocpp-2.1", "TransactionEvent", None, ROOT),
                  lambda: ev_kb_model.cmd_type(None, None, None, ROOT),
                  lambda: ev_kb_model.cmd_type("ReasonEnumType", "ocpp-2.1", None, ROOT),
-                 lambda: ev_kb_model.cmd_type(None, None, "stoppedReason", ROOT)]
+                 lambda: ev_kb_model.cmd_type(None, None, "stoppedReason", ROOT),
+                 lambda: ev_kb_model.cmd_equipment("local-controller", None, None, ROOT),
+                 lambda: ev_kb_model.cmd_site_configuration("multi-evse-station", None, ROOT)]
         ev_kb_model.set_model_provider(None)
         expected = [c() for c in calls]
         ev_kb_model.set_model_provider(dbmodel.provider(self.url))
@@ -132,6 +134,17 @@ class TestDatabase(unittest.TestCase):
         self.assertIn(("ocpp-2.0.1/TransactionEvent", "ocpp-2.0.1/TransactionType"), rows)
         self.assertIn(("ocpp-2.1/TransactionType", "ocpp-2.1/ReasonEnumType"), rows)
         self.assertNotIn(("ocpp-2.1/TransactionEvent", "ocpp-2.0.1/TransactionType"), rows)
+
+    def test_site_configurations_link_to_equipment_and_processes(self):
+        """G-059: a site configuration links to its equipment and processes; equipment to described variables."""
+        with psycopg.connect(self.url, autocommit=True) as c:
+            rows = c.execute("SELECT f.key, t.key, r.ref_type FROM knowledge.entity_refs r "
+                             "JOIN knowledge.entities f ON f.id = r.from_entity JOIN knowledge.entities t ON t.id = r.to_entity "
+                             "WHERE r.ref_type IN ('equipment', 'process', 'variable') AND f.kind IN ('equipment', 'site_configuration') "
+                             "AND f.build_id = (SELECT id FROM knowledge.index_builds WHERE status = 'current')").fetchall()
+        self.assertIn(("local-controller", "local-controller", "equipment"), rows)
+        self.assertIn(("local-controller", "smart-charging-local-external", "process"), rows)
+        self.assertIn(("evse", "EVSE.AllowReset", "variable"), rows)
 
     def test_registers_are_identical_to_the_files(self):
         """F2-10d: YAML -> database -> the structure the tools read, without differences."""

@@ -168,7 +168,7 @@ CREATE TABLE knowledge.entity_refs (                 -- links between records, p
   PRIMARY KEY (from_entity, to_entity, ref_type)
 );
 -- As built (migrations 0011 and 0016): 'data_type' added, 'boundary' and 'actor' removed (facet values, not records;
--- docs/KNOWLEDGE-DB-MAPPING.md gap 2).
+-- docs/KNOWLEDGE-DB-MAPPING.md gap 2). Migration 0019 adds 'equipment' and 'process' (site configuration links).
 
 CREATE TABLE knowledge.entity_sources (              -- every [doc_key §locator] tag of a record
   entity_id   uuid NOT NULL REFERENCES knowledge.entities(id),

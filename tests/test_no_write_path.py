@@ -49,6 +49,8 @@ CALLS = {
     "ev_requirements": [{}, {"topic": HOSTILE}],
     "ev_variable": [{}],
     "ev_type": [{"name": "ReasonEnumType"}, {"name": HOSTILE}],
+    "ev_equipment": [{}, {"id": "evse"}, {"query": HOSTILE}],
+    "ev_site_configuration": [{}, {"id": "local-controller"}, {"id": HOSTILE}],
     "ev_sources": [{}],
     "ev_unavailable": [{}],
     "ev_process_coverage": [{"process": "cold-boot"}],

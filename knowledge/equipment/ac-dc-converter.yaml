@@ -1,0 +1,24 @@
+id: ac-dc-converter
+title: AC/DC converter
+ocpp_component: AcDcConverter
+category: power
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: 'The power stage of a DC charger: it delivers an adjustable direct current into the vehicle battery while the
+  battery management system of the EV keeps control of the charge.'
+device_model_variables:
+- Enabled
+- Problem
+- Tripped
+- Overload
+- DCVoltage
+- DCCurrent
+- Power
+- Temperature
+- FanSpeed
+sources:
+- '[201-APP §3.2.2]'
+- '[21-APP §3.2.2]'
+confidence: verified
+last_verified: 2026-12-12

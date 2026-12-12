@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ev_kb  # noqa: E402
 
 ROOT = ev_kb.ROOT
-KINDS = ("processes", "actions", "messages", "requirements", "variables", "types")
+KINDS = ("processes", "actions", "messages", "requirements", "variables", "types", "equipment", "site-configurations")
 _CACHE: dict[str, tuple[tuple, dict]] = {}
 
 
@@ -448,6 +448,62 @@ def cmd_type(name: str | None = None, protocol: str | None = None, query: str | 
                          for i, t in rows), key=lambda x: -x[0])
         return {"types": [{"id": i, "kind": t.get("kind"), "title": t.get("title"), "score": sc} for sc, i, t in scored if sc][:10]}
     return {"types": [{"id": i, "kind": t.get("kind"), "title": t.get("title")} for i, t in rows]}
+
+
+# ───────────────────────────── site equipment and configurations (G-059) ─────────────────────────────
+
+def _brief_equipment(i: str, e: dict) -> dict:
+    return {"id": i, "title": e.get("title"), "ocpp_component": e.get("ocpp_component"), "category": e.get("category")}
+
+
+def site_configurations_using(equipment_id: str, root: Path = ROOT) -> list[str]:
+    """Ids of the site configurations that list the equipment."""
+    return [i for i, c in load_model(root)["site-configurations"].items() if equipment_id in (c.get("equipment") or [])]
+
+
+def cmd_equipment(id: str | None = None, query: str | None = None, category: str | None = None, root: Path = ROOT) -> dict:
+    """A device or part of a charging site (OCPP Device Model component), with the site configurations that use it."""
+    model = load_model(root)["equipment"]
+    if id:
+        e = model.get(id) or next((d for d in model.values() if str(d.get("ocpp_component", "")).lower() == id.lower()), None)
+        if e is None:
+            similar = sorted(i for i in model if id.lower() in i)[:8]
+            return {"error": f"unknown equipment {id!r}", "similar": similar,
+                    "note": "Not described in this base: do not fill it in from memory."}
+        ident = str(e.get("id"))
+        collected: list[dict] = []
+        item = {"id": ident, **_annotate(e, root, collected), "site_configurations": site_configurations_using(ident, root)}
+        return _finish({"equipment": item}, root, collected)
+    rows = [(i, e) for i, e in model.items() if not category or e.get("category") == category]
+    if query:
+        scored = sorted(((_score(query, i, str(e.get("title")), str(e.get("ocpp_component")), str(e.get("description") or ""),
+                                 " ".join(e.get("device_model_variables") or [])), i, e) for i, e in rows), key=lambda x: -x[0])
+        return {"equipment": [dict(_brief_equipment(i, e), score=sc) for sc, i, e in scored if sc][:10]}
+    return {"equipment": [_brief_equipment(i, e) for i, e in rows],
+            "note": "Categories are an editorial grouping of this base; OCPP does not group the components."}
+
+
+def cmd_site_configuration(id: str | None = None, query: str | None = None, root: Path = ROOT) -> dict:
+    """A charging site configuration (topology, payment setup, several EVSEs) with its equipment and processes."""
+    model = load_model(root)
+    configs, equipment = model["site-configurations"], model["equipment"]
+    if id:
+        c = configs.get(id)
+        if c is None:
+            return {"error": f"unknown site configuration {id!r}", "known": sorted(configs),
+                    "note": "Not described in this base: do not fill it in from memory."}
+        collected: list[dict] = []
+        item = {"id": id, **_annotate(c, root, collected)}
+        item["equipment"] = [_brief_equipment(e, equipment[e]) if e in equipment else {"id": e} for e in c.get("equipment") or []]
+        item["processes"] = [{"id": p, "title": (model["processes"].get(p) or {}).get("title")} for p in c.get("processes") or []]
+        return _finish({"site_configuration": item}, root, collected)
+    if query:
+        scored = sorted(((_score(query, i, str(c.get("title")), str(c.get("summary") or ""),
+                                 " ".join(c.get("equipment") or []), " ".join(c.get("other_elements") or [])), i, c)
+                         for i, c in configs.items()), key=lambda x: -x[0])
+        return {"site_configurations": [{"id": i, "title": c.get("title"), "score": sc} for sc, i, c in scored if sc][:10]}
+    return {"site_configurations": [{"id": i, "title": c.get("title"), "topology": c.get("topology"),
+                                     "protocols": c.get("protocols")} for i, c in configs.items()]}
 
 
 # ───────────────────────────── source register tools ─────────────────────────────

@@ -1,0 +1,18 @@
+id: emergency-stop-sensor
+title: Emergency stop button
+ocpp_component: EmergencyStopSensor
+category: protection
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A button for the user or bystanders to press when they see dangerous behaviour, for example smoke or fire at
+  the vehicle or the station.
+device_model_variables:
+- Enabled
+- Active
+- Tripped
+sources:
+- '[201-APP §3.2.26]'
+- '[21-APP §3.2.26]'
+confidence: verified
+last_verified: 2026-12-12

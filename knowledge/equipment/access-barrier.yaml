@@ -1,0 +1,17 @@
+id: access-barrier
+title: Access barrier
+ocpp_component: AccessBarrier
+category: site-parking
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A barrier that lets the site decide which vehicles may drive onto the charging site.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+sources:
+- '[201-APP §3.2.1]'
+- '[21-APP §3.2.1]'
+confidence: verified
+last_verified: 2026-12-12

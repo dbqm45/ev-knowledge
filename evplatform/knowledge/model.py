@@ -14,7 +14,7 @@ import datetime as dt
 from typing import Any, Callable
 
 KIND_TO_MODEL = {"process": "processes", "action": "actions", "message": "messages", "variable": "variables",
-                 "data_type": "types"}
+                 "data_type": "types", "equipment": "equipment", "site_configuration": "site-configurations"}
 
 
 class ModelUnavailable(RuntimeError):
@@ -25,9 +25,10 @@ def build_model(conn: Any) -> dict[str, dict[str, dict]]:
     build = conn.execute("SELECT id FROM knowledge.index_builds WHERE status = 'current'").fetchone()
     if build is None:
         raise ModelUnavailable("the database has no current index build; run python -m evplatform.db.importer")
-    model: dict[str, dict[str, dict]] = {k: {} for k in ("processes", "actions", "messages", "requirements", "variables", "types")}
+    model: dict[str, dict[str, dict]] = {k: {} for k in ("processes", "actions", "messages", "requirements", "variables", "types",
+                                                       "equipment", "site-configurations")}
     rows = conn.execute("SELECT kind, key, body, confidence, last_verified FROM knowledge.entities "
-                        "WHERE build_id = %s AND kind IN ('process','action','message','variable','requirement','data_type') "
+                        "WHERE build_id = %s AND kind IN ('process','action','message','variable','requirement','data_type','equipment','site_configuration') "
                         "ORDER BY path COLLATE \"C\", key COLLATE \"C\"", (build[0],)).fetchall()
     topics: dict[str, dict] = {}
     for kind, key, body, confidence, verified in rows:

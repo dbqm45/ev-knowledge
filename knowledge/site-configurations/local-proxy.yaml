@@ -1,0 +1,18 @@
+id: local-proxy
+title: Several charging stations behind a local proxy
+summary: >-
+  A group of stations sends all its OCPP traffic through one network node, the local proxy, which only routes messages.
+  Part 1 gives the example of an underground car park with poor mobile coverage: the stations sit on a LAN and the proxy
+  holds the mobile link. To each station the proxy looks like the CSMS, and to the CSMS it looks like a station; neither
+  side knows the topology.
+topology: local-proxy
+protocols: [ocpp-2.0.1]
+actors: [csms, cpo]
+equipment: [charging-station, data-link, evse, connector]
+other_elements:
+- Local proxy (LP), a message router such as a modem or router; it is not a Device Model component.
+sources: ['[201-P1 §8.2]']
+not_specified:
+- Part 1 does not say how the proxy is configured or how the stations find it.
+confidence: verified
+last_verified: 2026-12-12

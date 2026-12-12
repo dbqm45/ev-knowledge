@@ -1,0 +1,18 @@
+id: ev-retention-lock
+title: EV retention lock
+ocpp_component: EVRetentionLock
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A lock on the vehicle side that keeps the plug in while high current flows, as a safety measure.
+device_model_variables:
+- Enabled
+- Active
+- Complete
+- Problem
+sources:
+- '[201-APP §3.2.28]'
+- '[21-APP §3.2.28]'
+confidence: verified
+last_verified: 2026-12-12

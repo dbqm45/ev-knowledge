@@ -1,0 +1,19 @@
+id: connector-holster-release
+title: Connector holster release
+ocpp_component: ConnectorHolsterRelease
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A lock in the holster that keeps the connector from being taken without permission; it normally frees the connector
+  once the user is authorized.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- State
+sources:
+- '[201-APP §3.2.15]'
+- '[21-APP §3.2.15]'
+confidence: verified
+last_verified: 2026-12-12

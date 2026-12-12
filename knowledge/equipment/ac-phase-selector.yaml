@@ -1,0 +1,19 @@
+id: ac-phase-selector
+title: AC phase selector
+ocpp_component: AcPhaseSelector
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Chooses which AC phase feeds a single-phase vehicle, normally per EVSE, so that the load on the phases of the
+  site stays more even.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- PhaseRotation
+sources:
+- '[201-APP §3.2.3]'
+- '[21-APP §3.2.3]'
+confidence: verified
+last_verified: 2026-12-12

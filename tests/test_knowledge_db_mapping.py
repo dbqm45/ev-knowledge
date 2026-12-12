@@ -26,6 +26,8 @@ KIND_FILES = {
     "variable": "knowledge/variables/*/*.yaml",
     "data_type": "knowledge/types/*/*.yaml",
     "test_case": "knowledge/tests/*.yaml",
+    "equipment": "knowledge/equipment/*.yaml",
+    "site_configuration": "knowledge/site-configurations/*.yaml",
 }
 
 

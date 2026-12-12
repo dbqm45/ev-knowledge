@@ -1,0 +1,20 @@
+id: environmental-lighting
+title: Environmental lighting
+ocpp_component: EnvironmentalLighting
+category: site-parking
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: General lighting at the station that can be reported on and controlled.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- Percent
+- Power
+- Color
+sources:
+- '[201-APP §3.2.27]'
+- '[21-APP §3.2.27]'
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,20 @@
+id: elv-supply
+title: Extra-low-voltage supply
+ocpp_component: ELVSupply
+category: power
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: The low-voltage power supply, often 12 V DC, that runs the controllers, relays and other internal parts of the
+  station.
+device_model_variables:
+- EnergyImportRegister
+- Power
+- Fallback
+- StateOfCharge
+- Time
+sources:
+- '[201-APP §3.2.25]'
+- '[21-APP §3.2.25]'
+confidence: verified
+last_verified: 2026-12-12

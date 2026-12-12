@@ -1,0 +1,17 @@
+id: light-sensor
+title: Light sensor
+ocpp_component: LightSensor
+category: cooling-environment
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Reports how bright the surroundings are.
+device_model_variables:
+- Enabled
+- Problem
+- Light
+sources:
+- '[201-APP §3.2.36]'
+- '[21-APP §3.2.36]'
+confidence: verified
+last_verified: 2026-12-12

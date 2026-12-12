@@ -187,6 +187,39 @@ The importer copies the file's `sources` and adds `position` to each `body`.
 | `test_cases.requirements` | `body`; shared requirement ids → `process.requirement_test_links` with `link_status = 'inferred'` and `test_ref = 'oca:<protocol>:<id>'` |
 | `test_cases.requirements_note` | `body` |
 
+### `equipment`: `knowledge/equipment/<id>.yaml`
+
+One entity per file (migration 0019). Key: `id`. A device or part of a charging site tied to an OCPP Device Model
+physical component (G-059).
+
+| Field | Lands in |
+|---|---|
+| `id` | `key` |
+| `title` | `title` |
+| `ocpp_component`, `category`, `protocols`, `description`, `device_model_variables` | `body` |
+| `variables` | `body`; → `entity_refs` `variable` |
+| `sources` | `body` and `entity_sources` |
+| `unavailable` | `body` and `entity_sources` (unavailable) |
+| `not_specified` | `body` |
+| `confidence`, `last_verified` | columns |
+
+### `site_configuration`: `knowledge/site-configurations/<id>.yaml`
+
+One entity per file (migration 0019). Key: `id`. A charging site setup with its equipment, actors and processes
+(G-059).
+
+| Field | Lands in |
+|---|---|
+| `id` | `key` |
+| `title` | `title` |
+| `summary`, `topology`, `protocols`, `actors`, `other_elements` | `body` |
+| `equipment` | `body`; → `entity_refs` `equipment` |
+| `processes` | `body`; → `entity_refs` `process` |
+| `sources` | `body` and `entity_sources` |
+| `unavailable` | `body` and `entity_sources` (unavailable) |
+| `not_specified` | `body` |
+| `confidence`, `last_verified` | columns |
+
 ### `skill` and `skill_reference`: `skills/<name>/SKILL.md`, `skills/<name>/references/*.md`
 
 | Record | Key | Body |
@@ -216,6 +249,8 @@ Not imported: `knowledge/implementation-intelligence/` holds only a template (`_
 | `message` | every `messages` list anywhere in a body, and `expected_response` of a message, when the name is a message key |
 | `variable` | every `variables` list anywhere in a body, when the name is a variable key |
 | `data_type` | `fields.type` of a message or a data type, when `<protocol>/<base type>` is a data type key |
+| `equipment` | `equipment` of a site configuration, when the id is an equipment key (migration 0019) |
+| `process` | `processes` of a site configuration, when the id is a process key (migration 0019) |
 | `requirement` | allowed by the schema, **not written** (gap 2) |
 | `process_step` | allowed by the schema, **not written** (gap 2) |
 | `action` | allowed by the schema, **not written** (gap 2) |

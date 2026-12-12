@@ -1,0 +1,17 @@
+id: tilt-sensor
+title: Tilt sensor
+ocpp_component: TiltSensor
+category: tamper
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Measures how far the station leans from its normal upright position.
+device_model_variables:
+- Enabled
+- Active
+- Angle
+sources:
+- '[201-APP §3.2.51]'
+- '[21-APP §3.2.51]'
+confidence: verified
+last_verified: 2026-12-12

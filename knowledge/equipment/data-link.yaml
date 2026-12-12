@@ -1,0 +1,23 @@
+id: data-link
+title: Data link
+ocpp_component: DataLink
+category: station
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: The communication link from the station to the CSMS, over a fixed line, mobile data, Wi-Fi or another channel.
+device_model_variables:
+- Enabled
+- Active
+- Fallback
+- Complete
+- Problem
+- IMSI
+- ICCID
+- NetworkAddress
+- SignalStrength
+sources:
+- '[201-APP §3.2.22]'
+- '[21-APP §3.2.22]'
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,21 @@
+id: display
+title: Display
+ocpp_component: Display
+category: user-interface
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A screen that gives the user information and feedback.
+device_model_variables:
+- Enabled
+- Problem
+- Color
+- Count[HeightInChars]
+- Count[WidthInChars]
+- DataText[Visible]
+- State
+sources:
+- '[201-APP §3.2.23]'
+- '[21-APP §3.2.23]'
+confidence: verified
+last_verified: 2026-12-12
