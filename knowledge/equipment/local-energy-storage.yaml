@@ -1,0 +1,31 @@
+id: local-energy-storage
+title: Local energy storage
+ocpp_component: LocalEnergyStorage
+category: power
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: An energy storage device at the site.
+device_model_variables:
+- EnergyCapacity
+- Identity
+sources:
+- '[201-APP §3.2.40]'
+- '[21-APP §3.2.40]'
+- '[21-P2 General §2.2]'
+- '[SUNSPEC-M713]'
+- '[SUNSPEC-M802]'
+not_specified:
+- >-
+  OCPP 2.1 Part 2 never refers to LocalEnergyStorage, and no use case charges or discharges a stationary battery. The
+  only mention of battery storage is in the definition of an energy management system, as one of its possible inputs;
+  the definition of a DER also counts energy storage technologies.
+- >-
+  Conclusion: an EMS can read and control a site battery over a field protocol instead of OCPP.
+  SunSpec describes such a battery in model 713 (DER storage capacity: energy rating, energy available, state of charge
+  and health) and model 802 (battery nameplate and state). EnergyCapacity in OCPP corresponds most closely to the energy
+  rating WHRtg of these models; OCPP itself does not state this mapping.
+- >-
+  Safety and installation standards for stationary batteries were not reviewed in any registered source.
+confidence: verified
+last_verified: 2026-12-12

@@ -263,7 +263,8 @@ def _definition_patterns(uc: str) -> list[re.Pattern]:
         e = re.escape(uc)
         return [re.compile(r"^\s*" + e + r"(?:\s*$|\s{2,}\S|\s\S.*?\s{2,}\S)"),
                 re.compile(r"^\s*" + e + r"(?:\s*$|\s+(?!(?:and|or)\b)\S)")]
-    return [re.compile(r"^\s*" + re.escape(uc) + r"\s+-\s+\S")]
+    # A heading starts at the left margin; an indented line is a table of contents entry or a table cell.
+    return [re.compile(r"^" + re.escape(uc) + r"\s+-\s+\S")]
 
 
 def locate(rest: str, text: str) -> list[PartResult]:
@@ -888,6 +889,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("variable", help="zmienna konfiguracji z knowledge/variables/"); p.add_argument("id", nargs="?"); p.add_argument("--query")
     p = sub.add_parser("type", help="data type of message fields from knowledge/types/ (enumeration or class)")
     p.add_argument("name", nargs="?"); p.add_argument("--protocol"); p.add_argument("--query")
+    p = sub.add_parser("equipment", help="site equipment from knowledge/equipment/ (OCPP Device Model components)")
+    p.add_argument("id", nargs="?"); p.add_argument("--query"); p.add_argument("--category")
+    p = sub.add_parser("site", help="charging site configuration from knowledge/site-configurations/")
+    p.add_argument("id", nargs="?"); p.add_argument("--query")
     p = sub.add_parser("sources", help="registered sources (sources/*.yaml): summary, one source, or a filtered list"); p.add_argument("source", nargs="?"); p.add_argument("--registry"); p.add_argument("--query"); p.add_argument("--limit", type=int, default=50); p.add_argument("--offset", type=int, default=0)
     p = sub.add_parser("process-coverage", help="requirement coverage of a reference process by shared source tags"); p.add_argument("process"); p.add_argument("--variant"); p.add_argument("--topic", action="append"); p.add_argument("--requirement", action="append")
     p = sub.add_parser("process-validate", help="deterministic checks of a reference process definition"); p.add_argument("process")
@@ -1024,7 +1029,7 @@ def main(argv: list[str] | None = None) -> int:
         out(res)
         return 1 if "error" in res else 0
 
-    if args.cmd in ("process", "action", "message", "requirements", "variable", "type", "sources", "unavailable", "process-coverage", "process-validate"):   # wiedza ustrukturyzowana (docs/KNOWLEDGE-MODEL.md)
+    if args.cmd in ("process", "action", "message", "requirements", "variable", "type", "equipment", "site", "sources", "unavailable", "process-coverage", "process-validate"):   # wiedza ustrukturyzowana (docs/KNOWLEDGE-MODEL.md)
         import ev_kb_model
         if args.cmd in ("process-coverage", "process-validate"):
             import ev_process_check
@@ -1044,6 +1049,10 @@ def main(argv: list[str] | None = None) -> int:
             res = ev_kb_model.cmd_requirements(args.topic, args.artifact, args.kind, args.query)
         elif args.cmd == "type":
             res = ev_kb_model.cmd_type(args.name, args.protocol, args.query)
+        elif args.cmd == "equipment":
+            res = ev_kb_model.cmd_equipment(args.id, args.query, args.category)
+        elif args.cmd == "site":
+            res = ev_kb_model.cmd_site_configuration(args.id, args.query)
         else:
             res = ev_kb_model.cmd_variable(args.id, args.query)
         out(res)

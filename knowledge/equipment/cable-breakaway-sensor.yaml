@@ -1,0 +1,17 @@
+id: cable-breakaway-sensor
+title: Cable breakaway sensor
+ocpp_component: CableBreakawaySensor
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Notices that a charging cable, fixed or detachable, was torn out of the station by force.
+device_model_variables:
+- Enabled
+- Active
+- Tripped
+sources:
+- '[201-APP §3.2.9]'
+- '[21-APP §3.2.9]'
+confidence: verified
+last_verified: 2026-12-12

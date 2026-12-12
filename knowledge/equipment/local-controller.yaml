@@ -1,0 +1,25 @@
+id: local-controller
+title: Local controller
+ocpp_component: LocalController
+category: station
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: 'The local controller as one logical unit: a device between the CSMS and a group of stations that can also send
+  messages to them on its own. Its variables carry its identity and the list of stations connected to it.'
+device_model_variables:
+- Enabled
+- Problem
+- Identity
+- Tripped
+- Manufacturer
+- Model
+- ECVariant
+- SerialNumber
+- ChargingStation
+sources:
+- '[201-APP §3.2.39]'
+- '[21-APP §3.2.39]'
+- '[201-P1 §8.3]'
+confidence: verified
+last_verified: 2026-12-12

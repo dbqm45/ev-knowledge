@@ -1,0 +1,16 @@
+id: charging-status-indicator
+title: Charging status indicator
+ocpp_component: ChargingStatusIndicator
+category: user-interface
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Shows the user whether the EVSE or connector is connected and charging, usually with lights in several colours.
+device_model_variables:
+- Active
+- Color
+sources:
+- '[201-APP §3.2.12]'
+- '[21-APP §3.2.12]'
+confidence: verified
+last_verified: 2026-12-12

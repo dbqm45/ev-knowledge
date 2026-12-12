@@ -1,0 +1,19 @@
+id: rcd-recloser
+title: RCD recloser
+ocpp_component: RCDRecloser
+category: protection
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A motorised mechanism that re-arms an RCD after a trip, with a number of retries or on a remote command.
+device_model_variables:
+- Enabled
+- Active
+- Complete
+- Problem
+- Tries
+sources:
+- '[201-APP §3.2.45]'
+- '[21-APP §3.2.45]'
+confidence: verified
+last_verified: 2026-12-12

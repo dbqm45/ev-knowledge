@@ -514,6 +514,7 @@ def build_data(root: Path = ROOT) -> dict:
                 collect(v)
     collect(model)
     kb = {k: model[k] for k in ("processes", "actions", "messages", "requirements", "variables")}
+    kb["equipment"], kb["sites"] = model.get("equipment") or {}, model.get("site-configurations") or {}
     kb["unav"] = unav
     version = (root / "VERSION").read_text(encoding="utf-8").strip() if (root / "VERSION").exists() else ""
     return {"version": version, "taxonomy_version": str((tax.get("taxonomy") or {}).get("version", "")),
@@ -587,6 +588,7 @@ ICONS = {
     "check": ["M5 12l4 4 10-10"],
     "sync": ["M20 11a8 8 0 0 0-14.9-4", "M4 4v4h4", "M4 13a8 8 0 0 0 14.9 4", "M20 20v-4h-4"],
     "book": ["M4 5h7v15H4z", "M13 5h7v15h-7z"],
+    "play": ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M10 8.5v7l5.5-3.5z"],
 }
 
 
@@ -685,6 +687,8 @@ def tree(d: dict) -> str:
     h = ['<nav class="tree" aria-label="Categories">', _a("start", L("Explore", "Przeglądaj"), "top", icon="search"),
          _a("procesy", L("Processes", "Procesy"), "top", icon="flow"), _a("akcje", L("Actions", "Akcje"), "top", icon="bolt"),
          _a("aktorzy", L("Actors", "Uczestnicy"), "top", icon="users"), _a("techniczny", L("Technical", "Technical"), "top", icon="code"),
+         _a("konfiguracje", L("Site configurations"), "top", icon="home"),
+         _a("prezentacja", L("Processes step by step"), "top", icon="play"),
          '<div class="sb-sep" role="separator"></div>',
          _a("wymagania", L("Requirements", "Wymagania"), "top", icon="file"),
          _a("mapa", L("Coverage map", "Mapa pokrycia"), "top", icon="overview"),
@@ -1425,6 +1429,7 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
               f'<div class="leadwrap"><p class="lead long">{_e(summ)}</p><button type="button" class="more js-on" aria-expanded="false">Read more</button></div>')
            + unav_box
            + glance
+           + f'<p><a class="wl pr-link" href="#prezentacja" data-pres="{_e(pid)}">{L("Present step by step")} &rarr;</a></p>'
            + _structurizr_link(pid, p)
            + _ptabs(pid, tabs))
     rows, used = [], set()
@@ -1444,8 +1449,11 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
             if i in d["sources"]]
     doc_rows = "".join(f'<div class="li" title="{_e(_src_title(d["sources"][i]))}">{_a_src(i)}'
                        f' <span class="muted">· {_e(_cut(_src_title(d["sources"][i]), 60))}</span></div>' for i in docs)
+    sites = [(i, c) for i, c in d["kb"].get("sites", {}).items() if pid in (c.get("processes") or [])]
+    site_rows = "".join(f'<div class="li">{_a(f"konfiguracja--{i}", _e(c.get("title", i)))}</div>' for i, c in sites)
     aside = (_panel(L("Messages in this process", "Komunikaty w tym procesie"), "".join(rows))
-             + _panel(L("Source documents", "Dokumenty źródłowe"), doc_rows))
+             + _panel(L("Source documents", "Dokumenty źródłowe"), doc_rows)
+             + (_panel(L("Site configurations"), site_rows) if site_rows else ""))
     return _note([_a("procesy", L("Processes", "Procesy")), _e(main)], art, aside, "Messages & sources")
 
 
@@ -1585,6 +1593,177 @@ def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
            + f'<div class="tbl"><table><tr><th>ID</th><th>{L("Strength", "Siła")}</th><th>{L("Requirement", "Wymaganie")}</th>'
              f'<th>{L("For", "Dla")}</th><th>{L("Sources", "Źródła")}</th></tr>{rows}</table></div>')
     return _note([_a("wymagania", L("Requirements", "Wymagania")), _e(r.get("title", tid))], art)
+
+
+# ───────────── site configurations with interactive isometric pictures (G-059 S7, library tools/ev_iso.py) ─────────────
+def _ev_iso():
+    import ev_iso
+    return ev_iso
+
+
+def view_konfiguracje(d: dict) -> str:
+    iso, cards = _ev_iso(), []
+    for i, c in d["kb"].get("sites", {}).items():
+        meta = ", ".join(_e(_actor_name(a)) for a in c.get("actors") or [])
+        if iso.variant_for_site(i):
+            meta = f'{L("illustrated")} · ' + meta
+        cards.append(f'<div class="card pcard"><div class="pmeta muted">{meta}</div>'
+                     f'<a href="#konfiguracja--{_e(i)}"><b>{_e(c.get("title", i))}</b></a>'
+                     f'<div class="pchips">{"".join(_a_proto(x) for x in c.get("protocols") or [])}</div>'
+                     f'<p class="clamp">{_e(c.get("summary", ""))}</p></div>')
+    art = (f'<h1>{L("Site configurations")}</h1><p class="muted">'
+           + LH("How a charging site is put together: equipment, supply, controllers and back office, each configuration "
+                "with its sources. Illustrated configurations have an interactive picture: hover an object to highlight "
+                "it, click it to open its equipment entry.") + '</p><div class="grid">' + ("".join(cards) or "—") + "</div>")
+    return _note(L("Site configurations"), art)
+
+
+def _iso_entry(d: dict, key: str, name: str, body: str) -> str:
+    back = f'<button type="button" class="iso-back">&larr; {L("All objects")}</button>'
+    return f'<div class="iso-entry" data-key="{_e(key)}" data-name="{_e(name)}" hidden>{back}<h3>{_e(name)}</h3>{body}</div>'
+
+
+def _equipment_entry(d: dict, eid: str) -> str:
+    e = d["kb"]["equipment"].get(eid) or {}
+    chips = " ".join(f"<code>{_e(x)}</code>" for x in e.get("device_model_variables") or [])
+    body = (_props(L("OCPP component") + f': <code>{_e(e.get("ocpp_component", ""))}</code>', _e(e.get("category", "")),
+                   L("verified", "sprawdzono") + f' {_e(e.get("last_verified", ""))}')
+            + f'<p>{_e(e.get("description", ""))}</p>'
+            + (f'<h4>{L("Device model variables")}</h4><p class="iso-chips">{chips}</p>' if chips else "")
+            + _not_specified(e.get("not_specified")) + _unavail(d, e.get("unavailable"))
+            + f'<h4>{L("Sources", "Źródła")}</h4><p>{_tag_refs(d, e.get("sources"))}</p>'
+            + f'<p class="muted">knowledge/equipment/{_e(eid)}.yaml</p>')
+    return _iso_entry(d, eid, str(e.get("title", eid)), body)
+
+
+def view_konfiguracja(d: dict, sid: str, c: dict) -> str:
+    iso = _ev_iso()
+    vid = iso.variant_for_site(sid)
+    kinds = iso.kinds_in(vid) if vid else []
+    keys: dict[str, str] = {}                         # panel key -> name, in display order
+    for k in kinds:
+        eid = iso.KIT[k]
+        keys[eid or f"kit:{k}"] = (d["kb"]["equipment"].get(eid) or {}).get("title", eid) if eid else iso.ILLUSTRATIVE_NAMES[k][0]
+    for eid in c.get("equipment") or []:
+        keys.setdefault(eid, (d["kb"]["equipment"].get(eid) or {}).get("title", eid))
+    tabs = "".join(f'<a class="iso-tab{" on" if v.site == sid else ""}" href="#konfiguracja--{_e(v.site)}"'
+                   f'{" aria-current=page" if v.site == sid else ""}>{_e(v.title)}</a>' for v in iso.VARIANTS.values())
+    picture = ""
+    if vid:
+        picture = (f'<div class="iso" data-variant="{_e(vid)}"><div class="iso-stage">{iso.render(vid, framed=False)}'
+                   f'<div class="iso-tip" hidden></div></div>'
+                   f'<p class="muted iso-help">{L("Hover an object to highlight it; click it to open its entry on the "
+                                                  "right. Objects marked illustrative have no equipment entry. "
+                                                  "Schematic, not to scale; the set of objects is an example.")}</p></div>')
+    procs = ", ".join(_a(f"proces--{p}", _e((d["kb"]["processes"].get(p) or {}).get("title", p)), "wl")
+                      for p in c.get("processes") or [])
+    actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in c.get("actors") or [])
+    art = (f'<nav class="iso-tabs" aria-label="{L("Illustrated configurations")}">{tabs}</nav>'
+           f'<h1>{_e(c.get("title", sid))} <span class="id">{_e(sid)}</span></h1>'
+           + _props(L("participants", "uczestnicy") + ": " + actors,
+                    L("confidence", "pewność") + f": {_e(c.get('confidence', ''))}",
+                    L("verified", "sprawdzono") + f" {_e(c.get('last_verified', ''))}")
+           + f'<div class="pchips">{"".join(_a_proto(x) for x in c.get("protocols") or [])}</div>'
+           + '<div class="split">' + (picture or "") + '<div class="side">__ISO_SIDE__</div></div>'
+           + f'<p>{_e(c.get("summary", ""))}</p>'
+           + (f'<h2>{L("Other elements")}</h2>{_list(c.get("other_elements"))}' if c.get("other_elements") else "")
+           + (f'<h2>{L("Processes", "Procesy")}</h2><p>{procs}</p>' if procs else "")
+           + _not_specified(c.get("not_specified"))
+           + _unavail(d, c.get("unavailable"))
+           + f'<h2>{L("Sources", "Źródła")}</h2><p>{_tag_refs(d, c.get("sources"))}</p>')
+    items = "".join(f'<li data-key="{_e(k)}" tabindex="0" role="button"><span>{_e(n)}</span>'
+                    f'<span class="pill{" iso-link" if not k.startswith("kit:") else ""}">'
+                    f'{L("entry") if not k.startswith("kit:") else L("illustrative")}</span></li>' for k, n in keys.items())
+    entries = []
+    for k in keys:
+        if k.startswith("kit:"):
+            kind = k[4:]
+            entries.append(_iso_entry(d, k, iso.ILLUSTRATIVE_NAMES[kind][0],
+                                      f'<p><span class="pill">{L("illustrative")}</span></p>'
+                                      f'<div class="warn-box">{_e(iso.ILLUSTRATIVE_NAMES[kind][1])}</div>'))
+        else:
+            entries.append(_equipment_entry(d, k))
+    side = (f'<div class="iso-default">' + _panel(L("Objects and equipment"), f'<ul class="iso-list">{items}</ul>') + "</div>"
+             + f'<div class="iso-panel pane">{"".join(entries)}</div>')
+    # The object list and the entries belong to the picture: beside it, not in the slide-in panel of related links.
+    return _note([_a("konfiguracje", L("Site configurations")), _e(c.get("title", sid))], art.replace("__ISO_SIDE__", side, 1))
+
+
+# ───────────── step-by-step process presentation (scene: tools/ev_iso.py process_scene) ─────────────
+def _pres_name(a: str) -> str:
+    return _txt(_actor_name(a), "en") if a in ACTORS else _ev_iso().ACTOR_LABELS.get(a, a)
+
+
+def _pres_actor(a: str) -> str:
+    return _a(f"aktor--{a}", _pres_name(a), "wl") if a in ACTORS else _e(_pres_name(a))
+
+
+def _pres_step(d: dict, pid: str, s: dict) -> str:
+    a, b = s.get("from") or s.get("to") or "", s.get("to") or s.get("from") or ""
+    chips = "".join(_a_proto(x) for x in s.get("protocols") or [])
+    msgs = " ".join(_a_msg(m) for m in s.get("messages") or [])
+    var = " ".join(f"<code>{_e(v)}</code>" for v in s.get("variables") or [])
+    return (f'<div class="pr-st" data-sid="{_e(s["id"])}" data-from="{_e(a)}" data-to="{_e(b)}" hidden>'
+            f'<div class="pr-eye"><span class="pr-count"></span> · {_e(pid)}</div><h2>{_e(s["name"])}</h2>'
+            + _unavail(d, s.get("unavailable"))
+            + f'<p class="pr-dir">{_e(_pres_name(a))} <span aria-hidden="true">→</span> {_e(_pres_name(b))}</p>'
+            + f'<p>{_e(s.get("description", ""))}</p>'
+            + (f'<div class="pchips">{chips}</div>' if chips else "")
+            + (f'<h4>{L("Messages", "Komunikaty")}</h4><p>{msgs}</p>' if msgs else "")
+            + (f'<h4>{L("Variables")}</h4><p class="iso-chips">{var}</p>' if var else "")
+            + _not_specified(s.get("not_specified"))
+            + f'<h4>{L("Sources", "Źródła")}</h4><p>{_tag_refs(d, s.get("sources"))}</p></div>')
+
+
+def _pres_process(d: dict, pid: str, p: dict) -> str:
+    steps = [s for s in p.get("steps") or [] if s.get("from") or s.get("to")]
+    known = {s["id"] for s in steps}
+    vs = [("all", L("All steps"), [s["id"] for s in steps], "")]
+    for v in p.get("variants") or []:
+        seq = [i for i in v.get("sequence") or [] if i in known]
+        if seq:
+            note = (f'<p class="muted">{_e(v.get("condition", ""))}</p>' if v.get("condition") else "") + _not_specified(v.get("not_specified"))
+            vs.append((v["id"], _e(v.get("title", v["id"])), seq, note))
+    variants = "".join(f'<div class="pr-v" data-vid="{_e(i)}" data-title="{t}" data-seq="{_e(" ".join(q))}" hidden>'
+                       f'<h4>{L("Scenario")}: {t}</h4>{n}</div>' for i, t, q, n in vs if i != "all" or len(vs) == 1)
+    actors = ", ".join(_pres_actor(a) for a in p.get("actors") or [])
+    overview = (f'<div class="pr-ov"><div class="pr-eye">{L("Process")} · <span class="pr-n"></span></div>'
+                f'<h2>{_e(p.get("title", pid))}</h2><p>{_e(p.get("summary", ""))}</p>' + variants
+                + _props(L("participants", "uczestnicy") + ": " + actors,
+                         L("confidence", "pewność") + f": {_e(p.get('confidence', ''))}",
+                         L("verified", "sprawdzono") + f" {_e(p.get('last_verified', ''))}")
+                + f'<p>{_a(f"proces--{pid}", L("Open the process entry"), "wl")}</p>'
+                + f'<p class="muted">{L("Press Start or the right arrow key to walk through the steps; click a role in the picture to see its processes.")}</p></div>')
+    seq_all = " ".join(s["id"] for s in steps)
+    return (f'<div class="pr-p" data-pid="{_e(pid)}" data-actors="{_e(" ".join(p.get("actors") or []))}" '
+            f'data-all="{_e(seq_all)}" data-all-title="{L("All steps")}" hidden>'
+            + overview + "".join(_pres_step(d, pid, s) for s in steps) + "</div>")
+
+
+def view_prezentacja(d: dict) -> str:
+    iso, procs = _ev_iso(), d["kb"]["processes"]
+    opts = "".join(f'<option value="{_e(i)}">{_e(p.get("title", i))}</option>' for i, p in procs.items())
+    actor_rows = "".join(f'<div class="pr-a" data-actor="{_e(a)}" hidden><div class="pr-eye">{L("Role")}</div>'
+                         f'<h2>{_pres_actor(a)}</h2><p class="muted">{L("Processes with this role")}:</p><ul class="pr-plist">'
+                         + "".join(f'<li><button type="button" class="pr-go" data-pid="{_e(i)}">{_e(p.get("title", i))}</button></li>'
+                                   for i, p in procs.items() if a in (p.get("actors") or []))
+                         + f'</ul><button type="button" class="iso-back pr-back">&larr; {L("Back to the process")}</button></div>'
+                         for a in iso.PROCESS_ACTORS)
+    _, anchors = iso.process_scene()
+    anch = " ".join(f"{a}:{x:.1f},{y:.1f}" for a, (x, y) in anchors.items())
+    art = (f'<h1>{L("Processes step by step")}</h1><p class="muted">'
+           + LH("Each step of a process as a move between roles: who sends, who receives, with the messages and sources "
+                "of that step. The picture is schematic; the steps, messages and source tags come from the process entries.")
+           + '</p><div class="pr-bar"><label>' + L("Process", "Proces") + f' <select class="pr-proc">{opts}</select></label>'
+           + '<label>' + L("Scenario") + ' <select class="pr-var"></select></label></div>'
+           + f'<div class="split"><div><div class="pr-stage iso-stage" data-anchors="{_e(anch)}">{iso.render_process_scene()}</div>'
+           + f'<div class="pr-ctl"><button type="button" class="pr-prev">&larr; {L("Back")}</button><div class="pr-dots"></div>'
+             f'<button type="button" class="pr-next primary">{L("Start")} &rarr;</button>'
+             f'<button type="button" class="pr-play" aria-pressed="false">{L("Play")}</button></div></div>'
+           + '<div class="side pane pr-panel" aria-live="polite">' + "".join(_pres_process(d, i, p) for i, p in procs.items())
+           + actor_rows + "</div></div>")
+    # The step panel is the content itself, so it sits beside the picture, not in the slide-in panel of related links.
+    return _note(L("Processes step by step"), art)
 
 
 # Example questions under the query box on the Explore page; each one runs the page search.
@@ -1757,6 +1936,37 @@ input[type=number],input[type=search]{font:inherit;color:var(--fg);background:va
 
 /* treść i prawy panel */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+.iso{margin:14px 0}.iso-stage{position:relative;border-radius:12px;overflow:hidden;background:#eeeae4}.iso-stage svg{display:block;width:100%;height:auto}
+.iso [data-kit]{cursor:pointer;transition:opacity .15s,filter .15s}.iso svg.focus [data-kit]:not(.hot){opacity:.35}
+.iso [data-kit].hot{filter:drop-shadow(0 0 5px rgba(242,140,0,.9))}.iso [data-kit].sel{filter:drop-shadow(0 0 3px #f28c00) drop-shadow(0 0 9px rgba(242,140,0,.8))}
+.iso-tip{position:absolute;pointer-events:none;background:#3b3733;color:#fff;padding:4px 9px;border-radius:7px;font-size:12px;white-space:nowrap;transform:translate(-50%,-135%)}
+.iso-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.iso-tab{border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13px;text-decoration:none;color:var(--fg)}
+.iso-tab.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.iso-list{list-style:none;margin:0;padding:0}.iso-list li{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer}
+.iso-list li:hover,.iso-list li.hot,.iso-list li:focus-visible{background:var(--hover,rgba(127,127,127,.12))}.iso-list li.sel{background:rgba(242,140,0,.18)}
+.iso-link{background:rgba(242,140,0,.18)}.iso-back{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font:inherit}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start;margin:12px 0}.split>.iso{margin:0}
+.split>.side{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;font-size:13px}.split>.side:only-child{position:static;max-height:none;grid-column:1/-1}
+@media (max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}.split>.side{position:static;max-height:none}}
+.pr-bar{display:flex;flex-wrap:wrap;gap:10px 18px;margin:10px 0}.pr-bar label{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 260px;font-size:13px;color:var(--muted)}.pr-bar select{width:100%;min-width:0;font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.pr-stage{position:relative;border-radius:12px;overflow:hidden;background:#eeeae4}.pr-stage svg{display:block;width:100%;height:auto}
+.pr-stage [data-actor]{cursor:pointer;transition:opacity .3s,filter .3s}.pr-stage svg.focus [data-actor]:not(.on){opacity:.32}
+.pr-stage [data-actor].on{filter:drop-shadow(0 0 6px rgba(242,140,0,.8))}.pr-stage .pill rect{fill:#fff;stroke:#ddd6cc}.pr-stage .pill text{font-size:12px;font-weight:600;fill:#3b3733}
+.pr-stage .pill.on rect{fill:#f28c00;stroke:#f28c00}.pr-stage .pill.on text{fill:#fff}.pr-stage svg.focus .pill.on{filter:none}
+.pr-flow path{fill:none;stroke:#f28c00;stroke-width:3;stroke-dasharray:8 7;animation:prdash 1s linear infinite}.pr-flow .dot{fill:#f28c00;stroke:#fff;stroke-width:2}
+.pr-flow .ring{fill:none;stroke:#f28c00;stroke-width:3;animation:prpulse 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes prdash{to{stroke-dashoffset:-30}}@keyframes prpulse{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.6)}}
+@media (prefers-reduced-motion:reduce){.pr-flow path,.pr-flow .ring{animation:none}}
+.pr-ctl{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:10px 0}
+.pr-ctl button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:5px 14px;cursor:pointer}
+.pr-ctl button.primary{background:#f28c00;border-color:#f28c00;color:#fff;font-weight:600}.pr-ctl button:disabled{opacity:.4;cursor:default}
+.pr-dots{display:flex;flex-wrap:wrap;gap:5px;max-width:420px;justify-content:center}.pr-dots button{width:11px;height:11px;padding:0;border-radius:50%;border:0;background:#d6cfc5;cursor:pointer}
+.pr-dots button.on{background:#f28c00}.pr-dots button.done{background:#c4a27a}
+.pr-eye{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.pr-panel h2{margin:4px 0 10px;font-size:18px}
+.pr-dir{display:inline-block;background:rgba(242,140,0,.18);border-radius:999px;padding:3px 12px;font-weight:600}
+.pr-panel h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.pr-plist{list-style:none;margin:0;padding:0}.pr-plist button{border:0;background:none;color:var(--accent);cursor:pointer;padding:4px 0;font:inherit;text-align:left}
+.iso-chips code{display:inline-block;margin:0 4px 4px 0}.iso-entry h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .cols:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
 .cols>article{position:relative;padding:28px 32px 64px;min-width:0}
 .cols>article p,.cols>article>ul,.cols>article>ol{max-width:82ch}
@@ -2562,6 +2772,8 @@ def _views(d: dict) -> list[tuple[str, str]]:
     sections += [(f"aktor--{a}", view_aktor(d, a)) for a in actor_ids(d)]
     sections += [(f"protokol--{x}", view_protokol(d, x)) for x in protocol_ids(d)]
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
+    sections += [("konfiguracje", view_konfiguracje(d)), ("prezentacja", view_prezentacja(d))]
+    sections += [(f"konfiguracja--{i}", view_konfiguracja(d, i, c)) for i, c in kb["sites"].items()]
     sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
                 ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d)),
                 ("aktualizacje", view_updates(None)), ("systems", view_systems(None)), ("audits", view_audits(None)),
@@ -2631,13 +2843,14 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
             .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
             .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
                                   f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
-            .replace("__GRAPH__", GRAPH_JS).replace("__BNAV__", BNAV).replace("__RAIL__", RAIL))
+            .replace("__GRAPH__", GRAPH_JS + ISO_JS + PRES_JS).replace("__BNAV__", BNAV).replace("__RAIL__", RAIL))
 
 
 # Narrow icon rail on wide screens (redesign stage 2). The full tree (taxonomy, skills, sources) opens as a panel from
 # the "Browse" button at the bottom of the rail; on phones the bottom bar (BNAV) does the same.
 RAIL_ITEMS = (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"),
-              ("aktorzy", "users", "Actors"), ("techniczny", "code", "Technical"), None,
+              ("aktorzy", "users", "Actors"), ("techniczny", "code", "Technical"),
+              ("konfiguracje", "home", "Site configurations"), ("prezentacja", "play", "Step by step"), None,
               ("wymagania", "file", "Requirements"), ("mapa", "overview", "Coverage map"), ("graf", "graph", "Dependency graph"),
               ("zrodla", "book", "Sources"))
 RAIL = ('<nav class="rail js-on" aria-label="Main views">'
@@ -2654,6 +2867,92 @@ BNAV = ('<nav class="bnav" aria-label="Main views">'
         + "".join(f'<a href="#{h}">{_ico(i, 22)}<span>{t}</span></a>' for h, i, t in
                   (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"), ("aktorzy", "users", "Actors")))
         + f'<button type="button" class="js-on" id="bmenu" aria-expanded="false">{_ico("menu", 22)}<span>Menu</span></button></nav>')
+
+
+# Site configuration pictures: delegated handlers on <main>, so they work for views loaded later from the server.
+ISO_JS = r"""
+const ISO_SEL='.iso svg [data-kit]';
+function isoKey(el){return el.dataset.key||el.dataset.equipment||('kit:'+el.dataset.kit)}
+function isoHot(sec,k){const svg=sec&&sec.querySelector('.iso svg');if(!svg)return;svg.classList.toggle('focus',!!k);
+  svg.querySelectorAll('[data-kit]').forEach(g=>g.classList.toggle('hot',!!k&&isoKey(g)===k));
+  sec.querySelectorAll('.iso-list li').forEach(li=>li.classList.toggle('hot',!!k&&li.dataset.key===k))}
+function isoPick(sec,k){if(!sec)return;let shown=null;
+  sec.querySelectorAll('.iso-entry').forEach(p=>{p.hidden=p.dataset.key!==k;if(!p.hidden)shown=p});
+  const def=sec.querySelector('.iso-default');if(def)def.hidden=!!shown;
+  sec.querySelectorAll(ISO_SEL).forEach(g=>g.classList.toggle('sel',!!shown&&isoKey(g)===k));
+  sec.querySelectorAll('.iso-list li').forEach(li=>li.classList.toggle('sel',!!shown&&li.dataset.key===k));
+  if(shown&&NARROW)shown.scrollIntoView({block:'nearest'})}
+function isoTip(sec,el,ev){const tip=sec.querySelector('.iso-tip');if(!tip)return;
+  if(!el){tip.hidden=true;return}const p=sec.querySelector('.iso-entry[data-key="'+CSS.escape(isoKey(el))+'"]');
+  if(!p){tip.hidden=true;return}tip.textContent=p.dataset.name;tip.hidden=false;
+  const r=sec.querySelector('.iso-stage').getBoundingClientRect();tip.style.left=(ev.clientX-r.left)+'px';tip.style.top=(ev.clientY-r.top)+'px'}
+MAIN.addEventListener('mouseover',e=>{const t=e.target.closest(ISO_SEL+',.iso-list li');if(!t)return;const sec=t.closest('section');
+  isoHot(sec,isoKey(t));if(t.dataset.kit)isoTip(sec,t,e)});
+MAIN.addEventListener('mousemove',e=>{const t=e.target.closest(ISO_SEL);if(t)isoTip(t.closest('section'),t,e)});
+MAIN.addEventListener('mouseout',e=>{const t=e.target.closest(ISO_SEL+',.iso-list li');if(!t||(e.relatedTarget&&t.contains(e.relatedTarget)))return;
+  const sec=t.closest('section');isoHot(sec,null);isoTip(sec,null)});
+MAIN.addEventListener('click',e=>{const b=e.target.closest('.iso-back');if(b){isoPick(b.closest('section'),null);return}
+  const t=e.target.closest(ISO_SEL+',.iso-list li');if(t){isoPick(t.closest('section'),isoKey(t));return}
+  if(e.target.closest('.iso svg'))isoPick(e.target.closest('section'),null)});
+MAIN.addEventListener('keydown',e=>{const t=e.target.closest('.iso-list li');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();isoPick(t.closest('section'),t.dataset.key)}});
+"""
+
+
+# Step-by-step process presentation: delegated handlers on <main>, like ISO_JS; state in PR.
+PRES_JS = r"""
+const PR={sec:null,p:null,seq:[],i:-1,timer:null,raf:null,want:null};
+function prQ(sel){return PR.sec?PR.sec.querySelector(sel):null}
+function prAll(sel){return PR.sec?[...PR.sec.querySelectorAll(sel)]:[]}
+function prHi(list){const svg=prQ('.pr-stage svg');if(!svg)return;svg.classList.toggle('focus',list.length>0);
+  svg.querySelectorAll('[data-actor]').forEach(g=>g.classList.toggle('on',list.includes(g.dataset.actor)))}
+function prClear(){const f=prQ('.pr-flow');if(f)f.innerHTML='';if(PR.raf)cancelAnimationFrame(PR.raf);PR.raf=null}
+function prAnchors(){const o={};(prQ('.pr-stage').dataset.anchors||'').split(' ').forEach(t=>{const[a,xy]=t.split(':');if(xy)o[a]=xy.split(',').map(Number)});return o}
+function prFlow(from,to){prClear();const A=prAnchors(),a=A[from],b=A[to],f=prQ('.pr-flow'),NS='http://www.w3.org/2000/svg';if(!a||!b||!f)return;
+  if(from===to){const c=document.createElementNS(NS,'circle');c.setAttribute('cx',a[0]);c.setAttribute('cy',a[1]);c.setAttribute('r',30);c.setAttribute('class','ring');f.appendChild(c);return}
+  const ax=a[0],ay=a[1]-14,bx=b[0],by=b[1]-14,mx=(ax+bx)/2,my=Math.min(ay,by)-40-Math.abs(ax-bx)*.12;
+  const p=document.createElementNS(NS,'path');p.setAttribute('d','M'+ax+','+ay+' Q'+mx+','+my+' '+bx+','+by);
+  const dot=document.createElementNS(NS,'circle');dot.setAttribute('r',7);dot.setAttribute('class','dot');f.append(p,dot);
+  const len=p.getTotalLength();let t0=null;const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const step=t=>{t0=t0??t;const k=still?1:((t-t0)%1600)/1600,pt=p.getPointAtLength(len*k);dot.setAttribute('cx',pt.x);dot.setAttribute('cy',pt.y);
+    if(!still)PR.raf=requestAnimationFrame(step)};PR.raf=requestAnimationFrame(step)}
+function prStop(){if(PR.timer)clearInterval(PR.timer);PR.timer=null;const b=prQ('.pr-play');if(b){b.textContent=T('Play','');b.setAttribute('aria-pressed','false')}}
+function prSet(pid,vid){const P=prQ('.pr-p[data-pid="'+CSS.escape(pid)+'"]');if(!P)return;PR.p=P;prQ('.pr-proc').value=pid;
+  prAll('.pr-p,.pr-a').forEach(x=>x.hidden=x!==P);
+  const vs=[...P.querySelectorAll('.pr-v')],sel=prQ('.pr-var');
+  sel.innerHTML='';vs.forEach(v=>sel.add(new Option(v.dataset.title,v.dataset.vid)));sel.add(new Option(P.dataset.allTitle,'all'));
+  prVar(vid||(vs[0]?vs[0].dataset.vid:'all'))}
+function prVar(vid){const P=PR.p,v=P.querySelector('.pr-v[data-vid="'+CSS.escape(vid)+'"]');
+  P.querySelectorAll('.pr-v').forEach(x=>x.hidden=x!==v);PR.seq=((v?v.dataset.seq:P.dataset.all)||'').split(' ').filter(Boolean);
+  prQ('.pr-var').value=v?vid:'all';P.querySelector('.pr-n').textContent=PR.seq.length+' '+T('steps','');PR.i=-1;prStop();prRender()}
+function prRender(){const n=PR.seq.length,P=PR.p;
+  prQ('.pr-dots').innerHTML=PR.seq.map((_,k)=>'<button type="button" data-k="'+k+'" class="'+(k===PR.i?'on':k<PR.i?'done':'')+'" aria-label="'+T('Step','')+' '+(k+1)+'"'+(k===PR.i?' aria-current="step"':'')+'></button>').join('');
+  prQ('.pr-prev').disabled=PR.i<0;const nx=prQ('.pr-next');nx.disabled=PR.i>=n-1;nx.innerHTML=(PR.i<0?T('Start',''):T('Next',''))+' &rarr;';
+  P.hidden=false;prAll('.pr-a').forEach(x=>x.hidden=true);
+  P.querySelectorAll('.pr-st').forEach(x=>x.hidden=true);P.querySelector('.pr-ov').hidden=PR.i>=0;
+  if(PR.i<0){prClear();prHi((P.dataset.actors||'').split(' ').filter(Boolean));return}
+  const st=P.querySelector('.pr-st[data-sid="'+CSS.escape(PR.seq[PR.i])+'"]');if(!st)return;st.hidden=false;
+  st.querySelector('.pr-count').textContent=T('Step','')+' '+(PR.i+1)+' '+T('of','')+' '+n;
+  prHi([st.dataset.from,st.dataset.to]);prFlow(st.dataset.from,st.dataset.to)}
+function prGo(k){PR.i=Math.max(-1,Math.min(PR.seq.length-1,k));prRender()}
+function prPlay(){if(PR.timer)return prStop();const b=prQ('.pr-play');b.textContent=T('Pause','');b.setAttribute('aria-pressed','true');
+  if(PR.i>=PR.seq.length-1)PR.i=-1;PR.timer=setInterval(()=>{if(PR.i>=PR.seq.length-1)prStop();else prGo(PR.i+1)},4500);prGo(PR.i+1)}
+function prActor(a){prStop();prClear();prHi([a]);const box=prQ('.pr-a[data-actor="'+CSS.escape(a)+'"]');if(!box)return;
+  prAll('.pr-p,.pr-a').forEach(x=>x.hidden=x!==box);if(NARROW)box.scrollIntoView({block:'nearest'})}
+function prInit(sec){const want=PR.want;PR.want=null;const fresh=PR.sec!==sec;PR.sec=sec;
+  if(want)prSet(want);else if(fresh||!PR.p)prSet(PR.p&&fresh?PR.p.dataset.pid:prQ('.pr-proc').value)}
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-pres]');if(a)PR.want=a.dataset.pres});
+MAIN.addEventListener('change',e=>{if(!PR.sec||!PR.sec.contains(e.target))return;
+  if(e.target.matches('.pr-proc'))prSet(e.target.value);else if(e.target.matches('.pr-var'))prVar(e.target.value)});
+MAIN.addEventListener('click',e=>{if(!PR.sec||!PR.sec.contains(e.target))return;const t=e.target;
+  if(t.closest('.pr-prev')){prStop();prGo(PR.i-1)}else if(t.closest('.pr-next')){prStop();prGo(PR.i+1)}
+  else if(t.closest('.pr-play'))prPlay();else if(t.closest('.pr-dots button')){prStop();prGo(+t.closest('button').dataset.k)}
+  else if(t.closest('.pr-go'))prSet(t.closest('.pr-go').dataset.pid);else if(t.closest('.pr-back'))prRender();
+  else{const g=t.closest('.pr-stage [data-actor]');if(g)prActor(g.dataset.actor)}});
+document.addEventListener('keydown',e=>{if(!PR.sec||PR.sec.hidden||curId()!=='prezentacja')return;const t=e.target;
+  if(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName)&&e.key===' ')return;if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+  if(e.key==='ArrowRight'){prStop();prGo(PR.i+1)}else if(e.key==='ArrowLeft'){prStop();prGo(PR.i-1)}
+  else if(e.key===' '){e.preventDefault();prPlay()}});
+"""
 
 
 GRAPH_JS = r"""function initGraf(){
@@ -2981,7 +3280,7 @@ if('scrollRestoration' in history)history.scrollRestoration='manual';
 window.addEventListener('load',()=>setTimeout(()=>window.scrollTo(0,0),0));
 async function onHash(){const id=curId(),s=await show(id);if(!s)return;
   document.querySelectorAll('.cols.aopen').forEach(c=>asideOpen(c,false));pinLabels();
-  syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();markTree();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
+  syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();if(id==='prezentacja')prInit(s);else if(PR.sec){prStop();prClear()}markTree();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
   if(id==='aktualizacje')syncState()}
 // "Knowledge synced" (F5-15): computed from last_successful_sync_at of the sources in the platform database, from
 // /site/api/status. A static file has no such data, so the indicator stays hidden there.

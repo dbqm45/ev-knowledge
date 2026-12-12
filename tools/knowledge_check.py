@@ -34,6 +34,12 @@ ARTIFACTS = ("code", "story", "design")
 MSG_ROLES = ("request", "response", "notification")
 MUTABILITY = ("readonly", "readwrite", "writeonly", "either")
 TYPE_KINDS = ("enum", "class")          # data types of message fields (G-015)
+# Editorial grouping of the OCPP Device Model physical components (G-059, todo/plan-site-equipment.md S1); OCPP itself
+# does not group them.
+EQUIPMENT_CATEGORIES = ("station", "evse-connector", "power", "metering", "protection", "user-interface",
+                        "cooling-environment", "tamper", "site-parking", "general")
+COMPONENT = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
+DM_VARIABLE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:\[[A-Za-z0-9]+\])?$")
 SYSTEM_ACTORS = ("ev", "evse", "csms")      # uczestnicy techniczni, których nie ma w fasecie actor
 
 KEBAB = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
@@ -559,6 +565,83 @@ def check_requirements(root: Path, pr: Problems) -> None:
             _sourced(path, w, r, pr)
 
 
+def _kebab_id(path: Path, data: dict, seen: dict[str, Path], pr: Problems) -> str | None:
+    ident = _str(path, "", data, "id", pr, pattern=KEBAB)
+    if ident:
+        if ident != path.stem:
+            pr.add(path, "", f"`id` ({ident}) differs from the file name ({path.stem})")
+        if ident in seen:
+            pr.add(path, "", f"repeated `id` {ident} (also {seen[ident].name})")
+        seen[ident] = path
+    return ident
+
+
+def check_equipment(root: Path, pr: Problems) -> None:
+    """knowledge/equipment/<id>.yaml: a device or part of a charging site, tied to an OCPP Device Model component (G-059)."""
+    allowed = {"id", "title", "ocpp_component", "category", "protocols", "description", "device_model_variables",
+               "variables", "confidence", "last_verified", "sources", "unavailable", "not_specified"}
+    variables = _variable_ids(root)
+    seen: dict[str, Path] = {}
+    components: dict[str, Path] = {}
+    for path in _files(root, "equipment"):
+        data = _load(path, pr)
+        if data is None:
+            continue
+        _unknown(path, "", data, allowed, pr)
+        _common(path, data, pr)
+        _kebab_id(path, data, seen, pr)
+        comp = _str(path, "", data, "ocpp_component", pr, required=False, pattern=COMPONENT)
+        if comp:
+            if comp in components:
+                pr.add(path, "", f"component {comp} is already described in {components[comp].name}")
+            components[comp] = path
+        _enum(path, "", data, "category", EQUIPMENT_CATEGORIES, pr)
+        _str_list(path, "", data, "protocols", pr, item=PROTOCOL)
+        _str(path, "", data, "description", pr)
+        names = _str_list(path, "", data, "device_model_variables", pr, item=DM_VARIABLE)
+        if len(set(names)) != len(names):
+            pr.add(path, "", "`device_model_variables` repeats a name")
+        for v in _str_list(path, "", data, "variables", pr):
+            if v not in variables:
+                pr.add(path, "", f"variable {v!r}: no file knowledge/variables/{v.replace('.', '/')}.yaml")
+            elif comp and v.split(".", 1)[0] != comp:
+                pr.add(path, "", f"variable {v!r} belongs to another component than {comp}")
+        _sourced(path, "", data, pr)
+
+
+def check_site_configurations(root: Path, pr: Problems) -> None:
+    """knowledge/site-configurations/<id>.yaml: a charging site setup with its equipment, actors and processes (G-059)."""
+    allowed = {"id", "title", "summary", "topology", "protocols", "actors", "equipment", "other_elements", "processes",
+               "confidence", "last_verified", "sources", "unavailable", "not_specified"}
+    actors = _actors(root)
+    equipment = {p.stem for p in _files(root, "equipment")}
+    processes = {p.stem for p in _files(root, "processes")}
+    seen: dict[str, Path] = {}
+    for path in _files(root, "site-configurations"):
+        data = _load(path, pr)
+        if data is None:
+            continue
+        _unknown(path, "", data, allowed, pr)
+        _common(path, data, pr)
+        _kebab_id(path, data, seen, pr)
+        _str(path, "", data, "summary", pr)
+        _str(path, "", data, "topology", pr, pattern=KEBAB)
+        _str_list(path, "", data, "protocols", pr, required=True, item=PROTOCOL)
+        for a in _str_list(path, "", data, "actors", pr, required=True):
+            if a not in actors:
+                pr.add(path, "actors", f"{a!r} is not a known actor")
+        for e in _str_list(path, "", data, "equipment", pr, required=True):
+            if e not in equipment:
+                pr.add(path, "equipment", f"{e!r}: no file knowledge/equipment/{e}.yaml")
+        _str_list(path, "", data, "other_elements", pr)
+        if data.get("processes") is not None and not isinstance(data.get("processes"), list):
+            pr.add(path, "", "`processes` must be a list")
+        for p in data.get("processes") or []:
+            if p not in processes:
+                pr.add(path, "processes", f"{p!r}: no file knowledge/processes/{p}.yaml")
+        _sourced(path, "", data, pr)
+
+
 def validate(root: Path = ROOT) -> list[str]:
     pr = Problems(root)
     check_messages(root, pr)
@@ -568,6 +651,8 @@ def validate(root: Path = ROOT) -> list[str]:
     check_variables(root, pr)
     check_types(root, pr)
     check_tests(root, pr)
+    check_equipment(root, pr)
+    check_site_configurations(root, pr)
     return pr.items
 
 
@@ -577,7 +662,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     problems = validate(root)
-    counts = {k: len(_files(root, k)) for k in ("processes", "actions", "messages", "requirements", "variables", "types", "tests")}
+    counts = {k: len(_files(root, k)) for k in ("processes", "actions", "messages", "requirements", "variables", "types", "tests",
+                                                "equipment", "site-configurations")}
     for p in problems:
         print(f"✗ {p}")
     print("Pliki: " + ", ".join(f"{k} {v}" for k, v in counts.items()))

@@ -1,0 +1,18 @@
+id: local-availability-sensor
+title: Local availability input
+ocpp_component: LocalAvailabilitySensor
+category: site-parking
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A local input that decides whether new sessions may start and whether running ones may go on. It is usually wired
+  to the power supply of the site or building, so that the station reports itself unavailable when the input is closed.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+sources:
+- '[201-APP §3.2.38]'
+- '[21-APP §3.2.38]'
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,18 @@
+id: air-cooling-system
+title: Air cooling system
+ocpp_component: AirCoolingSystem
+category: cooling-environment
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Fans or similar devices that cool the station.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- FanSpeed
+sources:
+- '[201-APP §3.2.5]'
+- '[21-APP §3.2.5]'
+confidence: verified
+last_verified: 2026-12-12

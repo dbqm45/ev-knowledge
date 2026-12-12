@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: Connected
+title: Payment terminal reaches its payment service provider (OCPP 2.1)
+required: true
+mutability: readonly
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. Reports whether the payment terminal currently has a connection to its payment service provider."
+sources: ["[21-P2 Variables §2.4.1]"]
+confidence: verified
+last_verified: 2026-12-12

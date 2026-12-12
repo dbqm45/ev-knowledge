@@ -1,0 +1,27 @@
+id: cp-pwm-controller
+title: Control pilot PWM controller
+ocpp_component: CPPWMController
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Generates and reads the low-voltage DC and PWM signals on the control pilot line between EVSE and EV, as defined
+  by IEC 61851-1 and SAE J1772.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- DCVoltage
+- State
+- Percentage
+- SelftestActive
+sources:
+- '[201-APP §3.2.21]'
+- '[21-APP §3.2.21]'
+unavailable:
+- IEC 61851-1
+not_specified:
+- The signal levels and states are defined in IEC 61851-1 / SAE J1772, which were not checked; the appendix lists only the
+  Device Model variables.
+confidence: verified
+last_verified: 2026-12-12

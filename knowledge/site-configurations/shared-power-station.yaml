@@ -1,0 +1,47 @@
+id: shared-power-station
+title: Several EVSEs sharing one power limit (internal load balancing)
+summary: >-
+  One charging station with several EVSEs that together may not draw more than a fixed limit, for example the maximum
+  current of the grid connection. The CSMS sends that limit as a charging profile with purpose ChargingStationMaxProfile
+  on evseId 0, the whole station. The station then sets the schedule of each EVSE itself, may use minChargingRate to
+  decide how to split the power, and makes sure that all EVSEs plus its own hardware stay under the limit. Each EVSE
+  serves one vehicle at a time, in OCPI as in AFIR, where the matching term is recharging point; AFIR states power
+  output for a point, a station and a pool. This is the sourced part of what the market calls a split DC system with a
+  power cabinet and dispensers; how the power stage is built and placed is not described in any registered source.
+topology: direct
+protocols: [ocpp-2.0.1, ocpp-2.1]
+actors: [csms, cpo]
+equipment: [charging-station, evse, connector, electrical-feed, power-contactor]
+processes: [smart-charging-local-external, smart-charging-central]
+sources:
+  - '[201-P2 K04]'
+  - '[201-P2 K04.FR.01]'
+  - '[201-P2 K04.FR.02]'
+  - '[201-P2 K04.FR.03]'
+  - '[201-P2 K04.FR.04]'
+  - '[201-P2 K04.FR.05]'
+  - '[21-P2 K04]'
+  - '[201-P2 K §2.1]'
+  - '[OCPI230 §2.2]'
+  - '[OCPI230 §2.6]'
+  - '[AFIR art. 2 pkt 44]'
+  - '[AFIR art. 2 pkt 48]'
+  - '[AFIR art. 2 pkt 51]'
+  - '[AFIR art. 2 pkt 52]'
+unavailable: [IEC 61851-23]
+not_specified:
+  - >-
+    No registered document (OCPP 1.6, 2.0.1 and 2.1 with appendices, OCPI 2.3.0, OICP 2.3 data types and CPO services,
+    AFIR) uses the terms power cabinet or dispenser for charging equipment; AFIR uses dispenser only for hydrogen
+    refuelling. Checked 2026-12-12.
+  - >-
+    Conclusion (not stated by a source): a power cabinet with several dispensers can be reported over OCPP as one
+    Charging Station whose EVSEs are the dispenser outlets, with a shared limit as above; whether the cabinet's power
+    stage is one AcDcConverter component or several is an implementation choice the appendix does not settle
+    [201-APP §3.2.2].
+  - >-
+    Whether power can be moved between EVSEs of different charging stations (for example dispensers reported as separate
+    stations) is not covered by K04, which balances inside one station; a local controller can set limits for a group
+    of stations [201-P1 §8.3].
+confidence: verified
+last_verified: 2026-12-12

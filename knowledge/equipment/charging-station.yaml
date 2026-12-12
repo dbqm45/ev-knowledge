@@ -1,0 +1,36 @@
+id: charging-station
+title: Charging station
+ocpp_component: ChargingStation
+category: station
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: The whole charging station seen as one logical unit. Its variables hold station-wide electrical values, identification
+  and availability.
+device_model_variables:
+- Enabled
+- Problem
+- Tripped
+- Overload
+- SupplyPhases
+- PhaseRotation
+- ACVoltage
+- ACCurrent
+- Power
+- VoltageImbalance
+- CurrentImbalance
+- VendorName
+- Model
+- ECVariant
+- SerialNumber
+- OperatingTimes
+- ChargeProtocol
+- AvailabilityState
+- AllowNewSessionsPendingFirmwareUpdate
+variables:
+- ChargingStation.AllowNewSessionsPendingFirmwareUpdate
+sources:
+- '[201-APP §3.2.11]'
+- '[21-APP §3.2.11]'
+confidence: verified
+last_verified: 2026-12-12

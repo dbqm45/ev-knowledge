@@ -1,0 +1,17 @@
+id: rcd
+title: Residual current device
+ocpp_component: RCD
+category: protection
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Protects people and downstream equipment by disconnecting quickly when it detects abnormal current, usually an
+  earth fault, in the station, cable or vehicle during charging. In the US it is called a ground fault breaker.
+device_model_variables:
+- Tripped
+- Operated
+sources:
+- '[201-APP §3.2.44]'
+- '[21-APP §3.2.44]'
+confidence: verified
+last_verified: 2026-12-12

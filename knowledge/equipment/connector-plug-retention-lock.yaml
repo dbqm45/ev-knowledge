@@ -1,0 +1,19 @@
+id: connector-plug-retention-lock
+title: Connector plug retention lock
+ocpp_component: ConnectorPlugRetentionLock
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Locks a plugged-in plug in the socket, so that it is not pulled out under load and the cable is not stolen.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- Tripped
+- Tries
+sources:
+- '[201-APP §3.2.17]'
+- '[21-APP §3.2.17]'
+confidence: verified
+last_verified: 2026-12-12

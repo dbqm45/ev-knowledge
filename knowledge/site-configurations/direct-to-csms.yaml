@@ -1,0 +1,13 @@
+id: direct-to-csms
+title: Charging station connected directly to the CSMS
+summary: The basic OCPP setup. Each charging station keeps its own OCPP connection to the CSMS, with no node between them.
+topology: direct
+protocols: [ocpp-2.0.1]
+actors: [csms, cpo]
+equipment: [charging-station, controller, data-link, evse, connector]
+processes: [smart-charging-central, firmware-update]
+sources: ['[201-P1 §8.1]', '[201-APP §3.2.22]']
+not_specified:
+- Part 1 shows this topology as a figure only; how the data link is built (fixed line, mobile, Wi-Fi) is left to the operator [201-APP §3.2.22].
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,17 @@
+id: vehicle-id-sensor
+title: Vehicle ID sensor
+ocpp_component: VehicleIdSensor
+category: site-parking
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Reports an identifier of the vehicle standing in the bay, such as a number plate read by ANPR, a VIN, or a local
+  identifier from medium-range or active RFID.
+device_model_variables:
+- Enabled
+- Active
+sources:
+- '[201-APP §3.2.55]'
+- '[21-APP §3.2.55]'
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,21 @@
+id: csms-and-ems-parallel
+title: Parallel control by the CSMS and an energy management system
+summary: >-
+  In a private or semi-private site the station is connected both to the CSMS and to an energy management system (EMS). OCPP
+  is used at least for maintenance. The EMS can impose an external limit, for example 0, when it decides charging later is
+  better; the station can report that limit to the CSMS. Inputs to the EMS may come from the local port of a smart meter, to
+  avoid overloading the grid connection, or from other reasons such as the weather.
+topology: parallel-ems
+protocols: [ocpp-2.0.1]
+actors: [csms, site-host]
+equipment: [charging-station, evse, electrical-feed]
+other_elements:
+- Energy management system (EMS), connected to the station by OCPP or another protocol.
+- Smart meter with a local port, as a possible input of the EMS.
+processes: [smart-charging-local-external]
+sources: ['[201-P1 §8.6]']
+not_specified:
+- The link between station and EMS may be OCPP or something else; Part 1 does not specify it.
+- The actor site-host is an editorial choice; Part 1 only speaks of a (semi-)private situation.
+confidence: verified
+last_verified: 2026-12-12

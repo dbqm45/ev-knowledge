@@ -1,0 +1,42 @@
+id: connected-ev
+title: Connected EV
+ocpp_component: ConnectedEV
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: 'A logical component for the vehicle plugged into an EVSE. Data the vehicle sends over ISO 15118 or CHAdeMO is
+  kept in its variables: identification and certificates, the agreed protocol, current, voltage, power and energy limits and
+  targets, state of charge, departure time and error states.'
+device_model_variables:
+- Available
+- VehicleId
+- VehicleCertificate
+- ProtocolAgreed
+- ProtocolSupportedByEV
+- ACCurrent
+- ACVoltage
+- DCCurrent
+- DCVoltage
+- Power
+- DischargePower
+- EnergyImport
+- BatteryCapacity
+- DepartureTime
+- RemainingTimeBulk
+- RemainingTimeFull
+- StateOfChargeBulk
+- StateOfCharge
+- ChargingCompleteBulk
+- ChargingCompleteFull
+- ChargingState
+sources:
+- '[201-APP §3.2.13]'
+- '[21-APP §3.2.13]'
+unavailable:
+- ISO 15118
+not_specified:
+- The mapping of each variable to the ISO 15118 message fields is given in the appendix table; the ISO 15118 text itself is
+  a paid standard and was not checked.
+confidence: verified
+last_verified: 2026-12-12

@@ -121,6 +121,23 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   `.dsl` w `site/structurizr/`. Każdy wariant to widok dynamiczny z numerowanymi krokami; źródła są w komentarzach, a kroki
   z normami niedostępnymi mają dopisek UNAVAILABLE. Plik otwierasz w Structurizr Lite albo on-premises w organizacji; nic
   nie jest wysyłane do usługi zewnętrznej. Kroki wewnątrz jednego uczestnika są komentarzem, nie strzałką.
+- **Konfiguracje stacji** (menu „Site configurations”): lista konfiguracji z `knowledge/site-configurations/` i widok
+  każdej z nich (opis, procesy, źródła, normy niedostępne). Pięć ma interaktywny rzut izometryczny: najechanie
+  podświetla obiekt, kliknięcie obiektu albo wiersza listy w panelu otwiera wpis z katalogu sprzętu; zakładki
+  przełączają konfiguracje. Strona procesu linkuje do konfiguracji, które go używają.
+- **Procesy krok po kroku** (menu „Processes step by step”, link „Present step by step” na stronie procesu): wybierasz
+  proces i scenariusz, a strzałki albo przyciski (Start, Next, Play; spacja to odtwarzanie) prowadzą przez kroki. Na
+  schematycznej scenie świeci nadawca i odbiorca kroku, a panel pokazuje opis, komunikaty, zmienne, znaczniki źródeł,
+  czego źródło nie określa i normy niedostępne. Kliknięcie roli na scenie pokazuje procesy z jej udziałem. Treść
+  pochodzi wyłącznie z `knowledge/processes/`.
+- **Ilustracje konfiguracji:** `python3 tools/ev_iso.py render all --out <katalog>` zapisuje izometryczne SVG pięciu
+  wariantów (`list` pokazuje warianty i konfiguracje z `knowledge/site-configurations/`, `check` sprawdza powiązania).
+  Obiekt z wpisem w `knowledge/equipment/` ma atrybut `data-equipment`; obiekt bez wpisu (szafa mocy, dystrybutor,
+  transformator, PV, EMS) ma etykietę „illustrative”.
+  `python3 tools/ev_iso.py html --out <plik>` zapisuje stronę interaktywną (bez sieci): najechanie podświetla obiekt
+  i wygasza resztę sceny, kliknięcie otwiera w panelu wpis z katalogu sprzętu (opis, zmienne, źródła, czego źródła nie
+  określają) albo wyjaśnienie, dlaczego obiekt jest ilustracyjny; zakładki przełączają konfiguracje, a lista obiektów
+  w panelu podświetla je na rysunku.
 - **Normy niedostępne w krokach:** krok, akcja albo komunikat z polem `unavailable` ma status **NIEDOSTĘPNE**, znacznik
   „norma płatna”, informację „zakup nie jest planowany” oraz linki do wydawcy i strony normy (adres niesprawdzony ma
   adnotację). Znaczniki `[ID §…]` są linkami do widoku źródła; tekstu dokumentów nie wstawiamy do strony.

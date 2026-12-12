@@ -1,0 +1,35 @@
+id: fiscal-metering
+title: Fiscal metering
+ocpp_component: FiscalMetering
+category: metering
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: The meter whose energy readings are used for billing, with its identity, its certificate and the sets of measurands
+  it reports.
+device_model_variables:
+- Problem
+- EnergyImport
+- EnergyImportRegister
+- EnergyExport
+- EnergyExportRegister
+- Manufacturer[Meter]
+- Manufacturer[CT]
+- Model[Meter]
+- Model[CT]
+- ECVariant
+- SerialNumber[Meter]
+- SerialNumber[CT]
+- Certificate
+- OptionsSet[MeterValueAlignedData]
+- OptionsSet[TxnStoppedAlignedData]
+sources:
+- '[201-APP §3.2.31]'
+- '[21-APP §3.2.31]'
+not_specified:
+- Legal metrology requirements for the billing meter are not part of the appendix.
+- >-
+  For the legal metrology of the billing meter see skills/ev-compliance-expert/references/metrologia.md, which covers
+  the MID directive (registered as MID) and the documents that are not available.
+confidence: verified
+last_verified: 2026-12-12

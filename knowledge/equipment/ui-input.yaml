@@ -1,0 +1,18 @@
+id: ui-input
+title: User interface input
+ocpp_component: UIInput
+category: user-interface
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A logical input of the user interface, such as a set of buttons, whose use can be passed to the CSMS almost at
+  once. It may report short presses or a held state; several inputs use instance keys named after their function.
+device_model_variables:
+- Enabled
+- Operated
+- Active
+sources:
+- '[201-APP §3.2.54]'
+- '[21-APP §3.2.54]'
+confidence: verified
+last_verified: 2026-12-12

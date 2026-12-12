@@ -1,0 +1,18 @@
+id: bay-occupancy-sensor
+title: Bay occupancy sensor
+ocpp_component: BayOccupancySensor
+category: site-parking
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Detects whether the parking or charging bay of this station is free or taken by a vehicle or another object.
+  The sensing technology may be optical, an induction loop, ultrasonic or other.
+device_model_variables:
+- Enabled
+- Active
+- Percent
+sources:
+- '[201-APP §3.2.7]'
+- '[21-APP §3.2.7]'
+confidence: verified
+last_verified: 2026-12-12

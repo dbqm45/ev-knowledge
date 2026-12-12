@@ -1,0 +1,17 @@
+id: humidity-sensor
+title: Humidity sensor
+ocpp_component: HumiditySensor
+category: cooling-environment
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Reports the relative humidity of the air.
+device_model_variables:
+- Enabled
+- Problem
+- Humidity
+sources:
+- '[201-APP §3.2.35]'
+- '[21-APP §3.2.35]'
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,19 @@
+id: actuator
+title: Actuator
+ocpp_component: Actuator
+category: general
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: A generic electromechanical output, optionally with feedback that the action finished. The kind of output is
+  told apart by the instance key of the variable.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- State
+sources:
+- '[201-APP §3.2.4]'
+- '[21-APP §3.2.4]'
+confidence: verified
+last_verified: 2026-12-12

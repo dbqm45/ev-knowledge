@@ -25,6 +25,12 @@ documents:
     sha256: 8ff1001185f2b2bbb90f014b9ab41623d6cf438d27601fa42c0c3bced55f5eff
     note: "Wdraża dyrektywę (UE) 2019/882 (EAA). Status w API: obowiązujący, wejście w życie 2025-06-28 (stan 2026-11-07). Tekst pierwotny; tekstu jednolitego nie sprawdzano."
 
+  - id: PL-PE
+    title: "Ustawa z dnia 10 kwietnia 1997 r. — Prawo energetyczne — tekst jednolity (Obwieszczenie Marszałka Sejmu z 5.12.2025, Dz.U. 2026 poz. 43)"
+    url: https://api.sejm.gov.pl/eli/acts/DU/2026/43/text.pdf
+    sha256: 457491bcede2fe775fd32ac7e68054074ad36eb89be8b92ac8b009afa3ebfd12
+    note: "Pobrano 2026-12-12 (G-059 S5). Akt bazowy DU/1997/348 ma status IN_FORCE. Po tym tekście jednolitym API wskazuje akty zmieniające DU/2026/516, 607, 900, 1347, 1348 (stan 2026-12-12); ich treści nie sprawdzano. Przywołana przez PL-R1316 § 2 (art. 3 pkt 10 i 11) oraz § 14 i § 20."
+
 not_yet_reviewed:
   - "Rozporządzenie w sprawie wzorów zgłoszeń do EIPA (Dz.U. 2022 poz. 1511) i stawki opłat za numer EIPA (Dz.U. 2025 poz. 1630)."
   - "Specyfikacja usługi sieciowej EIPA w BIP UDT (art. 42 ust. 9 ustawy): bip.udt.gov.pl zablokowany. Dokumentacja API z eipa.udt.gov.pl jest w pl-dane.yaml (EIPA-API); tożsamości z wersją w BIP nie sprawdzono."

@@ -1,0 +1,20 @@
+id: integrated-payment-terminal
+title: Payment terminal built into the charging station (OCPP 2.1)
+summary: >-
+  The driver pays with a card at a terminal connected directly to the station. The terminal gets an authorization from the
+  payment service provider (PSP) and passes the payment reference (PspRef) and card details to the station, which uses the
+  PspRef as idToken of type DirectPayment, with the card details in additionalInfo. Depending on
+  PaymentCtrlr.AuthorizeDirectPayment the station either authorizes locally with a default ad hoc tariff or first sends
+  AuthorizeRequest to the CSMS. The transaction then starts with transactionLimit.maxCost set to the authorized amount.
+topology: direct
+protocols: [ocpp-2.1]
+actors: [driver, payment-provider, csms]
+equipment: [charging-station, evse, connector, display]
+other_elements:
+- Payment terminal, connected locally to the station; configured through the logical component PaymentCtrlr.
+processes: [payment-ad-hoc]
+sources: ['[21-P2 C18]']
+not_specified:
+- Part 2 does not specify the protocol between the payment terminal and the PSP, nor how the terminal is connected to the station.
+confidence: verified
+last_verified: 2026-12-12

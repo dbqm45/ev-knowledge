@@ -1,0 +1,56 @@
+id: grid-connection-switchboard-pl
+title: Supply side of a station in Poland (PL-R1316)
+summary: >-
+  What the Polish technical regulation requires on the supply side of a charging station, and the OCPP components that model
+  it. The station is fed from its supply network. The regulation defines that network as a grid, an installation in a
+  building, a tram or trolleybus traction network, or an installation with another source of electricity, to which the
+  station is directly connected. The station must have at least three protections against electric shock: a main switch
+  that cuts all its circuits, a residual current device when fed with AC, and overcurrent protection. The protections must
+  be selective. If the station fails, or its electrical measurements are overdue, the operator takes it out of service. The
+  operator then disconnects it from the supply network, marks it as out of service and disconnects any energy sources built
+  into it. For the initial technical inspection the operator submits several documents. One is a technical description
+  giving the connection capacity, the rated voltage and, where it applies, the system of the supply network. Others are a
+  supply diagram with the size and type of protections and the type of supply cables, and a copy of the acceptance record of
+  the electrical installation or the grid connection.
+topology: grid-connection-pl
+protocols: [ocpp-2.0.1, ocpp-2.1]
+actors: [cpo, installer, field-technician]
+equipment: [charging-station, electrical-feed, rcd, over-current-protection, upstream-protection-trigger]
+other_elements:
+- Supply network of the station (grid, building installation, traction network or an installation with another source).
+- Main switch that cuts all circuits of the station.
+- Grid connection or electrical installation, with its acceptance record.
+sources:
+- '[PL-R1316 § 2]'
+- '[PL-R1316 § 3]'
+- '[PL-R1316 § 5]'
+- '[PL-R1316 § 6]'
+- '[PL-R1316 § 7]'
+- '[PL-R1316 § 13]'
+- '[PL-R1316 § 20]'
+- '[PL-R1316 § 21]'
+- '[PL-PE art. 3 pkt 10]'
+- '[PL-PE art. 3 pkt 11]'
+- '[21-APP §3.2.24]'
+not_specified:
+- >-
+  PL-R1316 sets these requirements for the station as a device. It says nothing about the site's main switchboard, the
+  metering point or the grid connection beyond the documents listed for the inspection.
+- >-
+  The main switch has no matching OCPP component. Conclusion: the RCD and OverCurrentProtection components can report
+  the protections of § 5, and ElectricalFeed can carry the connection capacity and the supply ratings of § 21.
+- >-
+  PL-R1316 takes its terms network and installation from the Energy Law. There an installation is a set of devices with
+  their interconnections, and a network is a set of interconnected installations of an energy company that transmit or
+  distribute energy or fuels. Amendments published after the consolidated text used here were not checked. The grid
+  connection conditions themselves (the DSO's connection procedure and technical conditions) were not reviewed in any
+  registered source.
+- >-
+  Requirements for PV or storage installations on the same supply network are not in PL-R1316; § 7 only asks to disconnect
+  energy sources built into the station.
+- >-
+  The installation standard IEC 60364-7-722 is not available.
+unavailable:
+- IEC 60364-7-722
+confidence: verified
+last_verified: 2026-12-12

@@ -27,8 +27,8 @@ CANDIDATES = 100
 NAME_CANDIDATES = 2000        # keys containing a query word; filtered in Python by the full name match
 STOP = {"the", "and", "for", "with", "what", "how", "does", "are", "is", "of", "to", "in", "a", "an", "on", "do", "can"}
 # Authority order of the result (F4-06): official requirements and messages first, then processes, then our skills.
-KIND_RANK = {"requirement": 0, "message": 1, "data_type": 2, "variable": 3, "action": 4, "process": 5, "skill_reference": 6,
-             "skill": 7}
+KIND_RANK = {"requirement": 0, "message": 1, "data_type": 2, "variable": 3, "action": 4, "process": 5,
+             "site_configuration": 6, "equipment": 7, "skill_reference": 8, "skill": 9}
 
 
 PROTOCOL_WORDS = {"ocpp", "ocpi", "oicp", "ocmf", "ocpp-j"}
@@ -38,7 +38,9 @@ SAT = 0.01                    # saturation of the rank of one term: rank / (rank
 VERSION_BOOST = 1.2           # a record of the version the query names
 # a small preference by authority (F4-06): official requirements and messages a little before our skills
 KIND_WEIGHT = {"requirement": 1.1, "message": 1.1, "data_type": 1.05, "variable": 1.1, "action": 1.0, "process": 1.0,
-               "skill_reference": 0.9, "skill": 0.8}
+               "skill_reference": 0.9, "skill": 0.8, "site_configuration": 0.8, "equipment": 0.8}
+# Site configurations and equipment describe how a site is built; a question about protocol behaviour should reach the
+# requirement or message first, so they weigh like skills (with weight 1.0 the held-out natural questions lost MRR).
 PREFIX = re.compile(r"[^\W\d_]{5,}")     # words long enough to match by their beginning (Polish inflection, plurals)
 
 

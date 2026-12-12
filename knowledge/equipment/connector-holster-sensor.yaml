@@ -1,0 +1,18 @@
+id: connector-holster-sensor
+title: Connector holster sensor
+ocpp_component: ConnectorHolsterSensor
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Reports that the plug of a fixed cable has left its holster. It can be used to detect connectors that were not
+  put back, for example to charge a fee.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+sources:
+- '[201-APP §3.2.16]'
+- '[21-APP §3.2.16]'
+confidence: verified
+last_verified: 2026-12-12

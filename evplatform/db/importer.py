@@ -34,10 +34,11 @@ import ev_kb  # noqa: E402
 import ev_kb_model  # noqa: E402
 import ev_test_links  # noqa: E402
 
-KINDS_WITH_FILES = ("processes", "actions", "messages", "requirements", "variables", "types")
+KINDS_WITH_FILES = ("processes", "actions", "messages", "requirements", "variables", "types", "equipment",
+                    "site-configurations")
 REGISTER_KINDS = ("source_document", "unavailable_document", "taxonomy")   # registers as records of the build (0010)
 ENTITY_KIND = {"processes": "process", "actions": "action", "messages": "message", "variables": "variable",
-               "types": "data_type"}
+               "types": "data_type", "equipment": "equipment", "site-configurations": "site_configuration"}
 CONFIDENCE = {"official", "verified", "observed", "hypothesis"}
 MAX_SEARCH_TEXT = 100_000
 TAG_FIELDS = ("sources",)
@@ -295,6 +296,12 @@ def _plan_entities(plan: Plan) -> None:
                 if other and other.id != e.id and other.id not in linked:
                     linked.add(other.id)
                     plan.refs.append((e.id, other.id, "data_type"))
+        if e.kind == "site_configuration":                            # site → equipment and processes (G-059)
+            for ref_kind, field_name in (("equipment", "equipment"), ("process", "processes")):
+                for t in dict.fromkeys(x for x in e.body.get(field_name) or [] if isinstance(x, str)):
+                    other = by_key.get((ref_kind, t))
+                    if other:
+                        plan.refs.append((e.id, other.id, ref_kind))
         seen: set[str] = set()
         for text in strings(e.body):
             if "[" not in text:

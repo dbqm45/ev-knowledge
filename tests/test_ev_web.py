@@ -150,6 +150,14 @@ class Web(unittest.TestCase):
         self.assertNotIn("aktualizacje", cache.view_ids())             # dynamic: rendered per request
         texts = json.loads(cache.texts())
         self.assertTrue(texts and all("<" not in t[:200] for t in texts.values()))
+        # G-059 S7: the site configuration views with their interactive picture come from the server too.
+        self.assertIn("konfiguracje", cache.view_ids())
+        page = cache.view("konfiguracja--ems-local-generation").decode()
+        self.assertIn("data-variant='ems-pv-storage'", page)
+        self.assertIn('class="iso-entry" data-key="local-energy-storage"', page)
+        # The step-by-step process presentation is a server view as well.
+        self.assertIn("prezentacja", cache.view_ids())
+        self.assertIn('class="pr-p" data-pid="ac-charging-16"', cache.view("prezentacja").decode())
 
     def test_views_texts_and_status_from_the_server(self):
         site = ev_web.WebSite(None, TOKEN, FakeParts(), db=lambda kind: {"database": "not_configured"})

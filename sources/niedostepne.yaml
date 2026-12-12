@@ -18,7 +18,7 @@
 #   (gdy nazwa zawiera słowo, które dotyczy też dokumentów dostępnych, np. „SunSpec”).
 # - `przywolana_w`: skille, które wymieniają dokument (stan 2026-11-07). Aktualizuj przy zmianach.
 
-updated: 2026-12-03
+updated: 2026-12-12
 
 # Decyzja właściciela projektu (2026-12-03): projekt na razie nie przewiduje zakupu norm płatnych. Luki zostają oznaczone
 # (status NIEDOSTĘPNE, znacznik „płatna”, link do wydawcy), a treści norm nie uzupełniamy z pamięci. Ewentualny zakup
@@ -139,6 +139,14 @@ normy_platne:
     temat: "przyłączanie wytwórców do sieci nN (DE), krzywe Q(U), cos φ(P)"
     przywolana_przez: ["21-P2 R §2.7"]
     przywolana_w: [ev-energy-smart-charging-expert]
+  - norma: "EN 50549-1:2019"
+    wydawca: CENELEC
+    wydawcy: [cenelec]
+    dostep: platna
+    temat: "wymagania dla jednostek wytwórczych pracujących równolegle z siecią dystrybucyjną nN (do typu B włącznie); dotyczy stacji dwukierunkowych traktowanych jako DER"
+    przywolana_przez: ["21-P2 General §2.5.1"]
+    przywolana_w: []
+    uwaga: "Dodane w G-059 S5 (2026-12-12). OCPP 2.1 wymienia normę tylko w liście odnośników; w treści rozdziałów K, Q i R jej nie przywołuje. Wydania i ceny nie sprawdzano (sklepy CENELEC i komitetów krajowych nie były próbowane)."
   - norma: "IEC 62443, ISO/IEC 27001, EN 18031"
     wydawca: IEC / ISO / CEN-CENELEC
     wydawcy: [iec, iso, cenelec]
@@ -253,7 +261,7 @@ niezarejestrowane:
     temat: "D07.04 kto może serwisować stację: grupy i zakres uprawnień, egzamin, BHP"
     przywolana_przez: ["PL-R1316 § 14"]
     przywolana_w: [ev-charging-operations-expert]
-    uwaga: "Akty dostępne bezpłatnie w ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl są dopuszczone); do pobrania i zarejestrowania (2026-12-01)."
+    uwaga: "Akty dostępne bezpłatnie w ELI/ISAP (api.sejm.gov.pl, isap.sejm.gov.pl są dopuszczone); do pobrania i zarejestrowania (2026-12-01). Sama ustawa jest zarejestrowana od 2026-12-12 jako PL-PE (sources/pl-prawo.yaml); przepisów o świadectwach kwalifikacyjnych w niej nie opracowano, a rozporządzenie wykonawcze i przepisy BHP pozostają niezarejestrowane."
   - dokument: "Ustawa o prawach konsumenta, Kodeks cywilny (rękojmia, reklamacje), zasady schematów kartowych (chargeback)"
     dostep: niezarejestrowana
     klucze: [chargeback, prawa konsumenta, reklamacja usługi ładowania]
@@ -298,6 +306,19 @@ niezarejestrowane:
     przywolana_w: [ev-domain-expert, ev-ocpi-roaming-expert, ev-product-designer]
     uwaga: "Dokument EVRF może być do pobrania z evroaming.org — kandydat do rejestracji. Cyfry kontrolnej EMAID nie da się dziś sprawdzić."
 
+  - norma: "IEC 61851-23 (stacja ładowania DC; wydanie nieustalone)"
+    wydawca: IEC
+    wydawcy: [iec]
+    dostep: zablokowany
+    temat: "budowa stacji ładowania DC, w tym możliwy podział na szafę mocy (power cabinet) i dystrybutory (dispensers); to wskazówka, gdzie szukać, treści normy nie znamy"
+    przywolana_przez: []
+    przywolana_w: []
+    uwaga: >-
+      Kandydat z todo/plan-site-equipment.md (S4). Żaden zarejestrowany dokument nie przywołuje części 23 bez dalszego
+      numeru (AFIR i dodatki OCPP przywołują tylko EN 61851-23-1, wpis powyżej). webstore.iec.ch odrzucony przez proxy
+      sesji (403, 2026-12-12), więc nie sprawdzono ani wydania, ani ceny. Słów „dispenser” i „power cabinet” nie ma
+      w OCPP 1.6/2.0.1/2.1, OCPI 2.3.0, OICP 2.3 (typy danych i usługi CPO) ani w AFIR (poza dystrybutorem wodoru).
+
 hosty_zablokowane:
   - host: modelcontextprotocol.io
     data: 2026-11-07
@@ -317,6 +338,9 @@ hosty_zablokowane:
   - host: eur-lex.europa.eu
     data: 2026-11-18
     obejscie: "brak — zapora CloudFront (HTTP 202, x-amzn-waf-action: challenge); publications.europa.eu odrzucony przez proxy; docs/DO-ZROBIENIA.md"
+  - host: webstore.iec.ch
+    data: 2026-12-12
+    obejscie: "brak — odmowa proxy sesji (403); katalog i ceny norm IEC (m.in. IEC 61851-23) niesprawdzone"
   - host: modbus.org
     data: 2026-12-01
   - host: www.modbus.org

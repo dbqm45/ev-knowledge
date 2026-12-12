@@ -1,0 +1,23 @@
+id: token-reader
+title: Token reader
+ocpp_component: TokenReader
+category: user-interface
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Reads authorization tokens, for example RFID cards.
+device_model_variables:
+- Enabled
+- Operated
+- Problem
+- Token
+- TokenType
+sources:
+- '[201-APP §3.2.52]'
+- '[21-APP §3.2.52]'
+unavailable:
+- ISO/IEC 14443
+not_specified:
+- The appendix does not name the card standards a reader must support.
+confidence: verified
+last_verified: 2026-12-12

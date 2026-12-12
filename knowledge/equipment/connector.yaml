@@ -1,0 +1,25 @@
+id: connector
+title: Connector
+ocpp_component: Connector
+category: evse-connector
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: 'The physical way an EV is joined to the station: a socket outlet, a fixed cable with a plug, or a wireless power
+  transfer device.'
+device_model_variables:
+- Enabled
+- Problem
+- Tripped
+- ConnectorType
+- SupplyPhases
+- PhaseRotation
+- ChargeProtocol
+- AvailabilityState
+variables:
+- Connector.AvailabilityState
+sources:
+- '[201-APP §3.2.14]'
+- '[21-APP §3.2.14]'
+confidence: verified
+last_verified: 2026-12-12

@@ -1,0 +1,18 @@
+id: liquid-cooling-system
+title: Liquid cooling system
+ocpp_component: LiquidCoolingSystem
+category: cooling-environment
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Cooling with a liquid, mostly for the connector cables of very high power stations.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- Temperature
+sources:
+- '[201-APP §3.2.37]'
+- '[21-APP §3.2.37]'
+confidence: verified
+last_verified: 2026-12-12

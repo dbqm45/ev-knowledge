@@ -1,0 +1,18 @@
+id: power-contactor
+title: Power contactor
+ocpp_component: PowerContactor
+category: power
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Switches the power to the vehicle on and off once authorization and all safety conditions are met; auxiliary
+  contacts may report whether it is closed.
+device_model_variables:
+- Active
+- Tripped
+- Problem
+sources:
+- '[201-APP §3.2.43]'
+- '[21-APP §3.2.43]'
+confidence: verified
+last_verified: 2026-12-12

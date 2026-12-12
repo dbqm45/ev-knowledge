@@ -1,0 +1,19 @@
+id: flood-sensor
+title: Flood sensor
+ocpp_component: FloodSensor
+category: cooling-environment
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Reports water getting into the station or standing around it.
+device_model_variables:
+- Enabled
+- Active
+- Tripped
+- Height
+- Percent
+sources:
+- '[201-APP §3.2.32]'
+- '[21-APP §3.2.32]'
+confidence: verified
+last_verified: 2026-12-12

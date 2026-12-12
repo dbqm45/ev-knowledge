@@ -21,6 +21,8 @@ Gdzie każde pole trafia w bazie platformy (indeks pochodny z Git): `docs/KNOWLE
 | `knowledge/variables/<Komponent>/<Zmienna>.yaml` | zmienna konfiguracji z modelu urządzenia (np. `TxCtrlr.TxStartPoint`) | `<Komponent>.<Zmienna>` |
 | `knowledge/tests/<protokół>.yaml` | indeks przypadków testowych OCA (generowany, G-021) | `id` przypadku, np. `TC_B_01_CS` |
 | `knowledge/types/<protokół>/<Nazwa>.yaml` | typ danych pól komunikatów: enumeracja albo klasa (np. `ReasonEnumType`) | `<protokół>/<Nazwa>`, np. `ocpp-2.1/ReasonEnumType` |
+| `knowledge/equipment/<id>.yaml` | urządzenie albo część stanowiska ładowania, powiązane z komponentem modelu urządzenia OCPP (G-059) | `id` = nazwa pliku |
+| `knowledge/site-configurations/<id>.yaml` | konfiguracja stanowiska: topologia, urządzenia, uczestnicy, procesy (G-059) | `id` = nazwa pliku |
 
 Odwołania między plikami (`messages` w kroku i w akcji, `expected_response`) wskazują identyfikator komunikatu, a `variables`
 (w kroku, wariancie procesu i wariancie akcji) identyfikator zmiennej. Nieistniejący komunikat albo zmienna to błąd bramki.
@@ -150,6 +152,28 @@ typ z listą `used_by` (komunikaty i klasy), a `ev_message` pole `types` z opisa
 rodzaj `data_type`, a odwołania z pól mają `ref_type = 'data_type'` (migracja 0011). `tools/schema_check.py` porównuje
 wartości enumeracji, pola i pola wymagane z definicją o tej samej nazwie w lokalnych schematach. Typ, którego nie ma w
 `knowledge/types/`, nie jest opisany: narzędzia mówią to wprost, zamiast uzupełniać z pamięci.
+
+## Urządzenie stacji (`equipment/<id>.yaml`)
+
+Katalog urządzeń i części stanowiska ładowania (G-059, `todo/plan-site-equipment.md` S1). `id` = nazwa pliku (kebab-case),
+`title`, `ocpp_component` (fizyczny komponent modelu urządzenia OCPP z `[201-APP §3.2]` i `[21-APP §3.2]`, każdy opisany
+najwyżej raz), `category` (grupowanie redakcyjne bazy: `station`, `evse-connector`, `power`, `metering`, `protection`,
+`user-interface`, `cooling-environment`, `tamper`, `site-parking`, `general`; OCPP komponentów nie grupuje),
+`protocols`, `description` (parafraza opisu z dodatku), `device_model_variables` (nazwy typowych zmiennych z tabeli
+komponentu, bez typów atrybutów w nawiasach, z kluczem instancji w `[]`, gdy dodatek go podaje), opcjonalnie `variables`
+(odwołania `Komponent.Zmienna` do opisanych plików `variables/` tego samego komponentu), plus pola wspólne i reguła
+źródeł. Wszystkie zmienne komponentów są w OCPP opcjonalne, a lista komponentów nie jest zamknięta. `ev_equipment` zwraca
+urządzenie z listą konfiguracji, które go używają; w bazie rekord ma rodzaj `equipment` (migracja 0019).
+
+## Konfiguracja stanowiska (`site-configurations/<id>.yaml`)
+
+Konfiguracje stanowiska ładowania (G-059, S2): topologie z `[201-P1 §8]`, numeracja EVSE i złączy z `[201-P1 §7]`,
+terminal płatniczy z OCPP 2.1 (`[21-P2 C18]`, `[21-P2 C24]`). Pola: `id` (= nazwa pliku), `title`, `summary` (parafraza),
+`topology` (etykieta kebab-case), `protocols`, `actors` (uczestnicy z taksonomii albo `ev`, `evse`, `csms`), `equipment`
+(identyfikatory z `equipment/`), opcjonalnie `other_elements` (elementy spoza katalogu, np. lokalne proxy, EMS, terminal
+płatniczy, opisane tekstem) i `processes` (identyfikatory z `processes/`), plus pola wspólne i reguła źródeł.
+`ev_site_configuration` zwraca konfigurację z tytułami urządzeń i procesów; w bazie rekord `site_configuration` z
+odwołaniami `equipment` i `process` (migracja 0019).
 
 ## Przypadki testowe OCA (`tests/<protokół>.yaml`)
 

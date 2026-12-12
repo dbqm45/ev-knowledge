@@ -1,0 +1,50 @@
+id: der-controlled-station
+title: Station under DER control by the grid operator through the CSMS (OCPP 2.1)
+summary: >-
+  Utilities treat a station that charges and discharges, and possibly a charging-only station, as a distributed energy
+  resource (DER), which must follow the local grid code when voltage or frequency goes wrong. OCPP 2.1 assumes the utility
+  never talks to the stations directly. The CSO acts as an aggregator: the utility reaches the CSMS over an agreed protocol,
+  and the CSMS orders the utility's events by priority and time before passing them to the affected stations in OCPP. Power
+  setpoints and limits become charging profiles. Other settings, such as trip curves, power factor and frequency droop, go
+  with SetDERControlRequest. In a DC station the AC-DC converter of the EVSE is the device that acts as the DER. In an AC
+  station the inverter is in the vehicle, and the station passes the grid code settings to the EV over ISO 15118-20.
+topology: der-aggregator
+protocols: [ocpp-2.1]
+actors: [dso, aggregator, cpo, csms, ev]
+equipment: [charging-station, evse, ac-dc-converter, connected-ev]
+other_elements:
+- Utility or system operator system that sends DER control events to the CSMS.
+- Inverter of the EV (AC bidirectional charging).
+sources:
+- '[21-P2 R §1]'
+- '[21-P2 R §2.1]'
+- '[21-P2 R §2.2]'
+- '[21-P2 R §2.3]'
+- '[21-P2 R §2.6]'
+- '[21-P2 R §2.7]'
+- '[21-P2 General §2.2]'
+- '[AFIR art. 2 pkt 11]'
+- '[AFIR art. 15]'
+unavailable:
+- IEEE 1547
+- IEC 61850
+- UL 1741
+- ISO 15118
+- EN 50549-1
+not_specified:
+- >-
+  The protocol between utility and CSMS: OCPP does not prescribe it. R §2.1 names IEC 61850 and IEEE 2030.5, and lists DNP3
+  and SunSpec Modbus as further options from IEEE 1547.
+- >-
+  Grid code values (trip curves, droop settings) are not part of OCPP; they come from the local grid code and the
+  standards above, which are not available.
+- >-
+  Registration of a bidirectional station as a DER is a national matter; OCPP only notes that a DC bidirectional EVSE could be
+  registered because it is a stationary inverter. No registered source covers the Polish procedure.
+- >-
+  The actors dso and aggregator are editorial choices; OCPP speaks of a utility and of the CSO acting as an aggregator.
+- >-
+  AFIR defines bi-directional recharging and asks Member States and regulators to assess its contribution to the energy
+  system (art. 15). It does not prescribe DER control at the station.
+confidence: verified
+last_verified: 2026-12-12

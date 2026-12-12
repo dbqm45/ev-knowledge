@@ -1,0 +1,18 @@
+id: area-ventilation
+title: Area ventilation
+ocpp_component: AreaVentilation
+category: cooling-environment
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Fans or similar devices that ventilate the charging area for vehicles that need ventilation while they charge.
+device_model_variables:
+- Enabled
+- Active
+- Problem
+- FanSpeed
+sources:
+- '[201-APP §3.2.6]'
+- '[21-APP §3.2.6]'
+confidence: verified
+last_verified: 2026-12-12

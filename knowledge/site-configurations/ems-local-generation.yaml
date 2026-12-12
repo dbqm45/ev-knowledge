@@ -1,0 +1,47 @@
+id: ems-local-generation
+title: Site energy management with local generation (OCPP 2.1)
+summary: >-
+  A building or site energy management system (EMS) watches the other loads on the site and works out how much power is left
+  for charging. It bases this on how much the local grid connection can carry, the other loads and the energy produced on site,
+  for example by PV panels. It then sends a power or current limit straight to the stations; the protocol on that link is
+  outside the use case. The station keeps the limit as a ChargingStationExternalConstraints profile and tells the CSMS when it
+  changed significantly. When on-site generation exceeds the other loads, the EMS can offer the surplus as extra capacity on
+  top of the grid connection. The station keeps that as a LocalGeneration profile and reports it to the CSMS with
+  isLocalGeneration set to true.
+topology: ems-local-generation
+protocols: [ocpp-2.1]
+actors: [csms, site-host]
+equipment: [charging-station, evse, electrical-feed, local-energy-storage]
+other_elements:
+- Grid connection of the site, shared by the charging stations and the other loads.
+- Energy management system (EMS), connected directly to the stations.
+- Local generation, for example PV panels.
+- Other loads of the building or site, measured by the EMS.
+processes: [smart-charging-local-external]
+sources:
+- '[21-P2 K23]'
+- '[21-P2 K27]'
+- '[21-P2 K27.FR.01]'
+- '[21-P2 K27.FR.03]'
+- '[21-P2 K27.FR.05]'
+- '[21-P2 General §2.2]'
+- '[21-APP §3.2.24]'
+- '[21-APP §3.2.40]'
+not_specified:
+- >-
+  The link between EMS and station: K23 leaves its protocol open, and K27 gives Modbus only as an example of a protocol other
+  than OCPP. The station must have ExternalControlSignalsEnabled set to true in both use cases.
+- >-
+  Neither K23 nor K27 says how the EMS measures the other loads and the local generation, or with which meter. The
+  terminology section only says an EMS may take inputs such as sensors and controls from PV or battery storage.
+- >-
+  Storage: the appendix defines the LocalEnergyStorage component (EnergyCapacity, Identity), but Part 2 never refers to it,
+  and none of its use cases charges or discharges a stationary battery. Conclusion: the EMS manages a site battery outside OCPP, and the
+  station sees its effect only through the limits it receives.
+- >-
+  Electrical requirements for the grid connection, for PV and for storage installations are outside the OCPP specification.
+  For a Polish public station see the grid-connection-switchboard-pl configuration.
+- >-
+  The actor site-host is an editorial choice; K23 speaks of an EMS in a building and K27 of a site.
+confidence: verified
+last_verified: 2026-12-12

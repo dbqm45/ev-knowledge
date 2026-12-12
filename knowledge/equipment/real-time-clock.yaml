@@ -1,0 +1,19 @@
+id: real-time-clock
+title: Real-time clock
+ocpp_component: RealTimeClock
+category: station
+protocols:
+- ocpp-2.0.1
+- ocpp-2.1
+description: Clock hardware that keeps the date and time correct even when the CSMS cannot be reached and the station loses
+  power or restarts at the same time.
+device_model_variables:
+- Active
+- DCVoltage
+- Fallback
+- Problem
+sources:
+- '[201-APP §3.2.46]'
+- '[21-APP §3.2.46]'
+confidence: verified
+last_verified: 2026-12-12

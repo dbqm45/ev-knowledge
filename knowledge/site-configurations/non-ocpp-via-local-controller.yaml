@@ -1,0 +1,16 @@
+id: non-ocpp-via-local-controller
+title: Non-OCPP charging stations behind an OCPP local controller
+summary: >-
+  Stations that do not speak OCPP are hidden behind a local controller that does. Towards the CSMS the controller either
+  acts as one charging station with many EVSEs, or as several OCPP charging stations, each with its own identity.
+topology: non-ocpp-local-controller
+protocols: [ocpp-2.0.1]
+actors: [csms, cpo]
+equipment: [local-controller, evse, connector]
+other_elements:
+- Charging stations without OCPP, connected to the controller by a protocol that Part 1 does not name.
+sources: ['[201-P1 §8.4]']
+not_specified:
+- The protocol between the local controller and the non-OCPP stations is not specified.
+confidence: verified
+last_verified: 2026-12-12
