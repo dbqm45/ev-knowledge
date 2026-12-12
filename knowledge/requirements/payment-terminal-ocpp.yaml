@@ -1,0 +1,73 @@
+topic: payment-terminal-ocpp
+title: "Ad hoc card payment at a payment terminal connected to the station (OCPP 2.1: C18 to C23)"
+confidence: verified
+last_verified: 2026-12-12
+requirements:
+  - id: payment-terminal-ocpp.01
+    text: "When authorizing a card, the station makes the payment terminal reserve the amount in PaymentCtrlr.AuthorizationAmount and ask the PSP to approve the card. The station-terminal and terminal-PSP interfaces are not part of OCPP."
+    kind: must
+    artifacts: [code, design]
+    sources: ["[21-P2 C18.FR.01]", "[21-P2 C18.FR.02]"]
+  - id: payment-terminal-ocpp.02
+    text: "After PSP approval the station authorizes the driver itself when PaymentCtrlr.AuthorizeDirectPayment is false. When it is true, the station first sends AuthorizeRequest with idToken = PspRef, type DirectPayment and the card details configured in PaymentDetails as additionalInfo, and authorizes only on status Accepted."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[21-P2 C18.FR.03]", "[21-P2 C18.FR.04]", "[21-P2 C18.FR.05]"]
+  - id: payment-terminal-ocpp.03
+    text: "If the CSMS answers with any status other than Accepted, or accepts for an EVSE the token may not use, the station makes the terminal release the reserved amount and cancel the payment."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "A rejected ad hoc payment must not leave money reserved on the driver's card."
+    sources: ["[21-P2 C18.FR.07]", "[21-P2 C01.FR.21]"]
+  - id: payment-terminal-ocpp.04
+    text: "The next TransactionEventRequest carries idToken = PspRef with type DirectPayment, the configured card details in additionalInfo, and transactionLimit.maxCost equal to PaymentCtrlr.AuthorizationAmount."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C18.FR.06]"]
+  - id: payment-terminal-ocpp.05
+    text: "Before settlement the station may send VatNumberValidationRequest with a VAT number the driver entered. The CSMS answers Accepted, optionally with the company address, or Rejected, and returns the same evseId when the request had one."
+    kind: may
+    artifacts: [code, design, story]
+    sources: ["[21-P2 C18.FR.08]", "[21-P2 C18.FR.09]", "[21-P2 C18.FR.10]"]
+  - id: payment-terminal-ocpp.06
+    text: "When the driver stops before a transaction starts, or EVConnectionTimeout expires, the station makes the terminal release the amount and cancel the payment. Only with AuthorizeDirectPayment true does it also send NotifySettlementRequest with the pspRef and status Canceled; otherwise the CSMS never knew the token."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[21-P2 C19.FR.01]", "[21-P2 C19.FR.02]", "[21-P2 C19]"]
+  - id: payment-terminal-ocpp.07
+    text: "A transaction that started without any cost ends with TransactionEventRequest Ended, triggerReason StopAuthorized when the driver stops or EVConnectTimeout when no EV was plugged in. Local cost calculation puts costDetails with totalCost and totalUsage 0 in it; with central calculation the CSMS answers totalCost 0."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C20.FR.01]", "[21-P2 C20.FR.02]", "[21-P2 C20.FR.03]", "[21-P2 C20.FR.06]"]
+  - id: payment-terminal-ocpp.08
+    text: "In that case the station also releases the reservation through the terminal and sends NotifySettlementRequest with the transactionId, the pspRef, status Canceled and the current time as settlementTime."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C20.FR.04]", "[21-P2 C20.FR.05]"]
+  - id: payment-terminal-ocpp.09
+    text: "At the end of a DirectPayment transaction the station settles the total cost through the terminal unless PaymentCtrlr.SettlementByCSMS is true. It then reports status, settlementAmount, settlementTime, transactionId and pspRef in NotifySettlementRequest, optionally with vatNumber and vatCompany."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[21-P2 C21.FR.01]", "[21-P2 C21.FR.02]"]
+  - id: payment-terminal-ocpp.10
+    text: "With PaymentCtrlr.ReceiptByCSMS true the CSMS returns receiptUrl in NotifySettlementResponse; with false the station puts the terminal's receiptUrl and receiptId into NotifySettlementRequest."
+    kind: must
+    artifacts: [code, design]
+    sources: ["[21-P2 C21.FR.03]", "[21-P2 C21.FR.04]"]
+  - id: payment-terminal-ocpp.11
+    text: "With PaymentCtrlr.SettlementByCSMS true the CSMS settles the total cost with the PSP using the PspRef in idToken, and the station must not settle through the terminal. The station may show PaymentCtrlr.ReceiptServerUrl as the place to get the receipt later."
+    kind: must
+    artifacts: [code, design, story]
+    check_hint: "Settling at both the terminal and the CSMS would charge the driver twice."
+    sources: ["[21-P2 C21.FR.05]", "[21-P2 C21.FR.06]", "[21-P2 C21.FR.07]"]
+  - id: payment-terminal-ocpp.12
+    text: "A settlement the PSP rejects is reported with status Rejected, one that failed for technical reasons with status Failed; both carry settlementAmount, settlementTime, transactionId and pspRef and no receipt information."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[21-P2 C22.FR.01]", "[21-P2 C22.FR.02]"]
+  - id: payment-terminal-ocpp.13
+    text: "If PaymentCtrlr.IncrementalAuthorizationAmount exists and is above 0, the station asks the terminal to raise the reservation once costs pass the reservation minus IncrementalAuthorizationThreshold, then sends TransactionEventRequest with triggerReason LimitSet and maxCost raised by the increment."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 C23.FR.01]", "[21-P2 C23.FR.02]"]
+    not_specified: ["When IncrementalAuthorizationThreshold is absent the moment of the raise is left to the implementation [21-P2 C23.FR.01]."]

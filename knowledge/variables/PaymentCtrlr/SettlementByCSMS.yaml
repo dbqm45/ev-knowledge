@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: SettlementByCSMS
+title: The CSMS settles the card payment (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. With true the CSMS settles the final cost directly with the payment service provider, using the PspRef from idToken, and the station must not settle through the terminal; the driver then gets no receipt at the station and may be shown ReceiptServerUrl. When false or missing, the station settles through the payment terminal and reports the result with NotifySettlementRequest."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C21]", "[21-P2 C21.FR.01]", "[21-P2 C21.FR.05]", "[21-P2 C21.FR.06]", "[21-P2 C21.FR.07]"]
+confidence: verified
+last_verified: 2026-12-12

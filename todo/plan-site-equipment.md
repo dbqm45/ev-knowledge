@@ -91,10 +91,18 @@ Checked in the cached text on 2026-12-12.
     `[21-P2 C18]` and `stand-alone-payment-kiosk` `[21-P2 C24]`. Elements outside the catalogue (local proxy, EMS,
     payment terminal) are named in `other_elements`. Served by `ev_kb.py site` and the MCP tool
     `ev_site_configuration`, stored as `site_configuration` records linked to equipment and processes (migration 0019).
-- [ ] **S3. Payment terminal in OCPP 2.1.** New process for the locally connected payment terminal (`[21-P2 C17]` to
+- [x] **S3. Payment terminal in OCPP 2.1.** New process for the locally connected payment terminal (`[21-P2 C17]` to
   `[21-P2 C21]`) with requirements, messages and the `WebPaymentsCtrlr` and `TariffCostCtrlr` variables.
   - Link it to the OCPI process `payment-terminal`.
   - Ad hoc payment rules stay blocked on AFIR (G-004).
+  - Done 2026-12-12: process `payment-terminal-ocpp` (C18 to C23, ten variants: authorization by the PSP only or by
+    the CSMS, refusal, VAT number check, incremental authorization, settlement through the terminal or by the CSMS,
+    failed settlement, cancellation before and after the start), requirements topic `payment-terminal-ocpp` (13
+    requirements, all covered by the process), messages `NotifySettlement` and `VatNumberValidation` with responses,
+    the enumeration `PaymentStatusEnumType`, and ten `PaymentCtrlr` variables from `[21-P2 Variables §2.4.1]`. The site
+    configuration `integrated-payment-terminal` and the OCPI process `payment-terminal` link to it.
+  - Not in this package: C17 (prepaid card, no terminal), C24 (stand-alone kiosk, described as a site configuration
+    only), C25 (QR code with `WebPaymentsCtrlr`), and the `TariffCostCtrlr` variables of the default tariff (I07).
 - [ ] **S4. Split DC system.** Search OCPI 2.3.0, OICP and the registered EU acts for a definition of a dispenser or
   power cabinet.
   - Add paid standards to `sources/niedostepne.yaml` with the skills and files that need them.

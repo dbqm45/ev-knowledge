@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: IncrementalAuthorizationAmount
+title: Step for raising the card reservation (OCPP 2.1)
+required: false
+mutability: readwrite
+datatype: decimal
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. The amount by which the station asks the payment terminal to raise the reservation when costs come close to it. A value of 0 forbids raising it; the variable is missing when the station or the terminal cannot do incremental authorization. After a successful raise the station sends TransactionEventRequest with triggerReason LimitSet and transactionLimit.maxCost higher by this amount. Without a raise the energy transfer stops once maxCost is reached."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C23]", "[21-P2 C23.FR.01]", "[21-P2 C23.FR.02]"]
+confidence: verified
+last_verified: 2026-12-12

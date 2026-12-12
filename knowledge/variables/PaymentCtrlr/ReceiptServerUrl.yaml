@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: ReceiptServerUrl
+title: Address where drivers can fetch receipts later (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: string
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. Address of the receipt server. When the CSMS settles the payment, the station may show it to the driver, for example after authorization or at the end of the transaction."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C21.FR.07]"]
+confidence: verified
+last_verified: 2026-12-12

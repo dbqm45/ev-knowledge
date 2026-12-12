@@ -4,7 +4,8 @@ summary: 'How a payment terminal provider (PTP) and a CPO exchange and assign te
   and run a charging session paid at the terminal: price display from the tariff, preauthorization at the payment service
   provider (PSP), StartSession with an authorization reference, CDR, and the financial advice confirmation with the EFT data
   when the CPO issues the invoice. The actor payment-provider stands for the PTP. Out of scope: the exchange between PTP and
-  PSP, the terminal hardware and its certification, invoices issued by the PTP.'
+  PSP, the terminal hardware and its certification, invoices issued by the PTP. A terminal connected to the station itself over OCPP 2.1 is the process
+  payment-terminal-ocpp.'
 confidence: verified
 last_verified: '2026-12-07'
 actors:

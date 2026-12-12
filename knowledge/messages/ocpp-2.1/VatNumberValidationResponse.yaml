@@ -1,0 +1,16 @@
+name: VatNumberValidationResponse
+protocol: ocpp-2.1
+title: VatNumberValidationResponse, the CSMS says whether the VAT number is valid
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Rejected]
+fields:
+  - {name: vatNumber, required: true, type: "string[0..20]", note: "the VAT number that was checked"}
+  - {name: evseId, required: false, type: "integer, 0 <= val", note: "the same evseId as in the request, when it was given"}
+  - {name: status, required: true, type: GenericStatusEnumType, note: "Accepted when the number is valid, Rejected otherwise"}
+  - {name: company, required: false, type: AddressType, note: "company name and address found for the number"}
+  - {name: statusInfo, required: false, type: StatusInfoType}
+sources: ["[21-P2 Messages §1.91.2]", "[21-P2 C18.FR.09]", "[21-P2 C18.FR.10]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-12

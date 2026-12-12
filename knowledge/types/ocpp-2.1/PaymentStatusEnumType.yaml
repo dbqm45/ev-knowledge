@@ -1,0 +1,19 @@
+name: PaymentStatusEnumType
+protocol: ocpp-2.1
+kind: enum
+title: Outcome of settling an ad hoc payment
+description: New in 2.1. Used in NotifySettlementRequest.status.
+values:
+- value: Settled
+  note: the payment service provider settled the amount
+- value: Canceled
+  note: nothing in the OCPP transaction was billable, so the payment was canceled at the payment service provider
+- value: Rejected
+  note: the payment service provider refused the settlement
+- value: Failed
+  note: reported after the last attempt failed because of communication problems
+sources:
+- '[21-P2 Enumerations §3.76]'
+- '[21-P3]'
+confidence: verified
+last_verified: 2026-12-12

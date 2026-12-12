@@ -1,0 +1,12 @@
+component: PaymentCtrlr
+name: PaymentDetails
+title: Card details sent with the payment idToken (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: MemberList
+values: [PspRef, SessionRef, MerchantRef, PaymentBrand, ReadingMethod, PaymentRecognition, CardBin, CardLast4Digits, CardExpiryDate, HashedCardNr, WalletUserId]
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. The valuesList tells which details the payment terminal can deliver; the actual value, set by the CSMS, picks those the station must put into idToken.additionalInfo of AuthorizeRequest and TransactionEventRequest, each as a type with its value in additionalIdToken."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C18]", "[21-P2 C18.FR.04]", "[21-P2 C18.FR.06]"]
+confidence: verified
+last_verified: 2026-12-12

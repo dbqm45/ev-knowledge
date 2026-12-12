@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: Enabled
+title: Payment terminal support switched on (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: boolean
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. Turns the support of a payment terminal connected to the station on or off."
+sources: ["[21-P2 Variables §2.4.1]"]
+confidence: verified
+last_verified: 2026-12-12

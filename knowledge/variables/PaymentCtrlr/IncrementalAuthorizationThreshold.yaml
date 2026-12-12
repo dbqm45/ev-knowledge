@@ -1,0 +1,11 @@
+component: PaymentCtrlr
+name: IncrementalAuthorizationThreshold
+title: Margin that triggers raising the card reservation (OCPP 2.1)
+required: false
+mutability: readwrite
+datatype: decimal
+protocol: ocpp-2.1
+description: "New in OCPP 2.1. The station asks for a higher reservation once the transaction costs pass the current reservation minus this margin. If the variable is missing, the implementation chooses the margin."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C23.FR.01]"]
+confidence: verified
+last_verified: 2026-12-12

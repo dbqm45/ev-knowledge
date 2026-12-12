@@ -1,0 +1,12 @@
+name: NotifySettlementResponse
+protocol: ocpp-2.1
+title: NotifySettlementResponse, the CSMS confirms the settlement report and may return a receipt
+role: response
+sender: csms
+receiver: evse
+fields:
+  - {name: receiptUrl, required: false, type: "string[0..2000]", note: "link to a receipt made by the CSMS; the station may show it to the driver as a QR code"}
+  - {name: receiptId, required: false, type: "string[0..50]", note: "id of a receipt made by the CSMS"}
+sources: ["[21-P2 Messages §1.57.2]", "[21-P2 C21.FR.03]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-12
