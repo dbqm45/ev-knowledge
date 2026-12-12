@@ -10,6 +10,9 @@ Each variant names the site configuration (knowledge/site-configurations/<id>.ya
 
 The pictures are schematic: the set of objects is an example, not a requirement of any standard.
 
+process_scene() draws the scene of the step-by-step process presentation in the knowledge browser: one object per
+process role (data-actor), with an anchor for the flow arrow; the steps themselves come from knowledge/processes/.
+
 Usage:
   python3 tools/ev_iso.py list
   python3 tools/ev_iso.py render <variant>|all [--out DIR]
@@ -546,6 +549,124 @@ function show(i){cur=i;sel=null;const v=D.variants[i];$('#pic').innerHTML=v.svg;
 const start=D.variants.findIndex(v=>'#'+v.id===location.hash);show(start<0?0:start);
 </script></body></html>
 """
+
+
+# ---------- process presentation: one object per process role (actor) ----------
+# The roles are the actor ids used in knowledge/processes/*.yaml. The picture only places them; what each role does
+# comes from the process steps.
+PROCESS_ACTORS = ("driver", "ev", "evse", "csms", "cpo", "emsp", "payment-provider", "hub", "aggregator", "dso")
+ACTOR_LABELS = {"driver": "Driver", "ev": "Vehicle", "evse": "Charging station", "csms": "CSMS", "cpo": "CPO",
+                "emsp": "eMSP", "payment-provider": "Payment provider", "hub": "Hub", "aggregator": "Aggregator",
+                "dso": "DSO"}
+
+
+class ActorScene(Scene):
+    """A scene whose objects are grouped by process role (data-actor) instead of by equipment."""
+
+    actor: str | None = None
+
+    def add(self, kind, b, svg, label_at=None, shadow=True) -> None:
+        x, y, z, w, d, h = b
+        if shadow:
+            s = h * 0.55
+            self.shadows.append(self.poly([(x, y, z), (x + w, y, z), (x + w + s, y + s * 0.35, z),
+                                           (x + w + s, y + d + s * 0.35, z), (x + s, y + d + s * 0.35, z),
+                                           (x, y + d, z)], SHADOW))
+        tag = f" data-actor='{self.actor}'" if self.actor else ""
+        self.items.append((x + w + y + d, f"<g{tag}>{svg}</g>"))
+
+    def cable(self, a, b) -> None:
+        (ax, ay), (bx, by) = self.p(*a), self.p(*b)
+        my = max(ay, by) + 22
+        self.over.append(f"<path d='M{ax:.1f},{ay:.1f} C{ax:.1f},{my:.1f} {bx:.1f},{my:.1f} {bx:.1f},{by:.1f}' "
+                         f"fill='none' stroke='{SCREEN}' stroke-width='3.2' stroke-linecap='round'/>")
+
+    def server(self, x, y, h, m) -> None:
+        b = (x, y, 0, 50, 46, h)
+        svg, rows = self.box(*b, m), int(h // 12)
+        for k in range(rows):
+            v = 6 + k * (h - 10) / rows
+            svg += self.front(b, 4, v, 46, v + (h - 10) / rows - 3, "rgba(255,255,255,0.10)")
+            svg += self.front(b, 41, v + 2, 44, v + 5, ORANGE)
+            svg += self.side(b, 4, v, 42, v + 2, "rgba(0,0,0,0.12)")
+        self.add("server", b, svg)
+
+    def pylon(self, x, y) -> None:
+        svg = "".join(self.box(x + dx, y + dy, 0, 3, 3, 100, DARK) for dx, dy in ((0, 0), (14, 0), (0, 14), (14, 14)))
+        svg += self.box(x - 14, y + 6, 88, 46, 3, 3, DARK) + self.box(x - 6, y + 6, 72, 30, 3, 3, DARK)
+        self.add("pylon", (x, y, 0, 17, 17, 100), svg)
+
+
+def process_scene() -> tuple[str, dict[str, tuple[float, float]]]:
+    """The process presentation picture: SVG body with data-actor groups and name pills, and an anchor per actor
+    (the point a flow arrow starts or ends at)."""
+    s = ActorScene(370, 190, k=0.92)
+    anchors: dict[str, tuple[float, float]] = {}
+
+    def anchor(a, x, y, z):
+        anchors[a] = s.p(x, y, z)
+
+    # grid side
+    s.plinth(-170, 30, 120, 110, h=18)
+    s.area(-160, 40, 100, 90, PAVING)
+    s.actor = "dso"
+    s.pylon(-150, 52)
+    s.cabinet_box("dso", -110, 70, 42, 34, 44, DARK, doors=2, vents=True, sign=True)
+    anchor("dso", -100, 80, 110)
+    s.actor = None
+    s.path([(-68, 87, 0), (-50, 87, 0)], ORANGE, sw=4)
+    # charging site
+    s.plinth(-40, 60, 400, 300)
+    s.area(-30, 70, 380, 70, PAVING)
+    s.area(-30, 160, 380, 190, PARKING)
+    s.path([(-40, 87, 0), (-12, 87, 0)], ORANGE, sw=4)
+    s.cabinet_box("site", -12, 74, 46, 32, 48, DARK, doors=2, vents=True)
+    xs = [70, 170, 270]
+    for x in xs:
+        s.path([(34, 90, 0), (x + 13, 90, 0), (x + 13, 160, 0)], "#ffffff", sw=2.6, dash="7 6")
+    for e in [x - 6 for x in [-30] + xs]:
+        s.path([(e, 186, 0), (e, 340, 0)], BAY, sw=2.4, opacity=0.9)
+    s.actor = "evse"
+    for x in xs:
+        s.station(x, 160)
+    anchor("evse", 183, 169, 92)
+    s.actor = "ev"
+    inlets = [s.vehicle(x - 66, 204, m) for x, m in zip(xs, CAR)]
+    anchor("ev", 126, 250, 44)
+    s.actor = None
+    for x, inlet in zip(xs, inlets):
+        s.cable((x + 4, 178, 40), inlet)
+    s.actor = "driver"
+    s.person(186, 318)
+    anchor("driver", 189, 321, 50)
+    # back office
+    s.actor = None
+    s.plinth(230, -300, 320, 330, h=22)
+    s.area(240, -290, 300, 310, PAVING)
+    pos = {"csms": (250, -40, 64, STEEL), "cpo": (360, -40, 52, STEEL), "payment-provider": (470, -40, 42, WHITE),
+           "emsp": (250, -200, 52, STEEL), "hub": (360, -200, 40, DARK), "aggregator": (470, -200, 46, BATTERY)}
+    for a, (x, y, h, m) in pos.items():
+        s.actor = a
+        s.server(x, y, h, m)
+        anchor(a, x + 25, y + 23, h + 20)
+    s.actor = None
+    s.path([(275, 6, 0), (275, 30, 0)], LINK, sw=2, dash="1 6")
+    pills = []
+    for a in PROCESS_ACTORS:
+        x, y = anchors[a]
+        name = ACTOR_LABELS[a]
+        w = 14 + 7.1 * len(name)
+        pills.append(f"<g class='pill' data-actor='{a}' transform='translate({x:.1f},{y:.1f})'>"
+                     f"<rect x='{-w / 2:.1f}' y='-13' width='{w:.1f}' height='24' rx='12'/>"
+                     f"<text y='4' text-anchor='middle' {FONT}>{_esc(name)}</text></g>")
+    return s.render() + "".join(pills), anchors
+
+
+def render_process_scene() -> str:
+    body, _ = process_scene()
+    return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1040 560' role='img' "
+            f"aria-label='Process roles: driver, vehicle, charging station and back-office systems'>"
+            f"<rect width='1040' height='560' fill='{BG}'/>{body}<g class='pr-flow'></g></svg>")
 
 
 def check(root: Path = ROOT) -> list[str]:

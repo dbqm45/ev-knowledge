@@ -167,8 +167,12 @@ Checked in the cached text on 2026-12-12.
     the equipment entry (description, variables, sources) or the reason it is illustrative. The list also works from
     the keyboard. Configurations without a picture list their equipment in the same panel.
   - Each process view links to the site configurations that use it. The standalone page (`ev_iso.py html`) stays for
-    offline use. The earlier process presentation was a preview outside the repository and was not merged; the
-    process views of the browser remain the place for step-by-step flows.
+    offline use.
+  - Added 2026-12-12 at the owner's request: a separate view "Processes step by step" (`#prezentacja`). A schematic
+    scene (`ev_iso.process_scene`) has one object per process role. For each process and variant the view steps
+    through the steps: the sender and receiver light up, an arrow runs between them, and the side panel shows the
+    step with its messages, variables, source tags, what the source does not specify and unavailable standards. The
+    content comes only from `knowledge/processes/`. Each process view links to it ("Present step by step").
 
 ## Decisions for the owner
 

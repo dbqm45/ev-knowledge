@@ -155,6 +155,9 @@ class Web(unittest.TestCase):
         page = cache.view("konfiguracja--ems-local-generation").decode()
         self.assertIn("data-variant='ems-pv-storage'", page)
         self.assertIn('class="iso-entry" data-key="local-energy-storage"', page)
+        # The step-by-step process presentation is a server view as well.
+        self.assertIn("prezentacja", cache.view_ids())
+        self.assertIn('class="pr-p" data-pid="ac-charging-16"', cache.view("prezentacja").decode())
 
     def test_views_texts_and_status_from_the_server(self):
         site = ev_web.WebSite(None, TOKEN, FakeParts(), db=lambda kind: {"database": "not_configured"})

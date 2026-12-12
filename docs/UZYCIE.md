@@ -121,6 +121,11 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   każdej z nich (opis, procesy, źródła, normy niedostępne). Pięć ma interaktywny rzut izometryczny: najechanie
   podświetla obiekt, kliknięcie obiektu albo wiersza listy w panelu otwiera wpis z katalogu sprzętu; zakładki
   przełączają konfiguracje. Strona procesu linkuje do konfiguracji, które go używają.
+- **Procesy krok po kroku** (menu „Processes step by step”, link „Present step by step” na stronie procesu): wybierasz
+  proces i scenariusz, a strzałki albo przyciski (Start, Next, Play; spacja to odtwarzanie) prowadzą przez kroki. Na
+  schematycznej scenie świeci nadawca i odbiorca kroku, a panel pokazuje opis, komunikaty, zmienne, znaczniki źródeł,
+  czego źródło nie określa i normy niedostępne. Kliknięcie roli na scenie pokazuje procesy z jej udziałem. Treść
+  pochodzi wyłącznie z `knowledge/processes/`.
 - **Ilustracje konfiguracji:** `python3 tools/ev_iso.py render all --out <katalog>` zapisuje izometryczne SVG pięciu
   wariantów (`list` pokazuje warianty i konfiguracje z `knowledge/site-configurations/`, `check` sprawdza powiązania).
   Obiekt z wpisem w `knowledge/equipment/` ma atrybut `data-equipment`; obiekt bez wpisu (szafa mocy, dystrybutor,

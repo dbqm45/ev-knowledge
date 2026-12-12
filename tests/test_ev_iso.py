@@ -143,6 +143,56 @@ class AppViewTest(unittest.TestCase):
         self.assertIn("function isoPick", self.rs.render(self.data))
 
 
+class ProcessSceneTest(unittest.TestCase):
+    """The step-by-step process presentation: the actor scene and its view in the knowledge browser."""
+
+    @classmethod
+    def setUpClass(cls):
+        import render_site
+        import yaml
+        cls.rs = render_site
+        cls.data = render_site.build_data(ROOT)
+        cls.html = dict(render_site._views(cls.data))["prezentacja"]
+        cls.procs = {f.stem: yaml.safe_load(f.read_text(encoding="utf-8"))
+                     for f in sorted((ROOT / "knowledge" / "processes").glob("*.yaml"))}
+
+    def test_scene_is_valid_svg_with_a_group_and_anchor_per_role(self):
+        svg = ev_iso.render_process_scene()
+        ElementTree.fromstring(svg)
+        _, anchors = ev_iso.process_scene()
+        self.assertEqual(set(anchors), set(ev_iso.PROCESS_ACTORS))
+        for a in ev_iso.PROCESS_ACTORS:
+            self.assertIn(f"class='pill' data-actor='{a}'", svg)
+            self.assertIn(f"<g data-actor='{a}'>", svg)
+
+    def test_every_role_used_by_a_process_is_drawn(self):
+        used = {a for p in self.procs.values() for a in p.get("actors") or []}
+        used |= {s[k] for p in self.procs.values() for s in p.get("steps") or [] for k in ("from", "to") if s.get(k)}
+        self.assertLessEqual(used, set(ev_iso.PROCESS_ACTORS))
+
+    def test_every_process_step_and_variant_has_a_panel(self):
+        for pid, p in self.procs.items():
+            self.assertIn(f'<option value="{pid}">', self.html)
+            self.assertIn(f'class="pr-p" data-pid="{pid}"', self.html)
+            for s in p.get("steps") or []:
+                self.assertIn(f'class="pr-st" data-sid="{s["id"]}"', self.html, (pid, s["id"]))
+            for v in p.get("variants") or []:
+                self.assertIn(f'class="pr-v" data-vid="{v["id"]}"', self.html, (pid, v["id"]))
+
+    def test_step_panels_link_messages_and_sources(self):
+        self.assertIn('href="#komunikat--ocpp-2.0.1--TransactionEvent"', self.html)
+        self.assertIn('class="tag" href="#zrodlo--201-P2"', self.html)
+        self.assertNotIn("tag-bad", self.html)
+
+    def test_navigation_process_link_and_script(self):
+        self.assertIn('href="#prezentacja"', self.rs.tree(self.data))
+        views = dict(self.rs._views(self.data))
+        self.assertIn('data-pres="ac-charging-16"', views["proces--ac-charging-16"])
+        page = self.rs.render(self.data)
+        self.assertIn("function prSet", page)
+        self.assertIn("prInit(s)", page)
+
+
 class CliTest(unittest.TestCase):
     def test_render_all_writes_one_file_per_variant(self):
         with tempfile.TemporaryDirectory() as d:
