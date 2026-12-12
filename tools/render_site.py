@@ -2002,7 +2002,7 @@ article h2{font-size:21px;font-weight:700;letter-spacing:-.015em;margin:2.2em 0 
 .vwrap .vtabs button{flex:none;height:auto;line-height:1.35;white-space:normal;text-overflow:clip;overflow:visible;text-align:left;border:0;border-left:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--fg2)}
 .vwrap .vtabs button:hover{background:var(--hover);border-color:transparent}
 .vwrap .vtabs button[aria-pressed=true]{background:var(--act);border-left-color:var(--accent);color:var(--fg);font-weight:600}
-.vpanels{min-width:0}.vpanels>.vpanel{border:0;box-shadow:none;margin:0;border-radius:0}
+.vpanels{min-width:0}.cols>article .vpanels>.vpanel{border:0;box-shadow:none;margin:0;border-radius:0}
 .vtabs~.vpanels>.vpanel:not(.on){display:none}
 @media (max-width:860px){.acard .sec{grid-template-columns:minmax(0,1fr)}
   .vwrap{grid-template-columns:minmax(0,1fr)}.vwrap .vtabs{flex-direction:row;overflow-x:auto;position:static;border-right:0;border-bottom:1px solid var(--line)}
