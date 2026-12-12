@@ -1,0 +1,19 @@
+name: ClearDisplayMessage
+protocol: ocpp-2.1
+title: ClearDisplayMessageRequest, the CSMS removes a configured message
+role: request
+sender: csms
+receiver: evse
+expected_response: ocpp-2.1/ClearDisplayMessageResponse
+fields:
+- name: id
+  required: true
+  type: integer
+  note: id of the message to remove
+schema_file: ClearDisplayMessageRequest.json
+sources:
+- '[21-P2 Messages §1.13]'
+- '[21-P2 O05]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

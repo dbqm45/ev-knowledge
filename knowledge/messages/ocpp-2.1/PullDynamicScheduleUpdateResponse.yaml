@@ -1,0 +1,32 @@
+name: PullDynamicScheduleUpdateResponse
+protocol: ocpp-2.1
+title: PullDynamicScheduleUpdateResponse, the CSMS returns the new limit or setpoint
+role: response
+statuses: [Accepted, Rejected]
+sender: csms
+receiver: evse
+fields:
+- name: status
+  required: true
+  type: ChargingProfileStatusEnumType
+  note: Accepted with the values to use; Rejected (optionally with reasonCode InvalidProfile) when the profile does not exist or is not of kind Dynamic. When the CSMS has no data, the response holds only the status
+- name: scheduleUpdate
+  required: false
+  type: ChargingScheduleUpdateType
+  note: updated values for the single schedule period (limit, dischargeLimit, setpoint, setpointReactive, optionally per phase); the station applies them at once
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: additional info about the status. In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: PullDynamicScheduleUpdateResponse.json
+sources:
+- '[21-P2 Messages §1.62]'
+- '[21-P2 Datatypes §2.20]'
+- '[21-P2 Enumerations §3.16]'
+- '[21-P2 K28.FR.07]'
+- '[21-P2 K28.FR.08]'
+- '[21-P2 K28.FR.12]'
+- '[21-P2 Datatypes §2.93]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

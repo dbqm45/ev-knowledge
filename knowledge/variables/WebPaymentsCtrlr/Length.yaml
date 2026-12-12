@@ -1,0 +1,13 @@
+component: WebPaymentsCtrlr
+name: Length
+title: Length of the one-time password (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: integer
+protocol: ocpp-2.1
+description: New in OCPP 2.1. Number of characters of the time-based one-time password, at least 6 (for example 8).
+sources:
+- '[21-P2 Variables §2.4.2]'
+- '[21-P2 C25]'
+confidence: verified
+last_verified: '2026-12-10'

@@ -1,0 +1,52 @@
+topic: smart-charging-ems
+title: "Smart charging with an energy management system and local generation (OCPP 2.1, K23 to K27)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: smart-charging-ems.01
+    text: "OCPP 2.1 gives no requirements of their own for an EMS at the station, at a Local Controller or acting as one (K23 to K26): they are those of K11 and K12 (limit on a station) and K14 (limit on a Local Controller)."
+    kind: must
+    artifacts: [design]
+    check_hint: "Wniosek: test an EMS integration against the requirements of smart-charging-local-external, with chargingLimitSource EMS."
+    sources: ["[21-P2 K23]", "[21-P2 K24]", "[21-P2 K25]", "[21-P2 K26]"]
+  - id: smart-charging-ems.02
+    text: "With a Local Controller (K24 to K26) only the Local Controller reports the EMS limit with NotifyChargingLimitRequest (chargingLimitSource EMS), and it passes the balanced power to its stations as ChargingStationMaxProfile, not as ChargingStationExternalConstraints."
+    kind: must
+    artifacts: [code, design]
+    sources: ["[21-P2 K24]", "[21-P2 K25]", "[21-P2 K26]"]
+  - id: smart-charging-ems.03
+    text: "An external limit or schedule that represents locally generated capacity is kept by the station as a charging profile with purpose LocalGeneration."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K27.FR.01]"]
+  - id: smart-charging-ems.04
+    text: "A LocalGeneration profile adds capacity: in the example of K27 a TxDefaultProfile of 5000 W plus 2 kW of local generation gives a composite schedule of 7000 W. All EVSEs together stay within ChargingStationMaxProfile plus LocalGeneration."
+    kind: must
+    artifacts: [code, story]
+    check_hint: "Does the composite schedule add the LocalGeneration limit instead of taking the minimum, as it does for other limits?"
+    sources: ["[21-P2 K27]", "[21-P2 K04.FR.05]"]
+  - id: smart-charging-ems.05
+    text: "The station includes the LocalGeneration profile, if it exists, in the charging profiles it reports for GetChargingProfilesRequest."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K27.FR.02]"]
+  - id: smart-charging-ems.06
+    text: "When a LocalGeneration profile changes the charging limit by more than LimitChangeSignificance, the station sends NotifyChargingLimitRequest with chargingLimitSource EMS or Other and isLocalGeneration true, with the schedules as set when NotifyChargingLimitWithSchedules is true."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K27.FR.03]", "[21-P2 K27.FR.04]"]
+  - id: smart-charging-ems.07
+    text: "LocalGeneration schedules and ChargingStationExternalConstraints schedules go in separate NotifyChargingLimitRequest messages: the first with isLocalGeneration true, the second with it false or absent, because the CSMS cannot tell them apart from the schedule."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K27.FR.05]"]
+  - id: smart-charging-ems.08
+    text: "The station may keep local generation as an Absolute profile replaced with the same id on each change, or as a Dynamic profile with one period with operationMode ExternalLimits whose limit is updated; the choice is up to the implementation."
+    kind: may
+    artifacts: [design]
+    sources: ["[21-P2 K27]"]
+  - id: smart-charging-ems.09
+    text: "K23 and K27 require ExternalControlSignalsEnabled true. The station supports the LocalGeneration purpose only when it lists it in SupportedAdditionalPurposes; otherwise it rejects such a SetChargingProfileRequest (optionally reasonCode UnsupportedPurpose)."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K23]", "[21-P2 K27]", "[21-P2 Variables §2.10.17]", "[21-P2 K01.FR.120]"]

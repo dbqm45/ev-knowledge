@@ -12,7 +12,7 @@ actors: [driver, payment-provider, csms]
 equipment: [charging-station, evse, connector, display]
 other_elements:
 - Payment terminal, connected locally to the station; configured through the logical component PaymentCtrlr.
-processes: [payment-terminal-ocpp]
+processes: [payment-ad-hoc]
 sources: ['[21-P2 C18]']
 not_specified:
 - Part 2 does not specify the protocol between the payment terminal and the PSP, nor how the terminal is connected to the station.

@@ -53,14 +53,14 @@ class TestRenderSite(unittest.TestCase):
         """Układ „Soft”: biały panel boczny z marką, górny pasek z okruszkami i wyszukiwarką, jasny motyw."""
         page = rs.render(self.data)
         for needle in ('class="treewrap sidebar"', 'class="brand"', 'class="topbar"', 'id="crumbs"', 'id="q"',
-                       "--bg:#f8f7f5", "--accent:#e8710a", "color-scheme:light"):
+                       "--bg:#f6f7f9", "--accent:#0f766e", "color-scheme:light"):
             self.assertIn(needle, page)
         self.assertNotIn('data-theme="dark"><', page)                       # jasny jest domyślny: atrybut ustawia dopiero JS
         self.assertIn('html[data-theme="dark"]{', page)                    # tryb ciemny z dawną paletą
         self.assertIn("--accent:#5ee0c6", page)
         self.assertIn('id="theme"', page)                                  # przełącznik w górnym pasku
         self.assertIn("localStorage.getItem('ev-theme')", page)
-        self.assertEqual(page.count('class="crumb"'), page.count('<div class="cols">'))   # każda notatka ma okruszki
+        self.assertEqual(page.count('class="crumb"'), page.count('<div class="cols'))   # każda notatka ma okruszki
         self.assertIn('class="crumb-current"', page)
         self.assertEqual(rs._note(["A", "B"], "x").count('class="crumb-up"'), 1)
 
@@ -151,6 +151,20 @@ class TestRenderSite(unittest.TestCase):
                                  "sources": [], "changes": []})
         self.assertIn("never", empty)
         self.assertIn("No document has been ingested yet", empty)
+        src = {"source": "S1", "name": "One", "enabled": True, "delivery": "fetched", "update_frequency": "monthly",
+               "sync_status": "needs_human", "attention": ["host is blocked"], "last_checked_at": None,
+               "last_successful_sync_at": None, "current_version": "2026-11-07", "pending_versions": 0}
+        ok = dict(src, source="S2", sync_status="ok", attention=[], last_successful_sync_at="2026-12-10T10:00:00+00:00")
+        full = rs.view_updates({"database": "ok", "summary": {"sources": 2, "enabled": 2, "synced": 1, "never_synced": 1,
+                                                              "failed": 1, "running": 0, "pending_versions": 0,
+                                                              "last_successful_sync_at": "2026-12-10T10:00:00+00:00",
+                                                              "oldest_successful_sync_at": None},
+                                "sources": [src, ok], "changes": []})
+        for text in ('<div class="stat warn"><b>1</b><span>failed or waiting for a person</span></div>',
+                     '<span class="bd st st-bad">needs a person</span>', '<span class="bd st st-ok">ok</span>',
+                     '<i style="width:50.0%">', 'data-target="sync-sources"', '<tr data-f="attention never">',
+                     '<tr data-f="synced">', 'data-f="attention" aria-pressed=false>Needs attention<span>1</span>'):
+            self.assertIn(text, full)
         page = rs.render(self.data)
         self.assertIn('<section id="aktualizacje">', page)
         self.assertIn('href="#aktualizacje"', page)
@@ -171,12 +185,15 @@ class TestRenderSite(unittest.TestCase):
             "dependencies": [{"source": "gateway", "target": "<b>", "type": "calls_api"}]}]})
         self.assertIn("calls the API of <code>&lt;b&gt;</code>", sys_page)
         self.assertIn("proposals with evidence", sys_page)
+        self.assertIn('<b>1</b><span>inferred dependencies</span>', sys_page)
+        self.assertIn('<span class="htag" title="Commit of the latest ready snapshot">cccccccccccc</span>', sys_page)
         self.assertNotIn("<code><b>", sys_page)
         runs = rs.view_audits({"database": "ok", "runs": [{
             "audit_run_id": "0123456789", "audit_type": "message_trace", "run_status": "failed", "protocol": "ocpp-2.0.1",
             "process": None, "input": "trace.json", "created_at": "2026-12-08T10:00:00+00:00", "completed_at": None,
             "error": "the input trace.json is missing", "findings_by_status": {"open": 2}}]})
-        for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="gap">failed</span>', "open 2",
+        for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="bd st st-bad">failed</span>', "open 2",
+                     '<div class="stat warn"><b>1</b><span>failed</span></div>', '<tr data-f="failed">',
                      "01234567"):
             self.assertIn(text, runs)
         more = rs.view_audits({"database": "ok", "runs": [{
@@ -201,7 +218,8 @@ class TestRenderSite(unittest.TestCase):
                           "imported_by": "author@test"},
                          {"version": 1, "status": "approved", "valid_from": None, "steps": 3, "format": "yaml",
                           "imported_by": None}]}]})
-        for text in ("ACME &lt;boot&gt;", '<span class="gap">in review</span>', "v1 <span class=\"muted\">approved</span>",
+        for text in ("ACME &lt;boot&gt;", '<span class="bd st st-warn">in review</span>', 'v1 <span class="bd st st-ok">approved</span>',
+                     '<b>1</b><span>versions in review</span>', '1 domain without a company process',
                      '<span class="gap">1 fail</span>', "structure", "approve nothing", "Coverage per domain",
                      '<a href="#dom--D03">D03 Charging</a>', '<a href="#sub--D03.02">D03.02 Sessions</a>',
                      '<tr data-dom="D03">', '<option value="D03">D03 Charging (1)</option>'):
@@ -424,8 +442,32 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("StatusNotification</a> <span class=\"muted\">→</span>", sec)
         self.assertIn(">Driver<", sec)                                # actor labels in English, as in the Actors view
         self.assertNotIn(">Kierowca<", sec)
-        self.assertIn('class="card vcard" open', sec)                 # the first variant is open
+        self.assertIn('class="card vcard vpanel on" data-v="0"', sec)   # the first variant is shown
+        self.assertIn('class="ptabs js-on" role="tablist"', sec)
+        self.assertIn('class="glance"', sec)
         self.assertIn("Technical", self.body[self.body.index('<section id="techniczny">'):][:400])
+
+    def test_process_page_has_a_mind_map_tab_built_from_the_process_data(self):
+        sec = self.body[self.body.index('<section id="proces--ac-charging-rfid">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertIn('data-tab="mm">Mind map</button>', sec)
+        tree = sec[sec.index('<ul class="mmtree">'):sec.index('<div class="mmdata"')]
+        self.assertIn('<li data-k="root"><span class="mml">ac-charging-rfid</span>', tree)
+        for branch in ("Variants", "Steps by boundary", "Messages", "Configuration variables", "Sources"):
+            self.assertIn(f'<span class="mml">{branch}</span>', tree)
+        self.assertIn('<li data-k="br-un"', tree)                    # unavailable standards are their own branch
+        self.assertRegex(tree, r'data-k="br" data-n="39"><span class="mml">Steps by boundary')   # counts steps, not groups
+        # A response is folded into its request: Authorize is a node, AuthorizeResponse is not.
+        self.assertIn('data-i="m:ocpp-2.0.1/Authorize" data-c="--p201"><span class="mml">Authorize</span>', tree)
+        self.assertNotIn(">AuthorizeResponse<", tree)
+        data = sec[sec.index('<div class="mmdata"'):]
+        auth = data[data.index('<div data-i="m:ocpp-2.0.1/Authorize">'):]
+        auth = auth[:auth.index('<div data-i=', 10)]
+        self.assertIn("Used in 7 steps of this process", auth)
+        self.assertIn('href="#komunikat--ocpp-2.0.1--Authorize"', auth)
+        self.assertIn('data-i="u:ISO 15118"', data)                   # the unavailable standard keeps its card
+        self.assertIn("function mmInit(box)", self.page)
+        self.assertIn("a[data-mmv]", self.page)                      # a variant node opens the variant in Sequence
 
     def test_graph_starts_filtered_with_legend_above_the_canvas(self):
         self.assertIn('id="gmin" value="3"', self.page)
@@ -438,6 +480,53 @@ class TestModelViews(unittest.TestCase):
         self.assertTrue(blob["files"])
         self.assertNotIn("text", blob["files"][0])                    # search reads the text from the file's section
         self.assertIn("function ftext(f)", self.page)
+
+    def test_search_uses_the_query_glossary_and_ranks(self):
+        """The page search splits the query like ev_search: stop words out, glossary words added, results ranked."""
+        blob = json.loads(self.page[self.page.index('id="data" type="application/json">') + 34:self.page.index("</script>", self.page.index('id="data"'))].replace("<\\/", "</"))
+        expand = dict((k, v) for k, v in blob["q"]["expand"])
+        self.assertIn("payment", expand["płatnoś"])
+        self.assertIn("dzieje", blob["q"]["stop"])
+        self.assertIn("qr", blob["q"]["short"])
+        for fn in ("function qgroups(q)", "function qrank(G,list)", "function qnorm(t)"):
+            self.assertIn(fn, self.page)
+
+    def test_explore_hides_empty_counts(self):
+        sec = self.body[self.body.index('<section id="start">'):]
+        sec = sec[:sec.index("</section>")]
+        self.assertNotIn(">0 steps<", sec)
+        self.assertNotIn("0 processes", sec)
+        self.assertNotIn(">0 actions<", sec)
+
+    def test_icon_rail_tree_panel_and_protocol_colours(self):
+        for needle in ('class="rail js-on"', 'id="rmenu"', 'aria-controls="tree-panel"', 'id="tree-panel"', 'id="qkbd"'):
+            self.assertIn(needle, self.page)
+        for h in ("start", "procesy", "akcje", "aktorzy", "techniczny", "wymagania", "mapa", "graf", "zrodla"):
+            self.assertIn(f'class="ri" href="#{h}"', self.page)
+        self.assertIn("--accent:#0f766e", self.page)
+        self.assertIn('href="#protokol--ocpp-2.1" style="--c:var(--p21)"', self.page)
+
+    def test_explore_hero_stats_and_protocol_cards(self):
+        for needle in ('class="hero"', 'id="askf"', 'id="ask"', 'class="qchip" data-q="QR code payment"', 'class="stats"',
+                       'class="proto" href="#protokol--ocpp-2.1" style="--c:var(--p21)"'):
+            self.assertIn(needle, self.body)
+        kb = self.data["kb"]
+        self.assertIn(f'<b>{len(kb["processes"])}</b>', self.body)
+        self.assertIn(f'<b>{sum(len(r.get("requirements") or []) for r in kb["requirements"].values())}</b>', self.body)
+        self.assertLess(self.body.index("#protokol--ocpp-1.6\" style"), self.body.index("#protokol--ocpi-2.2.1\" style"))
+        self.assertIn('class="pfoot"', self.body)
+
+    def test_full_width_with_side_panel_and_stage5_views(self):
+        self.assertIn('class="cols has-aside"', self.body)
+        self.assertIn('class="aside-btn js-on"', self.body)
+        self.assertIn('class="aside-pin"', self.body)
+        self.assertIn("Messages &amp; sources", self.body)
+        self.assertIn('class="ubar"', self.body)                       # unavailable standards stay in the content
+        self.assertIn('class="card pcard rcard"', self.body)            # requirement topics as cards
+        self.assertIn('class="kbar"', self.body)
+        self.assertIn('class="dtiles"', self.body)                      # coverage map summary
+        self.assertIn('data-jump="reg-', self.body)                     # jump chips on the sources page
+        self.assertIn('class="gbar"', self.body)
 
     def test_mobile_navigation_skip_link_and_polish_marker(self):
         for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):

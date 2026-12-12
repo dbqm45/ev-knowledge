@@ -451,7 +451,7 @@ Every index is confirmed on test data with `EXPLAIN ANALYZE`. pgvector indexes s
 - Expand, migrate, contract for changes without downtime. Every migration is tested on an empty database and on a copy of test data.
 - Destructive migrations are never applied automatically on prod.
 - Seed data (protocols, states, roles, permissions) is kept as versioned files.
-- The database `ev_intelligence` and its role are created by `terraform/databases-shared-<env>` (`service_databases`); the application owns its schemas and migrations.
+- The database `ev_intelligence` and its role are created by the shared database module of the infrastructure repository (`service_databases`); the application owns its schemas and migrations.
 
 ## 11. Retention, privacy and partitioning
 

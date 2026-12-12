@@ -1,0 +1,32 @@
+name: NotifyChargingLimit
+protocol: ocpp-2.1
+title: NotifyChargingLimitRequest, the station reports a charging limit set by an external system (not by the CSO through SetChargingProfileRequest)
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/NotifyChargingLimitResponse
+fields:
+- name: evseId
+  required: false
+  type: integer
+  note: EVSE the reported schedule applies to; when given it must be above 0
+- name: chargingLimit
+  required: true
+  type: ChargingLimitType
+  note: 'source of the limit and whether it is critical for the grid; the station never reports the source CSO here [21-P2 K11.FR.05]. In 2.1 chargingLimitSource is a string of up to 20 characters whose standard values (EMS, Other, SO, CSO) are in an appendix (ChargingLimitSourceEnumStringType); 2.0.1 has a closed enumeration. 2.1 adds isLocalGeneration: true when the reported limit concerns local generation that provides extra capacity instead of a limitation.'
+- name: chargingSchedule
+  required: false
+  type: ChargingScheduleType (0..*)
+  note: the limits over time as the external source set them; included when SmartChargingCtrlr.NotifyChargingLimitWithSchedules is true [21-P2 K11.FR.03]. In 2.1 the schedule adds limitAtSoC, powerTolerance, signatureId, digestValue, useLocalTime, randomizedDelay, absolutePriceSchedule and priceLevelSchedule; a period's limit becomes optional and periods add per-phase limits, setpoints, discharge limits, operationMode, evseSleep, preconditioningRequest, v2xBaseline and V2X curves.
+schema_file: NotifyChargingLimitRequest.json
+sources:
+- '[21-P2 Messages §1.45]'
+- '[21-P2 K11]'
+- '[21-P2 K12]'
+- '[21-P3]'
+- '[21-P2 Datatypes §2.13]'
+- '[21-APP §7.2]'
+- '[21-P2 Datatypes §2.19]'
+- '[21-P2 Datatypes §2.18]'
+confidence: verified
+last_verified: '2026-12-09'

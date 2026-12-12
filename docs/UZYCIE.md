@@ -113,6 +113,10 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   Szczegóły techniczne · Źródła. Czego źródło nie określa, jest pokazane w żółtym polu.
 - **Akcje** (14 kategorii) z kartą na protokół i wersję, **komunikaty** (pola, statusy, kto wysyła) oraz **Actors**:
   wybór uczestnika pokazuje tylko jego kroki i komunikaty (perspektywa roli).
+- **Mapa myśli:** zakładka „Mind map” na stronie procesu rysuje proces jako drzewo: warianty, kroki według granicy,
+  komunikaty według protokołu (odpowiedź jest dołączona do żądania), zmienne konfiguracji według kontrolera, cytowane
+  sekcje źródeł i normy niedostępne. Każdy węzeł pochodzi z danych procesu, nic nie jest generowane przez model.
+  Kliknięcie rozwija węzeł i pokazuje panel z linkami do kroku, karty komunikatu, wariantu albo sekcji źródła.
 - **Structurizr:** strona procesu ma przycisk „Download Structurizr DSL”, a `python3 tools/export_structurizr.py` zapisuje pliki
   `.dsl` w `site/structurizr/`. Każdy wariant to widok dynamiczny z numerowanymi krokami; źródła są w komentarzach, a kroki
   z normami niedostępnymi mają dopisek UNAVAILABLE. Plik otwierasz w Structurizr Lite albo on-premises w organizacji; nic

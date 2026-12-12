@@ -1,0 +1,16 @@
+name: NotifyEVChargingNeeds
+protocol: ocpp-2.1
+title: NotifyEVChargingNeedsRequest, the station passes the charging needs reported by the EV to the CSMS
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/NotifyEVChargingNeedsResponse
+fields:
+  - {name: evseId, required: true, type: integer, note: "EVSE and connector the vehicle is connected to; never 0"}
+  - {name: maxScheduleTuples, required: false, type: integer, note: "largest number of elements the vehicle supports: schedule tuples in SASchedule for ISO 15118-2, PowerScheduleEntry, PriceRule and PriceLevelScheduleEntries for ISO 15118-20; limits the periods the CSMS may send [21-P2 K15.FR.07]"}
+  - {name: timestamp, required: false, type: dateTime, note: "new in 2.1: when the station received the needs from the vehicle; the station should add it when it was offline at that moment [21-P2 K17.FR.17]"}
+  - {name: chargingNeeds, required: true, type: ChargingNeedsType, note: "energy transfer the vehicle asks for. For ISO 15118-2 it contains either AC or DC charging parameters [21-P2 K15.FR.06]; dcChargingParameters is described as DC parameters for ISO 15118-2. New in 2.1: availableEnergyTransfer, controlMode (ScheduledControl or DynamicControl, Scheduled when absent), mobilityNeedsMode, v2xChargingParameters (ISO 15118-20 and other bidirectional sessions), evEnergyOffer and derChargingParameters; requestedEnergyTransfer adds AC_BPT, AC_BPT_DER, AC_DER, DC_BPT, DC_ACDP, DC_ACDP_BPT and WPT. In the 2.1 schema the numeric charging parameters are numbers, in 2.0.1 integers"}
+schema_file: NotifyEVChargingNeedsRequest.json
+sources: ["[21-P2 Messages §1.50]", "[21-P2 K15]", "[21-P2 K17.FR.17]", "[21-P2 Datatypes §2.14]", "[21-P2 Datatypes §2.33]", "[21-P2 Enumerations §3.37]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-09

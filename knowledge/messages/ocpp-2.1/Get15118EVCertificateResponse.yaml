@@ -1,0 +1,19 @@
+name: Get15118EVCertificateResponse
+protocol: ocpp-2.1
+title: Get15118EVCertificateResponse, the CSMS returns the response for the EV
+role: response
+sender: csms
+receiver: evse
+statuses: [Accepted, Failed]
+fields:
+  - {name: status, required: true, type: Iso15118EVCertificateStatusEnumType, note: "whether the message was processed properly"}
+  - {name: exiResponse, required: true, type: "string[0..17000]", note: "raw response for the EV, Base64 encoded; in 2.1 up to 17000 characters (5600 in 2.0.1), a longer supported length is reported in OCPPCommCtrlr.FieldLength"}
+  - {name: remainingContracts, required: false, type: integer, note: "new in 2.1, ISO 15118-20: number of contracts still available. The CSMS returns the first CertificateInstallationRes with the total; the station passes the value to the EV and repeats the request while it is above 0, and the CSMS returns the next response and decreases it by 1 [21-P2 M01.FR.04] [21-P2 M01.FR.05] [21-P2 M01.FR.06] [21-P2 M01.FR.07]"}
+  - {name: statusInfo, required: false, type: StatusInfoType, note: "In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1)."}
+not_specified:
+  - "Where the CSMS gets the certificate: the CSMS forwards the request to a secondary actor, for example a contract certificate pool as in VDE-AR-E 2802-100-1, which is not available in this base."
+schema_file: Get15118EVCertificateResponse.json
+sources: ["[21-P2 Messages §1.23]", "[21-P2 M01.FR.01]", "[21-P2 Enumerations §3.55]", "[21-P2 Datatypes §2.93]", "[21-P3]"]
+unavailable: ["VDE-AR-E 2802-100-1", "ISO 15118"]
+confidence: verified
+last_verified: 2026-12-10

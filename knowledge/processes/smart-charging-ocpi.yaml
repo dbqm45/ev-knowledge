@@ -3,11 +3,11 @@ title: 'Charging profiles over OCPI: an eMSP or SCSP limits an ongoing session (
 summary: 'How a party outside the CPO (the eMSP of the driver, or a smart charging service provider acting through the eMSP
   or for the CPO) sets, removes and reads charging profiles of an ongoing session with the OCPI ChargingProfiles module, and
   how the CPO reports changes. The module is asynchronous like Commands: a synchronous answer from the CPO, then the result
-  from the station on a response_url. The step between the CPO and the station uses OCPP 2.0.1 as an example; OCPI does not
-  define this mapping. Out of scope: how the Sender calculates profiles, contracts and consent of the driver, smart charging
+  from the station on a response_url. The step between the CPO and the station uses OCPP 2.0.1 or 2.1 as an example; OCPI does not
+  define this mapping, and its data structures follow OCPP 1.6 and 2.0. Out of scope: how the Sender calculates profiles, contracts and consent of the driver, smart charging
   inside OCPP (processes smart-charging-central and smart-charging-local-external).'
 confidence: verified
-last_verified: '2026-12-07'
+last_verified: '2026-12-10'
 actors:
 - emsp
 - cpo
@@ -58,14 +58,22 @@ steps:
   to: evse
   protocols:
   - ocpp-2.0.1
+  - ocpp-2.1
   messages:
   - ocpp-2.0.1/SetChargingProfile
   - ocpp-2.0.1/SetChargingProfileResponse
-  description: The CPO sends the profile to the station and receives its answer. The example of the OCPI document shows an
-    OCPP SetChargingProfile exchange.
+  - ocpp-2.1/SetChargingProfile
+  - ocpp-2.1/SetChargingProfileResponse
+  description: 'The CPO sends the profile to the station and receives its answer. The example of the OCPI document shows an
+    OCPP SetChargingProfile exchange. An OCPI period always has a limit, as an OCPP 2.0.1 period does; in OCPP 2.1 the limit
+    of a period is optional when the operationMode does not need it, and a period may also carry per-phase limits (limit_L2,
+    limit_L3), discharge limits and setpoints, which an OCPI ChargingProfilePeriod does not have.'
   sources:
   - '[OCPI230 §14.3]'
   - '[OCPI230 §14.3.1]'
+  - '[OCPI230 §14.6.4]'
+  - '[201-P2 Datatypes §2.11]'
+  - '[21-P2 Datatypes §2.18]'
   not_specified:
   - The CPO passes the request to the station over another protocol, for example OCPP; OCPI does not define the mapping to
     OCPP charging profiles [OCPI230 §14.3].
@@ -108,9 +116,12 @@ steps:
   to: evse
   protocols:
   - ocpp-2.0.1
+  - ocpp-2.1
   messages:
   - ocpp-2.0.1/ClearChargingProfile
   - ocpp-2.0.1/ClearChargingProfileResponse
+  - ocpp-2.1/ClearChargingProfile
+  - ocpp-2.1/ClearChargingProfileResponse
   description: The CPO asks the station to remove the profile and receives its answer.
   sources:
   - '[OCPI230 §14.3]'

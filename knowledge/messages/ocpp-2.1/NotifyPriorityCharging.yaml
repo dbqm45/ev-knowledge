@@ -1,0 +1,26 @@
+name: NotifyPriorityCharging
+protocol: ocpp-2.1
+title: NotifyPriorityChargingRequest, the station reports that priority charging started or stopped for a transaction
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/NotifyPriorityChargingResponse
+fields:
+- name: transactionId
+  required: true
+  type: identifierString[0..36]
+  note: the transaction concerned; the message applies only to a transaction in progress
+- name: activated
+  required: true
+  type: boolean
+  note: true when the station switched to the priority charging profile, false when it stopped using it
+schema_file: NotifyPriorityChargingRequest.json
+sources:
+- '[21-P2 Messages §1.55]'
+- '[21-P2 K21.FR.05]'
+- '[21-P2 K21.FR.08]'
+- '[21-P2 K22.FR.03]'
+- '[21-P2 K22.FR.05]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

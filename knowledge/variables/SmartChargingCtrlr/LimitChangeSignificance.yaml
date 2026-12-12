@@ -4,9 +4,11 @@ title: Threshold for reporting a changed charging limit
 required: true
 mutability: readwrite
 datatype: decimal
-description: 'Percentage threshold for changes of the limit in a charging profile made on the station side: for a change below it the station may leave out the NotifyChargingLimitRequest or TransactionEventRequest it would otherwise send to the CSMS. The source recommends a low value. During a transaction, a change of the charging rate above the threshold allows a TransactionEventRequest with triggerReason ChargingRateChanged.'
+description: 'Percentage threshold for changes of the limit in a charging profile made on the station side: for a change below it the station may leave out the NotifyChargingLimitRequest or TransactionEventRequest it would otherwise send to the CSMS. The source recommends a low value. During a transaction, a change of the charging rate above the threshold allows a TransactionEventRequest with triggerReason ChargingRateChanged. OCPP 2.1 has the same definition; in K29 the threshold also decides whether the station reports an update of a dynamic profile from an external system with NotifyChargingLimitRequest.'
 sources:
 - '[201-P2 Variables §2.9.11]'
 - '[201-P2 K01.FR.61]'
+- '[21-P2 Variables §2.10.12]'
+- '[21-P2 K29]'
 confidence: verified
-last_verified: 2026-12-07
+last_verified: 2026-12-10

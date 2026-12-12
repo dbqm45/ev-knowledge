@@ -1,0 +1,28 @@
+name: UsePriorityChargingResponse
+protocol: ocpp-2.1
+title: UsePriorityChargingResponse, result of the priority charging request
+role: response
+statuses: [Accepted, Rejected, NoProfile]
+sender: evse
+receiver: csms
+fields:
+- name: status
+  required: true
+  type: PriorityChargingStatusEnumType
+  note: Accepted for an ongoing transaction (with activate true only when a PriorityCharging profile is installed on EVSE 0 or the EVSE of the transaction); NoProfile when no such profile is installed (optional reasonCode NotFound); Rejected when the transactionId matches no ongoing transaction (optional reasonCode TxNotFound)
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: optional details. In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1).
+schema_file: UsePriorityChargingResponse.json
+sources:
+- '[21-P2 Messages §1.90]'
+- '[21-P2 Enumerations §3.80]'
+- '[21-P2 K21.FR.01]'
+- '[21-P2 K21.FR.02]'
+- '[21-P2 K21.FR.03]'
+- '[21-P2 K21.FR.06]'
+- '[21-P2 Datatypes §2.93]'
+- '[21-P3]'
+confidence: verified
+last_verified: '2026-12-10'

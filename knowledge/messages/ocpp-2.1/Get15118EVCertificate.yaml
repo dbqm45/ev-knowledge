@@ -1,0 +1,20 @@
+name: Get15118EVCertificate
+protocol: ocpp-2.1
+title: Get15118EVCertificateRequest, the station forwards an ISO 15118 contract certificate installation or update request of the EV to the CSMS
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/Get15118EVCertificateResponse
+fields:
+  - {name: iso15118SchemaVersion, required: true, type: "string[0..50]", note: "schema version of the ISO 15118 session between EV and station, needed by the CSMS to parse the EXI stream"}
+  - {name: action, required: true, type: CertificateActionEnumType, note: "Install (M01) or Update (M02). With ISO 15118-20 an update request is handled as an installation (M01) [21-P2 M02.FR.02]"}
+  - {name: exiRequest, required: true, type: "string[0..11000]", note: "raw request of the EV, Base64 encoded; in 2.1 up to 11000 characters (5600 in 2.0.1) to carry ISO 15118-20 certificates, a longer supported length is reported in OCPPCommCtrlr.FieldLength"}
+  - {name: maximumContractCertificateChains, required: false, type: integer, note: "new in 2.1: absent with ISO 15118-2 [21-P2 M01.FR.02], required with ISO 15118-20, where the station copies it from the CertificateInstallationReq of the EV [21-P2 M01.FR.03]"}
+  - {name: prioritizedEMAIDs, required: false, type: "identifierString[0..255] (0..8)", note: "new in 2.1: absent with ISO 15118-2, optional with ISO 15118-20; eMAIDs whose contract certificates are requested first when there are more than maximumContractCertificateChains"}
+not_specified:
+  - "The content of the EXI request and response: they are ISO 15118 messages (CertificateInstallationReq and CertificateUpdateReq), and ISO 15118 is not available in this base."
+schema_file: Get15118EVCertificateRequest.json
+sources: ["[21-P2 Messages §1.23]", "[21-P2 M01.FR.01]", "[21-P2 M01.FR.02]", "[21-P2 M01.FR.03]", "[21-P2 M02.FR.01]", "[21-P2 M02.FR.02]", "[21-P3]"]
+unavailable: ["ISO 15118"]
+confidence: verified
+last_verified: 2026-12-10

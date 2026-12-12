@@ -43,6 +43,9 @@ Wszystkie polecenia mają `--json`. Katalog kopii: `--docs`, `EV_KB_DOCS` albo `
 Rozpoznawane lokalizatory: `§10.3.1`, `§8.4.5–8.4.6`, `§2` (także „Chapter 2”), `rozdz. 8`, `I03.FR.04`, `E13`,
 `N02–N06`, blok `I`, `art. 5 ust. 4`, `Annex II`, `cz. 2 pkt 6`, `Preface`, kotwica AsciiDoc `#eRoamingAuthorizeStart`
 (OICP, wiersz `[[eRoamingAuthorizeStart]]`) albo tytuł nagłówka Markdown `#CDRInfo` (OCHP, wiersz `### CDRInfo *class*`). Kilka części rozdziela przecinek.
+Przypadek użycia OCPP 2.x (`K11`) wskazuje nagłówek „K11 - …”, a wymaganie (`K11.FR.04`) wiersz tabeli wymagań, który
+zaczyna się od identyfikatora; wzmianka w zdaniu albo w zawiniętej linii prozy („K11.FR.04 and K13.FR.03)”) nie jest
+brana pod uwagę. Dopiero gdy takiego nagłówka lub wiersza nie ma, lokalizator wskazuje pierwszą wzmiankę.
 Sekcja z literą bloku OCPP 2.x (`E §1.3.2`, `J §2.1`) jest szukana tylko między nagłówkiem tego bloku („E. Transactions”)
 a następnym, bo numery sekcji powtarzają się w każdym bloku części 2. Bez litery `§x` szuka w całym dokumencie.
 Obszary części 2 po blokach też liczą rozdziały od nowa, więc mają kwalifikatory: `Messages §1.6` (komunikaty),

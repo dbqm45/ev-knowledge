@@ -32,7 +32,7 @@ CONFIDENCE = ("official", "verified", "observed", "hypothesis")
 REQ_KINDS = ("must", "should", "may", "undefined")
 ARTIFACTS = ("code", "story", "design")
 MSG_ROLES = ("request", "response", "notification")
-MUTABILITY = ("readonly", "readwrite", "either")
+MUTABILITY = ("readonly", "readwrite", "writeonly", "either")
 TYPE_KINDS = ("enum", "class")          # data types of message fields (G-015)
 # Editorial grouping of the OCPP Device Model physical components (G-059, todo/plan-site-equipment.md S1); OCPP itself
 # does not group them.

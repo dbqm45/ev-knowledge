@@ -247,49 +247,24 @@ def _area_pattern(title: str) -> re.Pattern:
     return re.compile(r"^\s*" + re.escape(title) + r"\s*$")
 
 
-# Version marker under a requirement id in OCPP 2.1 part 2, e.g. „(2.1)” on the line after „A02.FR.24”.
-_VERSION_MARKER = re.compile(r"^\s*\(\d+\.\d+\)")
-
-
-def _find_fr_row(lines: list[str], rid: str) -> int | None:
-    """Requirement table row: the line starts with the id (leading spaces allowed) and is followed by the next column
-    (two or more spaces, or a precondition id after one space), by a version marker, or stands alone above a „(2.1)”
-    marker line. A prose line that starts with the id („K11.FR.04 and K13.FR.03)”) does not qualify."""
-    rx = re.escape(rid)
-    row = re.compile(r"^\s*" + rx + r"(?:\s*\(\d+\.\d+\))?(?:\s{2,}\S|\s+[A-Z]\d{2}\.FR\.\d|\s*\(\d+\.\d+\)\s*$)")
-    alone = re.compile(r"^\s*" + rx + r"\s*$")
-    for i, ln in enumerate(lines):
-        if TOC_LINE.search(ln):
-            continue
-        if row.search(ln):
-            return i
-        if alone.search(ln):
-            nxt = next((x for x in lines[i + 1:i + 4] if x.strip()), "")
-            if _VERSION_MARKER.search(nxt):
-                return i
-    return None
-
-
-def _find_ocpp_id(lines: list[str], uid: str) -> int | None:
-    """Line of an OCPP 2.x use case (E13) or requirement (I03.FR.04) in part 2.
-
-    Preferred: for a use case its heading „K13 - Reset / Release External Charging Limit” at the start of the line (table
-    of contents lines with dot leaders and indented table cells are skipped); for a requirement its table row. Then a
-    line that starts with the requirement id followed by text. Last, as before: the first mention anywhere."""
-    if ".FR." in uid:
-        found = _find_fr_row(lines, uid)
-        if found is None:
-            found = _find_line(lines, re.compile(r"^\s*" + re.escape(uid) + r"\s+\S"))
-    else:
-        found = _find_line(lines, re.compile(r"^" + re.escape(uid) + r" - \S"))
-    if found is None:
-        found = _find_line(lines, re.compile(r"(?<![\w.])" + re.escape(uid) + r"(?![\w])"))
-    return found
-
-
 def _block_pattern(letter: str) -> re.Pattern:
     """Nagłówek bloku OCPP 2.x w części 2: „E. Transactions” (litera, kropka, tytuł od wielkiej litery)."""
     return re.compile(r"^" + letter + r"\.\s+[A-Z][A-Za-z]")
+
+
+def _definition_patterns(uc: str) -> list[re.Pattern]:
+    """Where an OCPP 2.x use case or requirement is defined, not only mentioned, strongest first: the heading „K13 -
+    Reset / Release External Charging Limit” of a use case, or the row of the requirements table that starts with
+    „K11.FR.04”. A row is laid out in columns: the ID stands alone on its line or a gap of two or more spaces follows
+    somewhere after it. The text extraction sometimes collapses that gap to one space, so the second pattern takes any
+    line that starts with the ID, except a prose line that wraps onto it („K11.FR.04 and K13.FR.03)”, „A02.FR.28) AND
+    …”). A mention inside a sentence („See K11 - …”) does not start the line."""
+    if ".FR." in uc:
+        e = re.escape(uc)
+        return [re.compile(r"^\s*" + e + r"(?:\s*$|\s{2,}\S|\s\S.*?\s{2,}\S)"),
+                re.compile(r"^\s*" + e + r"(?:\s*$|\s+(?!(?:and|or)\b)\S)")]
+    # A heading starts at the left margin; an indented line is a table of contents entry or a table cell.
+    return [re.compile(r"^" + re.escape(uc) + r"\s+-\s+\S")]
 
 
 def locate(rest: str, text: str) -> list[PartResult]:
@@ -387,7 +362,10 @@ def locate(rest: str, text: str) -> list[PartResult]:
             if m:
                 checked = True
                 for uc in [g for g in m.groups() if g]:
-                    found = _find_ocpp_id(lines, uc)
+                    found = next((f for pat in _definition_patterns(uc) if (f := _find_line(lines, pat)) is not None),
+                                 None)
+                    if found is None:               # no heading or requirement row: the first mention
+                        found = _find_line(lines, re.compile(r"(?<![\w.])" + re.escape(uc) + r"(?![\w])"))
                     if found is None:
                         break
         # Sekcja numerowana: §10.3.1, §8.4.5–8.4.6, App. §3.1.17, E §1.3.2
@@ -606,15 +584,52 @@ def extract_tags(text: str, sources: dict[str, Source]) -> list[tuple[int, str]]
 WORD = re.compile(r"[\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ][\w.\-ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]*")
 STOP = {"jak", "czy", "jest", "się", "dla", "przy", "oraz", "albo", "który", "która", "które", "the", "and", "for",
         "with", "what", "how", "jaki", "jaka", "jakie", "nie", "tak", "też", "ile", "kiedy", "gdy", "aby", "żeby"}
+# słowa pytań zadanych zwykłym językiem, które nie niosą treści (wyszukiwanie, 2026-12-10)
+QUESTION_STOP = {"dzieje", "trakcie", "dalej", "przez", "jego", "jej", "ich", "ten", "tego", "tej", "już", "może",
+                 "można", "należy", "trzeba", "sposób", "go", "when", "during", "does", "happens", "happen", "its",
+                 "from", "into", "about", "this", "that", "there", "will", "after", "before", "often", "should", "which",
+                 "who", "why", "where", "then", "than", "has", "have", "had", "was", "were", "been", "being", "our",
+                 "your", "their", "them", "they", "his", "her", "asks", "ask"}
+SHORT_TERMS = {"qr", "ac", "dc"}       # skróty dwuliterowe, które coś znaczą w pytaniu
+GLOSSARY_FILE = Path(__file__).with_name("search_glossary.yaml")
+_GLOSSARY: list[tuple[str, list[str]]] | None = None
 
 
 def terms(text: str) -> list[str]:
     out = []
     for w in WORD.findall(text.lower()):
         w = w.strip(".-")
-        if len(w) >= 3 and w not in STOP:
+        if (len(w) >= 3 or w in SHORT_TERMS) and w not in STOP:
             out.append(w)
     return out
+
+
+def glossary() -> list[tuple[str, list[str]]]:
+    """Słownik zapytań (tools/search_glossary.yaml): (początek słowa, słowa dodawane do zapytania), dłuższe klucze
+    najpierw. To nie jest wiedza: tylko poszerza pytanie o słowa, których używają rekordy."""
+    global _GLOSSARY
+    if _GLOSSARY is None:
+        data = yaml.safe_load(GLOSSARY_FILE.read_text(encoding="utf-8")) if GLOSSARY_FILE.is_file() else {}
+        _GLOSSARY = sorted(((str(k).lower(), [str(w).lower() for w in v or []]) for k, v in (data or {}).get("expand", {}).items()),
+                           key=lambda kv: -len(kv[0]))
+    return _GLOSSARY
+
+
+def query_terms(text: str) -> list[tuple[str, float]]:
+    """Słowa zapytania z wagami: słowa pytania (bez słów pytających) z wagą 1, słowa ze słownika zapytań z wagą 0,7.
+    Gdy po usunięciu słów pytających nic nie zostaje, zostają słowa z `terms`."""
+    base = terms(text)
+    words = [w for w in base if w not in QUESTION_STOP] or base
+    out: dict[str, float] = {}
+    for w in words:
+        out.setdefault(w, 1.0)
+    for w in words:
+        for key, extra in glossary():
+            if w.startswith(key):
+                for e in extra:
+                    out.setdefault(e, 0.7)
+                break
+    return list(out.items())
 
 
 def _stem(w: str) -> str:
@@ -669,20 +684,103 @@ def corpus(root: Path = ROOT) -> list[Path]:
     return [p for p in files if "taksonomia-" not in p.name]
 
 
+YAML_ITEM = re.compile(r"^\s{0,4}- (id|name|topic|norma|dokument):")
+YAML_TOP = re.compile(r"^[A-Za-z_][\w-]*:")
+
+
+def yaml_blocks(path: Path) -> list[tuple[int, str]]:
+    """Plik YAML z wiedzą jako jednostki wyszukiwania: nagłówek pliku (klucze najwyższego poziomu przed pierwszą listą
+    rekordów) i każdy rekord listy (krok procesu, wariant, wymaganie). Nagłówkiem bloku jest tytuł pliku, żeby rekord
+    niósł temat pliku."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    title = next((ln.split(":", 1)[1].strip().strip("'\"") for ln in lines if re.match(r"^(title|name):", ln)), path.stem)
+    out, cur, start = [], [], 1
+    for n, line in enumerate(lines, 1):
+        if (YAML_ITEM.match(line) or (YAML_TOP.match(line) and cur and YAML_ITEM.match(cur[0]))) and cur:
+            out.append((start, title + "\n" + "\n".join(cur)))
+            cur = []
+        if not cur:
+            start = n
+        cur.append(line)
+    if cur:
+        out.append((start, title + "\n" + "\n".join(cur)))
+    return out
+
+
+_BLOCKS: dict[str, tuple[float, list[tuple[Path, int, str, str]]]] = {}
+BM25_K1, BM25_B = 1.2, 0.75
+
+
+def search_blocks(root: Path = ROOT) -> list[tuple[Path, int, str, str]]:
+    """Wszystkie jednostki wyszukiwania korpusu: (plik, linia, tekst, tekst małymi literami); pamiętane do zmiany plików."""
+    files = corpus(root)
+    stamp = sum(p.stat().st_mtime_ns for p in files) + len(files)
+    cached = _BLOCKS.get(str(root))
+    if cached and cached[0] == stamp:
+        return cached[1]
+    out = []
+    for path in files:
+        for line, text in (yaml_blocks(path) if path.suffix == ".yaml" else blocks(path)):
+            out.append((path, line, text, text.lower()))
+    _BLOCKS[str(root)] = (stamp, out)
+    return out
+
+
+NAME_BOOST = 1.5
+
+
+def _names_file(path: Path, words: set[str]) -> bool:
+    """Czy zapytanie nazywa plik: wszystkie słowa nazwy pliku (HeartbeatInterval -> heartbeat, interval;
+    send-local-authorization-list -> send, local, authorization, list) albo nazwa sklejona są wśród słów zapytania."""
+    parts = [w.lower() for w in re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+", path.stem)]
+    if not parts or path.name in ("SKILL.md",):
+        return False
+    return "".join(parts) in words or all(p in words for p in parts)
+
+
 def cmd_search(query: str, limit: int, sources: dict[str, Source], root: Path = ROOT) -> list[dict]:
-    q = terms(query)
+    """Bloki najlepiej pasujące do pytania (BM25): każde słowo zapytania (z wagą z `query_terms`) liczy się tym mocniej,
+    im rzadziej występuje w korpusie (idf), więc słowa ogólne („stacja”, „OCPP”) nie przeważają nad treścią pytania,
+    a długi blok nie wygrywa samą długością."""
+    import math
+    q = query_terms(query)
+    if not q:
+        return []
+    units = search_blocks(root)
+    n = len(units) or 1
+    idf: dict[str, float] = {}
+    for t, _ in q:
+        for form in {t, _stem(t)}:
+            if form not in idf:
+                df = sum(1 for u in units if form in u[3])
+                idf[form] = math.log(1 + n / (1 + df))
+    avg = sum(len(u[3]) for u in units) / n
+    words = {t for t, _ in q}
     hits = []
-    for path in corpus(root):
-        for line, text in blocks(path):
-            s = score(q, text)
-            if s:
-                body = text.split("\n", 1)[1] if "\n" in text else text
-                s += 1 if TAG_BACKTICK.search(body) else 0
-                hits.append({"score": s, "file": path.relative_to(root).as_posix(), "line": line,
-                             "section": text.split("\n", 1)[0], "text": body.strip(),
-                             "tags": sorted({t for _, t in extract_tags(body, sources)})})
+    for path, line, text, low in units:
+        s = 0.0
+        norm = BM25_K1 * (1 - BM25_B + BM25_B * len(low) / avg)
+        for t, w in q:
+            tf, form, f = low.count(t), t, 1.0
+            if not tf and _stem(t) != t:
+                tf, form, f = low.count(_stem(t)), _stem(t), 0.5
+            if tf:
+                s += f * w * idf[form] * tf * (BM25_K1 + 1) / (tf + norm)
+        if s:
+            if _names_file(path, words):
+                s *= NAME_BOOST
+            body = text.split("\n", 1)[1] if "\n" in text else text
+            s += 0.5 if TAG_BACKTICK.search(body) else 0
+            hits.append({"score": round(s, 2), "file": path.relative_to(root).as_posix(), "line": line,
+                         "section": text.split("\n", 1)[0], "text": body.strip()[:1500],
+                         "tags": sorted({t for _, t in extract_tags(body, sources)})})
     hits.sort(key=lambda h: (-h["score"], h["file"], h["line"]))
-    return hits[:limit]
+    seen: dict[str, int] = {}
+    first, rest = [], []
+    for h in hits:                     # najwyżej 2 bloki jednego pliku przed blokami innych plików
+        seen[h["file"]] = seen.get(h["file"], 0) + 1
+        (first if seen[h["file"]] <= 2 else rest).append(h)
+    return (first + rest)[:limit]
 
 
 def _frontmatter(path: Path) -> dict:

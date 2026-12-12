@@ -1,0 +1,87 @@
+id: smart-charging-priority
+title: "Priority charging: requested remotely or locally (OCPP 2.1: K21, K22)"
+summary: "OCPP 2.1 lets a user ask for immediate charging that avoids V2X discharging. The CSMS installs a charging profile with purpose PriorityCharging in advance. When the user asks the CSMS (for example in a smartphone app, K21) or the station (with a button or the display, K22), the station stops applying the TxDefaultProfile or TxProfile of the transaction and applies the PriorityCharging profile instead, then reports this with NotifyPriorityChargingRequest. The result is the highest power possible under the circumstances, which can be below the maximum of the station when other limits such as load balancing apply; a ChargingStationMaxProfile stays in effect. The priority profile lasts until the transaction ends or priority charging is stopped. Installing profiles in general is described in smart-charging-central."
+confidence: verified
+last_verified: 2026-12-10
+actors: [driver, evse, csms]
+steps:
+  - id: priority-profile-installed
+    name: The CSMS installs a PriorityCharging profile in advance
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/SetChargingProfile, ocpp-2.1/SetChargingProfileResponse]
+    variables: [SmartChargingCtrlr.SupportedAdditionalPurposes]
+    description: "The station lists PriorityCharging in SupportedAdditionalPurposes when it supports that purpose; without it in the list the purpose is not supported. The CSMS sends a charging profile with chargingProfilePurpose PriorityCharging for the EVSE or for EVSE 0, which applies to all EVSEs. The source describes an option with two such profiles: one with maxOfflineDuration and a higher stack level that is used only while the station is online and can use higher power, and one without maxOfflineDuration and a lower stack level with safer lower power that becomes active when the station goes offline."
+    sources: ["[21-P2 K21]", "[21-P2 K21.FR.01]", "[21-P2 Variables §2.10.17]"]
+  - id: user-asks-csms
+    name: The user asks the CSMS for priority charging
+    boundary: user-backend
+    from: driver
+    to: csms
+    description: "The user asks the CSMS, for example in a smartphone app, to charge the EV immediately for the active transaction. How the CSMS is triggered is outside the scope of OCPP."
+    sources: ["[21-P2 K21]"]
+    not_specified:
+      - "The interface between the user and the CSMS: outside the scope of OCPP."
+  - id: use-priority-charging
+    name: The CSMS asks the station to switch the transaction
+    boundary: evse-csms
+    from: csms
+    to: evse
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/UsePriorityCharging, ocpp-2.1/UsePriorityChargingResponse]
+    description: "The CSMS sends UsePriorityChargingRequest with the transactionId and activate true; it must support sending this request. The station answers Accepted when the transaction is ongoing and a PriorityCharging profile is installed on EVSE 0 or the EVSE of the transaction, NoProfile (optional reasonCode NotFound) when no such profile is installed, and Rejected (optional reasonCode TxNotFound) when the transactionId matches no ongoing transaction; after NoProfile or Rejected the use case ends. With activate false the station answers Accepted for an ongoing transaction, which has no effect when priority charging was not active."
+    sources: ["[21-P2 K21]", "[21-P2 K21.FR.01]", "[21-P2 K21.FR.02]", "[21-P2 K21.FR.03]", "[21-P2 K21.FR.06]", "[21-P2 K21.FR.10]"]
+  - id: user-asks-station
+    name: The user asks the station for priority charging
+    boundary: evse-local
+    from: driver
+    to: evse
+    description: "The user asks the station, with a button or the display, to start or end priority charging for the transaction. When no PriorityCharging profile valid for the EVSE is present, the station tells the user it cannot do priority charging. The source notes that the station UI should not offer to end priority charging when it is not in effect."
+    sources: ["[21-P2 K22]", "[21-P2 K22.FR.01]", "[21-P2 K22.FR.04]"]
+  - id: switch-profile
+    name: The station switches between the transaction profile and the priority profile
+    boundary: evse-local
+    from: evse
+    to: evse
+    description: "On activation the station stops applying the TxDefaultProfile or TxProfile (if active) to the transaction and applies the PriorityCharging profile instead; a ChargingStationMaxProfile stays in effect. On deactivation it stops applying the PriorityCharging profile and applies the TxDefaultProfile or TxProfile again (if present). The priority profile also ends with the charging session."
+    sources: ["[21-P2 K21]", "[21-P2 K21.FR.04]", "[21-P2 K21.FR.07]", "[21-P2 K22]", "[21-P2 K22.FR.02]", "[21-P2 K22.FR.04]"]
+  - id: notify-priority-charging
+    name: The station reports the switch to the CSMS
+    boundary: evse-csms
+    from: evse
+    to: csms
+    protocols: [ocpp-2.1]
+    messages: [ocpp-2.1/NotifyPriorityCharging, ocpp-2.1/NotifyPriorityChargingResponse]
+    description: "After the switch the station sends NotifyPriorityChargingRequest with the transactionId and activated true (or false after deactivation), and the CSMS answers NotifyPriorityChargingResponse. When the station is offline during a local request, it switches anyway and queues the request until it is back online."
+    sources: ["[21-P2 K21.FR.05]", "[21-P2 K21.FR.08]", "[21-P2 K21.FR.09]", "[21-P2 K22]", "[21-P2 K22.FR.03]", "[21-P2 K22.FR.05]", "[21-P2 K22.FR.06]"]
+    not_specified:
+      - "The remarks of K21 say that a priority charging profile can be deactivated by sending NotifyPriorityChargingRequest with activated false, but that request goes from the station to the CSMS and only reports the change; the CSMS stops priority charging with UsePriorityChargingRequest with activate false [21-P2 K21] [21-P2 K21.FR.06] [21-P2 K21.FR.08] [21-P2 Messages §1.55]. Wniosek: the remark describes the report that follows a deactivation."
+      - "The prerequisite of K22 requires an online station, while its remarks describe the offline case with a queued request [21-P2 K22]."
+variants:
+  - id: remote-activation
+    title: Priority charging requested remotely (K21)
+    condition: "A transaction is active, the station is online and a PriorityCharging profile is installed for the EVSE or EVSE 0"
+    sequence: [priority-profile-installed, user-asks-csms, use-priority-charging, switch-profile, notify-priority-charging]
+    sources: ["[21-P2 K21]"]
+  - id: remote-no-profile
+    title: Remote request without a PriorityCharging profile or for an unknown transaction (K21)
+    condition: "No PriorityCharging profile is installed, or the transactionId matches no ongoing transaction"
+    sequence: [user-asks-csms, use-priority-charging]
+    sources: ["[21-P2 K21]", "[21-P2 K21.FR.01]", "[21-P2 K21.FR.02]"]
+  - id: remote-deactivation
+    title: The CSMS stops priority charging (K21)
+    condition: "Priority charging is active for the transaction and the CSMS sends activate false"
+    sequence: [use-priority-charging, switch-profile, notify-priority-charging]
+    sources: ["[21-P2 K21.FR.06]", "[21-P2 K21.FR.07]", "[21-P2 K21.FR.08]"]
+  - id: local-activation
+    title: Priority charging requested locally (K22)
+    condition: "A transaction is active and a PriorityCharging profile valid for the EVSE was installed earlier"
+    sequence: [priority-profile-installed, user-asks-station, switch-profile, notify-priority-charging]
+    sources: ["[21-P2 K22]"]
+  - id: local-deactivation
+    title: The user ends priority charging at the station (K22)
+    condition: "Priority charging is in effect and the user ends it at the station"
+    sequence: [user-asks-station, switch-profile, notify-priority-charging]
+    sources: ["[21-P2 K22.FR.04]", "[21-P2 K22.FR.05]"]

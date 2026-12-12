@@ -1,60 +1,60 @@
 topic: plug-and-charge
-title: "Plug and Charge: certificates around ISO 15118 in OCPP 2.0.1 and OCPI 2.3.0"
+title: "Plug and Charge: certificates around ISO 15118 in OCPP 2.0.1, OCPP 2.1 and OCPI 2.3.0"
 confidence: verified
-last_verified: 2026-12-07
+last_verified: 2026-12-10
 requirements:
   - id: plug-and-charge.01
     text: "When the EV asks for a contract certificate installation or update over ISO 15118, the station forwards the request to the CSMS in Get15118EVCertificateRequest with action Install or Update. The CSMS passes it on to a secondary actor that processes it, for example a contract certificate pool."
     kind: must
     artifacts: [code, story]
-    sources: ["[201-P2 M01.FR.01]", "[201-P2 M02.FR.01]"]
+    sources: ["[201-P2 M01.FR.01]", "[201-P2 M02.FR.01]", "[21-P2 M01.FR.01]"]
     unavailable: ["ISO 15118", "VDE-AR-E 2802-100-1"]
   - id: plug-and-charge.02
     text: "Installation and update need an established EV-station communication and a possible online connection to the CSMS. When the CSMS does not answer in time, the station reports a failure to the EV. The remarks give a 5 second timeout of ISO 15118-2 for CertificateInstallationReq and CertificateUpdateReq."
     kind: must
     artifacts: [code, story]
-    sources: ["[201-P2 M01]", "[201-P2 M02]"]
+    sources: ["[201-P2 M01]", "[201-P2 M02]", "[21-P2 M01]", "[21-P2 M02]"]
     unavailable: ["ISO 15118"]
   - id: plug-and-charge.03
     text: "The station requests and caches the OCSP status of its V2G certificates, because the ISO 15118 timeout is too short to ask an external server during the TLS handshake with the EV. It refreshes the cache at least once a week and after each update of the station certificate, for the new certificate and the intermediate ones."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 M06]", "[201-P2 M06.FR.06]", "[201-P2 M06.FR.07]", "[201-P2 M06.FR.10]"]
+    sources: ["[201-P2 M06]", "[201-P2 M06.FR.06]", "[201-P2 M06.FR.07]", "[201-P2 M06.FR.10]", "[21-P2 M06]", "[21-P2 M06.FR.06]", "[21-P2 M06.FR.07]", "[21-P2 M06.FR.10]"]
   - id: plug-and-charge.04
     text: "GetCertificateStatusRequest covers one certificate, so the station sends one request per SubCA. responderURL is required in OCPP although optional in ISO 15118; every certificate whose status may be requested needs one."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 M06]"]
+    sources: ["[201-P2 M06]", "[21-P2 M06]"]
   - id: plug-and-charge.05
     text: "The CSMS answers GetCertificateStatusRequest with Accepted and the OCSP response (RFC 6960, DER encoded) when it retrieved the status, and with Failed otherwise. The status says whether retrieval succeeded, not whether the certificate is valid."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 M06.FR.01]", "[201-P2 M06.FR.02]", "[201-P2 M06.FR.03]", "[201-P2 M06.FR.04]", "[201-P2 M06.FR.08]", "[201-P2 M06.FR.09]", "[201-P2 M06]"]
+    sources: ["[201-P2 M06.FR.01]", "[201-P2 M06.FR.02]", "[201-P2 M06.FR.03]", "[201-P2 M06.FR.04]", "[201-P2 M06.FR.08]", "[201-P2 M06.FR.09]", "[201-P2 M06]", "[21-P2 M06.FR.01]", "[21-P2 M06.FR.02]", "[21-P2 M06.FR.03]", "[21-P2 M06.FR.04]", "[21-P2 M06.FR.08]", "[21-P2 M06.FR.09]", "[21-P2 M06]"]
   - id: plug-and-charge.06
     text: "When the station detects that its V2G certificate expires within a month, it generates a new key pair and sends the CSR in SignCertificateRequest with certificateType V2GCertificate when it uses separate certificates for ISO 15118 and the CSMS connection. The private key never leaves the station and is not readable over OCPP or any other remote connection."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 A03]", "[201-P2 A03.FR.02]", "[201-P2 A03.FR.03]", "[201-P2 A03.FR.05]", "[201-P2 A03.FR.13]"]
+    sources: ["[201-P2 A03]", "[201-P2 A03.FR.02]", "[201-P2 A03.FR.03]", "[201-P2 A03.FR.05]", "[201-P2 A03.FR.13]", "[21-P2 A03]", "[21-P2 A03.FR.02]", "[21-P2 A03.FR.03]", "[21-P2 A03.FR.05]", "[21-P2 A03.FR.13]"]
   - id: plug-and-charge.07
     text: "The CSMS should not sign the certificate itself but forward the CSR to a certificate authority, which the CSO may operate. SignCertificateResponse Accepted only means the CSMS can process the request; when the CA is unreachable or rejects the CSR, an operator must be notified and can repeat the update."
     kind: should
     artifacts: [code, story]
-    sources: ["[201-P2 A03.FR.04]", "[201-P2 A03.FR.11]", "[201-P2 A03.FR.12]", "[201-P2 A03]"]
+    sources: ["[201-P2 A03.FR.04]", "[201-P2 A03.FR.11]", "[201-P2 A03.FR.12]", "[201-P2 A03]", "[21-P2 A03.FR.04]", "[21-P2 A03.FR.11]", "[21-P2 A03.FR.12]", "[21-P2 A03]"]
   - id: plug-and-charge.08
     text: "The station checks the certificate in CertificateSignedRequest (validity period, properties and the CSO hierarchy). An invalid certificate is rejected and discarded with the security event InvalidChargingStationCertificate. With several valid V2G certificates from the same root, the station uses the newest one."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 A03.FR.06]", "[201-P2 A03.FR.07]", "[201-P2 A03.FR.15]"]
+    sources: ["[201-P2 A03.FR.06]", "[201-P2 A03.FR.07]", "[201-P2 A03.FR.15]", "[21-P2 A03.FR.06]", "[21-P2 A03.FR.07]", "[21-P2 A03.FR.15]"]
   - id: plug-and-charge.09
     text: "The V2G certificate chain should not contain the V2G root certificate; the root is installed with InstallCertificateRequest (M05)."
     kind: should
     artifacts: [code]
-    sources: ["[201-P2 M06]"]
+    sources: ["[201-P2 M06]", "[21-P2 M06]"]
   - id: plug-and-charge.10
     text: "When the station is offline, OCPP recommends leaving the contract payment option out of the ISO 15118 service discovery and falling back to external identification means (C08), because the certificate status cannot be checked."
     kind: should
     artifacts: [code, design]
-    sources: ["[201-P2 C07]"]
+    sources: ["[201-P2 C07]", "[21-P2 C07]"]
     unavailable: ["ISO 15118"]
   - id: plug-and-charge.11
     text: "In OCPI 2.3.0 a connector announces Plug and Charge with the capabilities ISO_15118_2_PLUG_AND_CHARGE and ISO_15118_20_PLUG_AND_CHARGE."
@@ -66,3 +66,25 @@ requirements:
     kind: should
     artifacts: [code, story]
     sources: ["[OCPI230 §12.4.4]"]
+  - id: plug-and-charge.13
+    text: "OCPP 2.1: the station should add a requestId to SignCertificateRequest, the CSMS shall copy it into the resulting CertificateSignedRequest, and the station rejects a CertificateSignedRequest with an unknown requestId."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 A03.FR.20]", "[21-P2 A03.FR.21]", "[21-P2 A03.FR.22]"]
+  - id: plug-and-charge.14
+    text: "OCPP 2.1: the certificate type V2G20Certificate is for ISO 15118-20 connections, V2GCertificate for ISO 15118-2. For a V2G certificate the station should include hashRootCertificate, the hash of the root CA, to identify the certificate authority. A03.FR.23 writes the types as SignV2GCertificate and SignV2G20Certificate; the enumeration in the schema decides."
+    kind: should
+    artifacts: [code]
+    sources: ["[21-P2 A03]", "[21-P2 A03.FR.23]", "[21-P2 Enumerations §3.10]", "[21-P2 Messages §1.82]", "[21-P3]"]
+  - id: plug-and-charge.15
+    text: "OCPP 2.1 with ISO 15118-20: the station sets maximumContractCertificateChains from the EV (and leaves it out with ISO 15118-2); the CSMS returns the first contract with remainingContracts; while it is above 0 the station repeats the request and the CSMS returns the next contract and decreases the count by 1."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 M01.FR.02]", "[21-P2 M01.FR.03]", "[21-P2 M01.FR.04]", "[21-P2 M01.FR.05]", "[21-P2 M01.FR.06]", "[21-P2 M01.FR.07]"]
+    unavailable: ["ISO 15118"]
+  - id: plug-and-charge.16
+    text: "OCPP 2.1: action Update applies when the EV uses ISO 15118-2. ISO 15118-20 does not distinguish installation and update, so the station handles an update request of such an EV as an installation (M01)."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 M02.FR.01]", "[21-P2 M02.FR.02]", "[201-P2 M02.FR.01]"]
+    unavailable: ["ISO 15118"]

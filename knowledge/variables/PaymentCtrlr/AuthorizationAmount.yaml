@@ -5,8 +5,7 @@ required: true
 mutability: readwrite
 datatype: decimal
 protocol: ocpp-2.1
-description: "New in OCPP 2.1. The amount the payment terminal reserves when it authorizes a card. The station also puts it into transactionLimit.maxCost of the first TransactionEventRequest, so the session stops when costs reach it unless the amount is raised (incremental authorization)."
-sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C18.FR.01]", "[21-P2 C18.FR.06]", "[21-P2 C23]"]
-not_specified: ["The currency of the amount is not stated in the variable definition."]
+description: "New in OCPP 2.1. Amount the payment terminal reserves on the card when it authorizes it. The station sends it as transactionLimit.maxCost in the first TransactionEventRequest of the ad hoc transaction."
+sources: ["[21-P2 Variables §2.4.1]", "[21-P2 C18.FR.01]", "[21-P2 C18.FR.06]"]
 confidence: verified
-last_verified: 2026-12-12
+last_verified: 2026-12-10

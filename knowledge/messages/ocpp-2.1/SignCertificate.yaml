@@ -1,0 +1,18 @@
+name: SignCertificate
+protocol: ocpp-2.1
+title: SignCertificateRequest, the station asks for its new public key to be signed into a certificate
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/SignCertificateResponse
+fields:
+  - {name: csr, required: true, type: "string[0..5500]", note: "certificate signing request per RFC 2986, PEM encoded"}
+  - {name: certificateType, required: false, type: CertificateSigningUseEnumType, note: "ChargingStationCertificate, V2GCertificate (ISO 15118-2) or, new in 2.1, V2G20Certificate (ISO 15118-20); when omitted the certificate serves both the ISO 15118 connection (if implemented) and the connection to the CSMS"}
+  - {name: requestId, required: false, type: integer, note: "new in 2.1: lets the station match the resulting CertificateSignedRequest; the station should add it [21-P2 A03.FR.20]"}
+  - {name: hashRootCertificate, required: false, type: CertificateHashDataType, note: "new in 2.1: hash of the root certificate that identifies the PKI to use; the station should include it for a V2G certificate [21-P2 A03.FR.23]"}
+not_specified:
+  - "Naming: A03.FR.23 names the certificate types SignV2GCertificate and SignV2G20Certificate [21-P2 A03.FR.23], while CertificateSigningUseEnumType and the schema have V2GCertificate and V2G20Certificate [21-P2 Enumerations §3.10] [21-P3]. Resolution: the enumeration in the schema decides; the requirement means V2GCertificate and V2G20Certificate."
+schema_file: SignCertificateRequest.json
+sources: ["[21-P2 Messages §1.82]", "[21-P2 A03.FR.03]", "[21-P2 A03.FR.13]", "[21-P2 A03.FR.20]", "[21-P2 A03.FR.23]", "[21-P2 Enumerations §3.10]", "[21-P2 Datatypes §2.10]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-10

@@ -1,4 +1,4 @@
-# ADR 0006: Terraform of the platform lives in infrastructure-repo
+# ADR 0006: Terraform of the platform lives in the company infrastructure repository
 
 - Status: accepted
 - Date: 2026-12-04
@@ -9,7 +9,7 @@ Infrastructure code of the company services is kept in one repository with share
 
 ## Decision
 
-Platform infrastructure is written as `service-ev-intelligence-*.tf` files in the environment directories of `infrastructure-repo`, submitted by pull request to the infrastructure team; checkov and tflint must pass.
+Platform infrastructure is written as `service-ev-intelligence-*.tf` files in the environment directories of the infrastructure repository, submitted by pull request to the infrastructure team; checkov and tflint must pass.
 
 ## Consequences
 

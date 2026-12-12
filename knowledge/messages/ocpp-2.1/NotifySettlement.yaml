@@ -1,21 +1,61 @@
 name: NotifySettlement
 protocol: ocpp-2.1
-title: NotifySettlementRequest, the station reports the outcome of an ad hoc card payment
+title: NotifySettlementRequest, the station reports the settlement or cancellation of an ad hoc payment
 role: request
 sender: evse
 receiver: csms
 expected_response: ocpp-2.1/NotifySettlementResponse
 fields:
-  - {name: transactionId, required: false, type: "identifierString[0..36]", note: "transaction the settlement belongs to; may be left out when the payment was canceled before any OCPP transaction started"}
-  - {name: pspRef, required: true, type: "identifierString[0..255]", note: "payment reference from the payment terminal, the same value the station used as idToken"}
-  - {name: status, required: true, type: PaymentStatusEnumType, note: "result of the settlement attempt: Settled, Canceled, Rejected or Failed"}
-  - {name: statusInfo, required: false, type: "string[0..500]", note: "extra detail from the terminal or the payment process, for example an error code"}
-  - {name: settlementAmount, required: true, type: decimal, note: "amount settled, or the amount the station tried to settle when it failed"}
-  - {name: settlementTime, required: true, type: dateTime, note: "moment of the settlement"}
-  - {name: receiptId, required: false, type: "string[0..50]"}
-  - {name: receiptUrl, required: false, type: "string[0..2000]", note: "link to the receipt when the terminal or the station produced it"}
-  - {name: vatNumber, required: false, type: "string[0..20]", note: "VAT number for a company receipt"}
-  - {name: vatCompany, required: false, type: AddressType, note: "company address that goes with the VAT number"}
-sources: ["[21-P2 Messages §1.57.1]", "[21-P2 C21.FR.02]", "[21-P3]"]
+- name: transactionId
+  required: false
+  type: identifierString[0..36]
+  note: transaction the settlement belongs to; empty when the payment was canceled before the OCPP transaction started
+- name: pspRef
+  required: true
+  type: identifierString[0..255]
+  note: payment reference from the payment terminal, also used as the value of the idToken (type DirectPayment)
+- name: status
+  required: true
+  type: PaymentStatusEnumType
+  note: "Settled (settled by the PSP), Canceled (no billable part, cancelation sent to the PSP), Rejected (rejected by the PSP) or Failed (final attempt failed for communication reasons)"
+- name: statusInfo
+  required: false
+  type: string[0..500]
+  note: additional information from the payment terminal or payment process; a plain string here, not StatusInfoType
+- name: settlementAmount
+  required: true
+  type: decimal
+  note: amount settled, or attempted to be settled in case of failure
+- name: settlementTime
+  required: true
+  type: dateTime
+  note: time of the settlement
+- name: receiptId
+  required: false
+  type: string[0..50]
+  note: id of the receipt from the payment terminal
+- name: receiptUrl
+  required: false
+  type: string[0..2000]
+  note: URL of the receipt when the payment terminal or station generates it
+- name: vatNumber
+  required: false
+  type: string[0..20]
+  note: VAT number for a company receipt
+- name: vatCompany
+  required: false
+  type: AddressType
+  note: company address for the VAT number (name, address1, city and country required; address2 and postalCode optional)
+schema_file: NotifySettlementRequest.json
+sources:
+- '[21-P2 Messages §1.57]'
+- '[21-P2 Enumerations §3.76]'
+- '[21-P2 Datatypes §2.5]'
+- '[21-P2 C19.FR.02]'
+- '[21-P2 C20.FR.05]'
+- '[21-P2 C21.FR.02]'
+- '[21-P2 C22.FR.01]'
+- '[21-P2 C22.FR.02]'
+- '[21-P3]'
 confidence: verified
-last_verified: 2026-12-12
+last_verified: '2026-12-10'

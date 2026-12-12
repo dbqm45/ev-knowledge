@@ -1,0 +1,14 @@
+name: CertificateSignedResponse
+protocol: ocpp-2.1
+title: CertificateSignedResponse, whether the station accepted the signed certificate
+role: response
+sender: evse
+receiver: csms
+statuses: [Accepted, Rejected]
+fields:
+  - {name: status, required: true, type: CertificateSignedStatusEnumType, note: "Accepted for a valid certificate; Rejected for an invalid one, which the station discards while raising the security event InvalidChargingStationCertificate. In 2.1 also Rejected for an unknown requestId [21-P2 A03.FR.22]"}
+  - {name: statusInfo, required: false, type: StatusInfoType, note: "In 2.1 its additionalInfo may hold up to 1024 characters (512 in 2.0.1)."}
+schema_file: CertificateSignedResponse.json
+sources: ["[21-P2 Messages §1.7]", "[21-P2 A03.FR.06]", "[21-P2 A03.FR.07]", "[21-P2 A03.FR.08]", "[21-P2 Enumerations §3.9]", "[21-P2 Datatypes §2.93]", "[21-P3]"]
+confidence: verified
+last_verified: 2026-12-10

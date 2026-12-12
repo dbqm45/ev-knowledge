@@ -1,0 +1,14 @@
+name: NotifyDisplayMessagesResponse
+protocol: ocpp-2.0.1
+title: NotifyDisplayMessagesResponse, acknowledgement without fields
+role: response
+sender: csms
+receiver: evse
+not_specified:
+- Response fields. The source states that no fields are defined.
+schema_file: NotifyDisplayMessagesResponse.json
+sources:
+- '[201-P2 Messages §1.35]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-10'

@@ -21,8 +21,11 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent.parent
 QUESTIONS = ROOT / "evals" / "retrieval" / "questions.yaml"
 HELD_OUT = ROOT / "evals" / "retrieval" / "questions-heldout.yaml"
+# natural-language questions (2026-12-10): phrased as people ask, without record names; one set for tuning, one held out
+NATURAL = ROOT / "evals" / "retrieval" / "questions-natural.yaml"
+NATURAL_HELD_OUT = ROOT / "evals" / "retrieval" / "questions-natural-heldout.yaml"
 BASELINE = ROOT / "evals" / "retrieval" / "baseline.json"
-SETS = {"tuning": QUESTIONS, "held_out": HELD_OUT}
+SETS = {"tuning": QUESTIONS, "held_out": HELD_OUT, "natural": NATURAL, "natural_held_out": NATURAL_HELD_OUT}
 METRICS = ("recall@5", "mrr", "ndcg@5")
 TOLERANCE = 0.02            # less than one question of 24 to 26, so losing any question fails the check
 
@@ -174,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--configs", action="store_true", help="also compare text search configurations (F4-03)")
     ap.add_argument("--held-out", action="store_true", help="the held-out questions instead (F4-08)")
+    ap.add_argument("--set", choices=sorted(SETS), help="the question set to run (default tuning)")
     ap.add_argument("--check-baseline", action="store_true", help="exit 1 if a metric fell below the baseline (F9-05)")
     ap.add_argument("--write-baseline", action="store_true", help="write evals/retrieval/baseline.json from this run")
     args = ap.parse_args(argv)
@@ -188,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         problems = regressions(current, json.loads(BASELINE.read_text(encoding="utf-8")))
         print("\n".join(problems) if problems else "OK: no metric below the baseline")
         return 1 if problems else 0
-    qs = load_questions(HELD_OUT if args.held_out else QUESTIONS)
+    qs = load_questions(SETS[args.set] if args.set else HELD_OUT if args.held_out else QUESTIONS)
     arms = {"files": files_arm()}
     if args.url:
         arms["database"] = database_arm(args.url)

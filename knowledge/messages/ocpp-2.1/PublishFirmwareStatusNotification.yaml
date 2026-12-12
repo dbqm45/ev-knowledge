@@ -24,7 +24,7 @@ fields:
 - name: location
   required: false
   type: string[0..512] (0..*)
-  note: 'required with status Published: one URI for each protocol the local controller serves the file with [21-P2 L03.FR.04] In 2.1 each URI may hold up to 2000 characters (512 in 2.0.1).'
+  note: 'required with status Published: one URI for each protocol the local controller serves the file with [21-P2 L03.FR.04]. In 2.1 each URI may hold up to 2000 characters (512 in 2.0.1).'
 - name: requestId
   required: false
   type: integer

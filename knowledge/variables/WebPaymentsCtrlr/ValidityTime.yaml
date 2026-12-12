@@ -1,0 +1,14 @@
+component: WebPaymentsCtrlr
+name: ValidityTime
+title: Validity of a one-time password (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: integer
+unit: s
+protocol: ocpp-2.1
+description: New in OCPP 2.1. Validity of one time-based one-time password, between 6 and 3600 seconds. It is the length of the time interval in the TOTP algorithm.
+sources:
+- '[21-P2 Variables §2.4.2]'
+- '[21-P2 C25]'
+confidence: verified
+last_verified: '2026-12-10'

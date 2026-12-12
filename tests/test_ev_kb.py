@@ -99,6 +99,26 @@ class TestUnavailable(unittest.TestCase):
         self.assertTrue(any(h["file"] == "sources/niedostepne.yaml" for h in hits))
 
 
+class TestSearchUnits(unittest.TestCase):
+    def test_yaml_records_are_separate_units_with_the_file_title(self):
+        units = ev_kb.yaml_blocks(ROOT / "knowledge" / "processes" / "payment-ad-hoc.yaml")
+        self.assertGreater(len(units), 10)                 # header, every step and every variant
+        line, text = next(u for u in units if "id: kiosk-payment" in u[1])
+        self.assertTrue(text.startswith("Payment at the station"))
+        self.assertEqual((ROOT / "knowledge" / "processes" / "payment-ad-hoc.yaml").read_text(encoding="utf-8")
+                         .splitlines()[line - 1].strip(), "- id: kiosk-payment")
+
+    def test_plain_question_finds_a_step_not_line_one(self):
+        hits = ev_kb.cmd_search("płatność kodem QR na stacji", 10, ev_kb.load_sources())
+        proc = [h for h in hits if h["file"] == "knowledge/processes/payment-ad-hoc.yaml"]
+        self.assertTrue(proc)
+        self.assertTrue(all(h["line"] > 1 for h in proc))
+
+    def test_file_named_by_the_query_is_raised(self):
+        self.assertTrue(ev_kb._names_file(Path("HeartbeatInterval.yaml"), {"heartbeat", "interval", "ocpp"}))
+        self.assertFalse(ev_kb._names_file(Path("HeartbeatInterval.yaml"), {"heartbeat"}))
+
+
 class TestUnavailableNotice(unittest.TestCase):
     def test_matches_paid_norms_but_not_years_or_registered_docs(self):
         names = lambda q: [m["nazwa"] for m in ev_kb.unavailable_matches(q)]   # noqa: E731
@@ -266,6 +286,22 @@ class TestLocate(unittest.TestCase):
         self.assertEqual(self.status("#CDRInfo"), ["OK"])
         self.assertEqual(self.status("#Live Status Interface"), ["OK"])
         self.assertEqual(self.status("#Tariffs"), ["SECTION_NOT_FOUND"])
+
+    def test_use_case_and_requirement_point_at_definition_not_mention(self):
+        doc = "\n".join([
+            "See K11 - Set / Update External Charging Limit for details.",            # 1 mention in a sentence
+            "the requirements K11.FR.04 and K13.FR.03 apply (see",                    # 2 mention in prose
+            "K11.FR.04 and K13.FR.03)",                                               # 3 prose wrapped to line start
+            "AND H01.FR.18",                                                          # 4 condition column of a row
+            "K11 - Set / Update External Charging Limit",                             # 5 use case heading
+            "K11.FR.04    K11.FR.01          The Charging Station SHALL send a",      # 6 row with column gaps
+            "H01.FR.18 If the Configuration Variable: The Charging Station SHALL",     # 7 row, gaps collapsed
+            "K13.FR.03",                                                              # 8 row, ID alone on its line
+        ])
+        lines = {rest: ev_kb.locate(rest, doc)[0].line for rest in ("K11", "K11.FR.04", "H01.FR.18", "K13.FR.03")}
+        self.assertEqual(lines, {"K11": 5, "K11.FR.04": 6, "H01.FR.18": 7, "K13.FR.03": 8})
+        only_mentioned = ev_kb.locate("K11.FR.04", "\n".join(doc.splitlines()[:4]))[0]
+        self.assertEqual((only_mentioned.status, only_mentioned.line), ("OK", 2))     # no row: the first mention
 
     def test_unsupported_locator_is_unchecked(self):
         self.assertEqual(self.status("tabela F"), ["NIESPRAWDZONE"])

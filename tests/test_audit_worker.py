@@ -96,6 +96,17 @@ class Worker(unittest.TestCase):
             self.assertEqual((row["run_status"], row["input"], row["findings_by_status"]),
                              ("completed", "trace.json", {"rejected": self.expected}))
 
+    def test_report_names_a_requester_who_is_not_a_registered_user(self):
+        from evplatform.audit import report
+        with self.conn() as c:
+            known = worker.create(c, self.trace, "ocpp-2.0.1", requested_by="eng@test")["audit_run_id"]
+            unknown = worker.create(c, self.trace, "ocpp-2.0.1", requested_by="nobody@test")["audit_run_id"]
+            self.assertEqual(report.build(c, known)["audit_run"]["requested_by"], "eng@test")
+            self.assertEqual(report.build(c, unknown)["audit_run"]["requested_by"],
+                             "nobody@test (not a registered user)")
+            for rid in (known, unknown):
+                worker.cancel(c, rid, "rev@test")
+
     def test_interrupted_run_resumes_from_its_checkpoint(self):
         with self.conn() as c:
             made = worker.create(c, self.trace, "ocpp-2.0.1", requested_by="eng@test")

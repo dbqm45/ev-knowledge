@@ -1,0 +1,14 @@
+component: WebPaymentsCtrlr
+name: RoamingEvseId
+title: Roaming EVSE ID for a QR code URL pointing to an external party (OCPP 2.1)
+required: false
+mutability: readwrite
+datatype: string
+protocol: ocpp-2.1
+description: New in OCPP 2.1. Roaming EVSE ID that replaces the placeholder {roamingevseid} when the URL points to an external party such as an eMSP. This needs a WebPaymentsCtrlr per EVSE, so that the CSMS can set the ID for each EVSE.
+sources:
+- '[21-P2 Variables §2.4.2]'
+- '[21-P2 C25]'
+- '[21-P2 C25.FR.53]'
+confidence: verified
+last_verified: '2026-12-10'

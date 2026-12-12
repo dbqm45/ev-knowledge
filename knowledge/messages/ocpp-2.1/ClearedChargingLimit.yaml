@@ -1,0 +1,25 @@
+name: ClearedChargingLimit
+protocol: ocpp-2.1
+title: ClearedChargingLimitRequest, the station reports that an external charging limit was released
+role: request
+sender: evse
+receiver: csms
+expected_response: ocpp-2.1/ClearedChargingLimitResponse
+fields:
+- name: chargingLimitSource
+  required: true
+  type: ChargingLimitSourceEnumType
+  note: source of the released limit. In 2.1 a string of up to 20 characters whose standard values are in an appendix (ChargingLimitSourceEnumStringType); 2.0.1 has a closed enumeration.
+- name: evseId
+  required: false
+  type: integer
+  note: EVSE the released limit applied to
+schema_file: ClearedChargingLimitRequest.json
+sources:
+- '[21-P2 Messages §1.14]'
+- '[21-P2 K13]'
+- '[21-P2 K13.FR.02]'
+- '[21-P3]'
+- '[21-APP §7.2]'
+confidence: verified
+last_verified: '2026-12-09'

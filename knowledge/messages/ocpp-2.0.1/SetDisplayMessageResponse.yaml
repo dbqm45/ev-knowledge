@@ -1,0 +1,36 @@
+name: SetDisplayMessageResponse
+protocol: ocpp-2.0.1
+title: SetDisplayMessageResponse, whether the station can display the message
+role: response
+statuses:
+- Accepted
+- NotSupportedMessageFormat
+- Rejected
+- NotSupportedPriority
+- NotSupportedState
+- UnknownTransaction
+sender: evse
+receiver: csms
+fields:
+- name: status
+  required: true
+  type: DisplayMessageStatusEnumType
+  note: Accepted; NotSupportedMessageFormat, NotSupportedPriority or NotSupportedState for an unsupported format, priority
+    or state; UnknownTransaction for an unknown transactionId; Rejected when the request cannot be handled, for example when
+    NumberOfDisplayMessages.maxLimit would be exceeded
+- name: statusInfo
+  required: false
+  type: StatusInfoType
+  note: detailed status information
+schema_file: SetDisplayMessageResponse.json
+sources:
+- '[201-P2 Messages §1.52]'
+- '[201-P2 O01.FR.01]'
+- '[201-P2 O01.FR.02]'
+- '[201-P2 O01.FR.03]'
+- '[201-P2 O01.FR.11]'
+- '[201-P2 O02.FR.01]'
+- '[201-P2 Enumerations §3.29]'
+- '[201-P3]'
+confidence: verified
+last_verified: '2026-12-10'

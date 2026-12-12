@@ -1,7 +1,7 @@
 topic: dc-charging
-title: "DC charging: what OCPP 2.0.1 and OCPI 2.3.0 define for DC (the EV-station side is in paid standards)"
+title: "DC charging: what OCPP 2.0.1, OCPP 2.1 and OCPI 2.3.0 define for DC (the EV-station side is in paid standards)"
 confidence: verified
-last_verified: 2026-12-07
+last_verified: 2026-12-09
 requirements:
   - id: dc-charging.01
     text: "The physical DC charging process and the EV-station communication (control pilot, DIN SPEC 70121, ISO 15118) are outside OCPP and OCPI. Requirements that depend on them cannot be checked in this base."
@@ -12,14 +12,14 @@ requirements:
     text: "With ISO 15118 the station reports the needs of the EV in NotifyEVChargingNeedsRequest; requestedEnergyTransfer DC marks a DC request, and dcChargingParameters carries evMaxCurrent and evMaxVoltage (required) and optionally energyAmount, evMaxPower, stateOfCharge, evEnergyCapacity, fullSoC and bulkSoC."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 Datatypes §2.8]", "[201-P2 Datatypes §2.21]", "[201-P2 Enumerations §3.30]", "[201-P2 K15]"]
+    sources: ["[201-P2 Datatypes §2.8]", "[201-P2 Datatypes §2.21]", "[201-P2 Enumerations §3.30]", "[201-P2 K15]", "[21-P2 Datatypes §2.14]", "[21-P2 Datatypes §2.33]", "[21-P2 Enumerations §3.37]", "[21-P2 K15]"]
   - id: dc-charging.03
-    text: "Discrepancy: evMaxPower has cardinality 0..1 and is marked Optional, yet its description says it is required for DC charging, although the whole DCChargingParametersType exists only for DC [201-P2 Datatypes §2.21]. The JSON schema does not list it as required. Resolution: the schema decides validity of the message; a CSMS should not reject a DC request without evMaxPower."
+    text: "Discrepancy: evMaxPower has cardinality 0..1 and is marked Optional, yet its description says it is required for DC charging, although the whole type exists only for DC [201-P2 Datatypes §2.21]; OCPP 2.1 keeps both [21-P2 Datatypes §2.33]. Neither JSON schema requires it. Resolution: the schema decides validity; a CSMS should not reject a DC request without evMaxPower."
     kind: must
     artifacts: [code]
-    sources: ["[201-P2 Datatypes §2.21]", "[201-P3]"]
+    sources: ["[201-P2 Datatypes §2.21]", "[201-P3]", "[21-P2 Datatypes §2.33]", "[21-P3]"]
   - id: dc-charging.04
-    text: "A station may answer Accepted to a SetChargingProfileRequest with numberPhases or phaseToUse for a DC EVSE and ignore these values instead of rejecting the profile."
+    text: "OCPP 2.0.1: a station may answer Accepted to a SetChargingProfileRequest with numberPhases or phaseToUse for a DC EVSE and ignore these values instead of rejecting the profile. OCPP 2.1 changes this, see dc-charging.08."
     kind: may
     artifacts: [code]
     sources: ["[201-P2 K01.FR.44]"]
@@ -27,14 +27,30 @@ requirements:
     text: "Meter values can carry the measurand SoC (state of charge of the vehicle in percent). The location Inlet with evseId above 0 means a measurement at the EVSE inlet, which the specification names as useful for a DC charger."
     kind: may
     artifacts: [code, design]
-    sources: ["[201-P2 Enumerations §3.50]", "[201-P2 Enumerations §3.47]"]
+    sources: ["[201-P2 Enumerations §3.50]", "[201-P2 Enumerations §3.47]", "[21-P2 Enumerations §3.59]", "[21-P2 Enumerations §3.56]"]
   - id: dc-charging.06
-    text: "OCPP names DC fast charging as a case where updated tariff information during charging is useful; the CSMS returns it in updatedPersonalMessage of TransactionEventResponse."
+    text: "OCPP names DC fast charging as a case where updated tariff information during charging is useful; the CSMS returns it in updatedPersonalMessage of TransactionEventResponse. In OCPP 2.1 that field carries the default language and updatedPersonalMessageExtra may carry other languages."
     kind: may
     artifacts: [story, design]
-    sources: ["[201-P2 I06]"]
+    sources: ["[201-P2 I06]", "[21-P2 I06]", "[21-P2 I06.FR.02]"]
   - id: dc-charging.07
     text: "In OCPI a DC connector has power_type DC. max_voltage and max_amperage are its maxima; DC chargers may vary the voltage while charging, and max_electric_power should be set when the power limit is lower than voltage times current, for example 150 kW on a 920 V, 400 A connector; depending on the car it may supply the maximum voltage or current, but not both at once."
     kind: should
     artifacts: [code, design]
     sources: ["[OCPI230 §8.3.3]", "[OCPI230 §8.4.23]"]
+  - id: dc-charging.08
+    text: "OCPP 2.1: for a SetChargingProfileRequest with numberPhases or phaseToUse for a DC EVSE whose DCInputPhaseControl is false or absent, the station should answer Rejected with reasonCode NoPhaseForDC; when DCInputPhaseControl is true, it shall use these values to select the grid input phases of the DC EVSE. This reverses the 2.0.1 rule of dc-charging.04."
+    kind: should
+    artifacts: [code]
+    sources: ["[21-P2 K01.FR.44]", "[21-P2 K01.FR.54]", "[21-P2 Variables §2.14.7]", "[201-P2 K01.FR.44]"]
+  - id: dc-charging.09
+    text: "OCPP 2.1: K15 covers ISO 15118-2 only. With ISO 15118-20 the station reports the needs with controlMode ScheduledControl (K18) or DynamicControl (K19), and a CSMS that will provide no schedule answers NoChargingProfile, where ISO 15118-2 uses Rejected. In an ISO 15118-20 session Rejected means that the requested energy transfer type is not possible."
+    kind: must
+    artifacts: [code]
+    sources: ["[21-P2 K15]", "[21-P2 K15.FR.04]", "[21-P2 K18.FR.01]", "[21-P2 K18.FR.04]", "[21-P2 K19.FR.01]", "[21-P2 Enumerations §3.70]", "[21-P2 Messages §1.50]"]
+    unavailable: ["ISO 15118"]
+  - id: dc-charging.10
+    text: "Wniosek from dc-charging.04 and .08: a CSMS that serves both versions should not send numberPhases or phaseToUse to a DC EVSE of an OCPP 2.1 station unless the EVSE reports DCInputPhaseControl true, because the 2.1 station should reject such a profile while a 2.0.1 station may accept it and ignore the values."
+    kind: should
+    artifacts: [code, design]
+    sources: ["[201-P2 K01.FR.44]", "[21-P2 K01.FR.44]", "[21-P2 Variables §2.14.7]"]

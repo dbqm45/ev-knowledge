@@ -1,0 +1,33 @@
+topic: iso15118-session
+title: "OCPP side of an ISO 15118 session: end of charging, remote stop and metering receipts (OCPP 2.0.1: E15, F04, J03)"
+confidence: verified
+last_verified: 2026-12-10
+requirements:
+  - id: iso15118-session.01
+    text: "E15, F04 and J03 take their objectives, prerequisites and end conditions from ISO 15118-1 (use cases H1, F2 and F1), and the EV-side messages from ISO 15118-2. ISO 15118 is not available to this base, so the EV-station part of these use cases cannot be checked here; only the OCPP requirements below are verified."
+    kind: undefined
+    artifacts: [design]
+    sources: ["[201-P2 E15]", "[201-P2 F04]", "[201-P2 J03]"]
+    unavailable: ["ISO 15118"]
+  - id: iso15118-session.02
+    text: "On an ISO 15118 SessionStopReq(Terminate), if no TransactionEvent with triggerReason StopAuthorized was sent yet: with Authorized, PowerPathClosed or EnergyTransfer in TxStopPoint the station sends eventType Ended, triggerReason StopAuthorized, stoppedReason StoppedByEV; otherwise eventType Updated with triggerReason StopAuthorized (the authorization ended)."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E15.FR.04]", "[201-P2 E15.FR.05]"]
+    unavailable: ["ISO 15118"]
+  - id: iso15118-session.03
+    text: "For a remote stop of an ISO 15118 session the CSMS sends RequestStopTransactionRequest with the transactionId; the station stops the energy offer, unlocks the cable (unless it is permanently attached) and sends TransactionEventRequest Updated, and when the driver unplugs, TransactionEventRequest Ended with stoppedReason Remote. These are the requirements of F03."
+    kind: must
+    artifacts: [code, story]
+    sources: ["[201-P2 F04.FR.01]", "[201-P2 F04.FR.02]", "[201-P2 F04.FR.03]"]
+  - id: iso15118-session.04
+    text: "When configured to send meter data in TransactionEventRequest Ended, the station adds the configured measurands to meterValue; when low on memory it may drop meter data, but then drops intermediate values first and keeps the start and end values."
+    kind: must
+    artifacts: [code]
+    sources: ["[201-P2 E15.FR.01]", "[201-P2 E15.FR.02]", "[201-P2 E15.FR.03]", "[201-P2 F04.FR.04]", "[201-P2 F04.FR.05]", "[201-P2 F04.FR.06]"]
+  - id: iso15118-session.05
+    text: "A meter value from a signed ISO 15118 MeteringReceiptReq of the EV should not be passed to the CSMS in TransactionEventRequest Updated; the station sends transaction meter values as in J02. The note adds that a station may still require the EV to acknowledge every fiscal meter value with a MeteringReceiptReq before sending it."
+    kind: should
+    artifacts: [code]
+    sources: ["[201-P2 J03.FR.04]"]
+    unavailable: ["ISO 15118"]

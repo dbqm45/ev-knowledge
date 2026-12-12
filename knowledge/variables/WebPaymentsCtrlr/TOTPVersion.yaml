@@ -1,0 +1,16 @@
+component: WebPaymentsCtrlr
+name: TOTPVersion
+title: Version of the one-time password algorithm (OCPP 2.1)
+required: true
+mutability: readwrite
+datatype: OptionList
+values:
+- v1
+protocol: ocpp-2.1
+description: New in OCPP 2.1. Version of the time-based one-time password algorithm used for the dynamic QR code; v1 is the algorithm described in C25. A station that supports several versions lists them in valuesList.
+sources:
+- '[21-P2 Variables §2.4.2]'
+- '[21-P2 C25]'
+- '[21-P2 C25.FR.50]'
+confidence: verified
+last_verified: '2026-12-10'
