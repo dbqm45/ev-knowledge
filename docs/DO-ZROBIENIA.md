@@ -4,6 +4,21 @@ Sprawy odłożone przez właściciela projektu. Stan na 2026-11-08. Po załatwie
 historii w commicie.
 
 ## Decyzje właściciela
+- **Teksty źródeł w repozytorium po przeniesieniu do organizacji (2026-12-13):** dziś repozytorium jest publiczne
+  (konto bez płatnego planu; repozytorium prywatne ograniczyłoby GitHub Actions), więc teksty dokumentów źródłowych
+  zostają poza nim, a serwer bez wolumenu `/docs` zwraca przy cytatach `NO_TEXT` (`docs/DEPLOY.md`, „Licencje”).
+  Gdy repozytorium trafi do organizacji jako **prywatne**, dodać darmowe dokumenty z rejestru, żeby `NO_TEXT` zniknął:
+  - oryginały bez zmian (PDF, HTML, schematy JSON) z SHA-256 zgodnym z `sources/*.yaml`, np. w osobnym katalogu
+    (rozważyć Git LFS; dziś same teksty `.txt` mają ok. 11 MB, oryginały więcej);
+  - obraz Dockera indeksuje je przy budowie (`tools/ev_kb.py index`) i ustawia `EV_KB_DOCS`, zamiast wolumenu `/docs`;
+  - zakres: OCPP 1.6, 2.0.1, 2.1 i ich errata (OCA, CC BY-ND 4.0), OCPI 2.2.1 i 2.3.0 (EVRF, CC BY-ND 4.0), OICP 2.3
+    (Hubject, CC BY-SA 4.0), OCMF, OCHP, SunSpec, MQTT, AFIR i 2025/655 (w tym PDF dostarczony ręcznie 2026-12-13),
+    akty i dane PL i UE z rejestru;
+  - nigdy: źródła poufne (`sources/poufne/`, np. eMIP) ani normy płatne (`sources/niedostepne.yaml`, G-001 do G-003);
+  - licencje nadal obowiązują przy udostępnianiu poza organizacją: przed tym sprawdzić noty EUR-Lex i ISAP
+    („[niesprawdzone]” w rejestrze) oraz brak licencji Modbus; CC BY-ND pozwala dzielić się tylko niezmienionymi
+    kopiami, a pliki `.txt` po konwersji to nasze przetworzenie;
+  - sprawdzić limity minut GitHub Actions w planie organizacji (repozytoria prywatne liczą minuty).
 - **Serwer MCP pod adresem wewnętrznym (2026-12-03):** właściciel chce później udostępnić serwer pod adresem dostępnym
   wyłącznie wewnątrz organizacji. Do zrobienia przy wdrożeniu: dostęp tylko z sieci firmowej (VPN lub prywatny ingress,
   bez adresu publicznego), `EV_KB_TOKEN` oraz `EV_KB_ALLOWED_HOSTS`, kontrola dostępu na poziomie organizacji (np. SSO
