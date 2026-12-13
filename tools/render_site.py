@@ -2146,25 +2146,61 @@ def _ev_iso():
     return ev_iso
 
 
+def _site_items(d: dict) -> list[tuple[str, dict, bool]]:
+    iso = _ev_iso()
+    return [(i, c, bool(iso.variant_for_site(i))) for i, c in d["kb"].get("sites", {}).items()]
+
+
+def _scf_controls(n: int, ill: int) -> str:
+    """Filter box and the All / Illustrated chips for the list of site configurations (UX v3.2, stage U11)."""
+    return (f'<div class="scf-bar"><label class="scf-box">{_ico("search", 15)}<span class="sr">{L("Filter configurations")}</span>'
+            f'<input type="search" class="scf-q" autocomplete="off" placeholder="{L("Filter")} {n} {L("configurations")}"></label>'
+            f'<div class="scf-chips" role="group" aria-label="{L("Show")}">'
+            f'<button type="button" data-scf-f="all" aria-pressed="true">{L("All")} <span>{n}</span></button>'
+            f'<button type="button" data-scf-f="ill" aria-pressed="false">{L("Illustrated")} <span>{ill}</span></button></div></div>')
+
+
+def _scf_foot(n: int) -> str:
+    return (f'<p class="scf-n muted small" aria-live="polite" data-total="{n}">{n} {L("of")} {n} {L("shown")}</p>'
+            f'<p class="scf-none muted" hidden>{L("No configuration matches the filter.")} '
+            f'<button type="button" class="linkbtn scf-clear">{L("Clear the filter")}</button></p>')
+
+
+def _site_list(d: dict, cur: str) -> str:
+    """The configurations beside a configuration page: filter, chips and one link per configuration."""
+    items = _site_items(d)
+    rows = "".join(
+        f'<li data-scf-item data-ill="{int(ill)}" data-text="{_e((c.get("title", i) + " " + i).lower())}">'
+        f'<a href="#konfiguracja--{_e(i)}" class="scf-a{" on" if i == cur else ""}"{" aria-current=page" if i == cur else ""}>'
+        f'<span class="scf-ico{" ill" if ill else ""}">{_ico("home", 15)}</span><span><span class="scf-t">{_e(c.get("title", i))}</span>'
+        f'<span class="scf-id">{_e(i)}{"" if ill else " · " + L("text only")}</span></span></a></li>' for i, c, ill in items)
+    return (f'<nav class="scf sc-list" data-scf aria-label="{L("Site configurations")}">'
+            + _scf_controls(len(items), sum(1 for *_, ill in items if ill))
+            + f'<ul class="scf-list">{rows}</ul>' + _scf_foot(len(items)) + "</nav>")
+
+
 def view_konfiguracje(d: dict) -> str:
-    iso, cards = _ev_iso(), []
-    for i, c in d["kb"].get("sites", {}).items():
+    items, cards = _site_items(d), []
+    for i, c, ill in items:
         meta = ", ".join(_e(_actor_name(a)) for a in c.get("actors") or [])
-        if iso.variant_for_site(i):
+        if ill:
             meta = f'{L("illustrated")} · ' + meta
-        cards.append(f'<div class="card pcard"><div class="pmeta muted">{meta}</div>'
+        cards.append(f'<div class="card pcard" data-scf-item data-ill="{int(ill)}" '
+                     f'data-text="{_e((c.get("title", i) + " " + i).lower())}"><div class="pmeta muted">{meta}</div>'
                      f'<a href="#konfiguracja--{_e(i)}"><b>{_e(c.get("title", i))}</b></a>'
                      f'<div class="pchips">{"".join(_a_proto(x) for x in c.get("protocols") or [])}</div>'
                      f'<p class="clamp">{_e(c.get("summary", ""))}</p></div>')
     art = (f'<h1>{L("Site configurations")}</h1><p class="muted">'
            + LH("How a charging site is put together: equipment, supply, controllers and back office, each configuration "
-                "with its sources. Illustrated configurations have an interactive picture: hover an object to highlight "
-                "it, click it to open its equipment entry.") + '</p><div class="grid">' + ("".join(cards) or "—") + "</div>")
+                "with its sources. Illustrated configurations have a drawing with numbered objects: select one on the "
+                "drawing or in the list to open its equipment entry.") + '</p>'
+           + '<div class="scf" data-scf>' + _scf_controls(len(items), sum(1 for *_, ill in items if ill))
+           + '<div class="grid">' + ("".join(cards) or "—") + "</div>" + _scf_foot(len(items)) + "</div>")
     return _note(L("Site configurations"), art)
 
 
 def _iso_entry(d: dict, key: str, name: str, body: str) -> str:
-    back = f'<button type="button" class="iso-back">&larr; {L("All objects")}</button>'
+    back = f'<button type="button" class="iso-back">{_ico("close", 14)}<span>{L("Clear selection")}</span></button>'
     return f'<div class="iso-entry" data-key="{_e(key)}" data-name="{_e(name)}" hidden>{back}<h3>{_e(name)}</h3>{body}</div>'
 
 
@@ -2181,44 +2217,48 @@ def _equipment_entry(d: dict, eid: str) -> str:
     return _iso_entry(d, eid, str(e.get("title", eid)), body)
 
 
+def _iso_markers(vid: str, nums: dict[str, int], names: dict[str, str]) -> str:
+    """Numbered markers over the drawing, one per drawn object, at the top of its first drawing (SVG units)."""
+    iso, out = _ev_iso(), []
+    for kind, (x, y) in iso.anchors(vid).items():
+        key = iso.KIT[kind] or f"kit:{kind}"
+        if key not in nums:
+            continue
+        n, lift = nums[key], 26 if iso.KIT[kind] else 50       # above the "illustrative" label, where there is one
+        out.append(f"<g class='iso-mk' data-key='{_e(key)}' data-n='{n}' transform='translate({x:.1f},{y - lift:.1f})' "
+                   f"tabindex='0' role='button' aria-label='{n}. {_e(names[key])}'><circle r='14'/>"
+                   f"<text y='5' text-anchor='middle'>{n}</text></g>")
+    return "<g class='iso-mks'>" + "".join(out) + "</g>"
+
+
 def view_konfiguracja(d: dict, sid: str, c: dict) -> str:
     iso = _ev_iso()
     vid = iso.variant_for_site(sid)
     kinds = iso.kinds_in(vid) if vid else []
-    keys: dict[str, str] = {}                         # panel key -> name, in display order
+    keys: dict[str, str] = {}                         # panel key -> name, in display order: drawn objects first
     for k in kinds:
         eid = iso.KIT[k]
         keys[eid or f"kit:{k}"] = (d["kb"]["equipment"].get(eid) or {}).get("title", eid) if eid else iso.ILLUSTRATIVE_NAMES[k][0]
+    drawn = set(keys)
     for eid in c.get("equipment") or []:
         keys.setdefault(eid, (d["kb"]["equipment"].get(eid) or {}).get("title", eid))
-    tabs = "".join(f'<a class="iso-tab{" on" if v.site == sid else ""}" href="#konfiguracja--{_e(v.site)}"'
-                   f'{" aria-current=page" if v.site == sid else ""}>{_e(v.title)}</a>' for v in iso.VARIANTS.values())
-    picture = ""
+    nums = {k: n for n, k in enumerate(keys, 1)}
     if vid:
-        picture = (f'<div class="iso" data-variant="{_e(vid)}"><div class="iso-stage">{iso.render(vid, framed=False)}'
-                   f'<div class="iso-tip" hidden></div></div>'
-                   f'<p class="muted iso-help">{L("Hover an object to highlight it; click it to open its entry on the "
-                                                  "right. Objects marked illustrative have no equipment entry. "
-                                                  "Schematic, not to scale; the set of objects is an example.")}</p></div>')
-    procs = ", ".join(_a(f"proces--{p}", _e((d["kb"]["processes"].get(p) or {}).get("title", p)), "wl")
-                      for p in c.get("processes") or [])
-    actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in c.get("actors") or [])
-    art = (f'<nav class="iso-tabs" aria-label="{L("Illustrated configurations")}">{tabs}</nav>'
-           f'<h1>{_e(c.get("title", sid))} <span class="id">{_e(sid)}</span></h1>'
-           + _props(L("participants", "uczestnicy") + ": " + actors,
-                    L("confidence", "pewność") + f": {_e(c.get('confidence', ''))}",
-                    L("verified", "sprawdzono") + f" {_e(c.get('last_verified', ''))}")
-           + f'<div class="pchips">{"".join(_a_proto(x) for x in c.get("protocols") or [])}</div>'
-           + '<div class="split">' + (picture or "") + '<div class="side">__ISO_SIDE__</div></div>'
-           + f'<p>{_e(c.get("summary", ""))}</p>'
-           + (f'<h2>{L("Other elements")}</h2>{_list(c.get("other_elements"))}' if c.get("other_elements") else "")
-           + (f'<h2>{L("Processes", "Procesy")}</h2><p>{procs}</p>' if procs else "")
-           + _not_specified(c.get("not_specified"))
-           + _unavail(d, c.get("unavailable"))
-           + f'<h2>{L("Sources", "Źródła")}</h2><p>{_tag_refs(d, c.get("sources"))}</p>')
-    items = "".join(f'<li data-key="{_e(k)}" tabindex="0" role="button"><span>{_e(n)}</span>'
-                    f'<span class="pill{" iso-link" if not k.startswith("kit:") else ""}">'
-                    f'{L("entry") if not k.startswith("kit:") else L("illustrative")}</span></li>' for k, n in keys.items())
+        svg = iso.render(vid, framed=False)
+        svg = svg[:svg.rindex("</svg>")] + _iso_markers(vid, nums, keys) + "</svg>"
+        main = (f'<div class="iso" data-variant="{_e(vid)}"><div class="iso-stage">{svg}<div class="iso-tip" hidden></div></div>'
+                f'<p class="muted small iso-help">{L("Schematic, not to scale; the set of objects is an example. Numbers "
+                                                    "match the list; select one on the drawing or in the list, or move "
+                                                    "with the arrow keys.")}</p></div>')
+    else:
+        main = (f'<div class="sc-text"><p class="sc-nodraw muted small">{_ico("file", 15)} '
+                f'{L("No drawing for this configuration: the objects are listed on the right.")}</p>'
+                f'<p>{_e(c.get("summary", ""))}</p></div>')
+    items = "".join(
+        f'<li data-key="{_e(k)}" data-n="{nums[k]}" tabindex="0" role="button"><span class="iso-n">{nums[k]}</span>'
+        f'<span class="iso-nm">{_e(n)}{"" if k in drawn or not vid else " <span class=muted>· " + L("not drawn") + "</span>"}</span>'
+        f'<span class="pill{" iso-link" if not k.startswith("kit:") else ""}">'
+        f'{L("entry") if not k.startswith("kit:") else L("illustrative")}</span></li>' for k, n in keys.items())
     entries = []
     for k in keys:
         if k.startswith("kit:"):
@@ -2228,10 +2268,29 @@ def view_konfiguracja(d: dict, sid: str, c: dict) -> str:
                                       f'<div class="warn-box">{_e(iso.ILLUSTRATIVE_NAMES[kind][1])}</div>'))
         else:
             entries.append(_equipment_entry(d, k))
-    side = (f'<div class="iso-default">' + _panel(L("Objects and equipment"), f'<ul class="iso-list">{items}</ul>') + "</div>"
-             + f'<div class="iso-panel pane">{"".join(entries)}</div>')
-    # The object list and the entries belong to the picture: beside it, not in the slide-in panel of related links.
-    return _note([_a("konfiguracje", L("Site configurations")), _e(c.get("title", sid))], art.replace("__ISO_SIDE__", side, 1))
+    side = (f'<div class="iso-default"><div class="pane"><h4>{L("Objects")} <span class="muted">{len(keys)}</span></h4>'
+            f'<ol class="iso-list" aria-label="{L("Objects")}">{items}</ol></div></div>'
+            f'<div class="iso-panel pane" aria-live="polite">{"".join(entries)}</div>')
+    procs = ", ".join(_a(f"proces--{p}", _e((d["kb"]["processes"].get(p) or {}).get("title", p)), "wl")
+                      for p in c.get("processes") or [])
+    actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in c.get("actors") or [])
+    head = (f'<div class="sc-head"><div class="muted small">{L("Site configuration")}</div>'
+            f'<h1>{_e(c.get("title", sid))}</h1><div class="sc-meta"><span class="id">{_e(sid)}</span>'
+            f'{"".join(_a_proto(x) for x in c.get("protocols") or [])}'
+            f'<span class="muted small">{_n(len(keys), "object")}</span></div></div>')
+    art = (head + f'<div class="scw"><div class="sc-grid{" sc-plain" if not vid else ""}">{_site_list(d, sid)}<div class="sc-main">{main}</div>'
+           f'<div class="side sc-side">{side}</div></div></div>'
+           + _props(L("participants", "uczestnicy") + ": " + actors,
+                    L("confidence", "pewność") + f": {_e(c.get('confidence', ''))}",
+                    L("verified", "sprawdzono") + f" {_e(c.get('last_verified', ''))}")
+           + (f'<p>{_e(c.get("summary", ""))}</p>' if vid else "")
+           + (f'<h2>{L("Other elements")}</h2>{_list(c.get("other_elements"))}' if c.get("other_elements") else "")
+           + (f'<h2>{L("Processes", "Procesy")}</h2><p>{procs}</p>' if procs else "")
+           + _not_specified(c.get("not_specified"))
+           + _unavail(d, c.get("unavailable"))
+           + f'<h2>{L("Sources", "Źródła")}</h2><p>{_tag_refs(d, c.get("sources"))}</p>')
+    # The object list and the entries belong to the drawing: beside it, not in the slide-in panel of related links.
+    return _note([_a("konfiguracje", L("Site configurations")), _e(c.get("title", sid))], art)
 
 
 # ───────────── step-by-step process presentation (scene: tools/ev_iso.py process_scene) ─────────────
@@ -3283,6 +3342,41 @@ html.js .vwrap.pw:not(.lmode) .vsteps{display:none}html.js .vwrap.pw.lmode .vpan
 .ws-card b{display:inline-flex;align-items:center;gap:8px}.ws-card b svg{color:var(--muted)}.ws-card .muted{font-size:13px;line-height:1.5}
 .ws-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.ws-card:hover{border-color:var(--accent)}
 .ws-admin{margin-top:22px}.ws-admin summary{font-weight:600;cursor:pointer}.ws-admin p{font-size:13.5px}
+/* Site configurations (UX v3.2, stage U11) */
+.scf [hidden]{display:none!important}
+.scf-bar{display:flex;flex-direction:column;gap:10px}
+.scf-box{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bg);color:var(--muted)}
+.scf-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-dim)}
+.scf-box .scf-q{flex:1;min-width:0;height:auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:14px;color:var(--fg);outline:none}
+.scf-chips{display:flex;gap:6px;flex-wrap:wrap}
+.scf-chips button{font:inherit;font-size:13px;padding:3px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--card);color:var(--fg);cursor:pointer}
+.scf-chips button span{color:var(--muted);margin-left:3px}
+.scf-chips button[aria-pressed=true]{background:var(--on-bg);border-color:var(--on-bg);color:var(--on-fg)}.scf-chips button[aria-pressed=true] span{color:inherit;opacity:.8}
+.scf>.grid{margin-top:16px}.scf-n{margin:10px 0 0}.scf-none{margin:14px 0}
+.scw{container-type:inline-size;margin:18px 0 22px}
+.sc-head .sc-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}.sc-head h1{margin:4px 0 0}
+.sc-grid{display:grid;gap:18px;align-items:start;grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "side" "list"}
+.sc-list{grid-area:list;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);padding:12px 0 0}
+.sc-list .scf-bar{padding:0 12px 8px}.sc-list .scf-n{padding:10px 14px;margin:0;border-top:1px solid var(--line)}.sc-list .scf-none{padding:0 14px}
+.scf-list{list-style:none;margin:0;padding:0 0 6px;max-height:560px;overflow:auto}
+.scf-a{display:flex;gap:8px;align-items:flex-start;padding:7px 14px;color:var(--fg);text-decoration:none!important;font-size:14px;line-height:1.35}
+.scf-a:hover{background:var(--hover)}.scf-a.on{background:var(--act);box-shadow:inset 3px 0 0 var(--accent)}.scf-a.on .scf-t{font-weight:600}
+.scf-ico{flex:none;margin-top:1px;color:var(--muted)}.scf-ico.ill{color:var(--accent)}
+.scf-t,.scf-id{display:block}.scf-id{font:11.5px var(--mono);color:var(--muted);margin-top:2px}
+.sc-main{grid-area:main;min-width:0}.sc-side{grid-area:side;min-width:0}.sc-main .iso{margin:0}.iso-help{margin:10px 0 0}
+.sc-text{border:1px dashed var(--line2);border-radius:var(--r-l);padding:16px 18px}.sc-nodraw{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+@container (min-width:720px){.sc-grid{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto 1fr;grid-template-areas:"main side" "list side"}}
+@container (min-width:1080px){.sc-grid{grid-template-columns:260px minmax(0,1fr) 300px;grid-template-areas:"list main side"}}
+.sc-side .pane h4{display:flex;justify-content:space-between}
+.iso-list li{align-items:center;justify-content:flex-start}.iso-list .iso-nm{flex:1;min-width:0}
+.iso-n{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--accent);font-weight:700;font-size:11px;line-height:1;color:var(--accent-ink)}
+.iso-list li.sel .iso-n{background:var(--accent);color:var(--bg)}
+.iso-list li:focus-visible,.iso-mk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.iso-mk{cursor:pointer}.iso-mk circle{fill:#fff;stroke:#0a4f9e;stroke-width:2.5;transition:r .15s}
+.iso-mk text{font:700 13px system-ui,sans-serif;fill:#0a4f9e;pointer-events:none}
+.iso-mk.hot circle{stroke-width:3.5}.iso-mk.sel circle{fill:#0a4f9e;r:17px;filter:drop-shadow(0 0 4px rgba(10,79,158,.45))}.iso-mk.sel text{fill:#fff}
+.iso svg.focus .iso-mk{opacity:1}
+.iso-back{display:inline-flex;align-items:center;gap:5px}
 /* Requirements checklist (UX v3.2, stage U9) */
 .ck [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -3991,30 +4085,51 @@ BNAV = ('<nav class="bnav" aria-label="Spaces">'
 
 # Site configuration pictures: delegated handlers on <main>, so they work for views loaded later from the server.
 ISO_JS = r"""
-const ISO_SEL='.iso svg [data-kit]';
+const ISO_SEL='.iso svg [data-kit],.iso-mk';
 function isoKey(el){return el.dataset.key||el.dataset.equipment||('kit:'+el.dataset.kit)}
-function isoHot(sec,k){const svg=sec&&sec.querySelector('.iso svg');if(!svg)return;svg.classList.toggle('focus',!!k);
-  svg.querySelectorAll('[data-kit]').forEach(g=>g.classList.toggle('hot',!!k&&isoKey(g)===k));
-  sec.querySelectorAll('.iso-list li').forEach(li=>li.classList.toggle('hot',!!k&&li.dataset.key===k))}
+function isoHot(sec,k){const svg=sec&&sec.querySelector('.iso svg');if(svg){svg.classList.toggle('focus',!!k);
+  svg.querySelectorAll('[data-kit],.iso-mk').forEach(g=>g.classList.toggle('hot',!!k&&isoKey(g)===k))}
+  if(sec)sec.querySelectorAll('.iso-list li').forEach(li=>li.classList.toggle('hot',!!k&&li.dataset.key===k))}
 function isoPick(sec,k){if(!sec)return;let shown=null;
   sec.querySelectorAll('.iso-entry').forEach(p=>{p.hidden=p.dataset.key!==k;if(!p.hidden)shown=p});
-  const def=sec.querySelector('.iso-default');if(def)def.hidden=!!shown;
   sec.querySelectorAll(ISO_SEL).forEach(g=>g.classList.toggle('sel',!!shown&&isoKey(g)===k));
+  sec.querySelectorAll('.iso-mk,.iso-list li').forEach(el=>el.setAttribute('aria-pressed',String(!!shown&&isoKey(el)===k)));
   sec.querySelectorAll('.iso-list li').forEach(li=>li.classList.toggle('sel',!!shown&&li.dataset.key===k));
   if(shown&&NARROW)shown.scrollIntoView({block:'nearest'})}
+// Arrow keys move between the numbered objects; focus stays on the drawing or on the list, whichever had it.
+function isoStep(t,dir){const sec=t.closest('section'),inMk=t.classList.contains('iso-mk');
+  const all=[...sec.querySelectorAll(inMk?'.iso-mk':'.iso-list li')].sort((a,b)=>a.dataset.n-b.dataset.n);
+  if(!all.length)return;let i=all.indexOf(t);i=dir==='home'?0:dir==='end'?all.length-1:(i+dir+all.length)%all.length;
+  const n=all[i];n.focus();isoPick(sec,isoKey(n));isoHot(sec,null)}
 function isoTip(sec,el,ev){const tip=sec.querySelector('.iso-tip');if(!tip)return;
   if(!el){tip.hidden=true;return}const p=sec.querySelector('.iso-entry[data-key="'+CSS.escape(isoKey(el))+'"]');
-  if(!p){tip.hidden=true;return}tip.textContent=p.dataset.name;tip.hidden=false;
+  if(!p){tip.hidden=true;return}tip.textContent=(el.dataset.n?el.dataset.n+'. ':'')+p.dataset.name;tip.hidden=false;
   const r=sec.querySelector('.iso-stage').getBoundingClientRect();tip.style.left=(ev.clientX-r.left)+'px';tip.style.top=(ev.clientY-r.top)+'px'}
 MAIN.addEventListener('mouseover',e=>{const t=e.target.closest(ISO_SEL+',.iso-list li');if(!t)return;const sec=t.closest('section');
-  isoHot(sec,isoKey(t));if(t.dataset.kit)isoTip(sec,t,e)});
+  isoHot(sec,isoKey(t));if(t.closest('svg'))isoTip(sec,t,e)});
 MAIN.addEventListener('mousemove',e=>{const t=e.target.closest(ISO_SEL);if(t)isoTip(t.closest('section'),t,e)});
 MAIN.addEventListener('mouseout',e=>{const t=e.target.closest(ISO_SEL+',.iso-list li');if(!t||(e.relatedTarget&&t.contains(e.relatedTarget)))return;
   const sec=t.closest('section');isoHot(sec,null);isoTip(sec,null)});
 MAIN.addEventListener('click',e=>{const b=e.target.closest('.iso-back');if(b){isoPick(b.closest('section'),null);return}
   const t=e.target.closest(ISO_SEL+',.iso-list li');if(t){isoPick(t.closest('section'),isoKey(t));return}
   if(e.target.closest('.iso svg'))isoPick(e.target.closest('section'),null)});
-MAIN.addEventListener('keydown',e=>{const t=e.target.closest('.iso-list li');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();isoPick(t.closest('section'),t.dataset.key)}});
+MAIN.addEventListener('keydown',e=>{const t=e.target.closest('.iso-list li,.iso-mk');if(!t)return;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();isoPick(t.closest('section'),isoKey(t));return}
+  if(e.key==='Escape'){isoPick(t.closest('section'),null);return}
+  const dir={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1,Home:'home',End:'end'}[e.key];
+  if(dir!==undefined){e.preventDefault();isoStep(t,dir)}});
+// Filter of the site configurations (UX v3.2, stage U11): one state for every list, so it follows the reader between pages.
+const SCF={q:'',f:'all'};
+function scfApply(root){if(!root)return;const q=SCF.q.trim().toLowerCase();let n=0;const items=root.querySelectorAll('[data-scf-item]');
+  items.forEach(it=>{const ok=(SCF.f==='all'||it.dataset.ill==='1')&&(!q||it.dataset.text.includes(q));it.hidden=!ok;if(ok)n++});
+  const inp=root.querySelector('.scf-q');if(inp&&inp.value!==SCF.q)inp.value=SCF.q;
+  root.querySelectorAll('[data-scf-f]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scfF===SCF.f)));
+  const c=root.querySelector('.scf-n');if(c)c.textContent=n+' of '+items.length+' shown';
+  const none=root.querySelector('.scf-none');if(none)none.hidden=n>0}
+MAIN.addEventListener('input',e=>{const q=e.target.closest('.scf-q');if(!q)return;SCF.q=q.value;scfApply(q.closest('[data-scf]'))});
+MAIN.addEventListener('click',e=>{const b=e.target.closest('[data-scf-f],.scf-clear');if(!b)return;const root=b.closest('[data-scf]');
+  if(b.classList.contains('scf-clear')){SCF.q='';SCF.f='all';const q=root.querySelector('.scf-q');if(q)q.value=''}else SCF.f=b.dataset.scfF;
+  scfApply(root)});
 """
 
 
@@ -4666,7 +4781,7 @@ PEEK.addEventListener('click',e=>{if(e.target===PEEK||e.target.closest('#peekx')
 // Compare versions (UX v3.2, stage U7): "Changes only" hides the rows without a difference
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmp]');if(!b)return;const t=b.closest('section').querySelector('.tbl.cmp');
   b.parentElement.querySelectorAll('[data-cmp]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(t)t.classList.toggle('only-chg',b.dataset.cmp==='changes')});
-function applyLens(sec){if(!sec)return;vtabsInit(sec);pwInit(sec);if(sec.id==='checklist')ckRender(sec);const id=sec.id,off=!STACK.length||LALL.has(id);
+function applyLens(sec){if(!sec)return;vtabsInit(sec);pwInit(sec);if(sec.id==='checklist')ckRender(sec);if(typeof scfApply==='function')scfApply(sec.querySelector('[data-scf]'));const id=sec.id,off=!STACK.length||LALL.has(id);
   sec.querySelectorAll('[data-lens]').forEach(c=>{const items=[...c.querySelectorAll('[data-protos]')];let hid=[];
     items.forEach(el=>{const h=!off&&!inStack(el);el.hidden=h;if(h)hid.push(el)});
     c.querySelectorAll('.lgroup').forEach(g=>{const it=[...g.querySelectorAll('[data-protos]')];g.hidden=it.length>0&&it.every(x=>x.hidden)});

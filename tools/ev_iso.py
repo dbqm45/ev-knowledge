@@ -110,6 +110,7 @@ class Scene:
         self.labels: list[str] = []
         self.objects: list[tuple[str, str | None]] = []      # (kit name, equipment id) in drawing order
         self.labelled: set[str] = set()                      # one "illustrative" label per kind and picture
+        self.anchors: dict[str, tuple[float, float]] = {}    # kit name -> screen point of its first drawing (markers)
 
     # ---------- geometry ----------
     def p(self, x: float, y: float, z: float = 0) -> tuple[float, float]:
@@ -169,6 +170,7 @@ class Scene:
         attrs = f"data-kit='{kind}' " + (f"data-equipment='{eq}'" if eq else "data-illustrative='true'")
         self.items.append((x + w + y + d, f"<g class='kit' {attrs}>{svg}</g>"))
         self.objects.append((kind, eq))
+        self.anchors.setdefault(kind, self.p(x + w / 2, y + d / 2, z + h))
         if eq is None and label_at is not None and kind not in self.labelled:
             self.labelled.add(kind)
             lx, ly = self.p(*label_at)
@@ -269,6 +271,7 @@ class Scene:
                          f"<path d='M{ax:.1f},{ay:.1f} C{ax:.1f},{my:.1f} {bx:.1f},{my:.1f} {bx:.1f},{by:.1f}' "
                          f"fill='none' stroke='{SCREEN}' stroke-width='3.2' stroke-linecap='round'/></g>")
         self.objects.append(("connector", KIT["connector"]))
+        self.anchors.setdefault("connector", ((ax + bx) / 2, 0.25 * (ay + by) / 2 + 0.75 * my))
 
     def cloud(self, cx, cy, targets, text="CSMS") -> None:
         g = [f"<path d='M{cx:.1f},{cy + 20:.1f} L{tx:.1f},{ty:.1f}' stroke='{LINK}' stroke-width='1.6' "
@@ -440,6 +443,11 @@ def variant_for_site(site_id: str) -> str | None:
 def kinds_in(variant_id: str) -> list[str]:
     """Kit objects drawn in a variant, in drawing order, each once."""
     return list(dict.fromkeys(k for k, _ in scene(variant_id).objects))
+
+
+def anchors(variant_id: str) -> dict[str, tuple[float, float]]:
+    """Screen point (SVG units) of the first drawing of each kit object, for numbered markers over the picture."""
+    return dict(scene(variant_id).anchors)
 
 
 def _yaml(path: Path) -> dict:
