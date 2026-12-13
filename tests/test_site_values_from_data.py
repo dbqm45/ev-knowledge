@@ -45,6 +45,46 @@ class ValuesFromData(unittest.TestCase):
         self.assertEqual([b - a for b, a in zip(before, after)][:2], [1, 1])
         self.assertEqual([b - a for b, a in zip(before, after)][3:], [1, 1])
 
+    def test_explore_hero_and_tiles_follow_the_data(self):
+        # UX v3.2, stage U3: the numbers of the stat tiles are counted from the cards, not taken from the board
+        html, kb = rs.view_explore(self.d), self.d["kb"]
+        tiles = dict(re.findall(r'class="sl">([^<]+)<svg.*?</span><b>(\d+)</b>', html))
+        self.assertEqual(tiles, {"Processes": str(len(kb["processes"])), "Messages": str(len(kb["messages"])),
+                                 "Requirements": str(sum(len(r.get("requirements") or []) for r in kb["requirements"].values())),
+                                 "Steps on unavailable standards": str(sum(1 for p in kb["processes"].values()
+                                                                          for s in p.get("steps") or [] if s.get("unavailable")))})
+        d = copy.deepcopy(self.d)
+        d["kb"]["processes"].pop(next(iter(d["kb"]["processes"])))
+        self.assertIn(f'<b>{len(kb["processes"]) - 1}</b>', rs.view_explore(d))
+
+    def test_hotspots_come_from_their_cards(self):
+        spots = {s["key"]: s for s in rs.hero_spots(self.d)}
+        m = self.d["kb"]["messages"]["ocpp-2.0.1/TransactionEvent"]
+        self.assertEqual(spots["station"]["sub"], f'TransactionEvent · {len(m["fields"])} fields')
+        self.assertEqual(spots["station"]["href"], "komunikat--ocpp-2.0.1--TransactionEvent")
+        self.assertEqual(spots["connector"]["sub"], "UnlockConnector · OCPP 2.0.1")
+        self.assertEqual(spots["car"]["href"], "proces--ac-charging-rfid")
+        html = rs.view_explore(self.d)
+        for s in spots.values():                          # on the photo and, for phones, as a list under it
+            self.assertEqual(html.count(f'href="#{s["href"]}"'), 2)
+        d = copy.deepcopy(self.d)
+        m2 = d["kb"]["messages"]["ocpp-2.0.1/TransactionEvent"]
+        m2["fields"] = m2["fields"][:-1]
+        del d["kb"]["actions"]["unlock-connector"]        # a missing target is not drawn
+        spots2 = {s["key"]: s for s in rs.hero_spots(d)}
+        self.assertNotIn("connector", spots2)
+        self.assertEqual(spots2["station"]["sub"], f'TransactionEvent · {len(m["fields"]) - 1} fields')
+        self.assertNotIn("akcja--unlock-connector", rs.view_explore(d).split('class="stats')[0])
+
+    def test_recently_verified_uses_the_verification_dates(self):
+        rows = rs._recent_cards(self.d)
+        kb = self.d["kb"]
+        newest = max(str(x["last_verified"]) for k in ("messages", "actions", "processes", "requirements")
+                     for x in kb[k].values() if x.get("last_verified"))
+        self.assertEqual(rows[0][0], newest)
+        self.assertEqual([r[0] for r in rows], sorted((r[0] for r in rows), reverse=True))
+        self.assertIn(f'<time datetime="{newest}">', rs.view_explore(self.d))
+
     def test_source_view_separates_the_document_date_from_the_retrieval_date(self):
         s = ev_kb.load_sources(ROOT)["201-P2"]
         self.assertNotEqual(s.published, s.retrieved)
