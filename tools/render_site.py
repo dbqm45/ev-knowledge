@@ -465,7 +465,7 @@ def build_data(root: Path = ROOT) -> dict:
             name = str(e.get("norma") or e.get("dokument") or "")
             en_e = en_un.get(name) or {}
             access = e.get("dostep", "")
-            unavailable.append({"name": _tr(en_e.get("name_en"), name), "access": _tr(en_access.get(access), access),
+            unavailable.append({"key": name, "name": _tr(en_e.get("name_en"), name), "access": _tr(en_access.get(access), access),
                                 "topic": _tr(en_e.get("topic"), e.get("temat", "")),
                                 "cited_by": [_tr((en_reg.get("cited_by") or {}).get(x), x) for x in e.get("przywolana_przez", []) or []],
                                 "skills": e.get("przywolana_w", []) or [],
@@ -589,6 +589,8 @@ ICONS = {
     "check": ["M5 12l4 4 10-10"],
     "sync": ["M20 11a8 8 0 0 0-14.9-4", "M4 4v4h4", "M4 13a8 8 0 0 0 14.9 4", "M20 20v-4h-4"],
     "book": ["M4 5h7v15H4z", "M13 5h7v15h-7z"],
+    "alert": ["M12 3 2 20h20z", "M12 10v4", "M12 17h.01"],
+    "close": ["M6 6l12 12", "M18 6 6 18"],
     "play": ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M10 8.5v7l5.5-3.5z"],
 }
 
@@ -1075,7 +1077,7 @@ def _tag_refs(d: dict, tags) -> str:
         if s:
             out.append(f'<a class="tag" href="#zrodlo--{_e(head)}" title="{_e(_txt(s["title"], "pl"))}">[{_e(inner)}]</a>')
         else:
-            out.append(f'<span class="tag tag-bad">[{_e(inner)}]</span>')
+            out.append(f'<button type="button" class="tag tag-bad">[{_e(inner)}]</button>')
     return " ".join(out) or '<span class="muted">—</span>'
 
 
@@ -1088,7 +1090,7 @@ def _unavail(d: dict, names) -> str:
         u = d["kb"]["unav"].get(n) or {}
         paid = u.get("dostep") == "platna"
         head = (f'<span class="nd">{L("UNAVAILABLE", "NIEDOSTĘPNE")}</span> '
-                + (f'<span class="gap">{L("paid standard", "norma płatna")}</span> ' if paid else "") + f'<b>{_e(n)}</b>')
+                + (f'<span class="gap">{L("paid standard", "norma płatna")}</span> ' if paid else "") + f'<button type="button" class="ndpeek" data-unav="{_e(n)}"><b>{_e(n)}</b></button>')
         extra = (f'<div class="muted">{L("No purchase planned (owner decision)", "Zakup nie jest planowany (decyzja właściciela)")}</div>'
                  if u.get("zakup") == "nie-planowany" else "")
         links = [{"title": x["tytul"], "url": x["url"], "verified": bool(x.get("sprawdzony"))} for x in u.get("linki") or []]
@@ -1526,6 +1528,51 @@ def view_akcje(d: dict) -> str:
     return _note(L("Actions", "Akcje"), "".join(h))
 
 
+def _family(x: str) -> str:
+    return x.split("-")[0]
+
+
+def _no_card_versions(d: dict, have: list[str]) -> list[str]:
+    """Versions of the same protocol families as the cards that have no card here: a gap in this base, not a claim
+    about the standard."""
+    fams = {_family(x) for x in have}
+    return [x for x in protocol_ids(d) if _family(x) in fams and x not in have]
+
+
+def _vtabs(tabs: list[tuple[str, str, bool]], label: str) -> str:
+    """Version tabs (UX v3.2 U6): (protocol, target, has card). A target starting with # is a link to another page."""
+    out = []
+    for i, (x, target, ok) in enumerate(tabs):
+        chip = f'<span class="pchip" style="--c:var({PROTO_VAR.get(x, "--muted")})">{_e(_proto_name(x))}</span>'
+        if not ok:
+            out.append(f'<span class="vtab none" data-proto="{_e(x)}">{chip}<small>no card yet</small></span>')
+        elif target.startswith("#"):
+            out.append(f'<a class="vtab" href="{_e(target)}" data-proto="{_e(x)}">{chip}<small class="vstack"></small></a>')
+        elif target == "":
+            out.append(f'<span class="vtab on" aria-current="page" data-proto="{_e(x)}">{chip}<small class="vstack"></small></span>')
+        else:
+            out.append(f'<button type="button" class="vtab" role="tab" id="vt-{_e(target)}" aria-controls="{_e(target)}" '
+                       f'aria-selected="{"true" if i == 0 else "false"}" data-proto="{_e(x)}">{chip}<small class="vstack"></small></button>')
+    role = ' role="tablist"' if any(t[1] and not t[1].startswith("#") for t in tabs) else ""
+    return f'<div class="otabs"{role} aria-label="{_e(label)}">' + "".join(out) + "</div>"
+
+
+def _rel(icon: str, body: str, extra: str = "") -> str:
+    return f'<div class="li rel">{_ico(icon, 16)}<span class="rel-t">{body}</span>{extra}</div>'
+
+
+def _req_counts(r: dict) -> str:
+    k: dict[str, int] = defaultdict(int)
+    for x in r.get("requirements") or []:
+        k[x.get("kind", "undefined")] += 1
+    return ", ".join(f"{k[x]} {x}" for x in KINDS if k.get(x))
+
+
+def _procs_with(d: dict, mids: set[str]) -> list[tuple[str, dict]]:
+    return [(i, p) for i, p in d["kb"]["processes"].items()
+            if any(mids & set(s.get("messages") or []) for s in p.get("steps") or [])]
+
+
 def view_akcja(d: dict, aid: str, a: dict) -> str:
     cards = []
     for v in a.get("variants") or []:
@@ -1533,8 +1580,10 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
             return f'<div class="sec"><h4>{label}</h4><div>{body}</div></div>' if body else ""
         msgs = ", ".join(_a_msg(m) for m in v.get("messages") or [])
         var = ", ".join(f"<code>{_e(x)}</code>" for x in v.get("variables") or [])
+        pid = f'av-{_e(aid)}-{_e(v.get("protocol", ""))}'.replace(".", "_")
         cards.append(
-            f'<div class="card acard" data-protos="{_e(v.get("protocol", ""))}"><h3>{_e(v.get("protocol", ""))} <span class="muted">{_e(v.get("version", ""))}</span></h3>'
+            f'<div class="card acard" id="{pid}" role="tabpanel" aria-labelledby="vt-{pid}" data-protos="{_e(v.get("protocol", ""))}">'
+            f'<h3>{_e(_proto_name(v.get("protocol", "")))} <span class="muted">{_e(v.get("version", ""))}</span></h3>'
             + sec(L("Trigger", "Wyzwalacz"), f'<p>{_e(v.get("trigger", ""))}</p>' if v.get("trigger") else "")
             + sec(L("Preconditions", "Warunki wstępne"), _list(v.get("preconditions")))
             + sec(L("Expected behaviour", "Oczekiwane zachowanie"), f'<p>{_e(v.get("expected_behaviour", ""))}</p>' if v.get("expected_behaviour") else "")
@@ -1550,8 +1599,29 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
     art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span>{_pl(str(a.get("title", aid)) + " " + str(a.get("summary", "")))}</h1>'
            + _props(L("category", "kategoria") + ": " + str(L(en, pl)), L("confidence", "pewność") + f": {_e(a.get('confidence', ''))}",
                     L("verified", "sprawdzono") + f" {_e(a.get('last_verified', ''))}")
-           + f'<p>{_e(a.get("summary", ""))}</p>' + '<div data-lens="versions">' + "".join(cards) + "</div>")
-    return _note([_a("akcje", L("Actions", "Akcje")), _e(a.get("title", aid))], art)
+           + f'<p>{_e(a.get("summary", ""))}</p>')
+    variants = a.get("variants") or []
+    have = [v.get("protocol", "") for v in variants]
+    tabs = [(x, f'av-{aid}-{x}'.replace(".", "_"), True) for x in have] + [(x, "", False) for x in _no_card_versions(d, have)]
+    art += _vtabs(tabs, "Versions") + '<div class="opanels">' + "".join(cards) + "</div>"
+    # Connected (board ObjectPage): the messages of the cards, the requirement topic with the same ID, the processes
+    # that use the messages, and the versions with no card in this base
+    mids = [m for v in variants for m in v.get("messages") or []]
+    kbm = d["kb"]["messages"]
+    groups = [(L("Messages", "Komunikaty"), "".join(
+        _rel("code", _a_msg(m), _a_proto(m.split("/")[0]) if m.split("/")[0] in PROTO_VAR else "")
+        for m in dict.fromkeys(mids) if m in kbm))]
+    r = d["kb"]["requirements"].get(aid)
+    if r:
+        groups.append((L("Checked by", "Sprawdzane przez"), _rel("check", f'<a href="#wymagania--{_e(aid)}">{_e(aid)}</a>',
+                                                                 f'<span class="muted">{_e(_req_counts(r))}</span>')))
+    groups.append((L("Used in processes", "Używana w procesach"), "".join(
+        _rel("flow", f'<a href="#proces--{_e(i)}">{_e(_split_title(str(p.get("title", i)))[0])}</a>') for i, p in _procs_with(d, set(mids)))))
+    gaps = _no_card_versions(d, have)
+    if gaps:
+        groups.append((L("Gaps", "Luki"), "".join(f'<div class="rel gaprel">{_ico("alert", 16)}<span>No {_e(_proto_name(x))} card in this base yet</span></div>' for x in gaps)))
+    aside = "".join(_panel(t, b) for t, b in groups if b)
+    return _note([_a("akcje", L("Actions", "Akcje")), _e(a.get("title", aid))], art, aside, "Connected")
 
 
 def view_komunikat(d: dict, mid: str, m: dict) -> str:
@@ -1567,9 +1637,25 @@ def view_komunikat(d: dict, mid: str, m: dict) -> str:
            + (f'<h2>{L("Statuses", "Statusy")}</h2><p>' + ", ".join(f"<code>{_e(s)}</code>" for s in m["statuses"]) + "</p>" if m.get("statuses") else "")
            + _not_specified(m.get("not_specified")) + f'<h2>{L("Sources", "Źródła")}</h2><p>{_tag_refs(d, m.get("sources"))}</p>'
            + _unavail(d, m.get("unavailable")))
-    used = [(i, p) for i, p in d["kb"]["processes"].items() if any(mid in (s.get("messages") or []) for s in p.get("steps") or [])]
-    aside = _panel(L("Used in processes", "Używany w procesach"), "".join(f'<div class="li"><a href="#proces--{_e(i)}">{_e(p.get("title", i))}</a></div>' for i, p in used))
-    return _note([L("Messages", "Komunikaty"), _e(m.get("name", mid))], art, aside)
+    kbm = d["kb"]["messages"]
+    # the same message in the other versions of its protocol family (an OCPI command is not the OCPP message of that name)
+    fam = _family(m.get("protocol", ""))
+    same = sorted((x.get("protocol", ""), i) for i, x in kbm.items()
+                  if x.get("name") == m.get("name") and x.get("protocol") and _family(x["protocol"]) == fam)
+    if len(same) > 1:
+        tabs = [(x, "" if i == mid else f'#komunikat--{i.replace("/", "--")}', True) for x, i in same]
+        have = [x for x, _ in same]
+        tabs += [(x, "", False) for x in _no_card_versions(d, have)]
+        art = art.replace("</h1>", "</h1>" + _vtabs(tabs, "Versions"), 1)
+    pair = [x for x in [m.get("expected_response")] if x] + [i for i, x in kbm.items() if x.get("expected_response") == mid]
+    acts = [(i, a) for i, a in d["kb"]["actions"].items() if any(mid in (v.get("messages") or []) for v in a.get("variants") or [])]
+    used = _procs_with(d, {mid})
+    groups = [(L("Request and response", "Żądanie i odpowiedź"), "".join(_rel("code", _a_msg(x)) for x in pair if x in kbm)),
+              (L("Actions", "Akcje"), "".join(_rel("bolt", f'<a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>') for i, a in acts)),
+              (L("Used in processes", "Używany w procesach"),
+               "".join(_rel("flow", f'<a href="#proces--{_e(i)}">{_e(_split_title(str(p.get("title", i)))[0])}</a>') for i, p in used))]
+    aside = "".join(_panel(t, b) for t, b in groups if b)
+    return _note([L("Messages", "Komunikaty"), _e(m.get("name", mid))], art, aside, "Connected")
 
 
 def _actor_steps(d: dict, a: str) -> list[tuple[str, dict, dict]]:
@@ -2662,6 +2748,48 @@ html[data-theme="dark"] .hero-img{filter:brightness(.78) saturate(.9)}
 .lens-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line);margin-top:8px}
 .lens-foot .muted{flex:1;font-size:12.5px;line-height:1.35}
 .lens-apply{font:inherit;font-size:14px;font-weight:600;background:var(--on-bg);color:var(--on-fg);border:0;padding:8px 18px;cursor:pointer}
+/* Version tabs, "Connected" and the source peek (UX v3.2, stage U6) */
+.otabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:18px 0 18px}
+.otabs .vtab{display:inline-flex;align-items:center;gap:8px;padding:8px 12px 10px;border:0;background:none;font:inherit;font-size:13px;color:var(--fg2);cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px;text-decoration:none;border-radius:var(--r-s) var(--r-s) 0 0}
+.vtab .pchip{margin:0}.vtab small{color:var(--muted);font-size:12px}.vtab small:empty{display:none}
+.vtab:hover{background:var(--hover)}
+.vtab[aria-selected=true],.vtab.on{border-bottom-color:var(--accent);color:var(--fg)}
+.vtab.none{cursor:default;opacity:.75}.vtab.none:hover{background:none}
+.opanels>.acard{margin:0}
+.rel{display:flex;align-items:center;gap:10px;padding:6px 0}.rel>svg{flex:none;color:var(--muted)}
+.rel-t{flex:1;min-width:0;overflow-wrap:anywhere}.rel .pchip{margin:0}.rel>.muted{font-size:12.5px;white-space:nowrap}
+.gaprel{color:var(--fg2)}.gaprel>svg{color:var(--warn)}
+button.tag-bad{font:500 11.5px/1.5 var(--mono);border:0;border-radius:var(--r-s);padding:0 7px;cursor:pointer}
+.ndpeek{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+dialog.peek{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;width:440px;max-width:100vw;padding:0;border:0;border-left:1px solid var(--line);
+  background:var(--card);color:var(--fg);box-shadow:var(--shadow-l);display:none;flex-direction:column}
+dialog.peek[open]{display:flex}
+dialog.peek::backdrop{background:rgba(15,20,28,.18)}
+.peek-bar{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.peek-bar>svg{color:var(--accent-ink)}.peek.amber .peek-bar>svg{color:var(--warn)}
+.peek-esc{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.peek-x{border:0;background:none;color:var(--fg2);cursor:pointer;padding:4px;border-radius:var(--r-s);display:flex}.peek-x:hover{background:var(--hover)}
+.peek-body{overflow-y:auto;padding:20px 22px 28px;flex:1 1 auto}
+.peek.amber .peek-body{background:var(--warn-bg)}
+.pk-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pk-tag{display:inline-flex;gap:6px;font:500 12.5px/1.6 var(--mono);background:var(--chip);border-radius:var(--r-s);padding:1px 8px}
+.pk-tag span{color:var(--muted)}
+.pk-st{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 9px}
+.pk-st svg{width:13px;height:13px}.pk-st.ok{background:var(--ok-bg);color:var(--ok)}.pk-st.warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.pk-t{font-size:20px;line-height:1.3;margin:14px 0 0;overflow-wrap:anywhere;border:0;padding:0}
+.pk-sub{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+.peek-body h3{font-size:13px;font-weight:600;color:var(--muted);margin:22px 0 6px}
+.pk-ctx{margin:0;font-size:15px;line-height:1.55}.pk-note{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+.pk-why{margin:12px 0 0;font-size:14.5px;line-height:1.5;color:var(--warn)}
+.pk-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:14px}
+.pk-dl dt{color:var(--muted)}.pk-dl dd{margin:0;overflow-wrap:anywhere}.pk-dl code{font-size:12.5px}
+.pk-list{margin:0;padding-left:18px;font-size:14px;line-height:1.55}
+.pk-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.pk-btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;font-weight:500;padding:8px 14px;border-radius:var(--r-m);border:1px solid var(--line2);background:var(--card);color:var(--fg);cursor:pointer;text-decoration:none}
+.pk-btn.pri{background:var(--on-bg);border-color:var(--on-bg);color:var(--on-fg)}
+.pk-all{display:inline-block;margin-top:16px;font-size:14.5px}
+@media (max-width:640px){dialog.peek{inset:auto 0 0 0;width:100vw;height:auto;max-height:82dvh;border-left:0;border-top:1px solid var(--line);border-radius:var(--r-xl) var(--r-xl) 0 0}.peek-esc{display:none}}
 /* Command palette (UX v3.2, stage U5): Ctrl K, / or the top search box; one list grouped by kind */
 dialog.pal{width:640px;max-width:calc(100vw - 24px);max-height:min(640px,calc(100vh - 80px));margin:10vh auto auto;padding:0;border:0;border-radius:var(--r-xl);background:var(--card);color:var(--fg);box-shadow:var(--shadow-l);display:none;flex-direction:column;overflow:hidden}
 dialog.pal[open]{display:flex}
@@ -3244,7 +3372,11 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
                  "komunikat": lambda x: [x["protocol"]] if x.get("protocol") else [], "wymagania": lambda x: []}
     js_data = {"version": d["version"], "skills": {n: {"tags": s["tags"]} for n, s in d["skills"].items()},
                "sources": {i: {"title": _txt(s["title"], "pl"), "title_en": _txt(s["title"], "en"), "registry": s["registry"],
-                                "cites": len(s["cites"])}
+                                "cites": len(s["cites"]),
+                                # the registry entry for the source peek (UX v3.2 U6)
+                                "url": s["url"], "file": s.get("file") or "", "published": s.get("published") or "",
+                                "retrieved": s.get("retrieved") or "", "licence": _txt(s["licence"], "en") if s["licence"] else "",
+                                "package": s["package"] or "", "sha256": s["sha256"] or ""}
                            for i, s in d["sources"].items()},
                # bez treści plików: wyszukiwarka czyta ją z sekcji strony (te same pliki są już w HTML), co skraca stronę o ok. 1 MB
                "files": [{"skill": f["skill"], "file": f["file"], "title": _txt(f["title"], "pl"), "title_en": _txt(f["title"], "en")}
@@ -3263,7 +3395,15 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
     js_data["nav"] = {"views": SPACE_VIEWS, "prefixes": [list(x) for x in SPACE_PREFIXES],
                       "labels": {sp: label for sp, _, label, _, _ in SPACES}}
     js_data["lens"] = [{"id": v["id"], "name": v["name"], "c": v["c"]} for v in _lens_versions(d)]
-    js_data["ico"] = {k: _ico(k, 18) for k in ("flow", "bolt", "code", "check", "book", "file", "search", "sync")}
+    by_key = {u["key"]: u for u in d["unavailable"]}
+    js_data["unav"] = {}
+    for n, h in d["kb"]["unav"].items():
+        u = by_key.get(h.get("nazwa")) or {}
+        js_data["unav"][n] = {"name": _txt(u.get("name", n), "en"), "access": _txt(u.get("access", ""), "en"),
+                              "topic": _txt(u.get("topic", ""), "en"), "paid": bool(u.get("paid")),
+                              "no_purchase": bool(u.get("no_purchase")), "cited_by": [_txt(x, "en") for x in u.get("cited_by") or []],
+                              "links": [{"t": x.get("title") or x.get("name"), "u": x["url"]} for x in (u.get("links") or []) + (u.get("publishers") or [])]}
+    js_data["ico"] = {k: _ico(k, 18) for k in ("flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert")}
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
@@ -3463,8 +3603,11 @@ __BNAV__
 <input type="text" id="palq" role="combobox" aria-expanded="true" aria-controls="pallist" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search or type an ID" aria-label="Search and jump"><span class="pal-stack" id="palstack"></span><button type="button" class="linkbtn pal-x" id="palx">Close</button></div>
 <div class="pal-f" id="palf" role="group" aria-label="Filter by type"></div>
 <div class="pal-list" id="pallist" role="listbox" aria-label="Results"></div>
-<div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> filter by type</span><span><kbd>Esc</kbd> close</span>
+<div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> filter by type</span><span><kbd>Shift</kbd><kbd>Enter</kbd> peek a source</span><span><kbd>Esc</kbd> close</span>
 <span class="pal-hint">Type an ID such as <code>unlock-connector</code> or <code>201-P2</code> to jump to it</span></div></dialog>
+<dialog class="peek" id="peek" aria-labelledby="peekh"><div class="peek-bar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h7v15H4z"/><path d="M13 5h7v15h-7z"/></svg>
+<b id="peekh">Source</b><span class="peek-esc">Esc to close</span><button type="button" class="peek-x" id="peekx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg></button></div>
+<div class="peek-body" id="peekb"></div></dialog>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent);
@@ -3636,6 +3779,8 @@ function palMove(i,abs){const els=PLIST.querySelectorAll('.pal-i');if(!els.lengt
 function palGo(i){const x=PITEMS[i];if(!x)return;palClose();if(x.k==='all'){ask(x.q);return}location.hash=x.href}
 PQ.addEventListener('input',()=>{PALL=false;palRun()});
 PQ.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();palMove(1)}else if(e.key==='ArrowUp'){e.preventDefault();palMove(-1)}
+  else if(e.key==='Enter'&&e.shiftKey&&PITEMS[PCUR]&&PITEMS[PCUR].k==='src'){e.preventDefault();const a=document.createElement('a');a.className='tag';
+    a.setAttribute('href',PITEMS[PCUR].href);a.textContent='['+PITEMS[PCUR].t+']';palClose();peekOpen(a)}   // U6: a source opens in the peek
   else if(e.key==='Enter'){e.preventDefault();palGo(PCUR)}
   else if(e.key==='Tab'){e.preventDefault();const b=[...$('#palf').querySelectorAll('[data-pf]')].map(x=>x.dataset.pf);if(b.length){PF=b[(b.indexOf(PF)+(e.shiftKey?b.length-1:1))%b.length];palRun()}}});
 PAL.addEventListener('click',e=>{if(e.target===PAL||e.target.id==='palx'){palClose();return}const f=e.target.closest('[data-pf]');if(f){PF=f.dataset.pf;palRun();PQ.focus();return}
@@ -3814,7 +3959,62 @@ function lensChips(){$('#lenschips').innerHTML=STACK.length?STACK.map(chip).join
 const inStack=el=>{const p=(el.dataset.protos||'').split(' ').filter(Boolean);return !p.length||p.some(x=>STACK.includes(x))};
 const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const NOUN={processes:['process','processes'],actions:['action','actions'],versions:['version','versions']};
-function applyLens(sec){if(!sec)return;const id=sec.id,off=!STACK.length||LALL.has(id);
+// Version tabs (UX v3.2, stage U6): an action page shows one version card at a time, the first one in your stack;
+// a message page links to the same message in the other versions. "your stack" follows the lens.
+function vtabsInit(sec){sec.querySelectorAll('.otabs').forEach(t=>{
+  t.querySelectorAll('[data-proto]').forEach(b=>{const s=b.querySelector('.vstack');if(s)s.textContent=STACK.includes(b.dataset.proto)?'your stack':''});
+  const bs=[...t.querySelectorAll('button[role=tab]')];if(!bs.length||t.dataset.done)return;
+  t.dataset.done='1';vsel(bs.find(b=>STACK.includes(b.dataset.proto))||bs[0])})}
+function vsel(b){b.closest('.otabs').querySelectorAll('button[role=tab]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;
+  const p=document.getElementById(x.getAttribute('aria-controls'));if(p)p.hidden=!on})}
+document.addEventListener('click',e=>{const b=e.target.closest('.otabs button[role=tab]');if(b)vsel(b)});
+document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('.otabs button[role=tab]');if(!b||!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key))return;
+  e.preventDefault();const all=[...b.parentElement.querySelectorAll('button[role=tab]')],i=all.indexOf(b);
+  const n=all[e.key==='Home'?0:e.key==='End'?all.length-1:(i+(e.key==='ArrowRight'?1:all.length-1))%all.length];n.focus();vsel(n)});
+// Source peek (UX v3.2, stage U6): a clause tag opens the registry entry of its document in a side sheet, without
+// leaving the page; a tag outside the registry and an unavailable standard open it in amber and say why. A click with
+// a modifier key still follows the link to the source page.
+const PEEK=$('#peek'),PLRE=/[ąćęłńśźż]|(^|[^\p{L}])(oraz|się|dla|przez|jest|lub|albo|między|i|z|ze|w|we|na|od|po)(?=[^\p{L}.-]|$)/iu;   // as _pl() on the server, roughly
+function peekCtx(t){let x='';const row=t.closest('tr');
+  if(row){const c=[...row.cells].filter(c=>!c.contains(t)&&!c.querySelector('.tag')).map(c=>{const k=c.cloneNode(true);k.querySelectorAll('.muted').forEach(z=>z.remove());return k.textContent.replace(/\s+/g,' ').trim()});
+    x=c.sort((a,b)=>b.length-a.length)[0]||''}
+  else{const b=t.closest('li,p,dd');if(b){const k=b.cloneNode(true);k.querySelectorAll('.tag,.pchip').forEach(z=>z.remove());x=k.textContent.replace(/\s+/g,' ').trim()}}
+  return x.length>=20?(x.length>600?x.slice(0,600)+'…':x):''}
+function pkRow(k,v,raw){return v?'<dt>'+k+'</dt><dd>'+(raw?v:esc(v))+'</dd>':''}
+function peekSource(t){const id=decodeURIComponent(t.getAttribute('href').slice(9)),s=D.sources[id]||{},inner=t.textContent.trim().replace(/^\[|\]$/g,''),
+  sec=inner.startsWith(id)?inner.slice(id.length).trim():'',ctx=peekCtx(t),name=s.title_en||s.title||'';
+  return '<div class="pk-head"><span class="pk-tag"><b>'+esc(id)+'</b>'+(sec?'<span>'+esc(sec)+'</span>':'')+'</span><span class="pk-st ok">'+_svg('check')+'In the registry</span></div>'
+    +'<h2 class="pk-t">'+esc(s.file||name||id)+'</h2>'+(s.file&&name?'<p class="pk-sub">'+esc(name)+'</p>':s.file?'<p class="pk-sub">File name from the registry entry of '+esc(id)+'</p>':'')
+    +(ctx?'<h3>What this base says here</h3><p class="pk-ctx">'+esc(ctx)+(PLRE.test(ctx)?' <span class="lang">PL</span>':'')+'</p>'
+      +'<p class="pk-note">Paraphrase, not a quotation.'+(sec?' Open the document at '+esc(sec)+' to read the clause itself.':'')+'</p>':'')
+    +'<h3>Registry entry</h3><dl class="pk-dl">'+pkRow('Document date',s.published)+pkRow('Retrieved',s.retrieved)
+    +pkRow('Registry',s.registry?'<code>sources/'+esc(s.registry)+'</code>':'',1)+pkRow('Package',s.package?'<code>'+esc(s.package)+'</code>':'',1)
+    +pkRow('Licence',s.licence)+pkRow('SHA-256',s.sha256?'<code title="'+esc(s.sha256)+'">'+esc(s.sha256.slice(0,16))+'…</code>':'',1)+'</dl>'
+    +'<div class="pk-btns">'+(s.url?'<a class="pk-btn pri" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">Open document</a>':'')
+    +'<button type="button" class="pk-btn" data-copy="'+esc('['+inner+']')+'">Copy citation</button></div>'
+    +'<a class="pk-all" href="#zrodlo--'+esc(id)+'">'+(s.cites&&s.cites.length?'All '+s.cites.length+' citations of '+esc(id):'The source page of '+esc(id))+'</a>'}
+function peekUnav(key){const u=(D.unav||{})[key]||{name:key};
+  return '<div class="pk-head"><span class="pk-tag"><b>'+esc(key)+'</b></span><span class="pk-st warn">'+_svg('alert')+'Unavailable</span></div>'
+    +'<h2 class="pk-t">'+esc(u.name||key)+'</h2>'
+    +'<p class="pk-why">'+(u.paid?'A paid standard'+(u.no_purchase?' with no purchase planned (owner decision)':'')+'.':esc(u.access||'Not in the registry')+'.')
+    +' Its text is not in this base, so nothing here is written from it.</p>'
+    +(u.topic?'<h3>What it covers</h3><p>'+esc(u.topic)+'</p>':'')
+    +(u.cited_by&&u.cited_by.length?'<h3>Documents that point to it</h3><ul class="pk-list">'+u.cited_by.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')
+    +(u.links&&u.links.length?'<h3>Where to get it</h3><ul class="pk-list">'+u.links.map(x=>'<li><a href="'+esc(x.u)+'" target="_blank" rel="noopener noreferrer">'+esc(x.t)+'</a></li>').join('')+'</ul>':'')
+    +'<a class="pk-all" href="#niedostepne">All unavailable standards</a>'}
+function peekBad(t){return '<div class="pk-head"><span class="pk-tag"><b>'+esc(t.textContent.trim().replace(/^\[|\]$/g,''))+'</b></span><span class="pk-st warn">'+_svg('alert')+'Not in the registry</span></div>'
+  +'<p class="pk-why">This tag names no document in <code>sources/*.yaml</code>, so the clause cannot be checked here.</p><a class="pk-all" href="#zrodla">All sources</a>'}
+function peekOpen(t){const amber=!t.matches('a.tag');PEEK.classList.toggle('amber',amber);$('#peekh').textContent=amber?'Unavailable':'Source';
+  $('#peekb').innerHTML=t.matches('a.tag')?peekSource(t):t.classList.contains('ndpeek')?peekUnav(t.dataset.unav):peekBad(t);
+  PEEK.dataset.from='';if(!PEEK.open)PEEK.showModal();$('#peekb').scrollTop=0;$('#peekx').focus()}
+document.addEventListener('click',e=>{if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  const t=e.target.closest('a.tag[href^="#zrodlo--"],button.tag-bad,button.ndpeek');if(!t||t.closest('#peek'))return;e.preventDefault();peekOpen(t)});
+addEventListener('hashchange',()=>{if(PEEK.open)PEEK.close()});
+PEEK.addEventListener('click',e=>{if(e.target===PEEK||e.target.closest('#peekx')){PEEK.close();return}
+  const c=e.target.closest('[data-copy]');if(c){const v=c.dataset.copy,done=()=>{c.textContent='Copied';setTimeout(()=>c.textContent='Copy citation',1500)};
+    if(navigator.clipboard)navigator.clipboard.writeText(v).then(done,()=>{});return}
+  if(e.target.closest('a[href^="#"]'))PEEK.close()});
+function applyLens(sec){if(!sec)return;vtabsInit(sec);const id=sec.id,off=!STACK.length||LALL.has(id);
   sec.querySelectorAll('[data-lens]').forEach(c=>{const items=[...c.querySelectorAll('[data-protos]')];let hid=[];
     items.forEach(el=>{const h=!off&&!inStack(el);el.hidden=h;if(h)hid.push(el)});
     c.querySelectorAll('.lgroup').forEach(g=>{const it=[...g.querySelectorAll('[data-protos]')];g.hidden=it.length>0&&it.every(x=>x.hidden)});

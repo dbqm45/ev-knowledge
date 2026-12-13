@@ -528,9 +528,9 @@ class TestModelViews(unittest.TestCase):
         akcje = akcje[:akcje.index("</section>")]
         self.assertIn('data-lens="actions"', akcje)
         self.assertEqual(akcje.count("<li data-protos="), len(kb["actions"]))
+        # the action page keeps its version cards marked; since U6 they are tabs, and the lens picks the first one
         a = rs.view_akcja(self.data, "unlock-connector", kb["actions"]["unlock-connector"])
-        self.assertIn('<div data-lens="versions">', a)
-        self.assertEqual(a.count('class="card acard" data-protos="'), len(kb["actions"]["unlock-connector"]["variants"]))
+        self.assertEqual(a.count('role="tabpanel" aria-labelledby="vt-av-unlock-connector-'), len(kb["actions"]["unlock-connector"]["variants"]))
         # search results carry the protocols too
         blob = json.loads(self.page[self.page.index('<script id="data" type="application/json">') + 42:].split("</script>")[0])
         self.assertEqual({tuple(x["p"]) for x in blob["kb"] if x["k"] == "komunikat" and x["id"].startswith("ocpp-1.6/")},
@@ -545,12 +545,57 @@ class TestModelViews(unittest.TestCase):
             self.assertIn(needle, self.page)
         self.assertNotIn("$('#q').focus();$('#q').select()", self.page)
         blob = json.loads(self.page[self.page.index('<script id="data" type="application/json">') + 42:].split("</script>")[0])
-        self.assertEqual(sorted(blob["ico"]), sorted(["flow", "bolt", "code", "check", "book", "file", "search", "sync"]))
+        self.assertEqual(sorted(blob["ico"]), sorted(["flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert"]))
         # the PL mark follows the cards: a Polish title gets it, an English one does not
         kb = self.data["kb"]
         marked = {(x["k"], x["id"]) for x in blob["kb"] if x.get("pl")}
         for i, p in kb["processes"].items():
             self.assertEqual(("proces", i) in marked, bool(rs._pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))))
+
+    def test_action_versions_as_tabs_and_connected(self):
+        # UX v3.2, stage U6 (board ObjectPage): a tab per version card, "no card yet" only within the families present
+        kb = self.data["kb"]
+        a = kb["actions"]["unlock-connector"]
+        page = rs.view_akcja(self.data, "unlock-connector", a)
+        have = [v["protocol"] for v in a["variants"]]
+        for x in have:
+            self.assertIn(f'role="tab" id="vt-av-unlock-connector-{x.replace(".", "_")}"', page)
+        gaps = rs._no_card_versions(self.data, have)
+        self.assertEqual(page.count("no card yet"), len(gaps))
+        self.assertTrue(all(rs._family(x) in {rs._family(y) for y in have} and x not in have for x in gaps))
+        # Connected: the messages of the cards, the requirement topic with the same ID, a gap per missing version
+        self.assertIn('class="aside-btn', page)
+        for m in {m for v in a["variants"] for m in v.get("messages") or []} & set(kb["messages"]):
+            self.assertIn(rs._a_msg(m), page)
+        self.assertIn('href="#wymagania--unlock-connector"', page)
+        for x in gaps:
+            self.assertIn(f"No {rs._proto_name(x)} card in this base yet", page)
+
+    def test_message_versions_stay_in_the_family(self):
+        kb = self.data["kb"]
+        mid = "ocpp-2.0.1/UnlockConnector"
+        page = rs.view_komunikat(self.data, mid, kb["messages"][mid])
+        self.assertIn('href="#komunikat--ocpp-1.6--UnlockConnector"', page.split("</h1>", 1)[1].split("</div>", 1)[0])
+        self.assertNotIn('data-proto="ocpi-2.3.0"', page)
+        self.assertIn('aria-current="page" data-proto="ocpp-2.0.1"', page)
+        self.assertIn('href="#akcja--unlock-connector"', page)
+
+    def test_source_peek_data(self):
+        # UX v3.2, stage U6 (board SourcePeek): the registry entry and the unavailable standards travel with the page
+        self.assertEqual(self.page.count('<dialog class="peek" id="peek"'), 1)
+        blob = json.loads(self.page[self.page.index('<script id="data" type="application/json">') + 42:].split("</script>")[0])
+        for i, s in self.data["sources"].items():
+            b = blob["sources"][i]
+            self.assertEqual((b["url"], b["sha256"], b["registry"], b["cites"]), (s["url"], s["sha256"] or "", s["registry"], len(s["cites"])))
+        self.assertEqual(set(blob["unav"]), set(self.data["kb"]["unav"]))
+        names = {u["key"] for u in self.data["unavailable"]}
+        for n, h in self.data["kb"]["unav"].items():
+            self.assertIn(h.get("nazwa"), names)
+            u = next(u for u in self.data["unavailable"] if u["key"] == h.get("nazwa"))
+            self.assertEqual(len(blob["unav"][n]["cited_by"]), len(u["cited_by"]))
+        # the unavailable card and a tag outside the registry open the peek
+        self.assertIn('class="ndpeek" data-unav="', self.body)
+        self.assertIn('<button type="button" class="tag tag-bad">[X §1]</button>', rs._tag_refs(self.data, ["[X §1]"]))
 
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]
