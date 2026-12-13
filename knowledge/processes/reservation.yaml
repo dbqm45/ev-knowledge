@@ -69,8 +69,8 @@ steps:
     to: emsp
     protocols: [ocpi-2.3.0]
     messages: [ocpi-2.3.0/PutSession]
-    description: "Udana rezerwacja skutkuje nowym obiektem Session utworzonym przez CPO. Gdy rezerwacja kończy się ładowaniem na ten sam token, sesja przechodzi w ACTIVE. Enumeracja statusu sesji ma wartość RESERVATION."
-    sources: ["[OCPI230 §13.3.4]", "[OCPI230 §9.1.4]", "[OCPI230 §9.4.3]"]
+    description: "Udana rezerwacja skutkuje nowym obiektem Session utworzonym przez CPO. Gdy rezerwacja kończy się ładowaniem na ten sam token, sesja przechodzi w ACTIVE, a gdy nie kończy się ładowaniem, w COMPLETED. Enumeracja statusu sesji ma wartość RESERVATION. Dopóki kierowca nie ma przypisanego EVSE i złącza, evse_uid i connector_id mogą mieć wartość #NA. Sesja z rezerwacji ma auth_method COMMAND, które może się zmienić (np. na WHITELIST, gdy kierowca przyjedzie z tokenem z białej listy). authorization_reference z ReserveNow trafia do sesji."
+    sources: ["[OCPI230 §13.3.4]", "[OCPI230 §9.1.4]", "[OCPI230 §9.4.3]", "[OCPI230 §9.3.1]"]
     not_specified:
       - "Rozbieżność w OCPI 2.3.0: opis rezerwacji mówi o statusie sesji RESERVED [OCPI230 §9.1.4], a enumeracja ma RESERVATION [OCPI230 §9.4.3]. Przyjęto enumerację."
   - id: present-token
@@ -157,10 +157,10 @@ steps:
     to: emsp
     protocols: [ocpi-2.3.0]
     messages: [ocpi-2.3.0/PostCdr]
-    description: "Niewykorzystana rezerwacja stacji albo EVSE może generować koszt, a więc także CDR."
-    sources: ["[OCPI230 §13.3.4]"]
+    description: "Niewykorzystana rezerwacja stacji albo EVSE może generować koszt, a więc także CDR, nawet bez przekazanej energii. Koszt opisuje taryfa: element z ograniczeniem reservation równym RESERVATION (rezerwacja) albo RESERVATION_EXPIRES (rezerwacja wygasła, bo kierowca nie zaczął sesji przed expiry_date), tylko z komponentami FLAT i TIME. Rezerwacja trwa od jej złożenia do startu ładowania na zarezerwowanym EVSE albo lokalizacji albo do wygaśnięcia. Gdy taryfa ma oba elementy z komponentem TIME, czas wygasłej rezerwacji liczy się według RESERVATION_EXPIRES. W CDR za rezerwację bez ładowania session_id może być pominięte, start_date_time to początek rezerwacji, evse_uid, evse_id i connector_id w CdrLocation mogą mieć wartość #NA, a pola złącza (standard, format, rodzaj prądu) mogą mieć dowolną wartość, którą odbiorca pomija. Koszt rezerwacji podaje total_reservation_cost, a czas w okresach rozliczeniowych wymiar RESERVATION_TIME."
+    sources: ["[OCPI230 §13.3.4]", "[OCPI230 §9.1.4]", "[OCPI230 §11.4.4]", "[OCPI230 §11.4.7]", "[OCPI230 §10.3.1]", "[OCPI230 §10.4.3]", "[OCPI230 §10.4.4]", "[OCPI230 §11.3.1.1]"]
     not_specified:
-      - "Zasady naliczania opłaty za niewykorzystaną rezerwację w taryfie: ta baza ich nie opisuje, a przytoczony fragment OCPI mówi tylko, że koszt może powstać."
+      - "Wysokość i sposób naliczania opłaty (stała opłata, stawka za czas, krok rozliczenia) wybiera CPO w taryfie; OCPI 2.3.0 pokazuje tylko przykłady taryf z rezerwacją [OCPI230 §11.3.1.1]."
 variants:
   - id: ocpp-specific-evse
     title: OCPP 2.0.1, rezerwacja konkretnego EVSE
@@ -204,7 +204,7 @@ variants:
     sequence: [driver-asks-emsp, reserve-now-ocpi, reserve-now-ocpp, reserved-status, command-result, session-reservation]
     sources: ["[OCPI230 §13.3.4]", "[201-P2 H01]", "[21-P2 H01]"]
     not_specified:
-      - "Mapowanie pól komendy RESERVE_NOW na pola ReserveNowRequest: ta baza go nie opisuje, a przytoczone fragmenty mówią tylko, że CPO przekazuje komendę stacji."
+      - "OCPI 2.3.0 nie definiuje, jak CPO zamienia komendę RESERVE_NOW na komunikat do stacji; opisuje tylko, jak stacja OCPP może sprawdzić token [OCPI230 §13.3.4]. Znane ograniczenia: reservation_id od eMSP nie może trafić do stacji wprost, a CPO zapewnia identyfikator unikalny i nieużywany przez innego eMSP [OCPI230 §13.3.4]; id w ReserveNowRequest jest liczbą całkowitą, a reservation_id to CiString(36) [201-P2 Messages §1.47] [21-P2 Messages §1.69]; OCPI nie ma pola na typ złącza z ReserveNowRequest. Wymagania: ocpi-reservation.01 do .03."
       - "Rozszerzenie OCPI 2.3.0 o rezerwacje (booking) nie jest w rejestrze źródeł tej bazy, więc ten wariant opisuje wyłącznie komendy RESERVE_NOW i CANCEL_RESERVATION z modułu Commands."
   - id: roaming-cancel
     title: Roaming, anulowanie rezerwacji przez eMSP
