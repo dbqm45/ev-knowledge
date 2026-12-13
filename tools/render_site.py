@@ -14,6 +14,7 @@ stają się linkami. Teksty dokumentów źródłowych (`.cache/`) NIE trafiają 
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import json
 import re
@@ -1840,39 +1841,69 @@ VIEW_GRAF = (f'<h1>{L("Dependency graph", "Graf zależności")}</h1><p class="mu
 VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
 
 
+FONT_DIR = Path(__file__).resolve().parent / "fonts"
+# Instrument Sans (SIL OFL 1.1, tools/fonts/OFL.txt), variable weight, embedded so the static page needs no network.
+FONT_FACES = (("instrument-sans-latin-ext-wght-normal.woff2",
+               "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,"
+               "U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"),
+              ("instrument-sans-latin-wght-normal.woff2",
+               "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,"
+               "U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"))
+_FONT_CSS: str | None = None
+
+
+def font_css() -> str:
+    """The @font-face rules of the page font with the files inlined; empty when the files are missing."""
+    global _FONT_CSS
+    if _FONT_CSS is None:
+        rules = []
+        for name, rng in FONT_FACES:
+            f = FONT_DIR / name
+            if f.exists():
+                b64 = base64.b64encode(f.read_bytes()).decode("ascii")
+                rules.append(f'@font-face{{font-family:"Instrument Sans";font-style:normal;font-weight:400 700;font-display:swap;'
+                             f'src:url(data:font/woff2;base64,{b64}) format("woff2");unicode-range:{rng}}}')
+        _FONT_CSS = "\n".join(rules) + "\n"
+    return _FONT_CSS
+
+
 CSS = """
-/* Light theme (default since redesign stage 2): cool grey background, white rail and cards with a thin border and a
-   faint shadow, one deep teal accent for the current item. Protocol versions have their own colours (--p16 … --pocpi22).
+/* Light theme (UX v3.2, stage U1 of todo/plan-ux-v32.md): grey canvas, the rail, the tree panel and the content are
+   white cards with a large radius and a soft shadow; one deep blue accent for actions and the current item, filled
+   (--on-bg/--on-fg) on navigation, chips and segments. Protocol versions keep their own colours (--p16 … --pocpi22).
    The variable names (--bg, --card, --fg, --muted, --accent) are also read by the graph script. */
 :root{
-  --bg:#f6f7f9; --side:#ffffff; --card:#ffffff; --raise:#f9fafb; --frame:#f9fafb;
-  --fg:#101828; --fg2:#344054; --muted:#667085; --faint:#98a2b3;
-  --line:#e4e7ec; --line2:#d0d5dd;
-  --accent:#0f766e; --accent-ink:#0f766e; --accent-dim:#e6f4f2; --act:#e6f4f2; --soft:#f2f4f7; --chip:#f2f4f7;
+  --bg:#f2f3f5; --side:#ffffff; --card:#ffffff; --raise:#f7f8fa; --frame:#f7f8fa;
+  --fg:#151a21; --fg2:#4b5563; --muted:#5f6876; --faint:#98a2b3;
+  --line:#e4e7eb; --line2:#d3d8df;
+  --accent:#0a4f9e; --accent-ink:#0a4f9e; --accent-dim:#edf3fc; --act:#edf3fc; --soft:#f2f4f7; --chip:#eff1f4;
+  --on-bg:#0a4f9e; --on-fg:#ffffff;
   --p16:#b45309; --p201:#1d4ed8; --p21:#6d28d9; --pocpi:#be185d; --pocpi22:#475467;
-  --shadow:0 1px 2px rgba(16,24,40,.04); --shadow-l:0 12px 32px rgba(16,24,40,.12);
+  --shadow:0 1px 2px rgba(17,24,39,.04),0 10px 30px -14px rgba(17,24,39,.12); --shadow-l:0 24px 60px -20px rgba(17,24,39,.3);
   --gap:#b42318; --gap-bg:#fdeeee; --gap-bd:#f5cccc; --warn:#8a5a00; --warn-bg:#fef7e0; --warn-bd:#f3dea0;
   --ok:#15803d; --ok-bg:#ecfdf3;
-  --hover:#f2f4f7; --brand-bg:#0f766e; --brand-fg:#ffffff; --num-bd:#99d6cc; --thumb:#d0d5dd; --topbar-bg:rgba(246,247,249,.88);
-  --r-s:8px; --r-m:10px; --r-l:16px; --r-xl:20px;
-  --font:Inter,Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --hover:#f3f5f8; --brand-bg:#0a4f9e; --brand-fg:#ffffff; --num-bd:#a9c5e8; --thumb:#d0d5dd; --topbar-bg:rgba(242,243,245,.86);
+  --r-s:8px; --r-m:10px; --r-l:18px; --r-xl:20px;
+  --font:"Instrument Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   color-scheme:light;
 }
-/* Dark theme: the earlier palette (ciemne tło, turkusowy akcent); domyślnie według ustawień systemu, przycisk w górnym pasku zapamiętuje wybór */
+/* Dark theme: the same cards on a near-black canvas; lines instead of shadows; the accent is a lighter blue for text,
+   the filled current item keeps the deep blue with white text. Default follows the system, the top bar button keeps the choice */
 html[data-theme="dark"]{
-  --bg:#0c0e11; --side:#0f1215; --card:#151920; --raise:#1b2028; --frame:#1b2028;
-  --fg:#e6e9ee; --fg2:#a6aeb9; --muted:#77808c; --faint:#4a525c;
-  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
-  --accent:#5ee0c6; --accent-ink:#5ee0c6; --accent-dim:rgba(94,224,198,.12); --act:rgba(94,224,198,.10);
+  --bg:#0e1116; --side:#161a21; --card:#161a21; --raise:#1c212a; --frame:#1c212a;
+  --fg:#e7ebf0; --fg2:#b3bcc7; --muted:#8e98a5; --faint:#4f5864;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.15);
+  --accent:#86b5f2; --accent-ink:#86b5f2; --accent-dim:rgba(110,168,240,.14); --act:rgba(110,168,240,.14);
+  --on-bg:#1f5fb4; --on-fg:#ffffff;
   --soft:rgba(255,255,255,.05); --chip:rgba(255,255,255,.07);
   --gap:#ff8f87; --gap-bg:rgba(255,120,110,.12); --gap-bd:rgba(255,120,110,.3);
   --warn:#f2c46b; --warn-bg:rgba(242,196,107,.07); --warn-bd:rgba(242,196,107,.28);
   --ok:#62c08a; --ok-bg:rgba(98,192,138,.12);
-  --hover:rgba(255,255,255,.05); --brand-bg:rgba(94,224,198,.12); --brand-fg:#5ee0c6; --num-bd:rgba(94,224,198,.5); --thumb:rgba(255,255,255,.12);
-  --topbar-bg:rgba(12,14,17,.88);
+  --hover:rgba(255,255,255,.05); --brand-bg:#1f5fb4; --brand-fg:#ffffff; --num-bd:rgba(134,181,242,.5); --thumb:rgba(255,255,255,.12);
+  --topbar-bg:rgba(14,17,22,.86);
   --p16:#f2a65a; --p201:#7aa7ff; --p21:#b69cff; --pocpi:#f47fb7; --pocpi22:#a6aeb9;
-  --shadow:none; --shadow-l:0 12px 32px rgba(0,0,0,.5);
+  --shadow:0 0 0 1px rgba(255,255,255,.06); --shadow-l:0 24px 60px -20px rgba(0,0,0,.7);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -2354,6 +2385,33 @@ html.js .vtabs~.vpanel:not(.on){display:none}
   .cols>article{padding:20px 16px 40px}.cols>aside{padding:0 16px 40px}
   article h1{font-size:24px}
   a.tag{white-space:normal}
+}
+/* UX v3.2, stage U1: cards on the canvas, pill-shaped controls, the filled current item (todo/plan-ux-v32.md) */
+html,body{font-size:14.5px}
+h1,h2,h3,article h1,h1.ptitle,.hero h1{font-weight:600;letter-spacing:-.022em}
+.topbar{border-bottom:0}
+.top-search{border-color:transparent;box-shadow:var(--shadow);border-radius:12px}
+.theme-btn,.sync{border-radius:12px}
+.theme-btn{border-color:transparent;box-shadow:var(--shadow)}
+button{border-radius:999px}
+.card,.proto,.tile{border-color:var(--line);box-shadow:var(--shadow)}
+.tile{border-radius:14px}
+.stat{background:var(--card);box-shadow:var(--shadow);border-color:var(--line);border-radius:16px}
+.hero{border-color:transparent;box-shadow:var(--shadow)}
+.cols>article .acard,.cols>article .vcard,.vwrap{border-radius:var(--r-l);box-shadow:var(--shadow);border-color:var(--line)}
+.qchip{border-color:transparent;box-shadow:var(--shadow)}
+.iso-tab.on,.fchips button.on,.sfilter button[aria-pressed=true],.vtabs button[aria-pressed=true]{background:var(--on-bg);border-color:var(--on-bg);color:var(--on-fg)}
+html[data-theme="dark"] .vtabs button[aria-pressed=true]{color:var(--on-fg)}
+.fchips button.on span{color:inherit}
+.tree a.cur{color:var(--accent-ink)}
+@media (min-width:861px){
+  html.js .shell{padding-left:96px}
+  html.js .rail{left:12px;top:12px;bottom:12px;border:0;border-radius:20px;box-shadow:var(--shadow)}
+  .ri.cur,.ri[aria-expanded=true]{background:var(--on-bg);color:var(--on-fg)}
+  html.js .sidebar{left:96px;top:12px;height:calc(100vh - 24px);border:0;border-radius:20px;box-shadow:var(--shadow-l)}
+}
+@media (max-width:860px){
+  .bnav{border-top:0;box-shadow:0 -8px 24px -16px rgba(17,24,39,.25)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
@@ -2876,7 +2934,7 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
-    return (PAGE.replace("__CSS__", CSS).replace("__TREE__", tree(d)).replace("__BODY__", body).replace("__DATA__", blob)
+    return (PAGE.replace("__CSS__", font_css() + CSS).replace("__TREE__", tree(d)).replace("__BODY__", body).replace("__DATA__", blob)
             .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
             .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
                                   f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
