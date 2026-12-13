@@ -32,9 +32,11 @@ COPY tools/ev_answer.py tools/ev_envelope.py tools/ev_iso.py tools/ev_limits.py 
 # Narzędzia bazodanowe wymagają psycopg, którego nie ma w requirements.lock: bez niego zwracają NOT_CONFIGURED.
 COPY evplatform/ /app/evplatform/
 # Pliki danych, które narzędzia czytają obok siebie (Path(__file__)): słownik rozwijania zapytań wyszukiwania
-# (ev_kb.glossary) i fonty strony (render_site.FONT_DIR). Bez nich wyszukiwanie i strona działają po cichu gorzej.
+# (ev_kb.glossary), krój strony (UX v3.2, U1) i zdjęcie Explore (U3). Bez nich wyszukiwanie działa bez rozwijania
+# zapytań, a strona ma krój systemowy i nie ma zdjęcia.
 COPY tools/search_glossary.yaml /app/tools/
 COPY tools/fonts/ /app/tools/fonts/
+COPY tools/site/ /app/tools/site/
 
 ARG EV_KB_VERSION=nieznana
 ENV EV_KB_VERSION=${EV_KB_VERSION} \
