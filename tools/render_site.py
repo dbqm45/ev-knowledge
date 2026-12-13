@@ -1092,7 +1092,7 @@ def _step_panel(d: dict, pid: str, p: dict, s: dict) -> str:
     flow = (f'<p>{_bd(s.get("boundary"))} {ends}</p>'
             + (f'<p class="muted">{L("Protocols", "Protokoły")}: ' + ", ".join(f"<code>{_e(x)}</code>" for x in s["protocols"]) + "</p>"
                if s.get("protocols") else "")
-            + (f'<p class="muted">{L("Used in variants", "Występuje w wariantach")}:</p>' + _list(used) if used else ""))
+            + (f'<p class="muted">{L("Used in scenarios", "Występuje w scenariuszach")}:</p>' + _list(used) if used else ""))
     msgs = ("<ul>" + "".join(f"<li>{_a_msg(m)}</li>" for m in s["messages"]) + "</ul>") if s.get("messages") else \
         f'<p class="muted">{L("No protocol message in this step.", "Ten krok nie ma komunikatu protokołu.")}</p>'
     tech = (("<ul>" + "".join(f"<li><code>{_e(v)}</code></li>" for v in s["variables"]) + "</ul>") if s.get("variables")
@@ -1365,11 +1365,13 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
                 + f'<p class="vsrc"><span class="muted">{L("Sources of this variant", "Źródła wariantu")}:</span> {_tag_refs(d, v.get("sources"))}</p>'
                 + _unavail(d, v.get("unavailable")))
     vbar = ("" if len(variants_) < 2 else
-            '<div class="vtabs js-on" role="group" aria-label="Variant">' + "".join(
+            '<div class="vtabs js-on" role="group" aria-label="Scenario">' + "".join(
                 f'<button type="button" data-v="{k}" aria-pressed="{"true" if k == 0 else "false"}" title="{_e(v.get("title", v["id"]))}">'
                 f'{_e(v.get("title", v["id"]))}</button>' for k, v in enumerate(variants_)) + "</div>")
-    variants = vbar + "".join(f'<div class="card vcard vpanel{" on" if k == 0 else ""}" data-v="{k}"><h3>{_e(v.get("title", v["id"]))}</h3>{variant_panel(v)}</div>'
-                              for k, v in enumerate(variants_))
+    panels = "".join(f'<div class="card vcard vpanel{" on" if k == 0 else ""}" data-v="{k}"><h3>{_e(v.get("title", v["id"]))}</h3>{variant_panel(v)}</div>'
+                     for k, v in enumerate(variants_))
+    # several scenarios: a list beside the selected one (the list is shown only with JavaScript; without it every panel shows)
+    variants = f'<div class="vwrap">{vbar}<div class="vpanels">{panels}</div></div>' if vbar else panels
     unav_steps = [s for s in steps if s.get("unavailable")]
     unav_box = ""
     if unav_steps:
@@ -1394,7 +1396,7 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
                  f'<div class="gl"><span class="gk">{L("Ends with", "Kończy się")}</span><div class="gv"><b>{_e(seq0[-1]["name"])}</b>'
                  f'<span class="muted">{ends(seq0[-1])}</span></div></div>' if seq0 else "")
               + f'<div class="gl"><span class="gk">{L("Size", "Rozmiar")}</span><div class="gv"><b>{_n(len(steps), "step")}</b>'
-                f'<span class="muted">{_n(len(variants_), "variant")} · {_n(len(msgs), "message")}</span></div></div></div>')
+                f'<span class="muted">{_n(len(variants_), "scenario")} · {_n(len(msgs), "message")}</span></div></div></div>')
     vars_: dict[str, list] = {}
     for st in steps:
         for v in st.get("variables") or []:
@@ -1406,7 +1408,7 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
     main, sub = _split_title(str(p.get("title", pid)))
     sub = sub.partition(":")[2].strip()
     summ = str(p.get("summary", ""))
-    tabs = [("seq", L("Sequence", "Sekwencja"), f'<h2>{L("Variants", "Warianty")}</h2>' + (variants or "—")),
+    tabs = [("seq", L("Scenarios", "Scenariusze"), f'<h2>{L("Scenarios", "Scenariusze")}</h2>' + (variants or "—")),
             ("steps", L("Steps", "Kroki") + f' <span class="cnt">{len(steps)}</span>',
              f'<h2>{L("Steps", "Kroki")}{xall}</h2><div class="xgroup">' + "".join(_step_panel(d, pid, p, st) for st in steps) + "</div>")]
     if vars_:
@@ -1476,17 +1478,23 @@ def view_akcje(d: dict) -> str:
 def view_akcja(d: dict, aid: str, a: dict) -> str:
     cards = []
     for v in a.get("variants") or []:
+        def sec(label, body: str) -> str:
+            return f'<div class="sec"><h4>{label}</h4><div>{body}</div></div>' if body else ""
+        msgs = ", ".join(_a_msg(m) for m in v.get("messages") or [])
+        var = ", ".join(f"<code>{_e(x)}</code>" for x in v.get("variables") or [])
         cards.append(
-            f'<div class="card"><h3>{_e(v.get("protocol", ""))} <span class="muted">{_e(v.get("version", ""))}</span></h3>'
-            f'<p><b>{L("Trigger", "Wyzwalacz")}:</b> {_e(v.get("trigger", ""))}</p>'
-            + (f'<p><b>{L("Preconditions", "Warunki wstępne")}:</b></p>{_list(v.get("preconditions"))}' if v.get("preconditions") else "")
-            + f'<p><b>{L("Expected behaviour", "Oczekiwane zachowanie")}:</b> {_e(v.get("expected_behaviour", ""))}</p>'
-            + (f'<p><b>{L("Impact on the session", "Wpływ na sesję")}:</b> {_e(v["impact_on_session"])}</p>' if v.get("impact_on_session") else "")
-            + (f'<p><b>{L("Failure scenarios", "Scenariusze błędów")}:</b></p>{_list(v.get("failure_scenarios"))}' if v.get("failure_scenarios") else "")
-            + (f'<p><b>{L("Dependencies", "Zależności")}:</b></p>{_list(v.get("dependencies"))}' if v.get("dependencies") else "")
-            + (f'<p>{L("Messages", "Komunikaty")}: ' + ", ".join(_a_msg(m) for m in v["messages"]) + "</p>" if v.get("messages") else "")
-            + (f'<p class="muted">{L("Variables", "Zmienne")}: ' + ", ".join(f"<code>{_e(x)}</code>" for x in v["variables"]) + "</p>" if v.get("variables") else "")
-            + _not_specified(v.get("not_specified")) + f'<p>{_tag_refs(d, v.get("sources"))}</p>' + _unavail(d, v.get("unavailable")) + "</div>")
+            f'<div class="card acard"><h3>{_e(v.get("protocol", ""))} <span class="muted">{_e(v.get("version", ""))}</span></h3>'
+            + sec(L("Trigger", "Wyzwalacz"), f'<p>{_e(v.get("trigger", ""))}</p>' if v.get("trigger") else "")
+            + sec(L("Preconditions", "Warunki wstępne"), _list(v.get("preconditions")))
+            + sec(L("Expected behaviour", "Oczekiwane zachowanie"), f'<p>{_e(v.get("expected_behaviour", ""))}</p>' if v.get("expected_behaviour") else "")
+            + sec(L("Impact on the session", "Wpływ na sesję"), f'<p>{_e(v["impact_on_session"])}</p>' if v.get("impact_on_session") else "")
+            + sec(L("Failure scenarios", "Scenariusze błędów"), _list(v.get("failure_scenarios")))
+            + sec(L("Dependencies", "Zależności"), _list(v.get("dependencies")))
+            + sec(L("Messages", "Komunikaty"), f"<p>{msgs}</p>" if msgs else "")
+            + sec(L("Variables", "Zmienne"), f'<p class="iso-chips">{var}</p>' if var else "")
+            + sec(L("Sources", "Źródła"), f'<p>{_tag_refs(d, v.get("sources"))}</p>')
+            + ((f'<div class="tail">{_not_specified(v.get("not_specified"))}{_unavail(d, v.get("unavailable"))}</div>')
+               if v.get("not_specified") or v.get("unavailable") else "") + "</div>")
     en, pl = CATEGORIES.get(a.get("category", ""), (a.get("category", ""), a.get("category", "")))
     art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span>{_pl(str(a.get("title", aid)) + " " + str(a.get("summary", "")))}</h1>'
            + _props(L("category", "kategoria") + ": " + str(L(en, pl)), L("confidence", "pewność") + f": {_e(a.get('confidence', ''))}",
@@ -1972,6 +1980,33 @@ input[type=number],input[type=search]{font:inherit;color:var(--fg);background:va
 .cols>article p,.cols>article>ul,.cols>article>ol{max-width:82ch}
 .cols>article .card p,.card .warn-box{max-width:none}   /* inside a card the text uses the card width, like its lists */
 .card>h3:first-child{margin-top:0}
+/* Content layout (2026-12-12): headed cards with labelled sections, section rules, square tabs with a thick underline */
+article h2{font-size:21px;font-weight:700;letter-spacing:-.015em;margin:2.2em 0 .8em;padding-top:1em;border-top:1px solid var(--line)}
+.pt>h2:first-child,article>h2:first-child{border-top:0;padding-top:0;margin-top:.6em}
+.cols>article .acard{padding:0;border-radius:6px;overflow:hidden;margin:18px 0}
+.cols>article .vcard{padding:0 20px 18px;border-radius:6px;overflow:hidden;margin:18px 0}
+.acard>h3:first-child,.vcard>h3:first-child{margin:0;padding:12px 20px;font-size:15px;background:var(--raise);border-bottom:1px solid var(--line)}
+.vcard>h3:first-child{margin:0 -20px 12px}
+.acard>h3 .muted{font-weight:500;font-size:13px;margin-left:6px}
+.acard .sec{display:grid;grid-template-columns:190px minmax(0,1fr);gap:4px 24px;padding:14px 20px;border-top:1px solid var(--line)}
+.acard>h3+.sec{border-top:0}
+.acard .sec>h4{margin:2px 0 0;font:700 11px/1.4 var(--font);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.acard .sec>div>:first-child{margin-top:0}.acard .sec>div>:last-child{margin-bottom:0}
+.acard .sec ul{margin:0;padding-left:18px}.acard .sec li{margin:3px 0}.acard .sec li::marker{color:var(--accent)}
+.acard .tail{padding:4px 20px 14px;border-top:1px solid var(--line);background:var(--raise)}
+.ptabs{gap:0;border-bottom:1px solid var(--line2)}
+.ptabs button{border-bottom:3px solid transparent;padding:10px 16px 9px;border-radius:0}
+.ptabs button[aria-selected=true]{border-bottom-color:var(--accent)}
+.vwrap{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start;border:1px solid var(--line);border-radius:6px;background:var(--card);margin-top:14px}
+.vwrap .vtabs{flex-direction:column;flex-wrap:nowrap;gap:0;margin:0;border-right:1px solid var(--line);max-height:75vh;overflow:auto;position:sticky;top:64px}
+.vwrap .vtabs button{flex:none;height:auto;line-height:1.35;white-space:normal;text-overflow:clip;overflow:visible;text-align:left;border:0;border-left:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--fg2)}
+.vwrap .vtabs button:hover{background:var(--hover);border-color:transparent}
+.vwrap .vtabs button[aria-pressed=true]{background:var(--act);border-left-color:var(--accent);color:var(--fg);font-weight:600}
+.vpanels{min-width:0}.cols>article .vpanels>.vpanel{border:0;box-shadow:none;margin:0;border-radius:0}
+.vtabs~.vpanels>.vpanel:not(.on){display:none}
+@media (max-width:860px){.acard .sec{grid-template-columns:minmax(0,1fr)}
+  .vwrap{grid-template-columns:minmax(0,1fr)}.vwrap .vtabs{flex-direction:row;overflow-x:auto;position:static;border-right:0;border-bottom:1px solid var(--line)}
+  .vwrap .vtabs button{white-space:nowrap;border-left:0;border-bottom:3px solid transparent}.vwrap .vtabs button[aria-pressed=true]{border-bottom-color:var(--accent)}}
 .cols>aside{padding:28px 32px 28px 0;font-size:13px;min-width:0}
 article h1{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.025em;margin:0 0 .5em}
 article h2{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:1.8em 0 .5em}
@@ -2077,15 +2112,15 @@ html[data-theme="dark"] .bd{background:rgba(255,255,255,.07);color:var(--fg2);bo
 .warn-box{background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn);border-radius:var(--r-m);padding:8px 12px;margin:10px 0;max-width:75ch}
 .warn-box ul{margin:4px 0 0}
 .tag-bad{background:var(--gap-bg);color:var(--gap)}
-.step{border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);margin:8px 0;padding:0}
+.step{border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:4px;background:var(--card);margin:8px 0;padding:0}.step[open]{border-left-color:var(--accent)}
 .step>summary{cursor:pointer;padding:10px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tabs{padding:0 14px 12px}
 .step p,.step .warn-box,.card p{max-width:none}
 .tabs>input{position:absolute;opacity:0;pointer-events:none}
-.tabs>label{display:inline-block;padding:5px 12px;margin:0 4px 8px 0;border-radius:var(--r-s);cursor:pointer;color:var(--muted);font-weight:600;font-size:13px}
-.tabs>input:checked+label{background:var(--act);color:var(--fg)}
+.tabs>label{display:inline-block;padding:8px 14px 7px;margin:0;border-bottom:3px solid transparent;cursor:pointer;color:var(--muted);font-weight:600;font-size:13px}
+.tabs>input:checked+label{border-bottom-color:var(--accent);color:var(--fg)}
 .tabs>input:focus-visible+label{outline:2px solid var(--accent)}
-.tabs>.tp{display:none;border-top:1px solid var(--line);padding-top:8px}
+.tabs>.tp{display:none;border-top:1px solid var(--line2);margin-top:-1px;padding-top:12px}
 .tabs>input.k0:checked~.tp.k0,.tabs>input.k1:checked~.tp.k1,.tabs>input.k2:checked~.tp.k2,.tabs>input.k3:checked~.tp.k3,.tabs>input.k4:checked~.tp.k4,.tabs>input.k5:checked~.tp.k5,.tabs>input.k6:checked~.tp.k6,.tabs>input.k7:checked~.tp.k7,.tabs>input.k8:checked~.tp.k8,.tabs>input.k9:checked~.tp.k9,.tabs>input.k10:checked~.tp.k10,.tabs>input.k11:checked~.tp.k11,.tabs>input.k12:checked~.tp.k12,.tabs>input.k13:checked~.tp.k13,.tabs>input.k14:checked~.tp.k14,.tabs>input.k15:checked~.tp.k15,.tabs>input.k16:checked~.tp.k16,.tabs>input.k17:checked~.tp.k17,.tabs>input.k18:checked~.tp.k18,.tabs>input.k19:checked~.tp.k19{display:block}
 a.sk{white-space:nowrap}
 .cols>article td a{overflow-wrap:normal}
@@ -3231,7 +3266,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-mmv]');if
 document.addEventListener('click',e=>{const b=e.target.closest('.ptabs button');if(b)ptab(b);
   const mr=e.target.closest('.more');if(mr){const l=mr.previousElementSibling,o=!l.classList.contains('open');l.classList.toggle('open',o);mr.setAttribute('aria-expanded',o);mr.textContent=o?'Show less':'Read more'}
   const v=e.target.closest('.vtabs button');if(v){const bar=v.parentElement;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===v));
-    bar.parentElement.querySelectorAll(':scope>.vpanel').forEach(p=>p.classList.toggle('on',p.dataset.v===v.dataset.v))}});
+    (bar.closest('.vwrap')||bar.parentElement).querySelectorAll('.vpanel').forEach(p=>p.classList.toggle('on',p.dataset.v===v.dataset.v))}});
 document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('.ptabs button');if(!b||!['ArrowLeft','ArrowRight'].includes(e.key))return;
   const all=[...b.parentElement.querySelectorAll('button')],n=all[(all.indexOf(b)+(e.key==='ArrowRight'?1:all.length-1))%all.length];n.focus();ptab(n)});
 document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!b)return;
