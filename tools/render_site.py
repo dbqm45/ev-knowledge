@@ -2662,6 +2662,37 @@ html[data-theme="dark"] .hero-img{filter:brightness(.78) saturate(.9)}
 .lens-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line);margin-top:8px}
 .lens-foot .muted{flex:1;font-size:12.5px;line-height:1.35}
 .lens-apply{font:inherit;font-size:14px;font-weight:600;background:var(--on-bg);color:var(--on-fg);border:0;padding:8px 18px;cursor:pointer}
+/* Command palette (UX v3.2, stage U5): Ctrl K, / or the top search box; one list grouped by kind */
+dialog.pal{width:640px;max-width:calc(100vw - 24px);max-height:min(640px,calc(100vh - 80px));margin:10vh auto auto;padding:0;border:0;border-radius:var(--r-xl);background:var(--card);color:var(--fg);box-shadow:var(--shadow-l);display:none;flex-direction:column;overflow:hidden}
+dialog.pal[open]{display:flex}
+dialog.pal::backdrop{background:rgba(15,20,28,.38)}
+.pal-top{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);color:var(--muted)}
+.pal-top input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:17px;color:var(--fg);outline:none;padding:4px 0}
+.pal-stack{display:flex;gap:4px;flex:none}.pal-stack .pchip{margin:0}
+.pal-f{display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px 2px}.pal-f:empty{display:none}
+.pal-f button{font:inherit;font-size:13px;border:1px solid var(--line2);background:none;color:var(--fg2);border-radius:999px;padding:3px 11px;cursor:pointer}
+.pal-f button span{color:var(--muted);font-variant-numeric:tabular-nums}
+.pal-f button[aria-pressed=true]{background:var(--on-bg);border-color:var(--on-bg);color:var(--on-fg)}.pal-f button[aria-pressed=true] span{color:inherit;opacity:.8}
+.pal-list{overflow-y:auto;padding:6px 8px 10px;flex:1 1 auto}
+.pal-gh{display:flex;justify-content:space-between;padding:12px 10px 4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.pal-i{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--r-m);color:var(--fg);text-decoration:none}
+.pal-i>svg{flex:none;color:var(--muted)}
+.pal-i:hover{background:var(--hover)}
+.pal-i.on{background:var(--act)}.pal-i.on>svg{color:var(--accent-ink)}
+.pal-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.pal-t b{font-weight:500;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal-t>span:last-child:not(.pal-tt){font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal-tt{display:flex;align-items:center;gap:6px;min-width:0}.pal-tt .lang{flex:none;margin:0}
+.pal-p{display:flex;gap:4px;flex:none}.pal-p .pchip{margin:0}
+.pal-all b{color:var(--accent-ink)}
+.pal-more{padding:4px 10px 2px 40px;font-size:13px;color:var(--muted)}
+.pal-empty{padding:18px 10px;color:var(--muted);margin:0}
+.pal-foot{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:10px 18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.pal-foot kbd{font:inherit;font-size:11.5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;margin-right:3px;color:var(--fg2)}
+.pal-hint{margin-left:auto}.pal-hint code{font-family:var(--mono);font-size:12px}
+.pal-x{display:none}
+@media (max-width:640px){dialog.pal{margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}.pal-foot,.pal-stack{display:none}.pal-x{display:block}
+  .pal-i{flex-wrap:wrap;row-gap:4px}.pal-p{order:3;width:100%;padding-left:30px;flex-wrap:wrap}}
 .lensbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--act);color:var(--accent-ink);border-radius:14px;padding:10px 16px;margin:4px 0 16px;font-size:14px}
 .lensbar>span{flex:1 1 280px;min-width:0}.lensbar>svg{flex:none}
 .lensbar .linkbtn{font-size:14px;font-weight:600}
@@ -3220,7 +3251,9 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
                          for f in d["files"]],
                "graph": d["graph"],
                "kb": [{"k": k, "id": i, "title": str(x.get("title") or x.get("name") or i), "text": _kb_text(x),
-                       "snip": _kb_prose(x), "p": kb_protos[k](x)}
+                       "snip": _kb_prose(x), "p": kb_protos[k](x),
+                       # the same PL mark as the cards (_pl), for the command palette
+                       **({"pl": 1} if _pl(str(x.get("title") or x.get("name") or i) + " " + str(x.get("summary", ""))) else {})}
                       for k, items in (("proces", kb["processes"]), ("akcja", kb["actions"]), ("komunikat", kb["messages"]),
                                        ("wymagania", kb["requirements"]))
                       for i, x in items.items()]}
@@ -3230,6 +3263,7 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
     js_data["nav"] = {"views": SPACE_VIEWS, "prefixes": [list(x) for x in SPACE_PREFIXES],
                       "labels": {sp: label for sp, _, label, _, _ in SPACES}}
     js_data["lens"] = [{"id": v["id"], "name": v["name"], "c": v["c"]} for v in _lens_versions(d)]
+    js_data["ico"] = {k: _ico(k, 18) for k in ("flow", "bolt", "code", "check", "book", "file", "search", "sync")}
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
@@ -3424,6 +3458,13 @@ __LENS__
 __BODY__
 </main></div>
 __BNAV__
+<dialog class="pal" id="pal" aria-label="Search and jump"><div class="pal-top">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="m20 20-3.5-3.5"/></svg>
+<input type="text" id="palq" role="combobox" aria-expanded="true" aria-controls="pallist" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search or type an ID" aria-label="Search and jump"><span class="pal-stack" id="palstack"></span><button type="button" class="linkbtn pal-x" id="palx">Close</button></div>
+<div class="pal-f" id="palf" role="group" aria-label="Filter by type"></div>
+<div class="pal-list" id="pallist" role="listbox" aria-label="Results"></div>
+<div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> filter by type</span><span><kbd>Esc</kbd> close</span>
+<span class="pal-hint">Type an ID such as <code>unlock-connector</code> or <code>201-P2</code> to jump to it</span></div></dialog>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent);
@@ -3534,8 +3575,76 @@ document.addEventListener('submit',e=>{if(e.target.id==='askf'){e.preventDefault
 document.addEventListener('click',e=>{const c=e.target.closest('.qchip');if(c)ask(c.dataset.q)});
 let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj').then(()=>szukaj(e.target.value));if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
-  if((e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();$('#q').focus();$('#q').select()}
+  if((e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();palOpen($('#q').value)}
   else if(e.key==='Escape'&&t.id==='q')t.blur()});
+// Command palette (UX v3.2, stage U5): one search for the whole site over the same index and ranking as the search
+// page, grouped by kind, with the lens; the top search box and Ctrl K or / open it. "See all results" opens the page.
+const PAL=$('#pal'),PQ=$('#palq'),PLIST=$('#pallist');let palShut=0,PF='all',PALL=false,PITEMS=[],PCUR=0;
+const PKIND=[['all','All'],['page','Pages'],['proces','Processes'],['akcja','Actions'],['komunikat','Messages'],['wymagania','Requirements'],['src','Sources'],['files','Skill files']];
+const PGROUP={page:'Pages',proces:'Processes',akcja:'Actions',komunikat:'Messages',wymagania:'Requirements',src:'Sources',files:'Skill files',recent:'Recent'};
+const PICO={proces:'flow',akcja:'bolt',komunikat:'code',wymagania:'check',src:'book',files:'file',page:'search',recent:'sync'};
+function palOpen(v){if(PAL.open)return;PQ.value=v||'';PF='all';PALL=false;$('#palstack').innerHTML=STACK.map(chip).join('');
+  PAL.showModal();PQ.focus();PQ.select();palRun()}
+function palClose(){if(PAL.open){palShut=Date.now();PAL.close()}}
+function palPages(){return [...document.querySelectorAll('.ctx a.top[href^="#"]')].map(a=>({k:'page',href:a.getAttribute('href'),
+  t:(a.querySelector('span')||a).textContent.trim(),sub:D.nav.labels[navOf(a.getAttribute('href').slice(1)).sp]}))}
+function palRun(){const q=PQ.value.trim(),lo=q.toLowerCase();let groups=[];
+  if(q.length<2){const r=recent().map(x=>({k:'recent',href:'#'+x.id,t:x.t,sub:x.k}));
+    groups=[['recent',r],['page',palPages().slice(0,8)]]}
+  else{const G=qgroups(q);
+    const kb=G.length?qrank(G,D.kb.map(x=>[x,(x.id+' '+x.title).toLowerCase(),(x.id+' '+x.title+' '+x.text).toLowerCase()])).map(([x])=>x):[];
+    const src=G.length?qrank(G,Object.entries(D.sources).map(([i,s])=>[[i,s],(i+' '+s.title+' '+s.title_en).toLowerCase(),(i+' '+s.title+' '+s.title_en).toLowerCase()])).map(([x])=>x):[];
+    const fl=G.length?qrank(G,D.files.map(f=>[f,(f.skill+' '+f.file+' '+f.title+' '+f.title_en).toLowerCase(),(f.skill+' '+f.file+' '+f.title+' '+f.title_en).toLowerCase()])).map(([x])=>x):[];
+    const pages=palPages().filter(p=>p.t.toLowerCase().includes(lo));
+    const href=x=>x.k==='komunikat'?'#komunikat--'+x.id.replace('/','--'):'#'+x.k+'--'+x.id;
+    const KN={proces:'Process',akcja:'Action',komunikat:'Message',wymagania:'Requirements'};
+    // an ID typed in full (a hyphen or slash in it splits it into words for the ranking) is looked up as it stands
+    const idq=x=>{const i=x.toLowerCase();return i===lo||i.split('/').pop()===lo};
+    for(const x of D.kb)if(idq(x.id)&&!kb.includes(x))kb.unshift(x);
+    for(const e of Object.entries(D.sources))if(idq(e[0])&&!src.some(y=>y[0]===e[0]))src.unshift(e);
+    const kbI=kb.map(x=>({k:x.k,href:href(x),t:x.title,sub:KN[x.k]+' · '+x.id,p:x.p||[],id:x.id.toLowerCase(),pl:!!x.pl}));
+    const srcI=src.map(([i,s])=>({k:'src',href:'#zrodlo--'+i,t:i,sub:s.title_en||s.title,id:i.toLowerCase()}));
+    const flI=fl.map(f=>({k:'files',href:'#plik--'+f.skill+'--'+f.file,t:f.skill+' / '+f.file.replace(/\.md$/,''),sub:f.title_en||f.title}));
+    // an exact ID wins; otherwise the best ranked record, then a page whose name matches
+    const KO=['akcja','komunikat','proces','wymagania','src'],exact=[...kbI,...srcI].filter(x=>idq(x.id)).sort((a,b)=>KO.indexOf(a.k)-KO.indexOf(b.k))[0];
+    const best=exact||kbI[0]||pages[0]||srcI[0]||flI[0];
+    const by={page:pages,src:srcI,files:flI};for(const k of ['proces','akcja','komunikat','wymagania'])by[k]=kbI.filter(x=>x.k===k);
+    groups=[['best',best?[best]:[]]].concat(PKIND.slice(1).map(([k])=>[k,by[k].filter(x=>x!==best)]))}
+  // filter chips: only the kinds that have results
+  const cnt=Object.fromEntries(groups.map(([k,l])=>[k,l.length]));
+  $('#palf').innerHTML=q.length<2?'':PKIND.filter(([k])=>k==='all'||cnt[k]).map(([k,l])=>'<button type="button" tabindex="-1" data-pf="'+k+'" aria-pressed="'+(PF===k)+'">'+l+(k!=='all'?' <span>'+cnt[k]+'</span>':'')+'</button>').join('');
+  if(PF!=='all'&&!cnt[PF])PF='all';
+  let html='',n=0;PITEMS=[];
+  for(const [k,list0] of groups){if(PF!=='all'&&k!==PF&&k!=='best')continue;if(PF!=='all'&&k==='best')continue;
+    let list=list0,hid=[];
+    if(STACK.length&&!PALL){hid=list.filter(x=>x.p&&x.p.length&&!x.p.some(p=>STACK.includes(p)));list=list.filter(x=>!hid.includes(x))}
+    const lim=q.length<2?8:PF==='all'?(k==='best'?1:5):40,shown=list.slice(0,lim);if(!shown.length&&!hid.length)continue;
+    html+='<div class="pal-g" role="presentation"><div class="pal-gh"><span>'+(k==='best'?'Best match':PGROUP[k])+'</span>'
+      +(list.length>lim?'<span>'+list.length+' found</span>':'')+'</div>';
+    for(const x of shown){PITEMS.push(x);html+='<a class="pal-i" role="option" id="po'+n+'" href="'+esc(x.href)+'" tabindex="-1">'
+      +_svg(PICO[x.k]||'search')+'<span class="pal-t"><span class="pal-tt"><b>'+esc(x.t)+'</b>'+(x.pl?'<span class="lang" title="Written in Polish; the English translation is planned">PL</span>':'')+'</span><span>'+esc(x.sub||'')+'</span></span>'
+      +'<span class="pal-p">'+(x.p||[]).map(chip).join('')+'</span></a>';n++}
+    if(hid.length)html+='<div class="pal-more">'+hid.length+' more outside your stack: '+esc(andList([...new Set(hid.flatMap(x=>x.p))].sort().map(p=>LNAME[p]||p)))+' <button type="button" class="linkbtn" data-pal-all tabindex="-1">Show</button></div>';
+    html+='</div>'}
+  if(q.length>=2){PITEMS.push({k:'all',href:'#szukaj',q});html+='<a class="pal-i pal-all" role="option" id="po'+n+'" href="#szukaj" tabindex="-1">'+_svg('search')+'<span class="pal-t"><b>See all results for “'+esc(q)+'”</b><span>The search page with snippets and the files of the skills</span></span></a>'}
+  if(!PITEMS.length)html='<p class="pal-empty">Type at least 2 characters, or an ID.</p>';
+  PLIST.innerHTML=html;palMove(0,true)}
+function _svg(n){return (D.ico||{})[n]||''}
+function palMove(i,abs){const els=PLIST.querySelectorAll('.pal-i');if(!els.length){PQ.removeAttribute('aria-activedescendant');return}
+  PCUR=abs?i:(PCUR+i+els.length)%els.length;els.forEach((el,j)=>{el.classList.toggle('on',j===PCUR);el.setAttribute('aria-selected',j===PCUR)});
+  const el=els[PCUR];PQ.setAttribute('aria-activedescendant',el.id);el.scrollIntoView({block:'nearest'})}
+function palGo(i){const x=PITEMS[i];if(!x)return;palClose();if(x.k==='all'){ask(x.q);return}location.hash=x.href}
+PQ.addEventListener('input',()=>{PALL=false;palRun()});
+PQ.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();palMove(1)}else if(e.key==='ArrowUp'){e.preventDefault();palMove(-1)}
+  else if(e.key==='Enter'){e.preventDefault();palGo(PCUR)}
+  else if(e.key==='Tab'){e.preventDefault();const b=[...$('#palf').querySelectorAll('[data-pf]')].map(x=>x.dataset.pf);if(b.length){PF=b[(b.indexOf(PF)+(e.shiftKey?b.length-1:1))%b.length];palRun()}}});
+PAL.addEventListener('click',e=>{if(e.target===PAL||e.target.id==='palx'){palClose();return}const f=e.target.closest('[data-pf]');if(f){PF=f.dataset.pf;palRun();PQ.focus();return}
+  if(e.target.closest('[data-pal-all]')){PALL=true;palRun();PQ.focus();return}
+  const a=e.target.closest('.pal-i');if(a){e.preventDefault();palGo([...PLIST.querySelectorAll('.pal-i')].indexOf(a))}});
+// closing gives the focus back to the top search box, before the close event: that must not open the palette again
+PAL.addEventListener('cancel',()=>{palShut=Date.now()});
+PAL.addEventListener('close',()=>{palShut=Date.now();$('#q').blur()});
+$('#q').addEventListener('focus',()=>{if(Date.now()-palShut>300)palOpen($('#q').value)});
 document.addEventListener('click',e=>{
   const f=e.target.closest('[data-sf]');if(f){SF=f.dataset.sf;szukaj($('#q').value);return}
   if(e.target.closest('.retry')){onHash();return}

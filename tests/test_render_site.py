@@ -537,6 +537,21 @@ class TestModelViews(unittest.TestCase):
                          {("ocpp-1.6",)})
         self.assertEqual([v["id"] for v in blob["lens"]], [v["id"] for v in rs._lens_versions(self.data)])
 
+    def test_command_palette_markup_and_data(self):
+        # UX v3.2, stage U5: one dialog opened from the top search box, Ctrl K or /, over the same search data
+        self.assertEqual(self.page.count('<dialog class="pal" id="pal"'), 1)
+        for needle in ('role="combobox"', 'aria-controls="pallist"', 'id="pallist" role="listbox"', 'id="palf"',
+                       "<kbd>Tab</kbd> filter by type", "<kbd>Esc</kbd> close"):
+            self.assertIn(needle, self.page)
+        self.assertNotIn("$('#q').focus();$('#q').select()", self.page)
+        blob = json.loads(self.page[self.page.index('<script id="data" type="application/json">') + 42:].split("</script>")[0])
+        self.assertEqual(sorted(blob["ico"]), sorted(["flow", "bolt", "code", "check", "book", "file", "search", "sync"]))
+        # the PL mark follows the cards: a Polish title gets it, an English one does not
+        kb = self.data["kb"]
+        marked = {(x["k"], x["id"]) for x in blob["kb"] if x.get("pl")}
+        for i, p in kb["processes"].items():
+            self.assertEqual(("proces", i) in marked, bool(rs._pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))))
+
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]
         self.assertEqual([i for i in ids if rs.space_of(i) is None], [])
