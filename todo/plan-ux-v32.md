@@ -75,6 +75,20 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
   (there is no settings view to open; the theme stays in the top bar), a Messages list (no such view exists yet) and
   "Step by step" as the Present button of a process (U8).
 
+- **U3 done (2026-12-13).** Explore follows board `Explore`: the hero card with the heading, the search, the example
+  queries and the photo on the right, faded to the left. The photo is `tools/site/explore-hero-768.webp` (embedded in
+  both modes) and `-1536.webp` (served by the server at `/site/img/`, added by the script as `srcset`); its origin is in
+  `tools/site/explore-hero.md`. Three hotspots (`HERO_SPOTS`, `hero_spots()`) take their labels from the cards: the
+  TransactionEvent fields, the OCPP 2.0.1 message of `unlock-connector` and the process `ac-charging-rfid`; a missing
+  target is not drawn, and phones get them as a list under the photo. Below: four stat tiles, four tasks (only to
+  views that exist), "Recently verified" from `last_verified` of the cards, and "Continue" (local storage `ev-recent`,
+  five pages, with a Clear button). The process grid and the domain tiles left Explore (they are in Reference and
+  Knowledge); "By protocol", "By role" and the action categories stay. Fixed on the way: the server CSP now allows
+  `font-src data:` (the U1 font did not load there) and `img-src 'self'`; `deploy/Dockerfile` copies `tools/fonts/` and
+  `tools/site/`; `.gitignore` ignores only the root `/site/`; leaving a docked page for Explore closes the panel (U2).
+  Not done here: "Your stack" in the eyebrow and the tiles (U4), "Compare versions" and "Check an implementation"
+  as tasks (U7, U9).
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)

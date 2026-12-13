@@ -1822,6 +1822,61 @@ def view_prezentacja(d: dict) -> str:
 EXAMPLE_QUERIES = ("QR code payment", "BootNotification Pending", "CDR correction", "offline authorization", "reservation expired")
 
 
+SITE_DIR = Path(__file__).resolve().parent / "site"
+HERO_IMG = ("explore-hero-768.webp", "explore-hero-1536.webp")   # origin and licence: tools/site/explore-hero.md
+# Hotspots on the Explore photo (UX v3.2, stage U3): (key, left %, top %, kind, target). The positions belong to the
+# image; the labels and the links come from the data, and a hotspot whose target is missing is not drawn.
+HERO_SPOTS = (("station", 80.5, 30.0, "message", "ocpp-2.0.1/TransactionEvent"),
+              ("connector", 91.5, 41.0, "action", "unlock-connector"),
+              ("car", 64.0, 59.0, "process", "ac-charging-rfid"))
+_HERO_B64: str | None = None
+
+
+def hero_data_uri() -> str:
+    """The small Explore photo as a data URI (the static page needs no network); empty when the file is missing."""
+    global _HERO_B64
+    if _HERO_B64 is None:
+        f = SITE_DIR / HERO_IMG[0]
+        _HERO_B64 = "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode() if f.is_file() else ""
+    return _HERO_B64
+
+
+def hero_spots(d: dict) -> list[dict]:
+    """The hotspots whose target exists, each with the view it opens, a title and a line built from the target card."""
+    kb, out = d["kb"], []
+    for key, x, y, kind, target in HERO_SPOTS:
+        if kind == "message" and target in kb["messages"]:
+            m = kb["messages"][target]
+            out.append({"key": key, "x": x, "y": y, "href": "komunikat--" + target.replace("/", "--"),
+                        "title": f'{_actor_name(m.get("sender", ""))} → {_actor_name(m.get("receiver", ""))}',
+                        "sub": f'{m.get("name", target)} · {_n(len(m.get("fields") or []), "field")}', "pl": ""})
+        elif kind == "action" and target in kb["actions"]:
+            a = kb["actions"][target]
+            vs = [v for v in a.get("variants") or [] if v.get("messages") and v.get("protocol")]   # the station side first
+            v = min(vs, key=lambda v: (v["protocol"] != "ocpp-2.0.1", not v["protocol"].startswith("ocpp")), default=None)
+            sub = (f'{v["messages"][0].rpartition("/")[2]} · {_proto_name(v["protocol"])}' if v and v.get("protocol")
+                   else str(a.get("title", target)))
+            out.append({"key": key, "x": x, "y": y, "href": "akcja--" + target, "title": "Connector",
+                        "sub": sub, "pl": ""})
+        elif kind == "process" and target in kb["processes"]:
+            t = str(kb["processes"][target].get("title", target))
+            out.append({"key": key, "x": x, "y": y, "href": "proces--" + target, "title": "Charging session",
+                        "sub": _split_title(t)[0], "pl": t})
+    return out
+
+
+def _recent_cards(d: dict, n: int = 6) -> list[tuple[str, str, str, str, str]]:
+    """The cards with the latest verification dates: (date, view id, title, kind, protocol)."""
+    kb, rows = d["kb"], []
+    for k, kind, pre in (("messages", "Message", "komunikat--"), ("actions", "Action", "akcja--"),
+                         ("processes", "Process", "proces--"), ("requirements", "Requirements", "wymagania--")):
+        for i, x in kb[k].items():
+            if x.get("last_verified"):
+                title = str(x.get("name") or x.get("title") or i) if k == "messages" else str(x.get("title") or i)
+                rows.append((str(x["last_verified"]), pre + i.replace("/", "--"), title, kind, str(x.get("protocol") or "")))
+    return sorted(rows, key=lambda r: (r[0], r[1]), reverse=True)[:n]
+
+
 def view_explore(d: dict) -> str:
     kb = d["kb"]
     by_cat: dict[str, int] = defaultdict(int)
@@ -1840,34 +1895,61 @@ def view_explore(d: dict) -> str:
                       f'<span class="muted">{" · ".join(t for t in (_n(n_p, "process", "processes") if n_p else "", _n(n_m, "message") if n_m else "") if t)}</span></a>')
     roles = "".join(f'<a class="tile" href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b><span class="muted">{_n(n, "step")}</span></a>'
                     for a in actor_ids(d) for n in [len(_actor_steps(d, a))] if n)
-    procs = "".join(_proc_card(i, p) for i, p in kb["processes"].items())
-    doms = "".join(f'<a class="tile" href="#dom--{_e(x["id"])}"><b>{_e(x["name"])}</b><span class="muted">{_e(x["id"])}</span></a>' for x in d["domains"])
     n_proc, n_msg = len(kb["processes"]), len(kb["messages"])
     n_var = sum(len(p.get("variants") or []) for p in kb["processes"].values())
     n_ver = len({m.get("protocol") for m in kb["messages"].values() if m.get("protocol")})
     n_req = sum(len(r.get("requirements") or []) for r in kb["requirements"].values())
     n_un = sum(1 for p in kb["processes"].values() for s in p.get("steps") or [] if s.get("unavailable"))
-    stats = "".join(f'<a class="stat" href="#{h}"><b>{b}</b><span>{t}</span></a>' for h, b, t in (
-        ("procesy", n_proc, f"processes · {_n(n_var, 'variant')}"),
-        ("start", n_msg, f"message cards in {n_ver} protocol versions"),
-        ("wymagania", n_req, f"requirements in {_n(len(kb['requirements']), 'topic')}"),
-        ("niedostepne", n_un, "steps need unavailable standards")))
+    most = max(protocol_ids(d), key=lambda x: (sum(1 for m in kb["messages"].values() if m.get("protocol") == x), x), default="")
+
+    # the hero: heading, search and example queries on the left, the photo with its hotspots on the right
     chips = "".join(f'<button type="button" class="qchip" data-q="{_e(q)}">{_e(q)}</button>' for q in EXAMPLE_QUERIES)
-    hero = (f'<section class="hero"><div class="eyebrow">OCPP · OCPI · AFIR · every fact with its source</div>'
-            f'<h1>Ask the standards.<br><em>Get the answer with the clause.</em></h1>'
-            f'<p class="sub">{n_proc} reference processes, {n_msg} messages and {n_req} requirements, each checked against '
-            f'official documents of the standard owners and EU institutions.</p>'
+    spots = hero_spots(d)
+    dots = "".join(f'<a class="hs hs-{s["key"]}" href="#{_e(s["href"])}" style="left:{s["x"]}%;top:{s["y"]}%">'
+                   f'<span class="hs-card"><b>{_e(s["title"])}</b><span>{_e(s["sub"])}{_pl(s["pl"]) if s["pl"] else ""}</span></span>'
+                   f'<span class="hs-dot" aria-hidden="true"></span></a>' for s in spots)
+    src = hero_data_uri()
+    photo = (f'<div class="hero-photo"><div class="hero-frame"><img class="hero-img" src="{src}" width="768" height="432" alt="" '
+             f'data-big="{HERO_IMG[1]}">{dots}</div></div>') if src else ""
+    hero = (f'<section class="hero xhero{" has-photo" if src else ""}"><div class="hero-text">'
+            f'<div class="xeyebrow">Explore · every fact with its source</div>'
+            f'<h1>What do you need to check?</h1>'
+            f'<p class="sub">Messages, processes and requirements, each traced to the clause of the source document.</p>'
             f'<form class="ask js-on" role="search" id="askf">{_ico("search", 20)}'
-            f'<input type="search" id="ask" autocomplete="off" placeholder="What happens when a reservation expires?" aria-label="Ask the knowledge base">'
-            f'<kbd class="kbd">Enter</kbd></form><div class="qchips js-on">{chips}</div>'
-            f'<div class="stats">{stats}</div></section>')
-    art = (hero
+            f'<input type="search" id="ask" autocomplete="off" placeholder="A message, requirement ID or question" aria-label="Ask the knowledge base">'
+            f'<kbd class="kbd">Enter</kbd></form><div class="qchips js-on">{chips}</div></div>{photo}</section>')
+    hs_list = ("" if not spots else '<ul class="hs-list" aria-label="On the photo">' + "".join(
+        f'<li><a href="#{_e(s["href"])}"><b>{_e(s["title"])}</b><span>{_e(s["sub"])}</span></a></li>' for s in spots) + "</ul>")
+
+    def stat(href: str, icon: str, label: str, n: int, sub: str) -> str:
+        return (f'<a class="stat" href="#{href}"><span class="sl">{label}{_ico(icon, 16)}</span><b>{n}</b>'
+                f'<span>{sub}</span></a>')
+    stats = (stat("procesy", "flow", "Processes", n_proc, _n(n_var, "variant"))
+             + stat(f"protokol--{most}" if most else "start", "code", "Messages", n_msg, f"in {n_ver} protocol versions")
+             + stat("wymagania", "check", "Requirements", n_req, f"in {_n(len(kb['requirements']), 'topic')}")
+             + stat("niedostepne", "lock", "Steps on unavailable standards", n_un, "marked on every diagram"))
+
+    def task(href: str, icon: str, title: str, sub: str) -> str:
+        return f'<a class="task" href="#{href}"><span class="task-i">{_ico(icon, 18)}</span><span><b>{title}</b><span>{sub}</span></span></a>'
+    tasks = ((task(f"protokol--{most}", "code", "Look up a message", f"Fields, direction and the clause, e.g. {_proto_name(most)}") if most else "")
+             + task("procesy", "flow", "Follow a process", "Steps, variants and gaps on paid standards")
+             + task("wymagania", "check", "Check requirements", _n(len(kb["requirements"]), "topic") + ", each point with its clause")
+             + (task("konfiguracje", "home", "See a station layout", _n(len(kb["sites"]), "site configuration") + " with the equipment")
+                if kb["sites"] else ""))
+    recent = _recent_cards(d)
+    rows = "".join(f'<li><span class="rv-t"><a href="#{_e(i)}">{_e(t)}</a>{_pl(t)}</span><span class="rv-k">{_a_proto(x) if x else kind}</span>'
+                   f'<time datetime="{_e(day)}">{_e(day)}</time></li>' for day, i, t, kind, x in recent)
+    verified = (f'<div class="xcard rv"><div class="xcard-h"><h2>Recently verified</h2>'
+                f'<span class="muted">from the verification dates of the cards</span></div><ul>{rows}</ul></div>') if rows else ""
+    cont = ('<div class="xcard cont js-on" id="continue"><div class="xcard-h"><h2>Continue</h2>'
+            '<button type="button" class="linkbtn" id="cont-clear" hidden>Clear</button></div>'
+            '<p class="muted cont-note">Recently viewed, kept in this browser only.</p><ul id="cont-list"></ul>'
+            '<p class="muted cont-empty" id="cont-empty">Pages you open appear here.</p></div>')
+    art = (hero + hs_list + f'<div class="stats xstats">{stats}</div>'
+           + f'<div class="xgrid"><div class="xmain"><div class="tasks">{tasks}</div>{verified}</div>{cont}</div>'
            + f'<h2>{L("By protocol", "Według protokołu")}</h2><div class="protos">{"".join(protos)}</div>'
-           + f'<h2>{L("Processes", "Procesy")}</h2><div class="grid">{procs or "—"}</div>'
            + f'<h2>{L("By role", "Według roli")}</h2><div class="tiles">{roles}</div>'
-           + f'<h2>{L("Action categories", "Kategorie akcji")}</h2><div class="tiles">{tiles}</div>'
-           + f'<h2>{L("Knowledge domains", "Domeny wiedzy")}</h2><div class="tiles">{doms}</div>'
-           + f'<p class="muted">{L("The technical browser (skills, files, sources, coverage map) is under Technical.", "Przeglądarka techniczna (skille, pliki, źródła, mapa pokrycia) jest w widoku Technical.")}</p>')
+           + f'<h2>{L("Action categories", "Kategorie akcji")}</h2><div class="tiles">{tiles}</div>')
     return _note(L("Explore", "Przeglądaj"), art)
 
 
@@ -2487,6 +2569,73 @@ html.js .shell[data-space=knowledge] .ctx[data-space=knowledge],html.js .shell[d
 @media (max-width:860px){
   .bnav a.cur{color:var(--on-fg);background:var(--on-bg)}
   html.js .sidebar .ctx-h{padding-top:10px}
+}
+/* UX v3.2, stage U3: Explore with the photo, hotspots from the data, stat tiles, tasks, recently verified, continue */
+.xhero{padding:0;background:var(--card);min-height:440px;display:flex;align-items:center}
+.xhero::after{display:none}
+.xhero .hero-text{position:relative;z-index:2;padding:52px 48px 48px;max-width:640px}
+.xeyebrow{font-size:14px;color:var(--fg2)}
+.xhero h1{font-size:clamp(34px,4.2vw,54px);line-height:1.04;letter-spacing:-.035em;margin:16px 0 16px;max-width:560px}
+.xhero .sub{font-size:16.5px;max-width:470px;margin:0 0 26px;color:var(--fg2)}
+.xhero .ask{border-color:transparent;box-shadow:var(--shadow);border-radius:16px;max-width:520px}
+.xhero .qchips{max-width:560px}
+.hero-photo{position:absolute;top:0;right:0;bottom:0;aspect-ratio:16/9;z-index:1}
+.hero-frame{position:absolute;inset:0}
+.hero-img{display:block;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.06) 8%,rgba(0,0,0,.25) 17%,rgba(0,0,0,.6) 28%,rgba(0,0,0,.9) 38%,#000 46%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.06) 8%,rgba(0,0,0,.25) 17%,rgba(0,0,0,.6) 28%,rgba(0,0,0,.9) 38%,#000 46%)}
+html[data-theme="dark"] .hero-img{filter:brightness(.78) saturate(.9)}
+.hs{position:absolute;display:flex;align-items:center;gap:10px;transform:translate(calc(-100% + 12px),-50%);text-decoration:none!important;color:#151a21}
+.hs-card{display:flex;flex-direction:column;background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:8px 13px;box-shadow:0 6px 20px -8px rgba(17,24,39,.35);font-size:12.5px;line-height:1.35;white-space:nowrap}
+.hs-card b{font-size:13.5px;font-weight:600}.hs-card>span{color:#4b5563}
+.hs-card .lang{margin-left:6px;color:#4b5563;background:#fff;border-color:#d3d8df}
+.hs-dot{flex:none;position:relative;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(10,79,158,.22),0 4px 12px rgba(17,24,39,.3)}
+.hs-dot::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#0a4f9e}
+.hs:hover .hs-card,.hs:focus-visible .hs-card{box-shadow:0 0 0 2px #0a4f9e,0 6px 20px -8px rgba(17,24,39,.35)}
+.hs:focus-visible{outline:0}
+.hs-list{display:none}
+.xstats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:16px 0}
+.xstats .stat{padding:18px 20px 16px;border-radius:18px}
+.xstats .stat .sl{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--muted)}
+.xstats .stat .sl svg{flex:none;box-sizing:content-box;padding:6px;border-radius:9px;background:var(--act);color:var(--accent)}
+.xstats .stat b{font-size:36px;font-weight:600;letter-spacing:-.03em;margin:10px 0 2px}
+.xstats .stat>span:last-child{font-size:13.5px;color:var(--fg2)}
+.xgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:12px}
+.xmain{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.task{display:flex;align-items:flex-start;gap:14px;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:18px 20px;color:var(--fg);text-decoration:none!important}
+.task:hover{box-shadow:0 0 0 2px var(--accent-dim),var(--shadow)}
+.task-i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--act);color:var(--accent)}
+.task b{display:block;font-size:16px;font-weight:600}.task b+span{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}
+.xcard{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:16px 20px 8px}
+.xcard-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:10px}
+.xcard h2{font-size:16.5px;margin:0;padding:0;border:0;font-weight:600}
+.xcard ul{list-style:none;margin:0;padding:0}
+.rv li{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.rv-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rv-t a{font-weight:600}.rv-t .lang{margin-left:6px}
+.rv-k{font-size:12.5px;color:var(--muted)}.rv-k .pchip{margin:0}
+.rv time{text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cont-note{margin:-6px 0 6px;font-size:13px}
+.cont li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.cont .ck{font-size:13px;color:var(--muted)}.cont li a{font-weight:600}
+.cont-empty{font-size:13.5px;padding:10px 0 12px;border-top:1px solid var(--line);margin:0}
+.linkbtn{font:inherit;font-size:13px;color:var(--accent-ink);background:none;border:0;padding:2px 6px;cursor:pointer}
+.linkbtn:hover{text-decoration:underline}
+@media (max-width:1180px){
+  .xhero{flex-direction:column;align-items:stretch;min-height:0}
+  .hero-photo{position:relative;inset:auto;width:100%;order:-1}
+  .hero-img{-webkit-mask-image:linear-gradient(180deg,#000 70%,transparent 100%);mask-image:linear-gradient(180deg,#000 70%,transparent 100%)}
+  .xhero .hero-text{max-width:none;padding:8px 32px 32px}
+  .xgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:860px){
+  .hs{display:none}
+  .hs-list{display:grid;gap:8px;list-style:none;margin:12px 0 0;padding:0}
+  .hs-list a{display:flex;flex-direction:column;background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:10px 14px;color:var(--fg);text-decoration:none}
+  .hs-list b{font-size:14px}.hs-list span{font-size:13px;color:var(--muted)}
+  .xhero .hero-text{padding:4px 18px 22px}
+  .xstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .xstats .stat b{font-size:28px}
+  .tasks{grid-template-columns:minmax(0,1fr)}
+  .rv li{grid-template-columns:minmax(0,1fr) 84px}.rv-k{display:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
@@ -3415,7 +3564,8 @@ const SHELL=$('.shell'),TW=$('.treewrap'),DOCK=()=>matchMedia('(min-width:1100px
 let ctxHidden=false;try{ctxHidden=localStorage.getItem('ev-ctx')==='hidden'}catch(e){}
 function docked(){return DOCK()&&SHELL.dataset.space!=='explore'}
 function setTree(o){TW.open=o}
-function layoutCtx(){const d=docked();SHELL.classList.toggle('dock',d&&!ctxHidden);SHELL.classList.toggle('overlay',!d);if(d)setTree(!ctxHidden)}
+let wasDock=false;   // leaving a docked page (e.g. for Explore) closes the panel instead of leaving it over the content
+function layoutCtx(){const d=docked();SHELL.classList.toggle('dock',d&&!ctxHidden);SHELL.classList.toggle('overlay',!d);if(d)setTree(!ctxHidden);else if(wasDock)setTree(false);wasDock=d}
 function markNav(id){const n=navOf(id);SHELL.dataset.space=n.sp;
   document.querySelectorAll('.bnav a,.rail a.ri').forEach(a=>{const on=a.dataset.space===n.sp;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
   layoutCtx();return n}
@@ -3457,7 +3607,21 @@ window.addEventListener('load',()=>setTimeout(()=>window.scrollTo(0,0),0));
 async function onHash(){const id=curId(),s=await show(id);if(!s)return;
   document.querySelectorAll('.cols.aopen').forEach(c=>asideOpen(c,false));pinLabels();
   syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();if(id==='prezentacja')prInit(s);else if(PR.sec){prStop();prClear()}markTree();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
-  if(id==='aktualizacje')syncState()}
+  if(id==='aktualizacje')syncState();remember(id,s);if(id==='start')showContinue(s)}
+// "Continue" on Explore (UX v3.2, stage U3): the pages opened last, kept in this browser only (local storage ev-recent).
+const KIND=[['proces--','Process'],['akcja--','Action'],['komunikat--','Message'],['wymagania--','Requirements'],['aktor--','Actor'],
+  ['protokol--','Protocol'],['konfiguracja--','Site configuration'],['skill--','Skill'],['plik--','File'],['zrodlo--','Source'],['dom--','Domain'],['sub--','Subdomain']];
+function recent(){try{return JSON.parse(localStorage.getItem('ev-recent')||'[]').filter(r=>r&&r.id&&known(r.id))}catch(e){return[]}}
+function remember(id,s){if(navOf(id).sp==='explore')return;const h=s.querySelector('h1');if(!h)return;const c=h.cloneNode(true);
+  c.querySelectorAll('.lang,.id,.pchip,button').forEach(x=>x.remove());const t=c.textContent.replace(/\s+/g,' ').trim();if(!t)return;
+  const k=(KIND.find(x=>id.startsWith(x[0]))||[0,D.nav.labels[navOf(id).sp]])[1];
+  const list=[{id,t,k}].concat(recent().filter(r=>r.id!==id)).slice(0,5);try{localStorage.setItem('ev-recent',JSON.stringify(list))}catch(e){}}
+function showContinue(s){const ul=s.querySelector('#cont-list');if(!ul)return;const list=recent();
+  ul.innerHTML=list.map(r=>'<li><span class="ck">'+esc(r.k)+'</span><a href="#'+esc(r.id)+'">'+esc(r.t)+'</a></li>').join('');
+  s.querySelector('#cont-empty').hidden=list.length>0;s.querySelector('#cont-clear').hidden=!list.length}
+MAIN.addEventListener('click',e=>{if(!e.target.closest('#cont-clear'))return;try{localStorage.removeItem('ev-recent')}catch(x){}showContinue(e.target.closest('section'))});
+// The server also serves the large Explore photo; the static page keeps the small one embedded.
+function bigHero(){const im=document.querySelector('.hero-img[data-big]');if(im&&SRV&&!im.srcset){im.sizes='(min-width:861px) 60vw, 100vw';im.srcset=im.getAttribute('src')+' 768w, '+BASE+'img/'+im.dataset.big+' 1536w'}}
 // "Knowledge synced" (F5-15): computed from last_successful_sync_at of the sources in the platform database, from
 // /site/api/status. A static file has no such data, so the indicator stays hidden there.
 function ago(iso){const m=Math.round((Date.now()-Date.parse(iso))/60000);
@@ -3475,7 +3639,7 @@ function syncState(){if(!SRV)return;get('api/status','json').then(st=>{const el=
   .catch(()=>{})}
 if(SRV){syncState();setInterval(()=>{if(!document.hidden)syncState()},300000)}
 const NARROW=matchMedia('(max-width:860px)').matches;TW.open=false;markNav(curId());   // open only for a page without JavaScript
-addEventListener('hashchange',onHash);onHash();   // :target bywa gotowe dopiero po load
+addEventListener('hashchange',onHash);onHash().then(bigHero);   // :target bywa gotowe dopiero po load
 </script></body></html>
 """
 

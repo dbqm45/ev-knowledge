@@ -24,6 +24,9 @@ COPY taxonomy/ /app/taxonomy/
 COPY i18n/ /app/i18n/
 COPY VERSION /app/VERSION
 COPY tools/ev_kb.py tools/ev_kb_model.py tools/ev_kb_mcp.py tools/ev_kb_poufne.py tools/ev_profile.py tools/ev_web.py tools/render_site.py tools/export_structurizr.py /app/tools/
+# Krój strony (UX v3.2, U1) i zdjęcie Explore (U3); bez nich strona ma krój systemowy i nie ma zdjęcia.
+COPY tools/fonts/ /app/tools/fonts/
+COPY tools/site/ /app/tools/site/
 
 ARG EV_KB_VERSION=nieznana
 ENV EV_KB_VERSION=${EV_KB_VERSION} \
