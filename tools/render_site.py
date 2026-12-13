@@ -153,6 +153,24 @@ def _FULL_BTN() -> str:
             f'{L("Full window", "Pełne okno")}</button>')
 
 
+def _sq_count(n: int, x: float, y: float) -> tuple[str, float]:
+    """A plain "N tags" line in place of the chips (process page, UX v3.2 U8: the tags are in the step inspector)."""
+    if not n:
+        return "", 0
+    return f'<text class="sq-cnt" x="{x:.1f}" y="{y + 13:.1f}">{n} {"tag" if n == 1 else "tags"}</text>', 18
+
+
+def _sq_group(body: list, start: int, st: dict, n: int, box: tuple[float, float, float, float]) -> None:
+    """Wrap the parts of one step drawn since `start` in a focusable group that names the step (key `krok`)."""
+    if "krok" not in st:
+        return
+    x, y, w, h = box
+    label = html.escape((f"Step {n}: " if n else "Note: ") + str(st.get("tekst") or st.get("notka") or ""))
+    num = f' data-n="{n}"' if n else ""
+    body[start:] = [f'<g class="sq-step" data-step="{html.escape(str(st["krok"]))}"{num} tabindex="0" role="button" aria-label="{label}">'
+                    f'<rect class="sq-hit" x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="8"/>' + "".join(body[start:]) + "</g>"]
+
+
 def render_sequence(src: str, linker: Linker, col: float = SQ_COL) -> str:
     try:
         spec = yaml.safe_load(src) or {}
@@ -164,13 +182,18 @@ def render_sequence(src: str, linker: Linker, col: float = SQ_COL) -> str:
     width = SQ_PAD * 2 + col * len(people)
     body, y, n = [], SQ_HEAD + 34, 0
     for st in steps:
+        start = len(body)
         if "notka" in st:
             lines = _wrap(str(st["notka"]), width - 2 * SQ_PAD - 28)
-            chips, ch = _chips(str(st.get("zrodla", "")), SQ_PAD + 14, y + 12 + 18 * len(lines), linker, width - 2 * SQ_PAD - 28)
+            if "ile" in st:
+                chips, ch = _sq_count(int(st["ile"]), SQ_PAD + 14, y + 12 + 18 * len(lines))
+            else:
+                chips, ch = _chips(str(st.get("zrodla", "")), SQ_PAD + 14, y + 12 + 18 * len(lines), linker, width - 2 * SQ_PAD - 28)
             h = 16 + 18 * len(lines) + (ch + 8 if ch else 0)
             body.append(f'<rect class="sq-note" x="{SQ_PAD}" y="{y}" width="{width - 2 * SQ_PAD}" height="{h}" rx="8"/>')
             body += [f'<text class="sq-notet" x="{SQ_PAD + 14}" y="{y + 20 + 18 * k}">{html.escape(l)}</text>' for k, l in enumerate(lines)]
             body.append(chips)
+            _sq_group(body, start, st, 0, (SQ_PAD - 4, y - 4, width - 2 * SQ_PAD + 8, h + 8))
             y += h + 18
             continue
         n += 1
@@ -185,8 +208,12 @@ def render_sequence(src: str, linker: Linker, col: float = SQ_COL) -> str:
         kl = " " + str(st["klasa"]) if st.get("klasa") else ""
         body.append(f'<line class="sq-arrow{kl}" x1="{x1 + 6 * d}" y1="{ay}" x2="{x2 - 9 * d}" y2="{ay}"/>'
                     f'<path class="sq-head{kl}" d="M{x2 - 2 * d} {ay} L{x2 - 12 * d} {ay - 5} L{x2 - 12 * d} {ay + 5} Z"/>')
-        chips, ch = _chips(str(st.get("zrodla", "")), left + 30, ay + 8, linker, span - 40)
+        if "ile" in st:
+            chips, ch = _sq_count(int(st["ile"]), left + 30, ay + 8)
+        else:
+            chips, ch = _chips(str(st.get("zrodla", "")), left + 30, ay + 8, linker, span - 40)
         body.append(chips)
+        _sq_group(body, start, st, n, (left - 2, ty - 14, span + 4, ay + 8 + ch - ty + 22))
         y = ay + 8 + ch + 22
     bottom = y + 6                                  # nazwy uczestników także na dole (długie diagramy)
     height = bottom + SQ_HEAD + 6
@@ -593,6 +620,8 @@ ICONS = {
     "alert": ["M12 3 2 20h20z", "M12 10v4", "M12 17h.01"],
     "close": ["M6 6l12 12", "M18 6 6 18"],
     "play": ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M10 8.5v7l5.5-3.5z"],
+    "prev": ["m15 6-6 6 6 6"],
+    "next": ["m9 6 6 6-6 6"],
 }
 
 
@@ -733,7 +762,6 @@ def tree(d: dict) -> str:
                       _ci("wymagania", "Requirements", "file", points),
                       _ci("aktorzy", "Actors", "users", len(actor_ids(d))),
                       _ci("konfiguracje", "Site configurations", "home", len(kb["sites"])),
-                      _ci("prezentacja", "Processes step by step", "play"),
                       _ci("porownaj", "Compare versions", "compare", sum(len(x["changed"]) + len(x["notes"]) + len(x["same"]) for x in compare_pairs(d))),
                       f'<div class="ctx-sub">{L("Protocols")}<span class="cnt">{len(protocol_ids(d))}</span></div>']
                      + [_a_proto(x).replace('class="pchip"', 'class="top ctx-proto"', 1) for x in protocol_ids(d)],
@@ -1163,17 +1191,19 @@ def _variant_diagram(d: dict, p: dict, v: dict, linker: Linker) -> str:
                 people.append(a)
     for s in seq:
         text = s["name"] + (" (" + ", ".join(m.partition("/")[2] for m in s["messages"][:2]) + ")" if s.get("messages") else "")
-        zr = " ".join(f"[{str(t).strip('[]')}]" for t in s.get("sources") or [])
+        one = {"krok": s["id"], "ile": len(s.get("sources") or [])}   # the tags themselves are in the step inspector
         if s.get("from") and s.get("to") and s["from"] != s["to"]:
             kl = (f"sqb-{s['boundary']}" if s.get("boundary") else "") + (" sq-nd" if s.get("unavailable") else "")
-            rows.append({"od": s["from"], "do": s["to"], "tekst": text, "zrodla": zr, "klasa": kl.strip()})
+            rows.append({"od": s["from"], "do": s["to"], "tekst": text, "klasa": kl.strip(), **one})
         else:
-            rows.append({"notka": text, "zrodla": zr})
+            rows.append({"notka": text, **one})
     if len(people) < 2:
         return ""
     spec = {"tytul": v.get("title", v["id"]), "uczestnicy": [{"id": a, "nazwa": _txt(_actor_name(a), "en")} for a in people],
             "kroki": rows}
-    return render_sequence(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), linker, col=290)
+    svg = render_sequence(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), linker, col=230)
+    # many roles: keep the text readable and let the diagram scroll sideways (at least 70% of its drawn size)
+    return re.sub(r'<svg viewBox="0 0 (\d+) ', lambda m: f'<svg style="min-width:{max(720, int(int(m[1]) * .7))}px" viewBox="0 0 {m[1]} ', svg, count=1)
 
 
 def _split_title(t: str) -> tuple[str, str]:
@@ -1397,29 +1427,143 @@ def _mind_map(d: dict, pid: str, p: dict) -> str:
     return f'<div class="mm">{note}{bar}{view}{tree}<div class="mmdata" hidden>{data}</div></div>'
 
 
+def _variant_group(v: dict) -> tuple[str, str]:
+    """Group key and use case of the first section a scenario cites. The cards have no group field, so the scenario
+    list groups by what each scenario cites: the document and the letter of the use case ("201-P2", "E") or the
+    top-level section ("OCPI230", "§9"). The use case ("E01", "§9.1.1") names the range in the group label."""
+    for t in v.get("sources") or []:
+        doc, sec = ev_kb.split_tag(str(t).strip().strip("[]"))
+        if sec:
+            uc = re.sub(r"[.]FR[.].*$", "", sec)
+            m = re.match(r"§\d+|[A-Z]+(?=\d)", uc)
+            return f"{doc} {m[0] if m else uc}", uc
+    return "", ""
+
+
+def _msg_pairs(d: dict, msgs: list) -> str:
+    """Messages of one step, a request and its response in one row (request → response)."""
+    rows, used = [], set()
+    for m in msgs:
+        if m in used:
+            continue
+        r = (d["kb"]["messages"].get(m) or {}).get("expected_response")
+        used.add(m)
+        if r in msgs and r not in used:
+            used.add(r)
+            rows.append(f'<li>{_a_msg(m)} <span class="muted">→</span> {_a_msg(r)}</li>')
+        else:
+            rows.append(f"<li>{_a_msg(m)}</li>")
+    return f'<ul class="ins-msgs">{"".join(rows)}</ul>'
+
+
+def _step_inspector(d: dict, pid: str, p: dict, s: dict) -> str:
+    """Content of the step inspector for one step (a template; the script copies it into the inspector)."""
+    sid = s["id"]
+    ends = (f'{_e(_actor_name(s["from"]))} <span class="muted">→</span> {_e(_actor_name(s["to"]))}' if s.get("from") and s.get("to")
+            and s["from"] != s["to"] else _e(_actor_name(s.get("from") or s.get("to") or "")))
+    docs: dict[str, list] = {}
+    for t in s.get("sources") or []:
+        docs.setdefault(ev_kb.split_tag(str(t).strip().strip("[]"))[0], []).append(t)
+    src = "".join(f'<div class="ins-doc"><span class="muted" title="{_e(_src_title(d["sources"][k]) if k in d["sources"] else "")}">{_e(k)}</span>'
+                  f'<span>{_tag_refs(d, ts)}</span></div>' for k, ts in docs.items()) or f'<p class="muted">{L("No source tag on this step.")}</p>'
+    others = [(k, v) for k, v in enumerate(p.get("variants") or []) if sid in (v.get("sequence") or [])]
+    other = "".join(f'<li><button type="button" class="ins-v" data-v="{k}">{_e(v.get("title", v["id"]))}</button></li>' for k, v in others)
+    return (f'<template data-insp="{_e(sid)}"><h3 class="ins-name">{_e(s["name"])}</h3>'
+            f'<p class="ins-ft">{_bd(s.get("boundary"))} {ends}</p>'
+            + (f'<h4>{L("Messages")}</h4>' + _msg_pairs(d, s["messages"]) if s.get("messages") else
+               f'<p class="muted">{L("No protocol message in this step.")}</p>')
+            + (f'<p class="ins-desc">{_e(s["description"])}</p>' if s.get("description") else "")
+            + f'<h4>{L("Sources")}</h4>{src}' + _unavail(d, s.get("unavailable"))
+            + (f'<h4>{L("In scenarios")} <span class="cnt">{len(others)}</span></h4><ul class="ins-in">{other}</ul>' if len(others) > 1 else "")
+            + f'<p class="ins-link"><a href="#proces--{_e(pid)}" data-step="{_e(sid)}">{L("Open the step in the Steps tab")}</a></p></template>')
+
+
+def _scenarios(d: dict, pid: str, p: dict, linker: Linker) -> str:
+    """Scenarios tab (UX v3.2, stage U8): the scenario list with a filter and groups | the diagram of the chosen scenario,
+    or its steps as a list | the step inspector. Without JavaScript every scenario shows with its diagram and list."""
+    steps = p.get("steps") or []
+    by_id = {s["id"]: s for s in steps}
+    variants_ = p.get("variants") or []
+    if not variants_:
+        return ""
+
+    def step_row(i: str, n: int) -> str:
+        s = by_id.get(i)
+        if not s:
+            return f"<li><code>{_e(i)}</code></li>"
+        ends = (f'{_e(_actor_name(s["from"]))} → {_e(_actor_name(s["to"]))}' if s.get("from") and s.get("to") and s["from"] != s["to"]
+                else _e(_actor_name(s.get("from") or s.get("to") or "")))
+        k = len(s.get("sources") or [])
+        return (f'<li><span class="vs-n">{n or "·"}</span><button type="button" class="vs-b" data-step="{_e(i)}">{_e(s["name"])}</button>'
+                f'<span class="muted">{ends}{" · " + _n(k, "tag") if k else ""}'
+                + (f' · <span class="nd">{L("UNAVAILABLE")}</span>' if s.get("unavailable") else "") + "</span></li>")
+
+    def variant_panel(k: int, v: dict) -> str:
+        seq = [i for i in v.get("sequence") or []]
+        vs = [by_id[i] for i in seq if i in by_id]
+        bds = list(dict.fromkeys(s.get("boundary") for s in vs if s.get("boundary")))
+        legend = " ".join(_bd(b) for b in bds) + (f' <span class="nd">{L("dashed red = standard not available", "czerwona przerywana = norma niedostępna")}</span>'
+                                                  if any(s.get("unavailable") for s in vs) else "")
+        n, rows = 0, []
+        for i in seq:                                 # the numbers follow the diagram: a note has none
+            s = by_id.get(i) or {}
+            arrow = bool(s.get("from") and s.get("to") and s["from"] != s["to"])
+            n += arrow
+            rows.append(step_row(i, n if arrow else 0))
+        return (f'<div class="card vcard vpanel{" on" if k == 0 else ""}" data-v="{k}" data-vid="{_e(v["id"])}" data-seq="{_e(" ".join(seq))}">'
+                f'<div class="vhead"><h3>{_e(v.get("title", v["id"]))}</h3><div class="seg js-on" role="group" aria-label="{L("Show as")}">'
+                f'<button type="button" data-vm="d" aria-pressed="true">{L("Diagram")}</button>'
+                f'<button type="button" data-vm="l" aria-pressed="false">{L("Steps list")}</button></div></div>'
+                f'<p class="vcond"><span class="muted">{L("When", "Kiedy")}:</span> {_e(v.get("condition", ""))}</p><p class="vleg">{legend}</p>'
+                + _variant_diagram(d, p, v, linker) + f'<ul class="vsteps">{"".join(rows)}</ul>' + _not_specified(v.get("not_specified"))
+                + f'<p class="vsrc"><span class="muted">{L("Sources of this variant", "Źródła wariantu")}:</span> {_tag_refs(d, v.get("sources"))}</p>'
+                + _unavail(d, v.get("unavailable")) + "</div>")
+
+    def vbtn(k: int, v: dict) -> str:
+        t = _e(v.get("title", v["id"]))
+        return f'<button type="button" data-v="{k}" aria-pressed="{"true" if k == 0 else "false"}" title="{t}">{t}</button>'
+
+    lst = ""
+    if len(variants_) > 1:
+        groups: dict[str, list] = {}
+        cases: dict[str, list] = {}
+        for k, v in enumerate(variants_):
+            g, uc = _variant_group(v)
+            groups.setdefault(g, []).append((k, v))
+            if uc and uc not in cases.setdefault(g, []):
+                cases[g].append(uc)
+        grouped = len(variants_) >= 6 and 1 < len(groups) < len(variants_)
+        if grouped:
+            def gname(g: str) -> str:
+                doc = g.partition(" ")[0]
+                t = _src_title(d["sources"][doc]) if doc in d["sources"] else ""
+                uc = sorted(cases.get(g) or [], key=lambda x: [(0, int(n), "") if n.isdigit() else (1, 0, n) for n in re.findall(r"\d+|\D+", x)])
+                rng = uc[0] if len(uc) == 1 else f"{uc[0]}–{uc[-1]}" if uc else ""
+                return f'<span title="{_e(t)}">{_e(f"{doc} {rng}".strip()) if g else L("No source")}</span>'
+            body = "".join(f'<details class="vgrp" open><summary>{gname(g)} <span class="cnt">{len(vs)}</span></summary>'
+                           + "".join(vbtn(k, v) for k, v in vs) + "</details>" for g, vs in groups.items())
+        else:
+            body = "".join(vbtn(k, v) for k, v in enumerate(variants_))
+        filt = (f'<input type="search" class="vfilter" placeholder="{L("Filter")} {len(variants_)} {L("scenarios")}" '
+                f'aria-label="{L("Filter the scenarios")}">' if len(variants_) >= 6 else "")
+        note = (f'<p class="vgnote muted">{L("Grouped by the use case or section each scenario cites first.")}</p>' if grouped else "")
+        lst = f'<div class="vtabs js-on" role="group" aria-label="Scenario">{filt}{note}{body}</div>'
+    panels = "".join(variant_panel(k, v) for k, v in enumerate(variants_))
+    tpl = "".join(_step_inspector(d, pid, p, s) for s in steps)
+    insp = (f'<aside class="vinsp js-on" aria-label="{L("Step inspector")}" aria-live="polite"><div class="vi-body"></div>'
+            f'<p class="vi-key muted"><span class="tag">[ID §]</span> {L("source in this base")} · '
+            f'<span class="nd">{L("UNAVAILABLE")}</span> {L("standard not available")}</p></aside>')
+    return (f'<div class="pwc"><div class="vwrap pw{"" if lst else " solo"}">{lst}<div class="vpanels">{panels}</div>{insp}'
+            f'<div class="vtpl" hidden>{tpl}</div></div></div>')
+
+
 def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
     steps = p.get("steps") or []
     by_id = {s["id"]: s for s in steps}
     variants_ = p.get("variants") or []
     n_unav = sum(1 for s in steps if s.get("unavailable"))
     legend = " ".join(_bd(b) for b in dict.fromkeys(s.get("boundary") for s in steps if s.get("boundary")))
-    def variant_panel(v: dict) -> str:
-        bds = list(dict.fromkeys(s.get("boundary") for i in v.get("sequence") or [] for s in steps if s["id"] == i and s.get("boundary")))
-        legend = " ".join(_bd(b) for b in bds) + (f' <span class="nd">{L("dashed red = standard not available", "czerwona przerywana = norma niedostępna")}</span>'
-                                                  if any(s.get("unavailable") for i in v.get("sequence") or [] for s in steps if s["id"] == i) else "")
-        return (f'<p class="vcond"><span class="muted">{L("When", "Kiedy")}:</span> {_e(v.get("condition", ""))}</p><p>{legend}</p>' + _variant_diagram(d, p, v, linker)
-                + "<ol>" + "".join(f'<li>{_e(next((s["name"] for s in steps if s["id"] == i), i))}</li>' for i in v.get("sequence") or [])
-                + "</ol>" + _not_specified(v.get("not_specified"))
-                + f'<p class="vsrc"><span class="muted">{L("Sources of this variant", "Źródła wariantu")}:</span> {_tag_refs(d, v.get("sources"))}</p>'
-                + _unavail(d, v.get("unavailable")))
-    vbar = ("" if len(variants_) < 2 else
-            '<div class="vtabs js-on" role="group" aria-label="Scenario">' + "".join(
-                f'<button type="button" data-v="{k}" aria-pressed="{"true" if k == 0 else "false"}" title="{_e(v.get("title", v["id"]))}">'
-                f'{_e(v.get("title", v["id"]))}</button>' for k, v in enumerate(variants_)) + "</div>")
-    panels = "".join(f'<div class="card vcard vpanel{" on" if k == 0 else ""}" data-v="{k}"><h3>{_e(v.get("title", v["id"]))}</h3>{variant_panel(v)}</div>'
-                     for k, v in enumerate(variants_))
-    # several scenarios: a list beside the selected one (the list is shown only with JavaScript; without it every panel shows)
-    variants = f'<div class="vwrap">{vbar}<div class="vpanels">{panels}</div></div>' if vbar else panels
+    variants = _scenarios(d, pid, p, linker)
     unav_steps = [s for s in steps if s.get("unavailable")]
     unav_box = ""
     if unav_steps:
@@ -1472,14 +1616,15 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
     head_tags = ("".join(_a_proto(x) for x in _proc_protocols(p))
                  + f'<span class="htag ok">{L("verified", "sprawdzono")} {_e(p.get("last_verified", ""))}</span>'
                  + f'<span class="htag">{L("confidence", "pewność")}: {_e(p.get("confidence", ""))}</span><span class="htag id">{_e(pid)}</span>')
+    present = (f'<a class="btn pbtn" href="#prezentacja" data-pres="{_e(pid)}" title="{L("Walk through the steps of the chosen scenario")}">'
+               f'{_ico("play", 16)}{L("Present")}</a>' if any(s.get("from") or s.get("to") for s in steps) else "")
     art = (f'<div class="pchips phead">{head_tags}</div>'
-           + f'<h1 class="ptitle">{_e(main)}{_pl(str(p.get("title", pid)) + " " + str(p.get("summary", "")))}</h1>'
+           + f'<div class="ptrow"><h1 class="ptitle">{_e(main)}{_pl(str(p.get("title", pid)) + " " + str(p.get("summary", "")))}</h1>{present}</div>'
            + (f'<div class="psub2">{_e(sub)}</div>' if sub else "")
            + (f'<p class="lead">{_e(summ)}</p>' if len(summ) < 420 else
               f'<div class="leadwrap"><p class="lead long">{_e(summ)}</p><button type="button" class="more js-on" aria-expanded="false">Read more</button></div>')
            + unav_box
            + glance
-           + f'<p><a class="wl pr-link" href="#prezentacja" data-pres="{_e(pid)}">{L("Present step by step")} &rarr;</a></p>'
            + _structurizr_link(pid, p)
            + _ptabs(pid, tabs))
     rows, used = [], set()
@@ -2079,7 +2224,9 @@ def view_prezentacja(d: dict) -> str:
                          for a in iso.PROCESS_ACTORS)
     _, anchors = iso.process_scene()
     anch = " ".join(f"{a}:{x:.1f},{y:.1f}" for a, (x, y) in anchors.items())
-    art = (f'<h1>{L("Processes step by step")}</h1><p class="muted">'
+    art = (f'<div class="pr-top"><a class="btn pr-exit" href="#procesy">{_ico("close", 16)}<span>{L("Exit to the process")}</span></a>'
+           f'<span class="muted small">Esc</span></div>'
+           f'<h1>{L("Processes step by step")}</h1><p class="muted">'
            + LH("Each step of a process as a move between roles: who sends, who receives, with the messages and sources "
                 "of that step. The picture is schematic; the steps, messages and source tags come from the process entries.")
            + '</p><div class="pr-bar"><label>' + L("Process", "Proces") + f' <select class="pr-proc">{opts}</select></label>'
@@ -2087,7 +2234,8 @@ def view_prezentacja(d: dict) -> str:
            + f'<div class="split"><div><div class="pr-stage iso-stage" data-anchors="{_e(anch)}">{iso.render_process_scene()}</div>'
            + f'<div class="pr-ctl"><button type="button" class="pr-prev">&larr; {L("Back")}</button><div class="pr-dots"></div>'
              f'<button type="button" class="pr-next primary">{L("Start")} &rarr;</button>'
-             f'<button type="button" class="pr-play" aria-pressed="false">{L("Play")}</button></div></div>'
+             f'<button type="button" class="pr-play" aria-pressed="false">{L("Play")}</button>'
+             f'<span class="pr-hint muted"><b></b> · <span class="kbd">←</span> <span class="kbd">→</span> {L("move")} · <span class="kbd">Space</span> {L("play")}</span></div></div>'
            + '<div class="side pane pr-panel" aria-live="polite">' + "".join(_pres_process(d, i, p) for i, p in procs.items())
            + actor_rows + "</div></div>")
     # The step panel is the content itself, so it sits beside the picture, not in the slide-in panel of related links.
@@ -2435,7 +2583,7 @@ article h2{font-size:21px;font-weight:700;letter-spacing:-.015em;margin:2.2em 0 
 .vwrap .vtabs button:hover{background:var(--hover);border-color:transparent}
 .vwrap .vtabs button[aria-pressed=true]{background:var(--act);border-left-color:var(--accent);color:var(--fg);font-weight:600}
 .vpanels{min-width:0}.cols>article .vpanels>.vpanel{border:0;box-shadow:none;margin:0;border-radius:0}
-.vtabs~.vpanels>.vpanel:not(.on){display:none}
+html.js .vtabs~.vpanels>.vpanel:not(.on){display:none}
 @media (max-width:860px){.acard .sec{grid-template-columns:minmax(0,1fr)}
   .vwrap{grid-template-columns:minmax(0,1fr)}.vwrap .vtabs{flex-direction:row;overflow-x:auto;position:static;border-right:0;border-bottom:1px solid var(--line)}
   .vwrap .vtabs button{white-space:nowrap;border-left:0;border-bottom:3px solid transparent}.vwrap .vtabs button[aria-pressed=true]{border-bottom-color:var(--accent)}}
@@ -2994,6 +3142,60 @@ dialog.peek::backdrop{background:rgba(15,20,28,.18)}
 .tbl.cmp.only-chg tr.d-same{display:none}
 .cmp-list{columns:2 280px;padding-left:18px}.cmp-list li{break-inside:avoid;margin:2px 0}
 .cmp-pair h2{display:flex;align-items:center;gap:8px;margin-top:0;border:0;padding:0}
+/* Process page (UX v3.2, stage U8): scenario list | diagram or steps list | step inspector */
+.ptrow{display:flex;align-items:flex-start;gap:16px}.ptrow .ptitle{flex:1;min-width:0}
+.pbtn{display:inline-flex;align-items:center;gap:7px;flex:none;margin-top:4px;border:1px solid var(--line2);border-radius:var(--r-m);padding:7px 16px;font-weight:600;background:var(--card);color:var(--fg);text-decoration:none}
+.pbtn:hover{border-color:var(--accent);color:var(--fg)}.pbtn svg{color:var(--accent)}
+.pwc{container-type:inline-size;margin-top:14px}.pwc .vwrap.pw{margin-top:0}
+.vwrap.pw{grid-template-columns:minmax(0,1fr)}
+.vwrap.pw .vtabs{flex-direction:column;flex-wrap:nowrap;position:static;max-height:260px;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding-bottom:6px}
+.vwrap.pw .vtabs button{display:block;width:100%;white-space:normal;border-bottom:0;border-left:3px solid transparent;max-width:none;padding:7px 14px;font-size:13px}
+.vwrap.pw .vtabs button[aria-pressed=true]{border-left-color:var(--accent)}.vwrap.pw .vtabs button[hidden]{display:none}
+.vfilter{margin:12px 12px 6px;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:13px;min-width:0}
+.vgnote{margin:0 14px 6px;font-size:11.5px;line-height:1.4}
+.vgrp>summary{padding:10px 14px 4px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.vgrp>summary .cnt{margin-left:4px}
+.vwrap.pw .vinsp{border-top:1px solid var(--line);padding:16px 18px 18px;font-size:13px;min-width:0}
+@container (min-width:720px){.vwrap.pw{grid-template-columns:minmax(0,1fr) 270px}.vwrap.pw .vtabs{grid-column:1/-1;max-height:220px}
+  .vwrap.pw .vinsp{border-top:0;border-left:1px solid var(--line);position:sticky;top:64px;max-height:calc(100vh - 90px);overflow:auto}}
+@container (min-width:1180px){.vwrap.pw:not(.solo){grid-template-columns:220px minmax(0,1fr) 290px}
+  .vwrap.pw .vtabs{grid-column:auto;position:sticky;top:64px;max-height:calc(100vh - 90px);border-right:1px solid var(--line);border-bottom:0}}
+.vhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.vhead h3{flex:1;min-width:0;margin:0}
+html.js .vwrap.pw:not(.lmode) .vsteps{display:none}html.js .vwrap.pw.lmode .vpanel figure.seq{display:none}
+.vsteps{list-style:none;margin:10px 0;padding:0;border-top:1px solid var(--line)}
+.vsteps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:1px 8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.vsteps li>.muted{grid-column:2;font-size:12.5px}.vs-n{grid-row:span 2;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.vs-b{font:inherit;font-weight:600;color:var(--fg);background:none;border:0;border-radius:4px;padding:0;text-align:left;cursor:pointer;justify-self:start}
+.vs-b:hover,.vs-b.sel{color:var(--accent-ink)}.vs-b.sel::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:7px;vertical-align:1px}
+.sq-hit{fill:transparent;stroke:none}.sq-step{cursor:pointer;outline:none}
+.sq-step:hover .sq-hit{fill:var(--hover)}
+.sq-step.sel .sq-hit{fill:var(--accent-dim);stroke:var(--accent);stroke-width:1.5}
+.sq-step:focus-visible .sq-hit{stroke:var(--accent);stroke-width:2;stroke-dasharray:5 3}
+.sq-cnt{fill:var(--muted);font:500 11.5px var(--font)}
+.vi-head{display:flex;align-items:center;gap:8px}
+.vi-head .stepn{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:999px;background:var(--brand-bg);color:var(--brand-fg);font-weight:700;font-size:13px}
+.vi-pos{flex:1;color:var(--muted);font-size:12.5px}
+.vi-nav{display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid var(--line2);background:var(--card);color:var(--fg);cursor:pointer}
+.vi-nav svg{width:16px;height:16px}.vi-nav:disabled{opacity:.35;cursor:default}.vi-nav:not(:disabled):hover{border-color:var(--accent)}
+.vinsp .ins-name{margin:12px 0 4px;font-size:16px;line-height:1.3}
+.vinsp .ins-ft{margin:0 0 8px;color:var(--fg2)}
+.vinsp h4{margin:16px 0 6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.vinsp .ins-desc{margin:10px 0 0;line-height:1.5}
+.ins-msgs,.ins-in{list-style:none;margin:0;padding:0}.ins-msgs li{margin:4px 0}
+.ins-doc{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin:5px 0}.ins-doc>.muted{font:500 11.5px var(--mono);min-width:56px}
+.ins-v{font:inherit;color:var(--accent-ink);background:none;border:0;border-radius:4px;padding:3px 0;text-align:left;cursor:pointer}
+.ins-v:hover{text-decoration:underline}.ins-v.on{color:var(--fg);font-weight:600;cursor:default;text-decoration:none}
+.ins-link{margin:16px 0 0;font-size:12.5px}
+.vi-key{margin:16px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;line-height:1.7}.vi-key .tag{pointer-events:none}
+/* Present mode (UX v3.2, stage U8): exit to the process, the steps as a segmented bar, keys */
+.pr-top{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.pr-exit{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);border-radius:var(--r-m);padding:6px 14px;font-weight:600;background:var(--card);color:var(--fg);text-decoration:none}
+.pr-exit:hover{border-color:var(--accent);color:var(--fg)}article .pr-exit,article .pr-exit span,article .pbtn{text-decoration:none}
+.pr-ctl{justify-content:flex-start}
+.pr-dots{order:-1;flex:1 0 100%;max-width:none;flex-wrap:nowrap;gap:4px;margin-bottom:4px}
+.pr-dots button{flex:1;width:auto;height:6px;border-radius:2px;background:var(--line)}
+.pr-dots button.done{background:#f28c00}.pr-dots button.on{background:var(--fg)}
+.pr-hint{margin-left:auto;font-size:12.5px}
 /* Command palette (UX v3.2, stage U5): Ctrl K, / or the top search box; one list grouped by kind */
 dialog.pal{width:640px;max-width:calc(100vw - 24px);max-height:min(640px,calc(100vh - 80px));margin:10vh auto auto;padding:0;border:0;border-radius:var(--r-xl);background:var(--card);color:var(--fg);box-shadow:var(--shadow-l);display:none;flex-direction:column;overflow:hidden}
 dialog.pal[open]{display:flex}
@@ -3608,7 +3810,7 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
                               "topic": _txt(u.get("topic", ""), "en"), "paid": bool(u.get("paid")),
                               "no_purchase": bool(u.get("no_purchase")), "cited_by": [_txt(x, "en") for x in u.get("cited_by") or []],
                               "links": [{"t": x.get("title") or x.get("name"), "u": x["url"]} for x in (u.get("links") or []) + (u.get("publishers") or [])]}
-    js_data["ico"] = {k: _ico(k, 18) for k in ("flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert")}
+    js_data["ico"] = {k: _ico(k, 18) for k in ("flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert", "prev", "next")}
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
@@ -3667,7 +3869,7 @@ MAIN.addEventListener('keydown',e=>{const t=e.target.closest('.iso-list li');if(
 
 # Step-by-step process presentation: delegated handlers on <main>, like ISO_JS; state in PR.
 PRES_JS = r"""
-const PR={sec:null,p:null,seq:[],i:-1,timer:null,raf:null,want:null};
+const PR={sec:null,p:null,seq:[],i:-1,timer:null,raf:null,want:null,wantV:null,wantI:null};
 function prQ(sel){return PR.sec?PR.sec.querySelector(sel):null}
 function prAll(sel){return PR.sec?[...PR.sec.querySelectorAll(sel)]:[]}
 function prHi(list){const svg=prQ('.pr-stage svg');if(!svg)return;svg.classList.toggle('focus',list.length>0);
@@ -3693,7 +3895,9 @@ function prVar(vid){const P=PR.p,v=P.querySelector('.pr-v[data-vid="'+CSS.escape
   prQ('.pr-var').value=v?vid:'all';P.querySelector('.pr-n').textContent=PR.seq.length+' '+T('steps','');PR.i=-1;prStop();prRender()}
 function prRender(){const n=PR.seq.length,P=PR.p;
   prQ('.pr-dots').innerHTML=PR.seq.map((_,k)=>'<button type="button" data-k="'+k+'" class="'+(k===PR.i?'on':k<PR.i?'done':'')+'" aria-label="'+T('Step','')+' '+(k+1)+'"'+(k===PR.i?' aria-current="step"':'')+'></button>').join('');
-  prQ('.pr-prev').disabled=PR.i<0;const nx=prQ('.pr-next');nx.disabled=PR.i>=n-1;nx.innerHTML=(PR.i<0?T('Start',''):T('Next',''))+' &rarr;';
+  prQ('.pr-prev').disabled=PR.i<0;const nx=prQ('.pr-next');nx.disabled=PR.i>=n-1;nx.innerHTML=(PR.i<0?T('Start',''):T('Next step',''))+' &rarr;';
+  const ex=prQ('.pr-exit');if(ex){ex.href='#proces--'+P.dataset.pid;ex.querySelector('span').textContent=PR.i<0?T('Exit to the process',''):T('Exit to the process at step','')+' '+(PR.i+1)}
+  const hn=prQ('.pr-hint b');if(hn)hn.textContent=PR.i<0?T('Overview',''):T('Step','')+' '+(PR.i+1)+' '+T('of','')+' '+n;
   P.hidden=false;prAll('.pr-a').forEach(x=>x.hidden=true);
   P.querySelectorAll('.pr-st').forEach(x=>x.hidden=true);P.querySelector('.pr-ov').hidden=PR.i>=0;
   if(PR.i<0){prClear();prHi((P.dataset.actors||'').split(' ').filter(Boolean));return}
@@ -3705,9 +3909,11 @@ function prPlay(){if(PR.timer)return prStop();const b=prQ('.pr-play');b.textCont
   if(PR.i>=PR.seq.length-1)PR.i=-1;PR.timer=setInterval(()=>{if(PR.i>=PR.seq.length-1)prStop();else prGo(PR.i+1)},4500);prGo(PR.i+1)}
 function prActor(a){prStop();prClear();prHi([a]);const box=prQ('.pr-a[data-actor="'+CSS.escape(a)+'"]');if(!box)return;
   prAll('.pr-p,.pr-a').forEach(x=>x.hidden=x!==box);if(NARROW)box.scrollIntoView({block:'nearest'})}
-function prInit(sec){const want=PR.want;PR.want=null;const fresh=PR.sec!==sec;PR.sec=sec;
-  if(want)prSet(want);else if(fresh||!PR.p)prSet(PR.p&&fresh?PR.p.dataset.pid:prQ('.pr-proc').value)}
-document.addEventListener('click',e=>{const a=e.target.closest('a[data-pres]');if(a)PR.want=a.dataset.pres});
+function prInit(sec){const want=PR.want,wv=PR.wantV,wi=PR.wantI;PR.want=PR.wantV=PR.wantI=null;const fresh=PR.sec!==sec;PR.sec=sec;
+  if(want){prSet(want,wv||undefined);if(wi!=null)prGo(wi)}else if(fresh||!PR.p)prSet(PR.p&&fresh?PR.p.dataset.pid:prQ('.pr-proc').value)}
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-pres]');if(a){PR.want=a.dataset.pres;
+  if(a.classList.contains('pbtn')){PR.wantV=a.dataset.presV||null;PR.wantI=0}}
+  const x=e.target.closest('.pr-exit');if(x&&PR.p)PW.want={pid:PR.p.dataset.pid,vid:prQ('.pr-var').value,sid:PR.i>=0?PR.seq[PR.i]:null}});
 MAIN.addEventListener('change',e=>{if(!PR.sec||!PR.sec.contains(e.target))return;
   if(e.target.matches('.pr-proc'))prSet(e.target.value);else if(e.target.matches('.pr-var'))prVar(e.target.value)});
 MAIN.addEventListener('click',e=>{if(!PR.sec||!PR.sec.contains(e.target))return;const t=e.target;
@@ -3718,7 +3924,8 @@ MAIN.addEventListener('click',e=>{if(!PR.sec||!PR.sec.contains(e.target))return;
 document.addEventListener('keydown',e=>{if(!PR.sec||PR.sec.hidden||curId()!=='prezentacja')return;const t=e.target;
   if(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName)&&e.key===' ')return;if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
   if(e.key==='ArrowRight'){prStop();prGo(PR.i+1)}else if(e.key==='ArrowLeft'){prStop();prGo(PR.i-1)}
-  else if(e.key===' '){e.preventDefault();prPlay()}});
+  else if(e.key===' '){e.preventDefault();prPlay()}
+  else if(e.key==='Escape'&&!document.querySelector('dialog[open]')){const x=prQ('.pr-exit');if(x){prStop();x.click()}}});
 """
 
 
@@ -4083,8 +4290,39 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-mmv]');if
   if(v){v.click();v.scrollIntoView({block:'center'})}});
 document.addEventListener('click',e=>{const b=e.target.closest('.ptabs button');if(b)ptab(b);
   const mr=e.target.closest('.more');if(mr){const l=mr.previousElementSibling,o=!l.classList.contains('open');l.classList.toggle('open',o);mr.setAttribute('aria-expanded',o);mr.textContent=o?'Show less':'Read more'}
-  const v=e.target.closest('.vtabs button');if(v){const bar=v.parentElement;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===v));
-    (bar.closest('.vwrap')||bar.parentElement).querySelectorAll('.vpanel').forEach(p=>p.classList.toggle('on',p.dataset.v===v.dataset.v))}});
+  const v=e.target.closest('.vtabs button');if(v){const bar=v.closest('.vtabs');bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===v));
+    const w=bar.closest('.vwrap')||bar.parentElement;w.querySelectorAll('.vpanel').forEach(p=>p.classList.toggle('on',p.dataset.v===v.dataset.v));
+    if(w.classList.contains('pw'))pwSel(w,w.dataset.sid)}});
+// Process page scenarios (UX v3.2, stage U8): scenario filter, Diagram or Steps list, and the step inspector.
+const PW={want:null};
+function pwPanel(w){return w.querySelector('.vpanel.on')||w.querySelector('.vpanel')}
+function pwSel(w,sid){const P=pwPanel(w);if(!P)return;const seq=(P.dataset.seq||'').split(' ').filter(Boolean);
+  if(!sid||!seq.includes(sid))sid=seq[0];if(!sid)return;w.dataset.sid=sid;
+  P.querySelectorAll('.sq-step,.vs-b').forEach(x=>{const on=x.dataset.step===sid;x.classList.toggle('sel',on);if(on)x.setAttribute('aria-current','step');else x.removeAttribute('aria-current')});
+  const t=w.querySelector('template[data-insp="'+CSS.escape(sid)+'"]'),b=w.querySelector('.vi-body');if(!t||!b)return;
+  const k=seq.indexOf(sid),g=P.querySelector('.sq-step[data-step="'+CSS.escape(sid)+'"]'),n=g&&g.dataset.n;
+  b.innerHTML='<div class="vi-head"><span class="stepn">'+(n||'&middot;')+'</span><span class="vi-pos">'+T('Step','')+' '+(k+1)+' '+T('of','')+' '+seq.length+'</span>'
+    +'<button type="button" class="vi-nav" data-d="-1" aria-label="'+T('Previous step','')+'"'+(k<1?' disabled':'')+'>'+D.ico.prev+'</button>'
+    +'<button type="button" class="vi-nav" data-d="1" aria-label="'+T('Next step','')+'"'+(k>=seq.length-1?' disabled':'')+'>'+D.ico.next+'</button></div>';
+  b.appendChild(t.content.cloneNode(true));
+  b.querySelectorAll('.ins-v').forEach(x=>{const on=x.dataset.v===P.dataset.v;x.classList.toggle('on',on);x.disabled=on});
+  const sec=w.closest('section'),pb=sec&&sec.querySelector('.pbtn');if(pb)pb.dataset.presV=P.dataset.vid}
+function pwInit(sec){sec.querySelectorAll('.vwrap.pw').forEach(w=>{const want=PW.want&&sec.id==='proces--'+PW.want.pid?PW.want:null;
+  if(want){PW.want=null;const P=w.querySelector('.vpanel[data-vid="'+CSS.escape(want.vid||'')+'"]'),b=P&&w.querySelector('.vtabs button[data-v="'+P.dataset.v+'"]');
+    if(b)b.click();pwSel(w,want.sid);const g=want.sid&&w.querySelector('.vpanel.on .sq-step.sel');if(g)g.scrollIntoView({block:'center'})}
+  else if(!w.dataset.sid)pwSel(w)})}
+MAIN.addEventListener('click',e=>{const w=e.target.closest('.vwrap.pw');if(!w)return;
+  const s=e.target.closest('.sq-step,.vs-b');if(s){pwSel(w,s.dataset.step);return}
+  const nv=e.target.closest('.vi-nav');if(nv){const seq=(pwPanel(w).dataset.seq||'').split(' ').filter(Boolean),k=seq.indexOf(w.dataset.sid)+ +nv.dataset.d;
+    if(seq[k]){pwSel(w,seq[k]);const f=w.querySelector('.vi-nav[data-d="'+nv.dataset.d+'"]');if(f&&!f.disabled)f.focus()}return}
+  const iv=e.target.closest('.ins-v');if(iv){const b=w.querySelector('.vtabs button[data-v="'+iv.dataset.v+'"]');if(b){b.click();b.scrollIntoView({block:'nearest'})}return}
+  const m=e.target.closest('[data-vm]');if(m){const l=m.dataset.vm==='l';w.classList.toggle('lmode',l);
+    w.querySelectorAll('[data-vm]').forEach(x=>x.setAttribute('aria-pressed',(x.dataset.vm==='l')===l))}});
+MAIN.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('.sq-step');if(!g||!['Enter',' '].includes(e.key))return;
+  e.preventDefault();pwSel(g.closest('.vwrap.pw'),g.dataset.step)});
+MAIN.addEventListener('input',e=>{const f=e.target.closest('.vfilter');if(!f)return;const q=f.value.trim().toLowerCase(),bar=f.closest('.vtabs');
+  bar.querySelectorAll('button[data-v]').forEach(b=>b.hidden=!!q&&!b.textContent.toLowerCase().includes(q));
+  bar.querySelectorAll('.vgrp').forEach(g=>{const any=[...g.querySelectorAll('button[data-v]')].some(b=>!b.hidden);g.hidden=!any;if(q&&any)g.open=true})});
 document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('.ptabs button');if(!b||!['ArrowLeft','ArrowRight'].includes(e.key))return;
   const all=[...b.parentElement.querySelectorAll('button')],n=all[(all.indexOf(b)+(e.key==='ArrowRight'?1:all.length-1))%all.length];n.focus();ptab(n)});
 document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!b)return;
@@ -4222,7 +4460,7 @@ PEEK.addEventListener('click',e=>{if(e.target===PEEK||e.target.closest('#peekx')
 // Compare versions (UX v3.2, stage U7): "Changes only" hides the rows without a difference
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmp]');if(!b)return;const t=b.closest('section').querySelector('.tbl.cmp');
   b.parentElement.querySelectorAll('[data-cmp]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(t)t.classList.toggle('only-chg',b.dataset.cmp==='changes')});
-function applyLens(sec){if(!sec)return;vtabsInit(sec);const id=sec.id,off=!STACK.length||LALL.has(id);
+function applyLens(sec){if(!sec)return;vtabsInit(sec);pwInit(sec);const id=sec.id,off=!STACK.length||LALL.has(id);
   sec.querySelectorAll('[data-lens]').forEach(c=>{const items=[...c.querySelectorAll('[data-protos]')];let hid=[];
     items.forEach(el=>{const h=!off&&!inStack(el);el.hidden=h;if(h)hid.push(el)});
     c.querySelectorAll('.lgroup').forEach(g=>{const it=[...g.querySelectorAll('[data-protos]')];g.hidden=it.length>0&&it.every(x=>x.hidden)});
