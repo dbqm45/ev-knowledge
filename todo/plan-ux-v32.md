@@ -1,0 +1,156 @@
+# Plan: implement the UX v3.2 design (modern layout)
+
+Goal: the knowledge site (`tools/render_site.py`, served by `tools/ev_web.py` and opened as one file by
+`tools/open_site.py`) gets the structure of the UX v3.1 proposal and the look of the v3.2 canvas. Nothing in the
+knowledge base changes; this is a change of the page only.
+
+Opened 2026-12-13 at the owner's request. Nothing from this plan is implemented yet.
+
+## Design sources
+
+- Canvas "EV Intelligence — UX v3.2, nowoczesny layout" (16 boards): the look. Board `Main` lists the tokens and the
+  five rules (cards instead of lines, one typeface, blue only for actions, a photo only on Explore, pill-shaped
+  controls).
+- Canvas "EV Intelligence — UX v3.1, propozycje zmian" (19 boards): the behaviour. Board `Main` is the audit with 13
+  findings, `IA` the four spaces, `AllScreens` maps every current screen to a space and a board.
+- Canvas "EV Intelligence — wspólny design v3": the earlier visual design, kept only for the isometric drawings.
+
+## Where the page stands today
+
+- One generator, `tools/render_site.py` (about 3,400 lines): the CSS is the `CSS` string, the views are `view_*`
+  functions, the shell is `_page()`, the navigation is `RAIL_ITEMS` / `RAIL` (12 views and a "Browse" panel with the
+  taxonomy tree) and `BNAV` on phones.
+- Theme "redesign stage 2": light by default, a dark theme under `html[data-theme="dark"]`, accent teal `#0f766e`,
+  font stack `Inter, Figtree, system-ui` with no web font loaded.
+- Two delivery modes: the static page (every view an embedded `<template>`) and the server shell
+  (`render_parts()`, views loaded from `/site/views/<id>`, `DYNAMIC_VIEWS` rendered per request from the database).
+- Explore (`view_explore`) already computes its numbers from the data; `tests/test_site_values_from_data.py` guards
+  that rule.
+- Tests that read the markup: `tests/test_render_site.py` (41 tests), `tests/test_ev_web.py`,
+  `tests/test_site_equipment.py`, `tests/test_site_values_from_data.py`. They look for classes such as `tree`,
+  `tree-panel`, `topbar`, `stat`, `card` and for `data-theme`.
+
+## Rules for every stage
+
+- Values on the page come from the data, never from a board. The boards use real counts from 2026-12-13; the code
+  computes them. Where a target is missing (a card, a process), the element is hidden, not faked.
+- View ids and URLs (`#proces--…`, `#akcja--…`, `#komunikat--…`) stay as they are, so links from skills, MCP answers
+  and bookmarks keep working. New spaces are a grouping in the navigation, not new routes.
+- Protocol badge colours stay as they are (owner decision).
+- Both modes work after each stage: static file and server shell, with and without `EV_DB_URL`.
+- UI text is English; Polish content keeps its `PL` marker.
+- One stage = one pull request with screenshots at 1440 px and 390 px next to the matching board. Gates:
+  `python3 -m unittest discover tests`, `python3 tools/skill_check.py`, a render of both modes.
+
+## Decisions for the owner before stage U1
+
+| # | Question | Options | Proposal |
+|---|----------|---------|----------|
+| D1 | Accent colour | keep teal `#0f766e`; blue `#0A4F9E` from the canvases | blue, as on all v3 boards |
+| D2 | Typeface | system stack as today; Instrument Sans served with the page | Instrument Sans, self-hosted (OFL), latin and latin-ext only |
+| D3 | Explore photo | AI-generated image from the canvas; own photo; no photo | the canvas image, with its origin recorded (U3) |
+| D4 | Navigation | 12-item rail as today; four spaces with a context panel (v3.1) | four spaces |
+| D5 | Dark theme | derive from the new tokens in U1; drop it | derive in U1 |
+| D6 | Order | look first (U1 to U3), behaviour after; or one space at a time | look first: visible result early, small diffs |
+
+## Stages
+
+### U1. Tokens and the card layout (CSS only)
+
+- Replace the values of the existing variables in `CSS`, keeping their names (the graph script reads `--bg`,
+  `--card`, `--fg`, `--muted`, `--accent`): canvas `#F2F3F5`, surface `#FFFFFF`, ink `#151A21`, accent per D1, lines
+  `#E4E7EB` / `#EEF0F3`, radii 10 / 18 / 20 px, the two shadows from the canvas.
+- Rail, tree panel and content become separate white cards on the grey background; top bar without its bottom line;
+  search field and icon buttons without borders, with a shadow.
+- Buttons, chips and segmented controls pill-shaped; the active state is the accent with white text everywhere
+  (navigation, chips, segments, tabs).
+- Font per D2: `@font-face` from files in the repo; in the static page the two `woff2` files are embedded once.
+- Dark theme per D5: the same structure, the shadows replaced by lines.
+- Done when: the current screens look like the canvas without any markup change, contrast of text 4.5:1 checked in
+  both themes, the tests pass unchanged.
+
+### U2. Shell: four spaces and the context panel
+
+- `RAIL_ITEMS` becomes four spaces (Explore, Reference, Knowledge, Workspace) plus Settings; a context panel lists
+  the views of the current space with counts from the data and the icons from board `Shell`.
+- Map every view id to a space (the table on board `AllScreens` of the v3.1 canvas); the active space and item follow
+  the URL hash.
+- The taxonomy tree moves from the "Browse" panel into the context panel of Knowledge.
+- `BNAV` on phones: the same four spaces.
+- Tests: update the tests that look for `tree-panel` and `rmenu`; add a test that every view id has a space.
+
+### U3. Explore with the photo
+
+- Hero card from board `Explore`: heading, search, example queries, photo on the right with the fade to the left.
+- Image: export from the canvas upload, store as `webp` in two widths (about 1600 and 800 px), served by the server
+  and embedded in the static page only in the small size. Record its origin and licence next to the file (generated
+  with Figma AI on 2026-12-13, no brand, no people).
+- Three hotspots, each built from the data: connector to the action `unlock-connector`, station to the messages
+  station → CSMS with the field count of `TransactionEvent` from its card, car to the process
+  `ac-charging-rfid`. A hotspot whose target is missing is not drawn. On phones the hotspots become a list under the
+  photo.
+- Stat tiles, tasks, "Recently verified" (from the verification dates of the cards) and "Continue" (local
+  storage, this browser only).
+- Tests: extend `test_site_values_from_data.py` to the hero and the hotspots.
+
+### U4. Protocol lens "Your stack"
+
+- Choice of protocol versions in the top bar, kept in local storage and in the link; lists show the chosen versions
+  first and say how many are hidden; an empty result offers the other versions (board `States`).
+
+### U5. Command palette (Ctrl K)
+
+- One search for the whole site on the existing search index; groups by kind; keyboard map from board `States`.
+
+### U6. Object pages and source peek
+
+- Version tabs and the "Connected" panel on action and message pages (board `ObjectPage`).
+- Source peek: a side sheet that opens from any clause tag and shows the registry entry (board `SourcePeek`); a tag
+  to an unavailable standard says so in amber. Data only from `sources/*.yaml` and `sources/niedostepne.yaml`.
+
+### U7. Compare versions
+
+- Field table of one message in two protocol versions, changed rows first (board `Compare`); counts computed from
+  the cards; a card missing in one version is shown as "No card in this base yet".
+
+### U8. Process page
+
+- Scenario groups in the context column, diagram without tags, step inspector on the right, steps list as the text
+  alternative (boards `Process` and `States`).
+- Present mode keeps its behaviour and gets the new look (board `Present`).
+
+### U9. Requirements checklist
+
+- Topics as chips, progress, states per requirement, export to CSV and Markdown; kept in this browser until the
+  server can store it in Workspace (board `Checklist`).
+
+### U10. Knowledge and Workspace
+
+- Knowledge: taxonomy tree in the context panel, domain table with gaps, Table / Map / Graph as three views of one
+  place (board `Knowledge`).
+- Workspace in the static page: the "needs the platform server" state (board `Workspace`); in the server the four
+  existing views keep their behaviour in the new frame.
+
+### U11. Site configurations
+
+- List of configurations with filter, drawing with numbered objects in sync with the list, arrow keys between
+  objects (board `SiteConfiguration`). The equipment entries and tags stay as they are.
+
+### U12. States, accessibility, phone
+
+- Focus ring, keyboard shortcuts, empty and error states, `prefers-reduced-motion`, phone layouts from board
+  `Mobile` (search full screen, steps as a list, source peek as a bottom sheet).
+- A last pass over both themes and both modes with screenshots of every board.
+
+## Risks
+
+- Page weight of the static file: the photo and the fonts add to it. Budget: the static page grows by at most 250 kB.
+- U2 changes the navigation everyone knows; links stay valid, but the owner should try U2 before U3 starts.
+- The single `render_site.py` file grows; splitting the CSS and the scripts into separate files under `tools/site/`
+  can be done in U1 without changing the output.
+- The dark theme of the new components is not drawn on any board; it is derived in each stage and reviewed in U12.
+
+## Not in this plan
+
+- New knowledge, new kinds or changes to the MCP answers.
+- The translation stages E2 to E6 (`todo/plan-english.md`).
