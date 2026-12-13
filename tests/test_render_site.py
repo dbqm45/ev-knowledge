@@ -512,6 +512,31 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("--on-bg:#0a4f9e", self.page)                       # the filled current item
         self.assertIn('href="#protokol--ocpp-2.1" style="--c:var(--p21)"', self.page)
 
+    def test_protocol_lens_versions_and_marked_items(self):
+        # UX v3.2, stage U4: the lens lists every protocol version with its counts from the data
+        kb = self.data["kb"]
+        self.assertIn('id="lensbtn"', self.page)
+        for x in rs.protocol_ids(self.data):
+            self.assertIn(f'<input type="checkbox" value="{x}">', self.page)
+            n_m = sum(1 for m in kb["messages"].values() if m.get("protocol") == x)
+            row = self.page[self.page.index(f'<input type="checkbox" value="{x}">'):]
+            self.assertIn(f"{n_m} messages" if n_m != 1 else "1 message", row[:row.index("</label>")])
+        # lists and the action page mark their items with the protocols, so the script can filter them
+        for i, p in kb["processes"].items():
+            self.assertIn(f'data-protos="{" ".join(rs._proc_protocols(p))}"><div class="pchips">', self.body)
+        akcje = self.body[self.body.index('<section id="akcje">'):]
+        akcje = akcje[:akcje.index("</section>")]
+        self.assertIn('data-lens="actions"', akcje)
+        self.assertEqual(akcje.count("<li data-protos="), len(kb["actions"]))
+        a = rs.view_akcja(self.data, "unlock-connector", kb["actions"]["unlock-connector"])
+        self.assertIn('<div data-lens="versions">', a)
+        self.assertEqual(a.count('class="card acard" data-protos="'), len(kb["actions"]["unlock-connector"]["variants"]))
+        # search results carry the protocols too
+        blob = json.loads(self.page[self.page.index('<script id="data" type="application/json">') + 42:].split("</script>")[0])
+        self.assertEqual({tuple(x["p"]) for x in blob["kb"] if x["k"] == "komunikat" and x["id"].startswith("ocpp-1.6/")},
+                         {("ocpp-1.6",)})
+        self.assertEqual([v["id"] for v in blob["lens"]], [v["id"] for v in rs._lens_versions(self.data)])
+
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]
         self.assertEqual([i for i in ids if rs.space_of(i) is None], [])

@@ -89,6 +89,16 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
   Not done here: "Your stack" in the eyebrow and the tiles (U4), "Compare versions" and "Check an implementation"
   as tasks (U7, U9).
 
+- **U4 done (2026-12-13).** "Your stack" sits in the top bar (`lens_html()`): a popover with the protocol versions of
+  the base, grouped by family, each with its counts of processes and messages from the data. The choice is kept in
+  local storage (`ev-stack`) and in the link (`?stack=ocpp-2.0.1,ocpi-2.3.0`); no choice means all versions. Lists
+  mark their items with `data-protos` inside a `data-lens` container: the process cards, the action list (categories
+  with no visible action are hidden) and the version cards of an action page. A bar over the list says how many items
+  it hides and in which versions, with "Show all"; an empty list offers "Show N in …" (board `States`). Search does
+  the same with the `p` field of each record (requirements have no protocol and always show). Not done here: the
+  choice "Other versions on a page: as tabs, hidden, side by side" from board `Lens` (side by side is the comparison of
+  U7), and the stack in the Explore heading.
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
