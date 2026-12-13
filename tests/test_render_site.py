@@ -545,7 +545,7 @@ class TestModelViews(unittest.TestCase):
             self.assertIn(needle, self.page)
         self.assertNotIn("$('#q').focus();$('#q').select()", self.page)
         blob = json.loads(self.page[self.page.index('<script id="data" type="application/json">') + 42:].split("</script>")[0])
-        self.assertEqual(sorted(blob["ico"]), sorted(["flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert"]))
+        self.assertEqual(sorted(blob["ico"]), sorted(["flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert", "prev", "next"]))
         # the PL mark follows the cards: a Polish title gets it, an English one does not
         kb = self.data["kb"]
         marked = {(x["k"], x["id"]) for x in blob["kb"] if x.get("pl")}
@@ -628,6 +628,44 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("a gap in this base, not a change", rs.view_porownaj(self.data))
         msg = rs.view_komunikat(self.data, "ocpp-2.0.1/TransactionEvent", a)
         self.assertIn('href="#porownaj--ocpp-2.0.1--ocpp-2.1--TransactionEvent"', msg)
+
+    def test_process_page_scenarios_inspector_and_present(self):
+        # UX v3.2, stage U8 (boards Process, States, Present, IA rule 2)
+        pid = "ac-charging-rfid"
+        p = self.data["kb"]["processes"][pid]
+        sec = self.body[self.body.index(f'<section id="proces--{pid}">'):]
+        sec = sec[:sec.index("</section>")]
+        steps = {s["id"]: s for s in p["steps"]}
+        # the diagram has no tag chips: one focusable group per step with the number of its tags
+        self.assertNotIn('class="sq-chip"', sec)
+        v0 = sec[sec.index('data-v="0" data-vid='):sec.index('data-v="1" data-vid=')]
+        seq0 = [i for i in p["variants"][0]["sequence"] if i in steps]
+        self.assertEqual(re.findall(r'<g class="sq-step" data-step="([^"]+)"', v0), seq0)
+        for i in seq0:
+            k = len(steps[i].get("sources") or [])
+            if k:
+                self.assertIn(f'>{k} {"tag" if k == 1 else "tags"}</text>', v0)
+        # the steps list is the text alternative: the same steps in the same order
+        self.assertEqual(re.findall(r'class="vs-b" data-step="([^"]+)"', v0), seq0)
+        # one inspector template per step, with every tag of that step
+        self.assertEqual(sec.count("<template data-insp="), len(steps))
+        for sid, st in steps.items():
+            t = sec[sec.index(f'<template data-insp="{sid}">'):]
+            t = t[:t.index("</template>")]
+            for tag in st.get("sources") or []:
+                self.assertIn(f'[{str(tag).strip("[]")}]', t)
+        # scenario groups follow the section each scenario cites first (the cards have no group field)
+        counts = [int(n) for n in re.findall(r'<details class="vgrp" open><summary>.*?<span class="cnt">(\d+)</span>', sec)]
+        self.assertEqual(sum(counts), len(p["variants"]))
+        self.assertEqual(rs._variant_group(p["variants"][0])[0], "201-P2 E")
+        self.assertIn(f'placeholder="Filter {len(p["variants"])} scenarios"', sec)
+        # Present opens the step-by-step view; the context panel no longer lists it
+        self.assertIn(f'class="btn pbtn" href="#prezentacja" data-pres="{pid}"', sec)
+        self.assertNotIn("Present step by step", sec)
+        self.assertNotIn('href="#prezentacja"', rs.tree(self.data))
+        self.assertIn('class="btn pr-exit"', dict(rs._views(self.data))["prezentacja"])
+        for fn in ("function pwSel", "function pwInit", "PR.wantI"):
+            self.assertIn(fn, self.page)
 
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]

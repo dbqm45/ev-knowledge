@@ -185,7 +185,7 @@ class ProcessSceneTest(unittest.TestCase):
         self.assertNotIn("tag-bad", self.html)
 
     def test_navigation_process_link_and_script(self):
-        self.assertIn('href="#prezentacja"', self.rs.tree(self.data))
+        self.assertNotIn('href="#prezentacja"', self.rs.tree(self.data))   # UX v3.2 U8: opened from the process page
         views = dict(self.rs._views(self.data))
         self.assertIn('data-pres="ac-charging-16"', views["proces--ac-charging-16"])
         page = self.rs.render(self.data)

@@ -143,6 +143,34 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
     base, not a change in the standard.
   - **Message pages.** "Compare with …" next to the version tabs.
 
+- **U8 done (2026-12-13).**
+  - **Scenarios tab, three columns.** The scenario list, the diagram of the chosen scenario, and the step inspector.
+    The columns follow the width of the page (container query). On a narrower page the list sits above the diagram
+    and the inspector stays to the right. On a phone everything is in one column.
+  - **Groups and filter.** A process with six or more scenarios gets a filter. Its list is grouped by what each
+    scenario cites first: the document and the letter of the use case (`201-P2 E01–E14`), or the top-level section
+    (`OCPI230 §13.3.1–§13.3.4`). The cards have no group field, and the names of the functional blocks are not in the
+    data, so the groups are not named from memory.
+  - **Deviation from the board.** The list sits in the tab, not in the context column. That column lists the
+    Reference sections and hides on narrow screens.
+  - **The diagram.** It shows "N tags" in place of the tag chips. Each step is a focusable group: a click, Enter or
+    Space opens the step in the inspector. Lanes are narrower (230 px) and a wide diagram scrolls sideways.
+  - **Inspector.**
+    - Step number and position, with previous and next.
+    - From → to, and the messages paired request → response.
+    - The description.
+    - The tags grouped by document, and the unavailable standards.
+    - The other scenarios that contain the step.
+    - A link to the step in the Steps tab. A link to the step itself is not done, because the address of a page has
+      no step part.
+  - **Diagram / Steps list.** A switch per scenario. The steps list is the text alternative: the same steps, numbered
+    like the diagram, with from → to, the number of tags and UNAVAILABLE.
+  - **Present.**
+    - The button in the process heading opens the step-by-step view at the first step of the chosen scenario.
+    - The view has "Exit to the process at step N" (also Esc), which comes back to that step.
+    - Steps show as a segmented bar, with "Next step" and the keys.
+    - "Processes step by step" left the context panel; the view stays at `#prezentacja`.
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
