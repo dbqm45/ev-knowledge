@@ -501,13 +501,43 @@ class TestModelViews(unittest.TestCase):
         self.assertNotIn(">0 actions<", sec)
 
     def test_icon_rail_tree_panel_and_protocol_colours(self):
-        for needle in ('class="rail js-on"', 'id="rmenu"', 'aria-controls="tree-panel"', 'id="tree-panel"', 'id="qkbd"'):
+        for needle in ('class="rail js-on"', 'id="ctxbtn"', 'aria-controls="tree-panel"', 'id="tree-panel"', 'id="qkbd"'):
             self.assertIn(needle, self.page)
-        for h in ("start", "procesy", "akcje", "aktorzy", "techniczny", "wymagania", "mapa", "graf", "zrodla"):
-            self.assertIn(f'class="ri" href="#{h}"', self.page)
+        self.assertNotIn('id="rmenu"', self.page)
+        # UX v3.2, stage U2: the rail holds the four spaces, each opening its first view
+        for h, sp in (("start", "explore"), ("procesy", "reference"), ("techniczny", "knowledge"), ("aktualizacje", "workspace")):
+            self.assertIn(f'class="ri" href="#{h}" data-space="{sp}"', self.page)
+            self.assertIn(f'<a href="#{h}" data-space="{sp}">', self.page)          # the same spaces on phones
         self.assertIn("--accent:#0a4f9e", self.page)                      # UX v3.2 accent (decision D1)
         self.assertIn("--on-bg:#0a4f9e", self.page)                       # the filled current item
         self.assertIn('href="#protokol--ocpp-2.1" style="--c:var(--p21)"', self.page)
+
+    def test_every_view_has_a_space(self):
+        ids = [i for i, _ in rs._views(self.data)]
+        self.assertEqual([i for i in ids if rs.space_of(i) is None], [])
+        self.assertEqual({rs.space_of(i) for i in ids}, {"explore", "reference", "knowledge", "workspace"})
+        self.assertEqual(rs.space_of("audit-report--42"), "workspace")
+        self.assertIsNone(rs.space_of("nie-ma-takiego"))
+        for _, _, _, first, _ in rs.SPACES:                              # the first view of a space is a real view
+            self.assertIn(first, ids)
+
+    def test_context_panel_groups_and_counts_from_data(self):
+        kb, d = self.data["kb"], self.data
+        panel = rs.tree(d)
+        for sp, _, label, _, _ in rs.SPACES:
+            self.assertIn(f'<div class="ctx" data-space="{sp}"><div class="ctx-h"><b>{label}</b>', panel)
+        points = sum(len(r.get("requirements") or []) for r in kb["requirements"].values())
+        for href, n in (("procesy", len(kb["processes"])), ("akcje", len(kb["actions"])), ("wymagania", points),
+                        ("aktorzy", len(rs.actor_ids(d))), ("konfiguracje", len(kb["sites"])),
+                        ("techniczny", len(d["skills"])), ("zrodla", len(d["sources"])), ("niedostepne", len(d["unavailable"]))):
+            self.assertRegex(panel, rf'href="#{href}">.*?<span class="cnt">{n}</span></a>')
+        ref = panel[panel.index('data-space="reference"'):panel.index('data-space="knowledge"')]
+        for x in rs.protocol_ids(d):
+            self.assertIn(f'href="#protokol--{x}"', ref)
+        know = panel[panel.index('data-space="knowledge"'):panel.index('data-space="workspace"')]
+        self.assertIn('href="#dom--', know)                               # the taxonomy tree sits in Knowledge
+        self.assertIn('href="#skill--', know)
+        self.assertNotIn('href="#dom--', ref)
 
     def test_explore_hero_stats_and_protocol_cards(self):
         for needle in ('class="hero"', 'id="askf"', 'id="ask"', 'class="qchip" data-q="QR code payment"', 'class="stats"',

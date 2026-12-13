@@ -684,42 +684,85 @@ def _doc_list(d: dict, ids, counts: dict | None = None) -> str:
     return "".join(rows)
 
 
+# UX v3.2, stage U2 (todo/plan-ux-v32.md): the rail holds four spaces; every view belongs to one of them. A space is a
+# grouping in the navigation, not a route: view ids and links stay as they were. Each entry: (id, icon, label, first
+# view, one line on what the space is for).
+SPACES = (("explore", "search", "Explore", "start", "Find an answer and continue where you left off"),
+          ("reference", "book", "Reference", "procesy", "What the standards say: processes, actions, requirements"),
+          ("knowledge", "overview", "Knowledge", "techniczny", "How the base is built and where it is thin"),
+          ("workspace", "server", "Workspace", "aktualizacje", "The company's own systems and checks"))
+SPACE_VIEWS = {"start": "explore", "szukaj": "explore",
+               "procesy": "reference", "akcje": "reference", "aktorzy": "reference", "wymagania": "reference",
+               "konfiguracje": "reference", "prezentacja": "reference",
+               "techniczny": "knowledge", "mapa": "knowledge", "graf": "knowledge", "zrodla": "knowledge",
+               "niedostepne": "knowledge",
+               "aktualizacje": "workspace", "systems": "workspace", "audits": "workspace", "company-processes": "workspace"}
+# Views with a key: (id prefix, space, the list view that is marked as current in the context panel, or "" for none).
+SPACE_PREFIXES = (("proces--", "reference", "procesy"), ("akcja--", "reference", "akcje"), ("komunikat--", "reference", ""),
+                  ("aktor--", "reference", "aktorzy"), ("protokol--", "reference", ""), ("wymagania--", "reference", "wymagania"),
+                  ("konfiguracja--", "reference", "konfiguracje"),
+                  ("dom--", "knowledge", ""), ("sub--", "knowledge", ""), ("skill--", "knowledge", ""), ("plik--", "knowledge", ""),
+                  ("zrodlo--", "knowledge", "zrodla"), ("audit-report--", "workspace", "audits"))
+
+
+def space_of(view_id: str) -> str | None:
+    """The space a view belongs to, or None for an id the navigation does not know."""
+    if view_id in SPACE_VIEWS:
+        return SPACE_VIEWS[view_id]
+    return next((sp for p, sp, _ in SPACE_PREFIXES if view_id.startswith(p)), None)
+
+
+def _ci(href: str, label: str, icon: str, count: int | None = None, cls: str = "") -> str:
+    """One item of the context panel: icon, label and, when the data gives one, a count."""
+    n = f'<span class="cnt">{count}</span>' if count is not None else ""
+    return (f'<a class="top{" " + cls if cls else ""}" href="#{_e(href)}">{_ico(icon)}<span>{_e(label)}</span>{n}</a>')
+
+
 def tree(d: dict) -> str:
-    h = ['<nav class="tree" aria-label="Categories">', _a("start", L("Explore", "Przeglądaj"), "top", icon="search"),
-         _a("procesy", L("Processes", "Procesy"), "top", icon="flow"), _a("akcje", L("Actions", "Akcje"), "top", icon="bolt"),
-         _a("aktorzy", L("Actors", "Uczestnicy"), "top", icon="users"), _a("techniczny", L("Technical", "Technical"), "top", icon="code"),
-         _a("konfiguracje", L("Site configurations"), "top", icon="home"),
-         _a("prezentacja", L("Processes step by step"), "top", icon="play"),
-         '<div class="sb-sep" role="separator"></div>',
-         _a("wymagania", L("Requirements", "Wymagania"), "top", icon="file"),
-         _a("mapa", L("Coverage map", "Mapa pokrycia"), "top", icon="overview"),
-         _a("graf", L("Dependency graph", "Graf zależności"), "top js-on", icon="graph"),
-         _a("aktualizacje", L("Knowledge updates"), "top", icon="sync"),
-         _a("systems", L("Company systems"), "top", icon="server"),
-         _a("audits", L("Audit runs"), "top", icon="check"),
-         _a("company-processes", L("Company processes"), "top", icon="flow"),
-         '<div class="sb-sep" role="separator"></div>',
-         f'<details open><summary>{L("Categories (taxonomy)", "Kategorie (taksonomia)")}</summary>']
+    """The context panel: one group per space, each with the views of that space and their counts from the data. With
+    JavaScript only the group of the current space is shown; without it the panel is a sidebar with every group."""
+    kb = d["kb"]
+    points = sum(len(r.get("requirements") or []) for r in kb["requirements"].values())
+    groups = {
+        "explore": [_a("start", L("Explore", "Przeglądaj"), "top", icon="search")],
+        "reference": [_ci("procesy", "Processes", "flow", len(kb["processes"])),
+                      _ci("akcje", "Actions", "bolt", len(kb["actions"])),
+                      _ci("wymagania", "Requirements", "file", points),
+                      _ci("aktorzy", "Actors", "users", len(actor_ids(d))),
+                      _ci("konfiguracje", "Site configurations", "home", len(kb["sites"])),
+                      _ci("prezentacja", "Processes step by step", "play"),
+                      f'<div class="ctx-sub">{L("Protocols")}<span class="cnt">{len(protocol_ids(d))}</span></div>']
+                     + [_a_proto(x).replace('class="pchip"', 'class="top ctx-proto"', 1) for x in protocol_ids(d)],
+        "workspace": [_ci("aktualizacje", "Knowledge updates", "sync"), _ci("systems", "Company systems", "server"),
+                      _ci("audits", "Audit runs", "check"), _ci("company-processes", "Company processes", "flow")],
+    }
+    ns, nu = len(d["sources"]), len(d["unavailable"])
+    n_sub = sum(len(x["subdomains"]) for x in d["domains"])
+    k = [_ci("techniczny", "Skills and taxonomy", "code", len(d["skills"])),
+         _ci("mapa", "Coverage map", "overview"), _ci("graf", "Dependency graph", "graph", cls="js-on"),
+         _ci("zrodla", "Sources", "book", ns), _ci("niedostepne", "Unavailable standards", "lock", nu),
+         f'<details open><summary>{L("Categories (taxonomy)", "Kategorie (taksonomia)")}'
+         f'<span class="cnt">{len(d["domains"])} / {n_sub}</span></summary>']
     for dom in d["domains"]:
         g = _gaps(dom)
         tip = _n(g, "subdomain") + " without a skill"
         badge = f' <span class="gap" title="{tip}" aria-label="{tip}">{g}</span>' if g else ""
-        h.append(f'<details><summary>{_a(f"dom--{dom["id"]}", dom["name"], title=_txt(dom["name"], "en") + " · " + dom["id"])}{badge}</summary>')
+        k.append(f'<details><summary>{_a(f"dom--{dom["id"]}", dom["name"], title=_txt(dom["name"], "en") + " · " + dom["id"])}{badge}</summary>')
         for s in dom["subdomains"]:
             gap = f' <span class="gap" title="no skill covers this subdomain">{L("gap", "luka")}</span>' if not s["skills"] else ""
-            h.append(f'<div class="leaf">{_a(f"sub--{s["id"]}", s["name"], title=_txt(s["name"], "en") + " · " + s["id"])}{gap}</div>')
-        h.append("</details>")
-    h.append(f'</details><details><summary>{L("Skills", "Skille")}</summary>')
+            k.append(f'<div class="leaf">{_a(f"sub--{s["id"]}", s["name"], title=_txt(s["name"], "en") + " · " + s["id"])}{gap}</div>')
+        k.append("</details>")
+    k.append(f'</details><details><summary>{L("Skills", "Skille")}<span class="cnt">{len(d["skills"])}</span></summary>')
     for n, s in d["skills"].items():
-        h.append(f'<details><summary>{_a(f"skill--{n}", n)}</summary>')
+        k.append(f'<details><summary>{_a(f"skill--{n}", n)}</summary>')
         for f in s["files"]:
-            h.append(f'<div class="leaf">{_a(f"plik--{n}--{f}", _stem(f))}</div>')
-        h.append("</details>")
-    ns, nu = len(d["sources"]), len(d["unavailable"])
-    h.append(f'</details><div class="sb-sep" role="separator"></div>'
-             f'{_a("zrodla", L(f"Sources ({ns})", f"Źródła ({ns})"), "top", icon="file")}'
-             f'{_a("niedostepne", L(f"Unavailable ({nu})", f"Niedostępne ({nu})"), "top", icon="lock")}</nav>')
-    return "".join(h)
+            k.append(f'<div class="leaf">{_a(f"plik--{n}--{f}", _stem(f))}</div>')
+        k.append("</details>")
+    k.append("</details>")
+    groups["knowledge"] = k
+    return "".join(f'<div class="ctx" data-space="{sp}"><div class="ctx-h"><b>{_e(label)}</b><span>{_e(about)}</span></div>'
+                   f'<nav class="tree" aria-label="{_e(label)}">{"".join(groups[sp])}</nav></div>'
+                   for sp, _, label, _, about in SPACES)
 
 
 def view_start(d: dict) -> str:
@@ -2413,6 +2456,38 @@ html[data-theme="dark"] .vtabs button[aria-pressed=true]{color:var(--on-fg)}
 @media (max-width:860px){
   .bnav{border-top:0;box-shadow:0 -8px 24px -16px rgba(17,24,39,.25)}
 }
+/* UX v3.2, stage U2: four spaces in the rail with their names; the context panel shows the group of the current space */
+.ctx-h{display:flex;flex-direction:column;gap:2px;padding:6px 12px 12px}
+.ctx-h b{font-size:17px;font-weight:600;letter-spacing:-.015em}
+.ctx-h span{font-size:12.5px;color:var(--muted);line-height:1.4}
+.ctx+.ctx{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+html.js .ctx{display:none}
+html.js .ctx+.ctx{margin-top:0;padding-top:0;border-top:0}
+html.js .shell[data-space=explore] .ctx[data-space=explore],html.js .shell[data-space=reference] .ctx[data-space=reference],
+html.js .shell[data-space=knowledge] .ctx[data-space=knowledge],html.js .shell[data-space=workspace] .ctx[data-space=workspace]{display:block}
+.tree .cnt{margin-left:auto;padding-left:8px;font-size:12.5px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.tree a.top.cur .cnt{color:inherit}
+.tree>details>summary .cnt{font-weight:500}
+.ctx-sub{display:flex;align-items:center;font-size:12.5px;font-weight:600;color:var(--muted);padding:14px 12px 4px}
+.tree a.ctx-proto{font-size:14px;padding:6px 12px}
+.tree a.ctx-proto::before{content:"";flex:none;width:9px;height:9px;margin:0 6px 0 6px;border-radius:50%;background:var(--c,var(--muted))}
+@media (min-width:861px){
+  html.js .rail{width:76px;gap:6px}
+  .ri{width:64px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  .ri .rl{position:static;transform:none;opacity:1;background:none;color:inherit;padding:0;font-size:11px;font-weight:600;letter-spacing:.005em}
+  .ri[aria-expanded=true] .rl{opacity:1}
+  .ri-more .rl{font-weight:500}
+  html.js .shell{padding-left:100px}
+  html.js .sidebar{left:100px;width:272px;padding:16px 10px 32px}
+  html.js .shell.dock{padding-left:384px}
+  html.js .shell.dock .sidebar{box-shadow:var(--shadow);z-index:5}
+  html.js .shell.dock .ri-more{background:none;color:var(--muted)}
+  html.js .shell.dock .ri-more:hover{background:var(--hover);color:var(--fg)}
+}
+@media (max-width:860px){
+  .bnav a.cur{color:var(--on-fg);background:var(--on-bg)}
+  html.js .sidebar .ctx-h{padding-top:10px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
@@ -2931,6 +3006,8 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
     # the same query words as ev_search: stop words, short terms and the query glossary (tools/search_glossary.yaml)
     js_data["q"] = {"stop": sorted(ev_kb.STOP | ev_kb.QUESTION_STOP), "short": sorted(ev_kb.SHORT_TERMS),
                     "expand": [[k, v] for k, v in ev_kb.glossary()]}
+    js_data["nav"] = {"views": SPACE_VIEWS, "prefixes": [list(x) for x in SPACE_PREFIXES],
+                      "labels": {sp: label for sp, _, label, _, _ in SPACES}}
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
@@ -2941,27 +3018,21 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
             .replace("__GRAPH__", GRAPH_JS + ISO_JS + PRES_JS).replace("__BNAV__", BNAV).replace("__RAIL__", RAIL))
 
 
-# Narrow icon rail on wide screens (redesign stage 2). The full tree (taxonomy, skills, sources) opens as a panel from
-# the "Browse" button at the bottom of the rail; on phones the bottom bar (BNAV) does the same.
-RAIL_ITEMS = (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"),
-              ("aktorzy", "users", "Actors"), ("techniczny", "code", "Technical"),
-              ("konfiguracje", "home", "Site configurations"), ("prezentacja", "play", "Step by step"), None,
-              ("wymagania", "file", "Requirements"), ("mapa", "overview", "Coverage map"), ("graf", "graph", "Dependency graph"),
-              ("zrodla", "book", "Sources"))
-RAIL = ('<nav class="rail js-on" aria-label="Main views">'
+# The rail on wide screens: the four spaces with their names (UX v3.2, stage U2) and, at the bottom, the button that
+# hides or shows the context panel. On phones the bottom bar (BNAV) has the same spaces and a button for the panel.
+RAIL = ('<nav class="rail js-on" aria-label="Spaces">'
         '<a class="rail-logo" href="#start" title="EV Intelligence" aria-label="EV Intelligence: Explore">'
         '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">'
         '<path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></a>'
-        + "".join('<span class="rail-sep" role="separator"></span>' if it is None else
-                  f'<a class="ri" href="#{it[0]}" aria-label="{it[2]}">{_ico(it[1], 21)}<span class="rl" aria-hidden="true">{it[2]}</span></a>'
-                  for it in RAIL_ITEMS)
-        + f'<button type="button" class="ri ri-more" id="rmenu" aria-expanded="false" aria-controls="tree-panel" aria-label="Browse categories, skills and sources">'
-        f'{_ico("menu", 21)}<span class="rl" aria-hidden="true">Browse</span></button></nav>')
+        + "".join(f'<a class="ri" href="#{first}" data-space="{sp}" title="{_e(about)}">{_ico(icon, 21)}<span class="rl">{label}</span></a>'
+                  for sp, icon, label, first, about in SPACES)
+        + '<button type="button" class="ri ri-more" id="ctxbtn" aria-expanded="false" aria-controls="tree-panel" '
+          f'aria-label="Sections of this space">{_ico("menu", 21)}<span class="rl">Sections</span></button></nav>')
 
-BNAV = ('<nav class="bnav" aria-label="Main views">'
-        + "".join(f'<a href="#{h}">{_ico(i, 22)}<span>{t}</span></a>' for h, i, t in
-                  (("start", "search", "Explore"), ("procesy", "flow", "Processes"), ("akcje", "bolt", "Actions"), ("aktorzy", "users", "Actors")))
-        + f'<button type="button" class="js-on" id="bmenu" aria-expanded="false">{_ico("menu", 22)}<span>Menu</span></button></nav>')
+BNAV = ('<nav class="bnav" aria-label="Spaces">'
+        + "".join(f'<a href="#{first}" data-space="{sp}">{_ico(icon, 22)}<span>{label}</span></a>'
+                  for sp, icon, label, first, _ in SPACES)
+        + f'<button type="button" class="js-on" id="bmenu" aria-expanded="false" aria-controls="tree-panel">{_ico("menu", 22)}<span>Sections</span></button></nav>')
 
 
 # Site configuration pictures: delegated handlers on <main>, so they work for views loaded later from the server.
@@ -3116,7 +3187,7 @@ PAGE = r"""<!doctype html>
 <a class="skip" href="#start">Skip to content</a>
 <div class="shell">
 __RAIL__
-<details class="treewrap sidebar" id="tree-panel" open><summary>Menu: categories, skills and sources</summary>
+<details class="treewrap sidebar" id="tree-panel" open><summary>Sections</summary>
 <a class="brand" href="#start" title="Start"><span class="brand-mark" aria-hidden="true"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10h-5.8z"/></svg></span>
 <span class="brand-text"><strong>EV Intelligence</strong><span title="__VERT__">__VER__</span></span></a>
 __TREE__</details>
@@ -3335,25 +3406,34 @@ document.addEventListener('click',e=>{const b=e.target.closest('.seq-full');if(!
   dlg.addEventListener('click',ev=>{if(ev.target===dlg||ev.target.closest('.seqdlg-x')||ev.target.closest('a'))dlg.close()});
   dlg.addEventListener('close',()=>dlg.remove());document.body.appendChild(dlg);dlg.showModal()});
 __GRAPH__
-const BN={'#proces--':'#procesy','#akcja--':'#akcje','#aktor--':'#aktorzy','#protokol--':'#start','#wymagania--':'#wymagania','#zrodlo--':'#zrodla','#niedostepne':'#zrodla'};
-function markBnav(h){const k=Object.keys(BN).find(p=>h.startsWith(p)),t=k?BN[k]:h;
-  document.querySelectorAll('.bnav a,.rail a.ri').forEach(a=>{const on=a.getAttribute('href')===t;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-// The tree is a panel: the Menu button (phone) or Browse in the rail (wide screen) opens it; a link, Escape or a click
-// outside closes it.
-const TW=$('.treewrap'),setTree=o=>{TW.open=o};
+// Spaces (UX v3.2, stage U2): the current view gives the space and, for a view with a key, the list view that stays
+// marked in the context panel. Wide screens (1100 px and more) keep the panel docked next to the content unless the
+// reader hid it; narrower screens open it over the content from the rail or the bottom bar.
+function navOf(id){const N=D.nav;if(N.views[id])return{sp:N.views[id],up:''};
+  const p=N.prefixes.find(x=>id.startsWith(x[0]));return p?{sp:p[1],up:p[2]}:{sp:'explore',up:''}}
+const SHELL=$('.shell'),TW=$('.treewrap'),DOCK=()=>matchMedia('(min-width:1100px)').matches;
+let ctxHidden=false;try{ctxHidden=localStorage.getItem('ev-ctx')==='hidden'}catch(e){}
+function docked(){return DOCK()&&SHELL.dataset.space!=='explore'}
+function setTree(o){TW.open=o}
+function layoutCtx(){const d=docked();SHELL.classList.toggle('dock',d&&!ctxHidden);SHELL.classList.toggle('overlay',!d);if(d)setTree(!ctxHidden)}
+function markNav(id){const n=navOf(id);SHELL.dataset.space=n.sp;
+  document.querySelectorAll('.bnav a,.rail a.ri').forEach(a=>{const on=a.dataset.space===n.sp;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+  layoutCtx();return n}
 $('#bmenu').addEventListener('click',()=>{setTree(!TW.open);if(TW.open)window.scrollTo(0,0)});
-$('#rmenu').addEventListener('click',e=>{e.stopPropagation();setTree(!TW.open)});
-TW.addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand'))setTree(false)});
-TW.addEventListener('toggle',()=>{$('#bmenu').setAttribute('aria-expanded',TW.open);$('#rmenu').setAttribute('aria-expanded',TW.open)});
-document.addEventListener('click',e=>{if(TW.open&&WIDE()&&!e.target.closest('.treewrap,#rmenu'))setTree(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&TW.open&&WIDE()){setTree(false);$('#rmenu').focus()}});
+$('#ctxbtn').addEventListener('click',e=>{e.stopPropagation();
+  if(docked()){ctxHidden=!ctxHidden;try{localStorage.setItem('ev-ctx',ctxHidden?'hidden':'shown')}catch(e){}layoutCtx()}else setTree(!TW.open)});
+TW.addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand')&&!docked())setTree(false)});
+TW.addEventListener('toggle',()=>{$('#bmenu').setAttribute('aria-expanded',TW.open);$('#ctxbtn').setAttribute('aria-expanded',TW.open)});
+document.addEventListener('click',e=>{if(TW.open&&WIDE()&&!docked()&&!e.target.closest('.treewrap,#ctxbtn'))setTree(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&TW.open&&WIDE()&&!docked()){setTree(false);$('#ctxbtn').focus()}});
+matchMedia('(min-width:1100px)').addEventListener('change',()=>{if(!docked())setTree(false);layoutCtx()});
 function WIDE(){return !matchMedia('(max-width:860px)').matches}
 $('.skip').addEventListener('click',e=>{e.preventDefault();const s=CUR(),h=s&&s.querySelector('h1');
   if(h){h.tabIndex=-1;h.focus();h.scrollIntoView({block:'start'})}});
 function markTree(){
   document.querySelectorAll('.tree a.cur').forEach(a=>a.classList.remove('cur'));
-  const h=location.hash||'#start';markBnav(h);
-  const a=[...document.querySelectorAll('.tree a')].find(x=>x.getAttribute('href')===decodeURIComponent(h));
+  const id=curId(),n=markNav(id),box=document.querySelector('.ctx[data-space="'+n.sp+'"]')||document;
+  const a=[...box.querySelectorAll('.tree a')].find(x=>x.getAttribute('href')==='#'+id)||(n.up&&box.querySelector('.tree a[href="#'+n.up+'"]'));
   if(a){a.classList.add('cur');let p=a.parentElement;while(p&&!p.classList.contains('tree')){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}
     const r=a.getBoundingClientRect(),w=document.querySelector('.treewrap');if(w&&(r.top<60||r.bottom>innerHeight))a.scrollIntoView({block:'center'})}}
 function labels(){const dark=document.documentElement.dataset.theme==='dark';
@@ -3369,7 +3449,8 @@ function setTheme(dark,save){const r=document.documentElement;if(dark)r.dataset.
   if(G.stop){G.stop();initGraf()}}   // graf czyta kolory z CSS tylko przy starcie
 document.getElementById('theme').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme!=='dark',true));
 function syncCrumbs(){const s=CUR(),c=s&&s.querySelector('.crumb');
-  document.getElementById('crumbs').innerHTML=c?'<span class="crumb-up">EV Intelligence</span><span class="crumb-sep" aria-hidden="true">/</span>'+c.innerHTML:'';const cc=document.querySelector('#crumbs .crumb-current');if(cc)cc.title=cc.textContent}
+  const up=D.nav.labels[navOf(curId()).sp];
+  document.getElementById('crumbs').innerHTML=c?(c.textContent.trim()===up?'':'<span class="crumb-up">'+esc(up)+'</span><span class="crumb-sep" aria-hidden="true">/</span>')+c.innerHTML:'';const cc=document.querySelector('#crumbs .crumb-current');if(cc)cc.title=cc.textContent}
 labels();
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 window.addEventListener('load',()=>setTimeout(()=>window.scrollTo(0,0),0));
@@ -3393,7 +3474,7 @@ function syncState(){if(!SRV)return;get('api/status','json').then(st=>{const el=
   tx.textContent=text;el.title=tip;el.setAttribute('aria-label',text+'. '+tip);el.classList.toggle('warn',warn);el.hidden=false})
   .catch(()=>{})}
 if(SRV){syncState();setInterval(()=>{if(!document.hidden)syncState()},300000)}
-const NARROW=matchMedia('(max-width:860px)').matches;TW.open=false;   // open only for a page without JavaScript
+const NARROW=matchMedia('(max-width:860px)').matches;TW.open=false;markNav(curId());   // open only for a page without JavaScript
 addEventListener('hashchange',onHash);onHash();   // :target bywa gotowe dopiero po load
 </script></body></html>
 """
