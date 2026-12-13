@@ -690,6 +690,29 @@ class TestModelViews(unittest.TestCase):
         for fn in ("function ckRender", "function ckCSV", "function ckMD", "'ev-checklist'"):
             self.assertIn(fn, self.page)
 
+    def test_knowledge_views_and_workspace_static_state(self):
+        # UX v3.2, stage U10 (boards Knowledge and Workspace)
+        dom = next(x for x in self.data["domains"] if any(not s["skills"] for s in x["subdomains"]))
+        page = rs.view_dom(self.data, dom)
+        gaps = [s["id"] for s in dom["subdomains"] if not s["skills"]]
+        self.assertEqual(page.count('<tr data-f="gap">'), len(gaps))
+        self.assertEqual(page.count('<tr data-f="covered">'), len(dom["subdomains"]) - len(gaps))
+        self.assertIn(f'data-f="gap" aria-pressed=false>Gaps only<span>{len(gaps)}</span>', page)
+        for sid in gaps:
+            self.assertIn(f"<code>{sid}</code>", page)
+        # Table / Map / Graph on the four Knowledge pages, the current one marked
+        views = dict(rs._views(self.data))
+        for vid, cur in (("techniczny", "Table"), ("mapa", "Map"), ("graf", "Graph"), (f"dom--{dom['id']}", "Table")):
+            self.assertRegex(views[vid], rf'<nav class="seg kseg"[^>]*>.*aria-current="page"[^>]*>{cur}</a>', vid)
+        self.assertIn(f'<span class="tid">{dom["id"]}</span>', rs.tree(self.data))
+        # Workspace in the static file: one "needs the platform server" state naming the four views
+        for i, _, _, _ in rs.WS_VIEWS:
+            v = views[i]
+            self.assertIn("Workspace needs the platform server", v)
+            self.assertIn(f'href="#{i}" aria-current="page"', v)
+            for j, _, _, _ in rs.WS_VIEWS:
+                self.assertIn(f'href="#{j}"', v)
+
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]
         self.assertEqual([i for i in ids if rs.space_of(i) is None], [])
