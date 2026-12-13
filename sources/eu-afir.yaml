@@ -27,7 +27,11 @@ documents:
   - id: AFIR-655
     title: "Commission Implementing Regulation (EU) 2025/655 of 2 April 2025 — specifications and procedures on availability and accessibility of AFIR data (OJ L 2025/655, 3.4.2025)"
     url: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32025R0655
-    sha256_html: d5fa4f7dcf731ca7b0cdd245c8c87f5fdb1408dfd54065f18d7dc1db7753ec00
+    file: L_202500655EN.pdf
+    sha256: 45a8fb5a645a90fadea1dcde2f03ac5525edccc590b85a29f19ae27348888adf
+    dostarczenie: reczne
+    retrieved: 2026-12-13
+    note_delivery: "Dostarczone ręcznie przez właściciela projektu 2026-12-13: wydruk do PDF strony EUR-Lex z adresu w `url` (Chrome, 25 stron, stopka z adresem i datą 13.12.2026), bo EUR-Lex blokuje pobieranie automatyczne (wyzwanie zapory). Treść: art. 1–5 i załącznik z tabelami A–G. Wcześniejszy skrót strony HTML z 2026-11-07 (d5fa4f7dcf731ca7b0cdd245c8c87f5fdb1408dfd54065f18d7dc1db7753ec00) dotyczy pliku, którego nie ma w pamięci podręcznej."
     note: "Art. 1 format (Annex; DATEX II, co najmniej CEN/TS 16157-10:2022, od 14.4.2026), art. 2 częstotliwość, art. 3 jakość; stosuje się od 14.4.2025 (art. 5). Wersji skonsolidowanej nie sprawdzano."
 
 not_yet_reviewed:
