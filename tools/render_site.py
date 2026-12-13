@@ -589,6 +589,7 @@ ICONS = {
     "check": ["M5 12l4 4 10-10"],
     "sync": ["M20 11a8 8 0 0 0-14.9-4", "M4 4v4h4", "M4 13a8 8 0 0 0 14.9 4", "M20 20v-4h-4"],
     "book": ["M4 5h7v15H4z", "M13 5h7v15h-7z"],
+    "compare": ["M7 4v16", "M17 4v16", "M4 8h6", "M14 16h6"],
     "alert": ["M12 3 2 20h20z", "M12 10v4", "M12 17h.01"],
     "close": ["M6 6l12 12", "M18 6 6 18"],
     "play": ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M10 8.5v7l5.5-3.5z"],
@@ -695,14 +696,14 @@ SPACES = (("explore", "search", "Explore", "start", "Find an answer and continue
           ("workspace", "server", "Workspace", "aktualizacje", "The company's own systems and checks"))
 SPACE_VIEWS = {"start": "explore", "szukaj": "explore",
                "procesy": "reference", "akcje": "reference", "aktorzy": "reference", "wymagania": "reference",
-               "konfiguracje": "reference", "prezentacja": "reference",
+               "konfiguracje": "reference", "prezentacja": "reference", "porownaj": "reference",
                "techniczny": "knowledge", "mapa": "knowledge", "graf": "knowledge", "zrodla": "knowledge",
                "niedostepne": "knowledge",
                "aktualizacje": "workspace", "systems": "workspace", "audits": "workspace", "company-processes": "workspace"}
 # Views with a key: (id prefix, space, the list view that is marked as current in the context panel, or "" for none).
 SPACE_PREFIXES = (("proces--", "reference", "procesy"), ("akcja--", "reference", "akcje"), ("komunikat--", "reference", ""),
                   ("aktor--", "reference", "aktorzy"), ("protokol--", "reference", ""), ("wymagania--", "reference", "wymagania"),
-                  ("konfiguracja--", "reference", "konfiguracje"),
+                  ("konfiguracja--", "reference", "konfiguracje"), ("porownaj--", "reference", "porownaj"),
                   ("dom--", "knowledge", ""), ("sub--", "knowledge", ""), ("skill--", "knowledge", ""), ("plik--", "knowledge", ""),
                   ("zrodlo--", "knowledge", "zrodla"), ("audit-report--", "workspace", "audits"))
 
@@ -733,6 +734,7 @@ def tree(d: dict) -> str:
                       _ci("aktorzy", "Actors", "users", len(actor_ids(d))),
                       _ci("konfiguracje", "Site configurations", "home", len(kb["sites"])),
                       _ci("prezentacja", "Processes step by step", "play"),
+                      _ci("porownaj", "Compare versions", "compare", sum(len(x["changed"]) + len(x["notes"]) + len(x["same"]) for x in compare_pairs(d))),
                       f'<div class="ctx-sub">{L("Protocols")}<span class="cnt">{len(protocol_ids(d))}</span></div>']
                      + [_a_proto(x).replace('class="pchip"', 'class="top ctx-proto"', 1) for x in protocol_ids(d)],
         "workspace": [_ci("aktualizacje", "Knowledge updates", "sync"), _ci("systems", "Company systems", "server"),
@@ -1624,6 +1626,187 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
     return _note([_a("akcje", L("Actions", "Akcje")), _e(a.get("title", aid))], art, aside, "Connected")
 
 
+
+# ───────────── Compare versions (UX v3.2, stage U7): one message in two versions of its protocol family ─────────────
+def _version_key(x: str) -> list:
+    return [int(n) if n.isdigit() else n for n in re.split(r"[.-]", x)]
+
+
+def _family_pairs(d: dict) -> list[tuple[str, str]]:
+    """Adjacent versions of each protocol family in this base, older first."""
+    fams: dict[str, list[str]] = defaultdict(list)
+    for x in protocol_ids(d):
+        fams[_family(x)].append(x)
+    return [(v[i], v[i + 1]) for f in sorted(fams, key=lambda f: (f != "ocpp", f))
+            for v in [sorted(fams[f], key=_version_key)] for i in range(len(v) - 1)]
+
+
+def compare_id(a: str, b: str, name: str) -> str:
+    return f"porownaj--{a}--{b}--{name}"
+
+
+def _norm(x) -> str:
+    return re.sub(r"\s+", " ", str(x or "")).strip()
+
+
+def field_diff(ma: dict, mb: dict) -> list[dict]:
+    """The fields of two message cards side by side. kind: "type" (required or type changed), "added", "removed",
+    "note" (the notes differ, which can be only a translation) or "same". Changed rows first, card order within."""
+    fa = {f.get("name"): f for f in ma.get("fields") or []}
+    fb = {f.get("name"): f for f in mb.get("fields") or []}
+    rows = []
+    for n in list(fa) + [n for n in fb if n not in fa]:
+        a, b = fa.get(n), fb.get(n)
+        if a is None:
+            kind = "added"
+        elif b is None:
+            kind = "removed"
+        elif bool(a.get("required")) != bool(b.get("required")) or _norm(a.get("type")) != _norm(b.get("type")):
+            kind = "type"
+        elif _norm(a.get("note")) != _norm(b.get("note")):
+            kind = "note"
+        else:
+            kind = "same"
+        rows.append({"name": n, "a": a, "b": b, "kind": kind})
+    order = {"type": 0, "added": 1, "removed": 2, "note": 3, "same": 4}
+    return sorted(rows, key=lambda r: order[r["kind"]])
+
+
+def _diff_counts(rows: list[dict]) -> dict[str, int]:
+    c = {k: 0 for k in ("type", "added", "removed", "note", "same")}
+    for r in rows:
+        c[r["kind"]] += 1
+    return c
+
+
+def compare_pairs(d: dict) -> list[dict]:
+    """For each pair of adjacent versions: the messages with cards in both (fields changed, only the notes differ, no
+    difference), those with no
+    fields on either card, and the names with a card in only one version (a gap in this base, not in the standard)."""
+    if "_compare" in d:
+        return d["_compare"]
+    kbm = d["kb"]["messages"]
+    by = {(m.get("protocol"), m.get("name")): i for i, m in kbm.items() if m.get("protocol") and m.get("name")}
+    out = []
+    for a, b in _family_pairs(d):
+        na = {n for p, n in by if p == a}
+        nb = {n for p, n in by if p == b}
+        changed, notes, same, empty = [], [], [], []
+        for n in sorted(na & nb):
+            ma, mb = kbm[by[(a, n)]], kbm[by[(b, n)]]
+            if not (ma.get("fields") or mb.get("fields")):
+                empty.append(n)
+                continue
+            rows = field_diff(ma, mb)
+            c = _diff_counts(rows)
+            (changed if c["added"] or c["removed"] or c["type"] else notes if c["note"] else same).append((n, c))
+        out.append({"a": a, "b": b, "changed": changed, "notes": notes, "same": same, "empty": empty,
+                    "only_a": sorted(na - nb), "only_b": sorted(nb - na)})
+    d["_compare"] = out
+    return out
+
+
+def _cmp_summary(c: dict[str, int]) -> str:
+    parts = ([f"+{c['added']}"] if c["added"] else []) + ([f"−{c['removed']}"] if c["removed"] else []) \
+        + ([f"{c['type']} type"] if c["type"] else []) + ([f"{c['note']} note"] if c["note"] else [])
+    return ", ".join(parts) or "no changes"
+
+
+def _vname(x: str) -> str:
+    return _proto_name(x).split(" ", 1)[-1]
+
+
+def view_porownaj(d: dict) -> str:
+    """The overview: every pair of adjacent versions with its changed messages and the cards that exist in one only."""
+    blocks = []
+    for x in compare_pairs(d):
+        a, b = x["a"], x["b"]
+        items = "".join(f'<li><a href="#{_e(compare_id(a, b, n))}"><code>{_e(n)}</code></a> <span class="muted">{_e(_cmp_summary(c))}</span></li>'
+                        for n, c in x["changed"])
+        same = ", ".join(f'<a href="#{_e(compare_id(a, b, n))}"><code>{_e(n)}</code></a>' for n, _ in x["same"])
+        notes = "".join(f'<li><a href="#{_e(compare_id(a, b, n))}"><code>{_e(n)}</code></a> <span class="muted">{_e(_cmp_summary(c))}</span></li>'
+                        for n, c in x["notes"])
+        only = lambda v, names: (f'<h4>Card only for {_e(_proto_name(v))} ({len(names)})</h4><p class="muted">'   # noqa: E731
+                                 + ", ".join(_a_msg(f"{v}/{n}") for n in names) + "</p>") if names else ""
+        blocks.append(f'<div class="card cmp-pair" id="cmp-{_e(a)}-{_e(b)}"><h2>{_a_proto(a)} → {_a_proto(b)}</h2>'
+                      + (f'<h4>Fields added, removed or changed ({len(x["changed"])})</h4><ul class="cmp-list">{items}</ul>' if items else "")
+                      + (f'<h4>Only the notes differ ({len(x["notes"])})</h4><p class="muted">The same fields; the notes are worded '
+                         f'differently, which can be only a translation between a Polish and an English card.</p><ul class="cmp-list">{notes}</ul>' if notes else "")
+                      + (f'<h4>No differences ({len(x["same"])})</h4><p>{same}</p>' if same else "")
+                      + (f'<h4>No fields on either card ({len(x["empty"])})</h4><p class="muted">' + ", ".join(f"<code>{_e(n)}</code>" for n in x["empty"]) + "</p>" if x["empty"] else "")
+                      + only(a, x["only_a"]) + only(b, x["only_b"]) + "</div>")
+    art = ('<h1>Compare versions</h1><p class="muted">One message in two adjacent versions of its protocol, field by field, '
+           "computed from the message cards of this base. A card missing in one version is a gap in this base, not a change "
+           "in the standard.</p>" + "".join(blocks))
+    return _note("Compare versions", art)
+
+
+def view_porownanie(d: dict, a: str, b: str, name: str) -> str:
+    kbm = d["kb"]["messages"]
+    ia, ib = f"{a}/{name}", f"{b}/{name}"
+    ma, mb = kbm[ia], kbm[ib]
+    rows = field_diff(ma, mb)
+    c = _diff_counts(rows)
+    va, vb = _vname(a), _vname(b)
+    mark = {"type": ("!", "chg"), "added": ("+", "add"), "removed": ("−", "rem"), "note": ("≈", "chg"), "same": ("", "same")}
+    note = lambda f: _e(f.get("note")) if f and f.get("note") else '<span class="muted">—</span>'   # noqa: E731
+
+    def req(r):
+        xa, xb = r["a"], r["b"]
+        ra = L("yes", "tak") if xa and xa.get("required") else L("no", "nie")
+        rb = L("yes", "tak") if xb and xb.get("required") else L("no", "nie")
+        return ra if not xa or not xb or str(ra) == str(rb) else f"{ra} → {rb}"
+
+    def typ(r):
+        xa, xb = r["a"], r["b"]
+        ta, tb = _norm((xa or {}).get("type")), _norm((xb or {}).get("type"))
+        return f"<code>{_e(ta or tb)}</code>" if not xa or not xb or ta == tb else f"<code>{_e(ta)}</code> → <code>{_e(tb)}</code>"
+    body = "".join(
+        f'<tr class="d-{mark[r["kind"]][1]}"><td class="dmark">{mark[r["kind"]][0]}</td><td><code>{"<b>" if r["kind"] == "added" else ""}{_e(r["name"])}{"</b>" if r["kind"] == "added" else ""}</code></td>'
+        f'<td>{req(r)}</td><td>{typ(r)}</td>'
+        f'<td>{note(r["a"]) if r["a"] else f"<span class=muted>not in {_e(va)}</span>"}</td>'
+        f'<td>{note(r["b"]) if r["b"] else f"<span class=muted>not in {_e(vb)}</span>"}</td></tr>' for r in rows)
+    pl_a = any(_pl(str(f.get("note", ""))) for f in ma.get("fields") or [])
+    pl_b = any(_pl(str(f.get("note", ""))) for f in mb.get("fields") or [])
+    lang = ""
+    if c["note"] and pl_a != pl_b:
+        lang = (f" Some differences may be only translation: the {_e(va if pl_a else vb)} card is in Polish, "
+                f"the {_e(vb if pl_a else va)} card in English.")
+    band = "".join(f'<div class="cband"><span>{_e(t)}</span><b class="{cls}">{n}</b></div>' for t, n, cls in (
+        (f"Fields in {va}", len(ma.get("fields") or []), ""), (f"Fields in {vb}", len(mb.get("fields") or []), ""),
+        ("Added", c["added"], "ok" if c["added"] else ""), ("Removed", c["removed"], "gapn" if c["removed"] else ""),
+        ("Required or type changed", c["type"], "gapn" if c["type"] else ""), ("Notes differ", c["note"], "")))
+    changes = len(rows) - c["same"]
+    art = (f'<h1>{_e(name)} <span class="id">{_e(va)} → {_e(vb)}</span></h1>'
+           f'<p class="cmp-pair-h">{_a_msg(ia)} {_a_proto(a)} → {_a_msg(ib)} {_a_proto(b)}</p>'
+           f'<div class="cband-row">{band}</div>'
+           f'<div class="cmp-bar"><div class="seg js-on" role="group" aria-label="Rows"><button type="button" data-cmp="changes" aria-pressed="false">Changes only ({changes})</button>'
+           f'<button type="button" data-cmp="all" aria-pressed="true">All fields ({len(rows)})</button></div>'
+           f'<span class="muted">+ added, − removed, ! required or type changed, ≈ the note differs.{lang}</span></div>'
+           + (f'<div class="tbl cmp"><table><tr><th></th><th>{L("Field", "Pole")}</th><th>{L("Required", "Wymagane")}</th><th>{L("Type", "Typ")}</th>'
+              f'<th>Note in {_e(va)}</th><th>Note in {_e(vb)}</th></tr>{body}</table></div>' if rows else '<p class="muted">Neither card lists fields.</p>')
+           + f'<h2>{L("Sources", "Źródła")}</h2><p>{_tag_refs(d, list(dict.fromkeys((ma.get("sources") or []) + (mb.get("sources") or []))))}</p>')
+    x = next(x for x in compare_pairs(d) if (x["a"], x["b"]) == (a, b))
+    aside = _panel(f"{va} → {vb} in this base",
+                   f'<div class="li">Fields changed in {len(x["changed"])} messages, only the notes differ in {len(x["notes"])}, '
+                   f'no differences in {len(x["same"])}</div>'
+                   f'<div class="li">Card only for {_e(va)}: {len(x["only_a"])}; only for {_e(vb)}: {len(x["only_b"])}</div>'
+                   f'<div class="li"><a href="#porownaj">All comparisons</a></div>')
+    return _note([_a("porownaj", "Compare versions"), _e(name)], art, aside, "This pair")
+
+
+def _compare_links(d: dict, mid: str) -> str:
+    """"Compare with …" on a message page: the adjacent versions that have a card of the same message."""
+    m = d["kb"]["messages"][mid]
+    p, n = m.get("protocol", ""), m.get("name", "")
+    out = []
+    for x in compare_pairs(d):
+        if n in {k for k, _ in x["changed"] + x["notes"] + x["same"]} and p in (x["a"], x["b"]):
+            other = x["b"] if p == x["a"] else x["a"]
+            out.append(f'<a class="vcmp" href="#{_e(compare_id(x["a"], x["b"], n))}">{_ico("compare", 16)}Compare with {_e(_proto_name(other))}</a>')
+    return "".join(out)
+
+
 def view_komunikat(d: dict, mid: str, m: dict) -> str:
     rows = "".join(f'<tr><td><code>{_e(f.get("name", ""))}</code></td><td>{L("yes", "tak") if f.get("required") else L("no", "nie")}</td>'
                    f'<td><code>{_e(f.get("type", ""))}</code></td><td>{_e(f.get("note", ""))}</td></tr>' for f in m.get("fields") or [])
@@ -1646,7 +1829,7 @@ def view_komunikat(d: dict, mid: str, m: dict) -> str:
         tabs = [(x, "" if i == mid else f'#komunikat--{i.replace("/", "--")}', True) for x, i in same]
         have = [x for x, _ in same]
         tabs += [(x, "", False) for x in _no_card_versions(d, have)]
-        art = art.replace("</h1>", "</h1>" + _vtabs(tabs, "Versions"), 1)
+        art = art.replace("</h1>", "</h1>" + _vtabs(tabs, "Versions").replace("</div>", _compare_links(d, mid) + "</div>", 1), 1)
     pair = [x for x in [m.get("expected_response")] if x] + [i for i, x in kbm.items() if x.get("expected_response") == mid]
     acts = [(i, a) for i, a in d["kb"]["actions"].items() if any(mid in (v.get("messages") or []) for v in a.get("variants") or [])]
     used = _procs_with(d, {mid})
@@ -2790,6 +2973,27 @@ dialog.peek::backdrop{background:rgba(15,20,28,.18)}
 .pk-btn.pri{background:var(--on-bg);border-color:var(--on-bg);color:var(--on-fg)}
 .pk-all{display:inline-block;margin-top:16px;font-size:14.5px}
 @media (max-width:640px){dialog.peek{inset:auto 0 0 0;width:100vw;height:auto;max-height:82dvh;border-left:0;border-top:1px solid var(--line);border-radius:var(--r-xl) var(--r-xl) 0 0}.peek-esc{display:none}}
+/* Compare versions (UX v3.2, stage U7) */
+.otabs .vcmp{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:8px 6px 10px;text-decoration:none}
+.otabs .vcmp+.vcmp{margin-left:12px}
+.cmp-pair-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cband-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));background:var(--card);border-radius:var(--r-l);box-shadow:var(--shadow);margin:16px 0}
+.cband{padding:14px 18px;display:flex;flex-direction:column;gap:2px}.cband+.cband{border-left:1px solid var(--line)}
+.cband span{font-size:12.5px;color:var(--muted)}.cband b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.cband b.ok{color:var(--ok)}.cband b.gapn{color:var(--gap)}
+.cmp-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 12px;font-size:13px}
+.seg{display:inline-flex;background:var(--chip);border-radius:999px;padding:3px}
+.seg button{font:inherit;font-size:13px;border:0;background:none;color:var(--fg2);padding:4px 12px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:var(--shadow)}
+.tbl.cmp table{table-layout:fixed;min-width:820px}
+.tbl.cmp th:nth-child(1){width:34px}.tbl.cmp th:nth-child(2){width:22%}.tbl.cmp th:nth-child(3){width:9%}.tbl.cmp th:nth-child(4){width:20%}
+.tbl.cmp code{overflow-wrap:anywhere;word-break:normal}
+.tbl.cmp td.dmark{font:700 13px var(--mono);text-align:center}
+.tbl.cmp tr.d-add td.dmark{color:var(--ok)}.tbl.cmp tr.d-rem td.dmark,.tbl.cmp tr.d-chg td.dmark{color:var(--accent-ink)}
+.tbl.cmp tr.d-rem td:nth-child(2){text-decoration:line-through;color:var(--muted)}
+.tbl.cmp.only-chg tr.d-same{display:none}
+.cmp-list{columns:2 280px;padding-left:18px}.cmp-list li{break-inside:avoid;margin:2px 0}
+.cmp-pair h2{display:flex;align-items:center;gap:8px;margin-top:0;border:0;padding:0}
 /* Command palette (UX v3.2, stage U5): Ctrl K, / or the top search box; one list grouped by kind */
 dialog.pal{width:640px;max-width:calc(100vw - 24px);max-height:min(640px,calc(100vh - 80px));margin:10vh auto auto;padding:0;border:0;border-radius:var(--r-xl);background:var(--card);color:var(--fg);box-shadow:var(--shadow-l);display:none;flex-direction:column;overflow:hidden}
 dialog.pal[open]{display:flex}
@@ -3285,7 +3489,8 @@ def _views(d: dict) -> list[tuple[str, str]]:
     sections += [(f"aktor--{a}", view_aktor(d, a)) for a in actor_ids(d)]
     sections += [(f"protokol--{x}", view_protokol(d, x)) for x in protocol_ids(d)]
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
-    sections += [("konfiguracje", view_konfiguracje(d)), ("prezentacja", view_prezentacja(d))]
+    sections += [("konfiguracje", view_konfiguracje(d)), ("prezentacja", view_prezentacja(d)), ("porownaj", view_porownaj(d))]
+    sections += [(compare_id(x["a"], x["b"], n), view_porownanie(d, x["a"], x["b"], n)) for x in compare_pairs(d) for n, _ in x["changed"] + x["notes"] + x["same"]]
     sections += [(f"konfiguracja--{i}", view_konfiguracja(d, i, c)) for i, c in kb["sites"].items()]
     sections += [("graf", _note(L("Graph", "Graf"), VIEW_GRAF)), ("szukaj", _note(L("Search", "Wyszukiwanie"), VIEW_SZUKAJ)),
                 ("mapa", view_mapa(d)), ("zrodla", view_zrodla(d)), ("niedostepne", view_niedostepne(d)),
@@ -4014,6 +4219,9 @@ PEEK.addEventListener('click',e=>{if(e.target===PEEK||e.target.closest('#peekx')
   const c=e.target.closest('[data-copy]');if(c){const v=c.dataset.copy,done=()=>{c.textContent='Copied';setTimeout(()=>c.textContent='Copy citation',1500)};
     if(navigator.clipboard)navigator.clipboard.writeText(v).then(done,()=>{});return}
   if(e.target.closest('a[href^="#"]'))PEEK.close()});
+// Compare versions (UX v3.2, stage U7): "Changes only" hides the rows without a difference
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cmp]');if(!b)return;const t=b.closest('section').querySelector('.tbl.cmp');
+  b.parentElement.querySelectorAll('[data-cmp]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(t)t.classList.toggle('only-chg',b.dataset.cmp==='changes')});
 function applyLens(sec){if(!sec)return;vtabsInit(sec);const id=sec.id,off=!STACK.length||LALL.has(id);
   sec.querySelectorAll('[data-lens]').forEach(c=>{const items=[...c.querySelectorAll('[data-protos]')];let hid=[];
     items.forEach(el=>{const h=!off&&!inStack(el);el.hidden=h;if(h)hid.push(el)});
@@ -4041,7 +4249,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LP.hidden){lensOpe
 lensChips();if(new URLSearchParams(location.search).has('stack'))saveStack();
 // "Continue" on Explore (UX v3.2, stage U3): the pages opened last, kept in this browser only (local storage ev-recent).
 const KIND=[['proces--','Process'],['akcja--','Action'],['komunikat--','Message'],['wymagania--','Requirements'],['aktor--','Actor'],
-  ['protokol--','Protocol'],['konfiguracja--','Site configuration'],['skill--','Skill'],['plik--','File'],['zrodlo--','Source'],['dom--','Domain'],['sub--','Subdomain']];
+  ['protokol--','Protocol'],['porownaj--','Comparison'],['konfiguracja--','Site configuration'],['skill--','Skill'],['plik--','File'],['zrodlo--','Source'],['dom--','Domain'],['sub--','Subdomain']];
 function recent(){try{return JSON.parse(localStorage.getItem('ev-recent')||'[]').filter(r=>r&&r.id&&known(r.id))}catch(e){return[]}}
 function remember(id,s){if(navOf(id).sp==='explore')return;const h=s.querySelector('h1');if(!h)return;const c=h.cloneNode(true);
   c.querySelectorAll('.lang,.id,.pchip,button').forEach(x=>x.remove());const t=c.textContent.replace(/\s+/g,' ').trim();if(!t)return;

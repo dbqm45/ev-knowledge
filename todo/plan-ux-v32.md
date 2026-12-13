@@ -130,6 +130,19 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
     for a source with Shift+Enter. On phones the sheet comes from the bottom.
   - **Not done here.** "Compare 2.0.1 with…" (U7) and "Copy link".
 
+- **U7 done (2026-12-13).**
+  - **Comparison pages.** One page per message that has a card in two adjacent versions of its protocol family
+    (`compare_pairs()`, `porownaj--<a>--<b>--<name>`). OCPP 1.6 → 2.0.1 → 2.1 and OCPI 2.2.1 → 2.3.0. A pair is left out
+    when neither card lists fields.
+  - **Counts.** Computed from the cards (`field_diff()`): fields in each version, added, removed, required or type
+    changed, notes differ.
+  - **The table.** Changed rows come first; "Changes only" hides the rest. When one card is in Polish and the other
+    in English, the page says that some note differences may be only translation.
+  - **Overview** (`#porownaj`, in Reference). Per pair, the messages whose fields changed, those where only the notes
+    differ, those with no differences, and the cards that exist in one version only. A missing card is a gap in this
+    base, not a change in the standard.
+  - **Message pages.** "Compare with …" next to the version tabs.
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
