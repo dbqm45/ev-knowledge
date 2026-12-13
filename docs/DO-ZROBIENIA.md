@@ -8,9 +8,11 @@ historii w commicie.
   wyłącznie wewnątrz organizacji. Do zrobienia przy wdrożeniu: dostęp tylko z sieci firmowej (VPN lub prywatny ingress,
   bez adresu publicznego), `EV_KB_TOKEN` oraz `EV_KB_ALLOWED_HOSTS`, kontrola dostępu na poziomie organizacji (np. SSO
   na reverse proxy) i opis w `docs/DEPLOY.md`. `ev_compare` zostaje wyłączone na serwerze HTTP, bo profil jest poufny.
-- **AFIR do ręcznego dostarczenia (2026-12-03):** EUR-Lex nadal odpowiada HTTP 202 z wyzwaniem zapory, więc tekstu AFIR
-  (wersja skonsolidowana `CELEX:02023R1804-20260108`, rejestr `sources/eu-afir.yaml`) nie da się pobrać automatycznie. Bez niego nie opracujemy
-  kroków o cenie i płatności ad hoc (luka G-004 w `todo/plan-gaps.md`). Potrzebny plik od człowieka, potem `tools/ev_kb.py index`.
+- **AFIR 2025/655 do ręcznego dostarczenia (2026-12-03, stan 2026-12-13):** tekst AFIR (wersja skonsolidowana
+  `CELEX:02023R1804-20260108`) jest już zaindeksowany. Brakuje rozporządzenia wykonawczego 2025/655 (`AFIR-655`,
+  `sources/eu-afir.yaml`): EUR-Lex blokuje pobieranie automatyczne. Potrzebny plik HTML od człowieka
+  (https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32025R0655), potem `tools/ev_kb.py index`
+  (luka G-004 w `todo/plan-gaps.md`).
 - **Normy płatne (decyzja z 2026-12-03):** projekt na razie nie przewiduje zakupu norm płatnych (m.in. IEC 61851-1,
   ISO 15118, ISO/IEC 14443). Luki oznaczamy: status NIEDOSTĘPNE, znacznik „norma płatna”, linki do wydawców w
   `sources/niedostepne.yaml` i na stronie. Zakup, jeśli kiedykolwiek, wymaga osobnej akceptacji właściciela; wtedy
@@ -98,7 +100,7 @@ Plan `todo/plan.md` jest wykonany w części dostępnej z tego repozytorium. Zos
 - **Eksport Structurizr:** pliki `.dsl` nie zostały otwarte w Structurizr (brak instancji); sprawdzić składnię na Structurizr Lite i zgłosić błędy.
 - **Serwer wewnętrzny:** adres tylko w sieci firmowej, osobne konta (SSO/OAuth), obraz Dockera zbudowany i uruchomiony na docelowym hoście (`docs/DEPLOY.md`).
 - **Repozytorium konsumenta:** drugi rejestr źródeł (dokumentacja producenta CPMS), próba `ev_compare` na prawdziwym projekcie, raporty „AI Analysis & Knowledge Gaps”.
-- **Luki w treści** (`todo/plan-gaps.md`): normy płatne (G-001 do G-003, bez zakupu), AFIR (G-004, czeka na plik od człowieka), zmienne (G-014, G-052), OCPI (G-046 reszta, G-048, G-049), OCPP 1.6 (G-053), wymagania design (G-054), aktualizacja oprogramowania (G-056: certyfikaty i zdarzenia bezpieczeństwa).
+- **Luki w treści** (`todo/plan-gaps.md`): normy płatne (G-001 do G-003, bez zakupu), AFIR 2025/655 (G-004, czeka na plik od człowieka), zmienne (G-014, G-052), OCPI (G-046 reszta, G-048, G-049), OCPP 1.6 (G-053), wymagania design (G-054), aktualizacja oprogramowania (G-056: certyfikaty i zdarzenia bezpieczeństwa).
 - **Tłumaczenie całości na angielski (odłożone na koniec, 2026-12-04):** interfejs jest już tylko po angielsku (etap E1), ale treść
   (`skills/`, `knowledge/`, `sources/`, `taxonomy/`, `docs/`, `evals/`, komunikaty narzędzi, `CLAUDE.md`) jest po polsku. Plan etapów E2 do E6,
   zasady i rozmiary: `todo/plan-english.md`. Szacunek: około 15 do 20 godzin pracy (E2 1 h, E3 3 do 4 h, E4 1,5 do 2 h, E5 8 do 11 h,

@@ -291,7 +291,7 @@ potem ingestion i wyszukiwanie, na końcu orkiestrator, integracja z CPMS i audy
 Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, które sprawdza.
 
 **1A. Źródła do dostarczenia i rejestracji** (część wymaga człowieka)
-- [!] G-004 AFIR i rozporządzenie 2025/655: człowiek dostarcza plik HTML (`CELEX:02023R1804-20260108`); potem `ev_kb.py index`, SHA-256 do rejestru (M po dostarczeniu)
+- [!] G-004 AFIR i rozporządzenie 2025/655: AFIR zaindeksowany (2026-12-13); człowiek dostarcza plik HTML 2025/655 (`CELEX:32025R0655`); potem `ev_kb.py index`, SHA-256 do rejestru (M po dostarczeniu)
 - [ ] Sprawdzić w EUR-Lex (po dostarczeniu pliku lub innym dopuszczonym kanale) istnienie zmiany MID 2026/706; jeśli jest, poprawić `ev-compliance-expert/references/metrologia.md`
 - [ ] Zarejestrować akty UE (RED III art. 20a, EPBD art. 14 i 16, NIS2, CRA, Data Act 2023/2854, RED DA 2022/30 i 2026/339, dyrektywa 2000/84/WE), SHA-256, licencja (S)
 - [ ] Zarejestrować OCMF (`safe-ocmf.yaml` jest; sprawdzić kompletność), RFC 6455, repozytorium `ocpi/ocpi` (tagi, przykłady JSON), strony certyfikacji OCA i OCTT (S)
