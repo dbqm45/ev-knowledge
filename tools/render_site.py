@@ -780,7 +780,7 @@ def tree(d: dict) -> str:
         g = _gaps(dom)
         tip = _n(g, "subdomain") + " without a skill"
         badge = f' <span class="gap" title="{tip}" aria-label="{tip}">{g}</span>' if g else ""
-        k.append(f'<details><summary>{_a(f"dom--{dom["id"]}", dom["name"], title=_txt(dom["name"], "en") + " · " + dom["id"])}{badge}</summary>')
+        k.append(f'<details><summary><span class="tid">{_e(dom["id"])}</span>{_a(f"dom--{dom["id"]}", dom["name"], title=_txt(dom["name"], "en") + " · " + dom["id"])}{badge}</summary>')
         for s in dom["subdomains"]:
             gap = f' <span class="gap" title="no skill covers this subdomain">{L("gap", "luka")}</span>' if not s["skills"] else ""
             k.append(f'<div class="leaf">{_a(f"sub--{s["id"]}", s["name"], title=_txt(s["name"], "en") + " · " + s["id"])}{gap}</div>')
@@ -809,7 +809,7 @@ def view_start(d: dict) -> str:
     cards = "".join(f'<div class="card">{_a_skill(n)}<p>{_e(s["description"])}</p><p class="muted">'
                     f'{L(f"{len(s["files"])} files · {s["tags"]} tags", f"{len(s["files"])} plików · {s["tags"]} znaczników")}</p></div>'
                     for n, s in d["skills"].items())
-    art = (f'<h1>{L("Knowledge about electric vehicle charging", "Wiedza o ładowaniu pojazdów elektrycznych")}</h1>'
+    art = (_khead(L("Knowledge about electric vehicle charging", "Wiedza o ładowaniu pojazdów elektrycznych"), "table")
            + _props(L(f"{len(d['skills'])} skills", f"{len(d['skills'])} skilli"),
                     L(f"{len(d['files'])} files", f"{len(d['files'])} plików"),
                     L(f"{n_tags} source tags", f"{n_tags} znaczników źródeł"),
@@ -839,16 +839,34 @@ def view_start(d: dict) -> str:
 ID_TITLE = "taxonomy identifier / identyfikator w taksonomii"
 
 
+def _kseg(cur: str, dom: str = "") -> str:
+    """Table / Map / Graph: three views of the taxonomy (UX v3.2, stage U10, board Knowledge). On a domain page Table
+    is that domain's table."""
+    items = (("table", f"dom--{dom}" if dom else "techniczny", L("Table"), ""), ("map", "mapa", L("Map"), ""),
+             ("graph", "graf", L("Graph"), ""))
+    return ('<nav class="seg kseg" aria-label="' + L("View") + '">'
+            + "".join(f'<a href="#{h}"{j}{" aria-current=\"page\"" if k == cur else ""}{" class=\"js-on\"" if k == "graph" else ""}>{t}</a>'
+                      for k, h, t, j in items) + "</nav>")
+
+
+def _khead(title: str, cur: str, dom: str = "", ident: str = "") -> str:
+    return f'<div class="khead">{_kseg(cur, dom)}</div><h1>{title}{ident}</h1>'
+
+
 def view_dom(d: dict, dom: dict) -> str:
     files = [f for f in d["files"] if f["skill"] in dom["skills"]]
-    gap_html = f'<span class=gap>{L("gap", "luka")}</span>'
-    rows = "".join(f'<tr><td>{_a_sub(s)}</td><td>{", ".join(_a_skill(k) for k in s["skills"]) or gap_html}'
+    gap_html = f'<span class="gap kgap">{_ico("alert", 12)}{L("Gap: no skill")}</span>'
+    rows = "".join(f'<tr data-f="{"gap" if not s["skills"] else "covered"}"><td class="rid"><code>{_e(s["id"])}</code></td><td>{_a_sub(s)}</td>'
+                   f'<td>{", ".join(_a_skill(k) for k in s["skills"]) or gap_html}'
                    f'</td><td>{"; ".join(_e(t) for t in s["topics"])}</td></tr>' for s in dom["subdomains"])
-    art = (f'<h1>{_e(dom["name"])} <span class="id" title="{ID_TITLE}">{_e(dom["id"])}</span></h1>'
+    n_gap = sum(1 for s in dom["subdomains"] if not s["skills"])
+    chips = _fchips(f"dt-{dom['id']}", [("", L("All"), len(dom["subdomains"])), ("gap", L("Gaps only"), n_gap),
+                                        ("covered", L("Covered"), len(dom["subdomains"]) - n_gap)])
+    art = (_khead(_e(dom["name"]), "table", dom["id"], f' <span class="id" title="{ID_TITLE}">{_e(dom["id"])}</span>')
            + _props(L("priority", "priorytet") + f": {_e(dom['priority'])}",
                     L("skills", "skille") + ": " + (", ".join(_a_skill(k) for k in dom["skills"]) or "—"))
            + _tags(L("domain", "domena"), dom["id"], dom["priority"]) + f'<p>{_e(dom["description"])}</p>'
-           + f'<h2>{L("Subdomains", "Poddomeny")}</h2><div class="tbl"><table><tr><th>{L("Subdomain", "Poddomena")}</th>'
+           + f'<h2>{L("Subdomains", "Poddomeny")}</h2>{chips}<div class="tbl"><table id="dt-{_e(dom["id"])}"><tr><th>ID</th><th>{L("Subdomain", "Poddomena")}</th>'
              f'<th>{L("Skill", "Skill")}</th><th>{L("Topics", "Tematy")}</th></tr>{rows}</table></div>'
            + f'<h2>{L("Content files", "Pliki z treścią")}</h2><ul>'
            + "".join(f'<li>{_a_file(f["skill"], f["file"], f["skill"] + " / " + _stem(f["file"]))}'
@@ -1044,7 +1062,7 @@ def view_niedostepne(d: dict) -> str:
 
 def view_mapa(d: dict) -> str:
     gap_html = f'<span class=gap>{L("gap", "luka")}</span>'
-    h = [f'<h1>{L("Coverage map", "Mapa pokrycia")}</h1><p class="muted">'
+    h = [_khead(L("Coverage map", "Mapa pokrycia"), "map") + '<p class="muted">'
          + LH("All subdomains with their owner from the taxonomy; gap = a subdomain without a skill.",
               "Wszystkie poddomeny z właścicielem z taksonomii; luka = poddomena bez skilla.") + '</p>']
     n_sub = sum(len(x["subdomains"]) for x in d["domains"])
@@ -2431,7 +2449,7 @@ def view_explore(d: dict) -> str:
     return _note(L("Explore", "Przeglądaj"), art)
 
 
-VIEW_GRAF = (f'<h1>{L("Dependency graph", "Graf zależności")}</h1><p class="muted">'
+VIEW_GRAF = (_khead(L("Dependency graph", "Graf zależności"), "graph") + '<p class="muted">'
              + LH("Skills (large circles on a ring) and source documents (colour = registry, size = number of citations). "
                   "Hover a node to see its connections; click to open it; drag nodes and the background; zoom with the mouse wheel.",
                   "Skille (duże koła na okręgu) i dokumenty źródłowe (kolor = rejestr, wielkość = liczba cytowań). Najedź na węzeł, "
@@ -3252,6 +3270,19 @@ html.js .vwrap.pw:not(.lmode) .vsteps{display:none}html.js .vwrap.pw.lmode .vpan
 .pr-dots button{flex:1;width:auto;height:6px;border-radius:2px;background:var(--line)}
 .pr-dots button.done{background:#f28c00}.pr-dots button.on{background:var(--fg)}
 .pr-hint{margin-left:auto;font-size:12.5px}
+/* Knowledge and Workspace (UX v3.2, stage U10) */
+.khead{margin:0 0 14px;min-height:34px}.kseg{flex:none}.kseg a{font-size:13px;color:var(--fg2);padding:4px 14px;border-radius:999px;text-decoration:none}
+.kseg a:hover{color:var(--fg)}.kseg a[aria-current=page]{background:var(--card);color:var(--fg);box-shadow:var(--shadow);font-weight:600}
+.ctx .tree summary .tid{font:500 11px var(--mono);color:var(--muted);margin-right:6px;flex:none}
+.kgap{display:inline-flex;align-items:center;gap:5px}
+.ws-static{max-width:880px;margin:24px 0 0}.ws-top{display:flex;gap:12px;align-items:center;color:var(--accent)}
+.ws-top .bd{display:inline-flex;align-items:center;gap:5px}
+.ws-static h1{margin-top:14px}
+.ws-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:24px}@media (max-width:640px){.ws-grid{grid-template-columns:minmax(0,1fr)}}
+.ws-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;color:var(--fg);text-decoration:none!important}
+.ws-card b{display:inline-flex;align-items:center;gap:8px}.ws-card b svg{color:var(--muted)}.ws-card .muted{font-size:13px;line-height:1.5}
+.ws-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.ws-card:hover{border-color:var(--accent)}
+.ws-admin{margin-top:22px}.ws-admin summary{font-weight:600;cursor:pointer}.ws-admin p{font-size:13.5px}
 /* Requirements checklist (UX v3.2, stage U9) */
 .ck [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -3397,10 +3428,7 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
     crumb = L("Knowledge updates")
     db = (state or {}).get("database")
     if state is None:
-        msg = LH("This copy of the page is a static file, so it has no update data. Knowledge updates come from the "
-                 "platform server: run <code>python3 tools/run_app.py</code> with <code>EV_DB_URL</code> set and open the page "
-                 "it serves.")
-        return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
+        return _ws_static("aktualizacje", crumb)
     if db == "not_configured":
         msg = LH("The server runs without the platform database (<code>EV_DB_URL</code> is not set). Source sync and "
                  "document changes are stored there, so there is nothing to show; the rest of the page works from files.")
@@ -3490,6 +3518,34 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
 # evplatform.system.queries; audit runs, evplatform.audit.worker). Structure only: no configuration values, no record
 # values, no trace content.
 
+# The four Workspace views in the static file (UX v3.2, stage U10, board Workspace): one state, "needs the platform
+# server", naming the four views with the same lines as their headers. The server renders the views as before.
+WS_VIEWS = (("systems", "Company systems", "server",
+             "Catalog snapshots of company repositories, each pinned to a commit: components, endpoints and tables, and the "
+             "dependencies between them."),
+            ("company-processes", "Company processes", "flow",
+             "Processes of the company library with their versions; a version is a draft until a reviewer approves it."),
+            ("audits", "Audit runs", "check",
+             "Audit runs of the platform, newest first; every finding is a proposal until a reviewer decides it."),
+            ("aktualizacje", "Knowledge updates", "sync",
+             "Sync state of the registered sources and the latest changes of their documents."))
+
+
+def _ws_static(cur: str, crumb) -> str:
+    cur_attr = ' aria-current="page"'
+    cards = "".join(f'<a class="card ws-card{" on" if i == cur else ""}" href="#{i}"{cur_attr if i == cur else ""}>'
+                    f'<b>{_ico(ic, 18)}{L(t)}</b><span class="muted">{L(x)}</span></a>' for i, t, ic, x in WS_VIEWS)
+    art = (f'<div class="ws-static"><div class="ws-top">{_ico("server", 28)}<span class="bd st st-muted">{_ico("lock", 12)}{L("Server only")}</span></div>'
+           f'<h1>{L("Workspace needs the platform server")}</h1>'
+           + '<p class="lead">' + L("This copy of the page is a static file. Workspace holds your company's own systems, "
+                                    "processes and audits, so it only works when the page is served by the platform.") + "</p>"
+           + f'<div class="ws-grid">{cards}</div>'
+           f'<details class="ws-admin"><summary>{L("For administrators: how to start the server")}</summary>'
+           f'<p>{LH("Run <code>python3 tools/run_app.py</code> with <code>EV_DB_URL</code> set and open the page it serves.")}</p></details>'
+           f'<p><a class="btn pbtn" href="#procesy">{_ico("flow", 16)}{L("Go to Reference")}</a></p></div>')
+    return _note(crumb, art)
+
+
 def _db_message(state: dict | None, what: str) -> str | None:
     db = (state or {}).get("database")
     if state is None:
@@ -3515,6 +3571,8 @@ def view_systems(state: dict | None = None) -> str:
                  "migrations and build manifests: proposals with evidence, not confirmed facts. Ask "
                  "<code>ev_system_component</code> or <code>ev_system_impact</code> for the details.") + "</p>")
     crumb = L("Company systems")
+    if state is None:
+        return _ws_static("systems", crumb)
     msg = _db_message(state, "catalog snapshots")
     if msg:
         return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
@@ -3559,6 +3617,8 @@ def view_audits(state: dict | None = None) -> str:
                  "a reviewer decides it, and a run is completed only by a reviewer. Runs are queued and processed by the "
                  "audit worker (<code>python -m evplatform.audit.worker</code>); this page only reads.") + "</p>")
     crumb = L("Audit runs")
+    if state is None:
+        return _ws_static("audits", crumb)
     msg = _db_message(state, "audit runs")
     if msg:
         return _note(crumb, head + f'<p class="warn-box">{msg}</p>')
@@ -3703,6 +3763,8 @@ def view_company_processes(state: dict | None = None) -> str:
                  "approve nothing. Ask <code>ev_process_validate</code>, <code>ev_process_automaton</code> or "
                  "<code>ev_process_compare</code> for the details.") + "</p>")
     crumb = L("Company processes")
+    if state is None:
+        return _ws_static("company-processes", crumb)
     msg = _db_message(state, "company processes")
     if msg:
         return _note(crumb, head + f'<p class="warn-box">{msg}</p>')

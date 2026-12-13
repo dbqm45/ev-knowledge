@@ -194,6 +194,23 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
   - **Fix on the way.** In the dark theme the strength badges lost their colour (`.bd` overrode `.k-must`); they have
     it again on the topic pages too.
 
+- **U10 done (2026-12-13).**
+  - **Knowledge: one place in three views.** "Table · Map · Graph" sits above the title of the overview (`#techniczny`),
+    the coverage map, the dependency graph and each domain page; the current view is marked.
+    - On a domain page, Table is that domain's table.
+    - Map opens the whole map. Jumping to the domain would need a cross-page anchor; the map's tiles do that within
+      the page.
+    - The switch sits above the title, not beside it, so it does not collide with the button of the side panel.
+  - **Domain table.** Columns ID, subdomain, skill and topics. A subdomain without a skill shows "Gap: no skill".
+    Filter chips: All, Gaps only, Covered. The counts come from the taxonomy.
+  - **Context panel.** The taxonomy tree was already there (U2). Each domain now shows its ID (D00…).
+  - **Workspace in the static file.** The four views (Company systems, Company processes, Audit runs, Knowledge
+    updates) show one state, "Workspace needs the platform server". It has:
+    - the four views as cards, with the current one marked;
+    - "For administrators: how to start the server";
+    - "Go to Reference".
+    In the server the four views render as before: not configured, no answer, or the data.
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
