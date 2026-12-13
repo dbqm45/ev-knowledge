@@ -99,6 +99,16 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
   choice "Other versions on a page: as tabs, hidden, side by side" from board `Lens` (side by side is the comparison of
   U7), and the stack in the Explore heading.
 
+- **U5 done (2026-12-13).** A command palette (`<dialog id="pal">`) opens from the top search box, Ctrl K and `/`. It
+  ranks with the same index and words as the search page (`qgroups`, `qrank`) over processes, actions, messages,
+  requirements, sources, skill files and the pages of the context panel, in groups by kind with a "Best match" row. An
+  ID typed in full (`unlock-connector`, `ocpp-2.0.1/TransactionEvent`, `201-P2`) is looked up as it stands and wins.
+  "Your stack" puts its versions first and says how many results lie outside it, with "Show". Keys: up and down move,
+  Enter opens, Tab and Shift+Tab switch the type filter, Esc closes; the last row opens the full search page. An empty
+  palette shows the recently viewed pages (`ev-recent`) and the pages. Records carry the same PL mark as the cards
+  (`pl` in the data). On phones the palette fills the screen and has a Close button. Not done here: Shift+Enter peek
+  (U6).
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
