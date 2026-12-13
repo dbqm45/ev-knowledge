@@ -109,6 +109,27 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
   (`pl` in the data). On phones the palette fills the screen and has a Close button. Not done here: Shift+Enter peek
   (U6).
 
+- **U6 done (2026-12-13).**
+  - **Action pages.** The version cards are tabs (`_vtabs()`): the first tab in "Your stack" opens, and tabs in the
+    stack say so. The tabs also list the versions of the same protocol families that have no card in this base
+    ("no card yet"), a gap in the base and not a claim about the standard. The cards are no longer hidden by the lens
+    (U4); the lens only picks the tab.
+  - **Message pages.** Links to the same message in the other versions of its family. OCPI commands are not mixed
+    with OCPP messages of the same name.
+  - **"Connected" panel.** On action pages: the messages of the cards, the requirement topic with the same ID (with its
+    counts), the processes that use the messages, and the gaps. On message pages: request and response, actions and
+    processes.
+  - **Source peek.** A click on any clause tag opens a side sheet (`<dialog id="peek">`) with the registry entry from
+    `sources/*.yaml`: file name, title, document date, retrieval date, registry file, package, licence and SHA-256. It
+    has "Open document", "Copy citation" and a link to all citations. In a table row or a paragraph it also shows what
+    this base says there, marked as a paraphrase.
+  - **Amber peek.** A tag outside the registry and the name on an unavailable-standard card open the sheet in amber.
+    The unavailable one shows the access, the owner decision on purchase, the topic, the documents that point to it
+    and where to get it, from `sources/niedostepne.yaml`.
+  - **Opening the peek elsewhere.** A click with a modifier key still opens the source page. The palette opens the peek
+    for a source with Shift+Enter. On phones the sheet comes from the bottom.
+  - **Not done here.** "Compare 2.0.1 with…" (U7) and "Copy link".
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
