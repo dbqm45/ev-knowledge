@@ -1212,7 +1212,7 @@ def _proc_card(i: str, p: dict) -> str:
     sub = sub.partition(":")[2].strip()               # the protocol is in the chips; the list of messages stays
     steps, variants = p.get("steps") or [], p.get("variants") or []
     actors = " · ".join(_e(_actor_name(a)) for a in p.get("actors") or [])
-    return (f'<div class="card pcard"><div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
+    return (f'<div class="card pcard" data-protos="{" ".join(_proc_protocols(p))}"><div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
             f'<h3><a href="#proces--{_e(i)}">{_e(main)}</a>{_pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))}</h3>'
             + (f'<div class="psub muted" title="{_e(sub)}">{_e(sub)}</div>' if sub else "")
             + f'<p class="clamp">{_e(p.get("summary", ""))}</p>'
@@ -1226,7 +1226,7 @@ def view_procesy(d: dict) -> str:
            + LH("End-to-end flows with the communication boundaries between participants. Every step has a source tag or the "
                 "mark that the source does not specify it.",
                 "Przepływy od początku do końca z granicami komunikacji między uczestnikami. Każdy krok ma znacznik źródła "
-                "albo informację, że źródło go nie określa.") + '</p><div class="grid">' + (cards or "—") + "</div>")
+                "albo informację, że źródło go nie określa.") + '</p><div class="grid" data-lens="processes">' + (cards or "—") + "</div>")
     return _note(L("Processes", "Procesy"), art)
 
 
@@ -1503,6 +1503,10 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
     return _note([_a("procesy", L("Processes", "Procesy")), _e(main)], art, aside, "Messages & sources")
 
 
+def _action_protocols(a: dict) -> list[str]:
+    return sorted({v["protocol"] for v in a.get("variants") or [] if v.get("protocol")})
+
+
 def view_akcje(d: dict) -> str:
     by: dict[str, list] = defaultdict(list)
     for i, a in d["kb"]["actions"].items():
@@ -1510,12 +1514,15 @@ def view_akcje(d: dict) -> str:
     h = [f'<h1>{L("Actions", "Akcje")}</h1><p class="muted">'
          + LH("Operations the CSMS or the station performs, by category. A card shows the behaviour per protocol and version.",
               "Operacje, które wykonuje CSMS albo stacja, według kategorii. Karta pokazuje zachowanie dla protokołu i wersji.") + "</p>"]
+    h.append('<div data-lens="actions">')
     for cat, (en, pl) in CATEGORIES.items():
         items = by.get(cat, [])
-        h.append(f'<h2>{L(en, pl)} <span class="muted">· {len(items)}</span></h2>')
-        h.append("<ul>" + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))} <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
+        h.append(f'<div class="lgroup"><h2>{L(en, pl)} <span class="muted">· {len(items)}</span></h2>')
+        h.append("<ul>" + "".join(f'<li data-protos="{_e(" ".join(_action_protocols(a)))}"><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))} <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
                                   for i, a in items) + "</ul>" if items
                  else f'<p class="muted">{L("Not described yet.", "Jeszcze nieopisane.")}</p>')
+        h.append("</div>")
+    h.append("</div>")
     return _note(L("Actions", "Akcje"), "".join(h))
 
 
@@ -1527,7 +1534,7 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
         msgs = ", ".join(_a_msg(m) for m in v.get("messages") or [])
         var = ", ".join(f"<code>{_e(x)}</code>" for x in v.get("variables") or [])
         cards.append(
-            f'<div class="card acard"><h3>{_e(v.get("protocol", ""))} <span class="muted">{_e(v.get("version", ""))}</span></h3>'
+            f'<div class="card acard" data-protos="{_e(v.get("protocol", ""))}"><h3>{_e(v.get("protocol", ""))} <span class="muted">{_e(v.get("version", ""))}</span></h3>'
             + sec(L("Trigger", "Wyzwalacz"), f'<p>{_e(v.get("trigger", ""))}</p>' if v.get("trigger") else "")
             + sec(L("Preconditions", "Warunki wstępne"), _list(v.get("preconditions")))
             + sec(L("Expected behaviour", "Oczekiwane zachowanie"), f'<p>{_e(v.get("expected_behaviour", ""))}</p>' if v.get("expected_behaviour") else "")
@@ -1543,7 +1550,7 @@ def view_akcja(d: dict, aid: str, a: dict) -> str:
     art = (f'<h1>{_e(a.get("title", aid))} <span class="id">{_e(aid)}</span>{_pl(str(a.get("title", aid)) + " " + str(a.get("summary", "")))}</h1>'
            + _props(L("category", "kategoria") + ": " + str(L(en, pl)), L("confidence", "pewność") + f": {_e(a.get('confidence', ''))}",
                     L("verified", "sprawdzono") + f" {_e(a.get('last_verified', ''))}")
-           + f'<p>{_e(a.get("summary", ""))}</p>' + "".join(cards))
+           + f'<p>{_e(a.get("summary", ""))}</p>' + '<div data-lens="versions">' + "".join(cards) + "</div>")
     return _note([_a("akcje", L("Actions", "Akcje")), _e(a.get("title", aid))], art)
 
 
@@ -2321,7 +2328,7 @@ a.sk{white-space:nowrap}
 .proto .pn{font:600 11px var(--mono);letter-spacing:.08em;color:var(--c)}.proto .pv{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
 .proto .muted{font-size:12.5px}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-a.pchip{--c:var(--accent-ink);font:600 11px/1.6 var(--mono);background:color-mix(in srgb,var(--c) 10%,var(--card));color:var(--c);border-radius:999px;padding:1px 9px;text-decoration:none!important}
+a.pchip,span.pchip{--c:var(--accent-ink);font:600 11px/1.6 var(--mono);background:color-mix(in srgb,var(--c) 10%,var(--card));color:var(--c);border-radius:999px;padding:1px 9px;text-decoration:none!important}
 a.pchip:hover{background:var(--act)}
 .kbd{display:inline-block;font:500 11px/1.4 var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--muted);background:var(--card)}
 .top-search .kbd{flex:none}
@@ -2636,6 +2643,34 @@ html[data-theme="dark"] .hero-img{filter:brightness(.78) saturate(.9)}
   .xstats .stat b{font-size:28px}
   .tasks{grid-template-columns:minmax(0,1fr)}
   .rv li{grid-template-columns:minmax(0,1fr) 84px}.rv-k{display:none}
+}
+/* UX v3.2, stage U4: the protocol lens "Your stack" in the top bar and the bar over a filtered list */
+.lens{position:relative;flex:none}
+.lens-btn{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 14px;border:0;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font:inherit;font-size:13.5px;color:var(--muted);cursor:pointer}
+.lens-btn:hover,.lens-btn[aria-expanded=true]{box-shadow:0 0 0 2px var(--accent-dim),var(--shadow);color:var(--fg)}
+.lens-chips{display:flex;gap:4px}.lens-chips .pchip{margin:0}
+.lens-all{color:var(--fg);font-weight:500}
+.lenspop{position:absolute;right:0;top:calc(100% + 8px);width:420px;max-width:calc(100vw - 24px);background:var(--card);border-radius:18px;box-shadow:var(--shadow-l);padding:18px 0 0;z-index:40;text-align:left}
+.lens-h{display:block;font-size:16px;font-weight:600;padding:0 18px}
+.lenspop>p{padding:0 18px;font-size:13px;line-height:1.45;margin:4px 0 6px}
+.lenspop fieldset{border:0;margin:0;padding:2px 0}
+.lenspop legend{padding:10px 18px 4px;font-size:13px;font-weight:600;color:var(--muted)}
+.lrow{display:flex;align-items:center;gap:12px;padding:8px 18px;cursor:pointer;font-size:14px}
+.lrow:hover{background:var(--hover)}.lrow:has(input:checked){background:var(--act)}
+.lrow input{width:17px;height:17px;margin:0;accent-color:var(--on-bg)}
+.lrow .pchip{margin:0}.lrow .muted{margin-left:auto;font-size:13px;text-align:right}
+.lens-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line);margin-top:8px}
+.lens-foot .muted{flex:1;font-size:12.5px;line-height:1.35}
+.lens-apply{font:inherit;font-size:14px;font-weight:600;background:var(--on-bg);color:var(--on-fg);border:0;padding:8px 18px;cursor:pointer}
+.lensbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--act);color:var(--accent-ink);border-radius:14px;padding:10px 16px;margin:4px 0 16px;font-size:14px}
+.lensbar>span{flex:1 1 280px;min-width:0}.lensbar>svg{flex:none}
+.lensbar .linkbtn{font-size:14px;font-weight:600}
+.lens-other{font:inherit;font-size:13.5px;font-weight:600;background:var(--card);color:var(--fg);border:1px solid var(--line2);padding:7px 14px;cursor:pointer}
+.lens-other:hover{border-color:var(--accent)}
+[data-protos][hidden],.lgroup[hidden],.lensbar[hidden]{display:none!important}
+@media (max-width:860px){
+  .lens{order:2}.lens-l{display:none}.lens-btn{height:38px;padding:0 8px 0 10px}
+  .lenspop{position:fixed;left:12px;right:12px;top:64px;width:auto;max-height:calc(100vh - 150px);overflow:auto}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
@@ -3115,6 +3150,41 @@ def section_html(view_id: str, inner: str) -> str:
 SHELL_VIEWS = ("szukaj", "start")
 
 
+def _lens_versions(d: dict) -> list[dict]:
+    """The protocol versions of the base for the lens "Your stack", with their counts of processes and messages."""
+    kb, out = d["kb"], []
+    for x in sorted(protocol_ids(d), key=lambda x: (not x.startswith("ocpp"), [int(n) if n.isdigit() else n for n in re.split(r"[.-]", x)])):
+        n_p = sum(1 for p in kb["processes"].values() if x in _proc_protocols(p))
+        n_m = sum(1 for m in kb["messages"].values() if m.get("protocol") == x)
+        out.append({"id": x, "name": _proto_name(x), "family": x.partition("-")[0].upper(), "c": PROTO_VAR.get(x, ""),
+                    "count": ", ".join(t for t in (_n(n_p, "process", "processes") if n_p else "",
+                                                   _n(n_m, "message") if n_m else "") if t)})
+    return out
+
+
+def lens_html(d: dict) -> str:
+    """UX v3.2, stage U4: the lens "Your stack" in the top bar. The script fills the chips and applies the choice."""
+    rows, fam = [], None
+    for v in _lens_versions(d):
+        if v["family"] != fam:
+            rows.append(("</fieldset>" if fam else "") + f'<fieldset><legend>{_e(v["family"])}</legend>')
+            fam = v["family"]
+        st = f' style="--c:var({v["c"]})"' if v["c"] else ""
+        rows.append(f'<label class="lrow"><input type="checkbox" value="{_e(v["id"])}"><span class="pchip"{st}>{_e(v["name"])}</span>'
+                    f'<span class="muted">{_e(v["count"])}</span></label>')
+    rows.append("</fieldset>" if fam else "")
+    return ('<div class="lens js-on"><button type="button" class="lens-btn" id="lensbtn" aria-expanded="false" aria-controls="lenspop">'
+            '<span class="lens-l">Your stack</span><span class="lens-chips" id="lenschips"></span>'
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+            'stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
+            '<div class="lenspop" id="lenspop" role="dialog" aria-label="Your stack" hidden><b class="lens-h">Your stack</b>'
+            '<p class="muted">Lists show these versions and say how many others they hide. Pages show your version first; '
+            'the others stay one click away.</p>' + "".join(rows)
+            + '<div class="lens-foot"><span class="muted">Kept in this browser and in the link you share.</span>'
+              '<button type="button" class="linkbtn" id="lensnone">All versions</button>'
+              '<button type="button" class="lens-apply" id="lensapply">Apply</button></div></div></div>')
+
+
 def render(data: dict) -> str:
     """The whole page in one file (static mode: tools/open_site.py, artifact): every view is an embedded template."""
     return _page(data, _views(data))
@@ -3139,6 +3209,8 @@ def render_parts(data: dict) -> dict:
 def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) -> str:
     kb = d["kb"]
     body = "\n".join(f'<template data-view="{_e(i)}">{section_html(i, h)}</template>' for i, h in sections)
+    kb_protos = {"proces": lambda x: _proc_protocols(x), "akcja": _action_protocols,
+                 "komunikat": lambda x: [x["protocol"]] if x.get("protocol") else [], "wymagania": lambda x: []}
     js_data = {"version": d["version"], "skills": {n: {"tags": s["tags"]} for n, s in d["skills"].items()},
                "sources": {i: {"title": _txt(s["title"], "pl"), "title_en": _txt(s["title"], "en"), "registry": s["registry"],
                                 "cites": len(s["cites"])}
@@ -3148,7 +3220,7 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
                          for f in d["files"]],
                "graph": d["graph"],
                "kb": [{"k": k, "id": i, "title": str(x.get("title") or x.get("name") or i), "text": _kb_text(x),
-                       "snip": _kb_prose(x)}
+                       "snip": _kb_prose(x), "p": kb_protos[k](x)}
                       for k, items in (("proces", kb["processes"]), ("akcja", kb["actions"]), ("komunikat", kb["messages"]),
                                        ("wymagania", kb["requirements"]))
                       for i, x in items.items()]}
@@ -3157,6 +3229,7 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
                     "expand": [[k, v] for k, v in ev_kb.glossary()]}
     js_data["nav"] = {"views": SPACE_VIEWS, "prefixes": [list(x) for x in SPACE_PREFIXES],
                       "labels": {sp: label for sp, _, label, _, _ in SPACES}}
+    js_data["lens"] = [{"id": v["id"], "name": v["name"], "c": v["c"]} for v in _lens_versions(d)]
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
@@ -3164,7 +3237,7 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
             .replace("__VERT__", _e(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only'))
             .replace("__VER__", L(f'knowledge {d["version"]} · taxonomy {d["taxonomy_version"]} · view only',
                                   f'wiedza {d["version"]} · taksonomia {d["taxonomy_version"]} · tylko podgląd'))
-            .replace("__GRAPH__", GRAPH_JS + ISO_JS + PRES_JS).replace("__BNAV__", BNAV).replace("__RAIL__", RAIL))
+            .replace("__GRAPH__", GRAPH_JS + ISO_JS + PRES_JS).replace("__BNAV__", BNAV).replace("__RAIL__", RAIL).replace("__LENS__", lens_html(d)))
 
 
 # The rail on wide screens: the four spaces with their names (UX v3.2, stage U2) and, at the bottom, the button that
@@ -3344,6 +3417,7 @@ __TREE__</details>
 <header class="topbar"><span class="crumbs" id="crumbs"></span>
 <form class="top-search js-on" role="search" onsubmit="return false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="m20 20-3.5-3.5"/></svg>
 <input type="search" id="q" placeholder="Search the content…" autocomplete="off" aria-label="Search"><kbd class="kbd" id="qkbd" title="Press / or Ctrl+K to search">Ctrl K</kbd></form>
+__LENS__
 <button type="button" class="theme-btn js-on" id="theme" aria-pressed="false" title="Light / dark theme"><svg class="ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="theme-label">Dark</span></button>
 <a class="sync" id="sync" href="#aktualizacje" hidden><span class="dot" aria-hidden="true"></span><span id="sync-text"></span></a></header>
 <noscript><p class="nojs warn-box">This knowledge browser needs JavaScript. Open it in a regular browser with scripts enabled.</p></noscript>
@@ -3438,10 +3512,17 @@ function szukaj(q){
   for(const k in KIND)cnt[k]=kbAll.filter(([x])=>x.k===k).length;
   const F=[['all','All'],['proces','Processes'],['akcja','Actions'],['komunikat','Messages'],['wymagania','Requirements'],['src','Sources'],['files','Skill files']];
   if(!cnt[SF])SF='all';
-  const kb=SF==='all'?kbAll:KIND[SF]?kbAll.filter(([x])=>x.k===SF):[],show=k=>SF==='all'||SF===k;
+  const kbF=SF==='all'?kbAll:KIND[SF]?kbAll.filter(([x])=>x.k===SF):[],show=k=>SF==='all'||SF===k;
+  // the lens: results of other versions are hidden and counted; with nothing in the stack the bar offers them
+  const lensOn=STACK.length&&!LALL.has('szukaj'),inS=x=>!(x.p||[]).length||x.p.some(p=>STACK.includes(p));
+  const kb=lensOn?kbF.filter(([x])=>inS(x)):kbF,out2=kbF.length-kb.length;
+  const oth=[...new Set(kbF.filter(([x])=>!inS(x)).flatMap(([x])=>x.p))].sort().map(p=>LNAME[p]||p);
   const h=(n,en,pl)=>n?`<h3>${T(en,pl)} <span class="muted">· ${n}</span></h3>`:'';
   let html=`<p class="muted">${esc(q)}: ${cnt.all} ${T('results','wyników')}</p><div class="sfilter" role="group" aria-label="${T('Filter results','Filtruj wyniki')}">`
     +F.filter(([k])=>k==='all'||cnt[k]).map(([k,l])=>`<button type="button" data-sf="${k}" aria-pressed="${SF===k}">${l} <span class="muted">${cnt[k]}</span></button>`).join('')+'</div>';
+  if(out2&&kb.length)html+='<div class="lensbar"><span>Your stack first: '+out2+' more '+(out2===1?'result':'results')+' in '+esc(andList(oth))+'.</span><button type="button" class="linkbtn" data-lens-all>Show all</button></div>';
+  else if(out2)html+='<div class="lensbar lens-empty"><span><b>No match for “'+esc(q)+'” in your stack.</b> It exists in other versions of this base.</span><button type="button" class="lens-other" data-lens-all>Show '+out2+' '+(out2===1?'result':'results')+' in '+esc(andList(oth))+'</button></div>';
+  else if(STACK.length&&LALL.has('szukaj'))html+='<div class="lensbar"><span>Showing all versions.</span><button type="button" class="linkbtn" data-lens-back>Back to your stack</button></div>';
   html+=h(kb.length,'Processes, actions, messages, requirements','Procesy, akcje, komunikaty, wymagania')+kb.slice(0,40).map(([x])=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">— ${esc(T(...KIND[x.k]))} · ${esc(x.id)}</span>${psnip(x)}</div>`).join('');
   if(show('src'))html+=h(src.length,'Source documents','Dokumenty źródłowe')+src.slice(0,15).map(([i,s])=>`<div class="hit"><a href="#zrodlo--${esc(i)}">${esc(i)}</a> <span class="muted">— ${esc(T(s.title_en,s.title))}</span></div>`).join('');
   if(show('files'))html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
@@ -3607,7 +3688,48 @@ window.addEventListener('load',()=>setTimeout(()=>window.scrollTo(0,0),0));
 async function onHash(){const id=curId(),s=await show(id);if(!s)return;
   document.querySelectorAll('.cols.aopen').forEach(c=>asideOpen(c,false));pinLabels();
   syncCrumbs();if(id==='graf'){if(!G.stop)initGraf()}else if(G.stop)G.stop();if(id==='prezentacja')prInit(s);else if(PR.sec){prStop();prClear()}markTree();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
-  if(id==='aktualizacje')syncState();remember(id,s);if(id==='start')showContinue(s)}
+  if(id==='aktualizacje')syncState();remember(id,s);if(id==='start')showContinue(s);applyLens(s)}
+// Protocol lens "Your stack" (UX v3.2, stage U4): the chosen versions are kept in local storage (ev-stack) and in the
+// link (?stack=). A list ([data-lens]) hides the items ([data-protos]) of other versions and says how many it hides;
+// "Show all" lifts the lens for that view until the stack changes. No choice means all versions.
+const LV=D.lens||[],LIDS=LV.map(v=>v.id),LNAME=Object.fromEntries(LV.map(v=>[v.id,v.name]));
+function readStack(){let v=new URLSearchParams(location.search).get('stack');if(v===null){try{v=localStorage.getItem('ev-stack')}catch(e){}}
+  return (v||'').split(',').filter(x=>LIDS.includes(x))}
+let STACK=readStack();const LALL=new Set();
+function saveStack(){try{localStorage.setItem('ev-stack',STACK.join(','))}catch(e){}
+  try{const q=new URLSearchParams(location.search);q.delete('stack');const rest=q.toString(),st=STACK.length?'stack='+STACK.join(','):'';
+    history.replaceState(null,'',location.pathname+((st||rest)?'?'+[st,rest].filter(Boolean).join('&'):'')+location.hash)}catch(e){}}
+const chip=x=>{const v=LV.find(y=>y.id===x);return '<span class="pchip"'+(v&&v.c?' style="--c:var('+v.c+')"':'')+'>'+esc(LNAME[x]||x)+'</span>'};
+function lensChips(){$('#lenschips').innerHTML=STACK.length?STACK.map(chip).join(''):'<span class="lens-all">All versions</span>';
+  $('#lensbtn').setAttribute('aria-label','Your stack: '+(STACK.length?STACK.map(x=>LNAME[x]).join(', '):'all versions'))}
+const inStack=el=>{const p=(el.dataset.protos||'').split(' ').filter(Boolean);return !p.length||p.some(x=>STACK.includes(x))};
+const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const NOUN={processes:['process','processes'],actions:['action','actions'],versions:['version','versions']};
+function applyLens(sec){if(!sec)return;const id=sec.id,off=!STACK.length||LALL.has(id);
+  sec.querySelectorAll('[data-lens]').forEach(c=>{const items=[...c.querySelectorAll('[data-protos]')];let hid=[];
+    items.forEach(el=>{const h=!off&&!inStack(el);el.hidden=h;if(h)hid.push(el)});
+    c.querySelectorAll('.lgroup').forEach(g=>{const it=[...g.querySelectorAll('[data-protos]')];g.hidden=it.length>0&&it.every(x=>x.hidden)});
+    let bar=c.previousElementSibling;if(!bar||!bar.classList.contains('lensbar')){bar=document.createElement('div');bar.className='lensbar';c.before(bar)}
+    const n=NOUN[c.dataset.lens]||['item','items'],nn=k=>k+' '+(k===1?n[0]:n[1]),shown=items.length-hid.length;
+    const other=[...new Set(hid.flatMap(el=>el.dataset.protos.split(' ')).filter(x=>x&&!STACK.includes(x)))].sort().map(x=>LNAME[x]||x);
+    let t='';
+    if(STACK.length&&LALL.has(id))t='<span>Showing all versions.</span><button type="button" class="linkbtn" data-lens-back>Back to your stack</button>';
+    else if(hid.length&&shown)t='<span>'+(c.dataset.lens==='versions'?'Your stack first. '+nn(hid.length)+' outside it: '+esc(andList(other))+'.'
+        :'Showing '+nn(shown)+' in your stack; '+hid.length+' more in '+esc(andList(other))+'.')+'</span><button type="button" class="linkbtn" data-lens-all>Show all '+items.length+'</button>';
+    else if(hid.length)t='<span><b>No '+n[1]+' in your stack.</b> They exist in other versions of this base.</span><button type="button" class="lens-other" data-lens-all>Show '+nn(hid.length)+' in '+esc(andList(other))+'</button>';
+    bar.innerHTML=t?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>'+t:'';bar.hidden=!t})}
+MAIN.addEventListener('click',e=>{const a=e.target.closest('[data-lens-all],[data-lens-back]');if(!a)return;const sec=a.closest('section');
+  if(a.hasAttribute('data-lens-all'))LALL.add(sec.id);else LALL.delete(sec.id);
+  if(sec.id==='szukaj')szukaj($('#q').value);else applyLens(sec)});
+function setStack(list){STACK=LIDS.filter(x=>list.includes(x));LALL.clear();saveStack();lensChips();const s=CUR();applyLens(s);if(s&&s.id==='szukaj')szukaj($('#q').value)}
+const LP=$('#lenspop'),LB=$('#lensbtn');
+function lensOpen(o){LP.hidden=!o;LB.setAttribute('aria-expanded',o);if(o){LP.querySelectorAll('input').forEach(i=>i.checked=STACK.includes(i.value));LP.querySelector('input').focus()}}
+LB.addEventListener('click',e=>{e.stopPropagation();lensOpen(LP.hidden)});
+$('#lensapply').addEventListener('click',()=>{setStack([...LP.querySelectorAll('input:checked')].map(i=>i.value));lensOpen(false);LB.focus()});
+$('#lensnone').addEventListener('click',()=>{LP.querySelectorAll('input').forEach(i=>i.checked=false)});
+document.addEventListener('click',e=>{if(!LP.hidden&&!e.target.closest('.lens'))lensOpen(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LP.hidden){lensOpen(false);LB.focus()}});
+lensChips();if(new URLSearchParams(location.search).has('stack'))saveStack();
 // "Continue" on Explore (UX v3.2, stage U3): the pages opened last, kept in this browser only (local storage ev-recent).
 const KIND=[['proces--','Process'],['akcja--','Action'],['komunikat--','Message'],['wymagania--','Requirements'],['aktor--','Actor'],
   ['protokol--','Protocol'],['konfiguracja--','Site configuration'],['skill--','Skill'],['plik--','File'],['zrodlo--','Source'],['dom--','Domain'],['sub--','Subdomain']];
