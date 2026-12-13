@@ -24,6 +24,10 @@ COPY taxonomy/ /app/taxonomy/
 COPY i18n/ /app/i18n/
 COPY VERSION /app/VERSION
 COPY tools/ev_kb.py tools/ev_kb_model.py tools/ev_kb_mcp.py tools/ev_kb_poufne.py tools/ev_profile.py tools/ev_web.py tools/render_site.py tools/export_structurizr.py /app/tools/
+# Pliki danych, które narzędzia czytają obok siebie (Path(__file__)): słownik rozwijania zapytań wyszukiwania
+# (ev_kb.glossary) i fonty strony (render_site.FONT_DIR). Bez nich wyszukiwanie i strona działają po cichu gorzej.
+COPY tools/search_glossary.yaml /app/tools/
+COPY tools/fonts/ /app/tools/fonts/
 
 ARG EV_KB_VERSION=nieznana
 ENV EV_KB_VERSION=${EV_KB_VERSION} \
