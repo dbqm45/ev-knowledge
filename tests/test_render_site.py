@@ -597,6 +597,38 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('class="ndpeek" data-unav="', self.body)
         self.assertIn('<button type="button" class="tag tag-bad">[X §1]</button>', rs._tag_refs(self.data, ["[X §1]"]))
 
+    def test_compare_versions_counts_from_the_cards(self):
+        # UX v3.2, stage U7 (board Compare): the counts and rows come from the two message cards
+        kbm = self.data["kb"]["messages"]
+        a, b = kbm["ocpp-2.0.1/TransactionEvent"], kbm["ocpp-2.1/TransactionEvent"]
+        rows = rs.field_diff(a, b)
+        names_a = {f["name"] for f in a["fields"]}
+        names_b = {f["name"] for f in b["fields"]}
+        self.assertEqual({r["name"] for r in rows if r["kind"] == "added"}, names_b - names_a)
+        self.assertEqual({r["name"] for r in rows if r["kind"] == "removed"}, names_a - names_b)
+        self.assertEqual(len(rows), len(names_a | names_b))
+        order = [r["kind"] for r in rows]
+        self.assertEqual(order, sorted(order, key=["type", "added", "removed", "note", "same"].index))   # changed rows first
+        page = rs.view_porownanie(self.data, "ocpp-2.0.1", "ocpp-2.1", "TransactionEvent")
+        self.assertIn(f'<span>Fields in 2.0.1</span><b class="">{len(names_a)}</b>', page)
+        self.assertIn(f'<span>Fields in 2.1</span><b class="">{len(names_b)}</b>', page)
+        self.assertEqual(page.count('<tr class="d-add">'), len(names_b - names_a))
+        # pairs: adjacent versions of one family, OCPP first; a card in one version only is listed as a gap
+        pairs = rs.compare_pairs(self.data)
+        self.assertEqual([(x["a"], x["b"]) for x in pairs], [("ocpp-1.6", "ocpp-2.0.1"), ("ocpp-2.0.1", "ocpp-2.1"), ("ocpi-2.2.1", "ocpi-2.3.0")])
+        for x in pairs:
+            na = {m["name"] for m in kbm.values() if m.get("protocol") == x["a"]}
+            nb = {m["name"] for m in kbm.values() if m.get("protocol") == x["b"]}
+            self.assertEqual(set(x["only_a"]), na - nb)
+            self.assertEqual(set(x["only_b"]), nb - na)
+            both = {n for n, _ in x["changed"] + x["notes"] + x["same"]} | set(x["empty"])
+            self.assertEqual(both, na & nb)
+            for n, _ in x["changed"] + x["notes"] + x["same"]:
+                self.assertIn(f'<section id="porownaj--{x["a"]}--{x["b"]}--{n}">', self.page)
+        self.assertIn("a gap in this base, not a change", rs.view_porownaj(self.data))
+        msg = rs.view_komunikat(self.data, "ocpp-2.0.1/TransactionEvent", a)
+        self.assertIn('href="#porownaj--ocpp-2.0.1--ocpp-2.1--TransactionEvent"', msg)
+
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]
         self.assertEqual([i for i in ids if rs.space_of(i) is None], [])
