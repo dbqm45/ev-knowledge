@@ -89,7 +89,7 @@ Status: **POTWIERDZONE**, **SPRZECZNE** (z naszą bazą lub wewnętrznie), **NIE
 | F9 | pgvector: HNSW i IVFFlat, `vector(1536)` | POTWIERDZONE | github.com/pgvector/pgvector: indeksowanie `vector` do 2000 wymiarów, `halfvec` do 4000. Wymiar 1536 mieści się; większe modele wymagają `halfvec` |
 | F10 | LangGraph: checkpointy w Postgresie i przerwania do zatwierdzenia przez człowieka | POTWIERDZONE | docs.langchain.com (persistence): `PostgresSaver`, `AsyncPostgresSaver`. Nazwę paczki pip sprawdzić przy instalacji |
 | F11 | `uuidv7()` jako klucz główny | POTWIERDZONE warunkowo | `uuidv7()` jest w dokumentacji PostgreSQL (current). Od której wersji i czy RDS ją oferuje, nie sprawdzono. Do ADR: generować UUIDv7 w aplikacji, jeśli RDS jej nie ma |
-| F12 | AFIR, rozporządzenie 2025/655 (NAP, płatności ad hoc, ceny) | NIEZWERYFIKOWANE | EUR-Lex odpowiada HTTP 202 z wyzwaniem zapory (G-004). Człowiek musi dostarczyć plik. Wzmianka o eIDAS i GDPR na liście „Prawo UE” nie ma oparcia w tekście, którego nie mamy |
+| F12 | AFIR, rozporządzenie 2025/655 (NAP, płatności ad hoc, ceny) | ZWERYFIKOWANE 2026-12-13 | Oba teksty zaindeksowane (G-004 zamknięta; 2025/655 dostarczone ręcznie). Wzmianka o eIDAS i GDPR na liście „Prawo UE” nie ma oparcia: żaden z dwóch tekstów nie przywołuje rozporządzeń 910/2014 ani 2016/679 |
 | F13 | Usługi AWS (Fargate, RDS Multi-AZ, Bedrock w `eu-central-1`, PrivateLink) | NIEZWERYFIKOWANE | Poza zasadą źródeł dla wiedzy EV, ale to decyzje kosztowe i prawne. Specyfikacja 01 sama oznacza je jako ADR do potwierdzenia |
 | F14 | Czasy (3–4, 3–5, 4–6, 4–8 tygodni; MVP 12 tygodni; zespół 3–4 osoby) | NIEZWERYFIKOWANE | Koncepcja zastrzega, że to orientacyjne. Nie przenoszę ich do planu jako terminów |
 
@@ -291,7 +291,7 @@ potem ingestion i wyszukiwanie, na końcu orkiestrator, integracja z CPMS i audy
 Cel: platforma ma na czym stać. Audytor jest tak wiarygodny, jak wymagania, które sprawdza.
 
 **1A. Źródła do dostarczenia i rejestracji** (część wymaga człowieka)
-- [!] G-004 AFIR i rozporządzenie 2025/655: AFIR zaindeksowany (2026-12-13); człowiek dostarcza plik HTML 2025/655 (`CELEX:32025R0655`); potem `ev_kb.py index`, SHA-256 do rejestru (M po dostarczeniu)
+- [x] G-004 AFIR i rozporządzenie 2025/655: zamknięta 2026-12-13 (AFIR zaindeksowany, 2025/655 dostarczone ręcznie jako PDF); wcześniej: `ev_kb.py index`, SHA-256 do rejestru (M po dostarczeniu)
 - [ ] Sprawdzić w EUR-Lex (po dostarczeniu pliku lub innym dopuszczonym kanale) istnienie zmiany MID 2026/706; jeśli jest, poprawić `ev-compliance-expert/references/metrologia.md`
 - [ ] Zarejestrować akty UE (RED III art. 20a, EPBD art. 14 i 16, NIS2, CRA, Data Act 2023/2854, RED DA 2022/30 i 2026/339, dyrektywa 2000/84/WE), SHA-256, licencja (S)
 - [ ] Zarejestrować OCMF (`safe-ocmf.yaml` jest; sprawdzić kompletność), RFC 6455, repozytorium `ocpi/ocpi` (tagi, przykłady JSON), strony certyfikacji OCA i OCTT (S)
@@ -542,7 +542,7 @@ Wszystko, co wymaga środowiska AWS. Szkic prośby: `todo/infra-request-ev-intel
 ## 8. Najbliższe kroki
 
 1. D-01, D-02, D-03 i D-13 rozstrzygnięte 2026-12-04 (wariant B, Claude przez MCP, tylko lokalizatory i parafrazy, Terraform w firmowym repozytorium infrastruktury). Następne decyzje: D-06 (dane CPMS i model), D-08 (wielodostępność), D-10 (płatne ewaluacje).
-2. Człowiek dostarcza plik AFIR (G-004), odblokowuje fazę 1A.
+2. G-004 zamknięta 2026-12-13 (AFIR i 2025/655 zaindeksowane); faza 1A odblokowana.
 3. Lokalnie najpierw (sekcja 2.6): migracje i importer bazy (F2-09, F2-10) z testami w CI na kontenerze pgvector, potem ingestion na lokalnych wzorcach (faza 3). Pytania Q-INF i wdrożenie na końcu (faza 10). Równolegle faza 1B (OCPP 2.1 i 1.6) i rewizja specyfikacji (F2-03).
 4. Po P2 faza 3 (pobieranie, diff, impact po znacznikach), bo daje wartość bez LLM i wektorów.
 
