@@ -733,6 +733,7 @@ SPACE_VIEWS = {"start": "explore", "szukaj": "explore",
 SPACE_PREFIXES = (("proces--", "reference", "procesy"), ("akcja--", "reference", "akcje"), ("komunikat--", "reference", ""),
                   ("aktor--", "reference", "aktorzy"), ("protokol--", "reference", ""), ("wymagania--", "reference", "wymagania"),
                   ("konfiguracja--", "reference", "konfiguracje"), ("porownaj--", "reference", "porownaj"),
+                  ("checklist", "reference", "wymagania"),
                   ("dom--", "knowledge", ""), ("sub--", "knowledge", ""), ("skill--", "knowledge", ""), ("plik--", "knowledge", ""),
                   ("zrodlo--", "knowledge", "zrodla"), ("audit-report--", "workspace", "audits"))
 
@@ -2041,13 +2042,65 @@ def view_wymagania(d: dict) -> str:
                      f'<h3><a href="#wymagania--{_e(i)}">{_e(main)}</a>{_pl(title)}</h3><div class="psub muted">{_e(i)}</div>'
                      f'{_kindbar(k)}<div class="pfoot"><span class="pact">' + " · ".join(f"{k[x]} {x}" for x in KINDS if k.get(x))
                      + f'</span><span class="pnum"><b>{n}</b> {"requirement" if n == 1 else "requirements"}</span></div></div>')
-    art = (f'<h1>{L("Requirements", "Wymagania")}</h1><p class="muted">'
+    art = (f'<div class="ptrow"><h1 class="ptitle">{L("Requirements", "Wymagania")}</h1>'
+           f'<a class="btn pbtn js-on" href="#checklist">{_ico("check", 16)}{L("Checklist")}</a></div><p class="muted">'
            + LH("Checkable requirements as paraphrases of official documents, by topic. The strength (must, should, may, undefined) comes from the source.",
                 "Sprawdzalne wymagania jako parafrazy dokumentów oficjalnych, według tematów. Siła (must, should, may, undefined) pochodzi ze źródła.")
            + "</p>" + _stats([(sum(allk.values()), f"requirements in {len(reqs)} topics", "")] + [(allk[k], k, "") for k in KINDS[:3]])
            + f'<div class="kleg">' + "".join(f'<span><i class="k-{k}"></i>{k}</span>' for k in KINDS) + "</div>"
            + f'<div class="grid">{"".join(cards)}</div>')
     return _note(L("Requirements", "Wymagania"), art)
+
+
+CK_STATES = (("todo", "To check"), ("done", "Done"), ("na", "Not applicable"))
+
+
+def view_checklist(d: dict) -> str:
+    """Requirements checklist (UX v3.2, stage U9, board Checklist). Every topic is rendered with its requirements,
+    musts first; the script shows the chosen topics and keeps the marks in this browser (localStorage) until the
+    server can store a checklist in Workspace. Export to CSV and Markdown."""
+    reqs = d["kb"]["requirements"]
+    opts = "".join(f'<option value="{_e(i)}">{_e(i)} · {_e(_split_title(str(r.get("title", i)))[0])} ({len(r.get("requirements") or [])})</option>'
+                   for i, r in sorted(reqs.items()))
+    st_opts = "".join(f'<option value="{k}">{v}</option>' for k, v in CK_STATES)
+    topics = []
+    for i, r in reqs.items():
+        items = sorted(r.get("requirements") or [], key=lambda x: KINDS.index(x.get("kind")) if x.get("kind") in KINDS else len(KINDS))
+        rows = "".join(
+            f'<tr data-id="{_e(x.get("id", ""))}" data-kind="{_e(x.get("kind", ""))}">'
+            f'<td><input type="checkbox" class="ck-cb" aria-label="{L("Done")}: {_e(x.get("id", ""))}"></td>'
+            f'<td class="rid"><code>{_e(x.get("id", ""))}</code></td>'
+            f'<td><span class="bd kind k-{_e(x.get("kind", ""))}">{_e(x.get("kind", ""))}</span></td>'
+            f'<td><span class="ck-txt">{_e(x.get("text", ""))}</span>'
+            + (f'<div class="muted">{_e(x["check_hint"])}</div>' if x.get("check_hint") else "") + "</td>"
+            f'<td class="ck-for">{", ".join(_e(a) for a in x.get("artifacts") or [])}</td>'
+            f'<td class="ck-src">{_tag_refs(d, x.get("sources"))}{_unavail(d, x.get("unavailable"))}</td>'
+            f'<td><select class="ck-st" aria-label="{L("State")}: {_e(x.get("id", ""))}">{st_opts}</select></td></tr>'
+            for x in items)
+        title = str(r.get("title", i))
+        topics.append(f'<div class="card ck-topic" data-topic="{_e(i)}" data-title="{_e(title)}" hidden>'
+                      f'<div class="ck-th"><a class="ck-tid" href="#wymagania--{_e(i)}"><code>{_e(i)}</code></a>'
+                      f'<span class="muted">{_e(title)}{_pl(title)}</span><span class="ck-tn muted"></span></div>'
+                      f'<div class="tbl"><table><thead><tr><th><span class="sr">{L("Done")}</span></th><th>ID</th><th>{L("Strength")}</th>'
+                      f'<th>{L("Requirement")}</th><th>{L("For")}</th><th>{L("Source")}</th><th>{L("State")}</th></tr></thead>'
+                      f'<tbody>{rows}</tbody></table></div></div>')
+    art = (f'<div class="ck"><div class="ck-head"><div><div class="muted small">{L("Checklist")}</div><h1>{L("Requirements checklist")}</h1></div>'
+           f'<div class="ck-acts js-on"><button type="button" class="btn ck-csv">{L("Export CSV")}</button>'
+           f'<button type="button" class="btn ck-md">{L("Copy as Markdown")}</button>'
+           f'<button type="button" class="btn ck-clear">{L("Clear marks")}</button></div></div>'
+           f'<p class="js-off gap">{L("The checklist needs JavaScript: it keeps the marks in this browser.")}</p>'
+           f'<div class="ck-note muted">{_ico("alert", 16)}<span>{L("The checklist is kept in this browser only, until you export it or clear the browser data. Saving it to Workspace needs the server.")}</span></div>'
+           f'<div class="card ck-pick js-on"><b>{L("Topics")}</b><div class="ck-chips"></div>'
+           f'<label class="ck-addl"><span class="sr">{L("Add a topic")}</span><select class="ck-add"><option value="">+ {L("Add a topic")}</option>{opts}</select></label>'
+           f'<span class="ck-of muted small"></span></div>'
+           f'<div class="ck-empty js-on" hidden><p>{L("Choose the topics to check above, or open a topic in Requirements and press Add to checklist.")}</p></div>'
+           f'<div class="card ck-prog js-on" hidden><div><div class="muted small">{L("Done")}</div><b class="ck-done"></b></div>'
+           f'<div class="ck-barw"><div class="ck-bar"><i></i></div><div class="ck-sum muted small"></div></div>'
+           f'<div class="seg" role="group" aria-label="{L("Show")}"><button type="button" data-ckf="all" aria-pressed="true">{L("All")}</button>'
+           f'<button type="button" data-ckf="todo" aria-pressed="false">{L("To check")}</button>'
+           f'<button type="button" data-ckf="done" aria-pressed="false">{L("Done")}</button></div></div>'
+           f'<div class="ck-topics js-on">{"".join(topics)}</div><p class="ck-msg muted small" aria-live="polite"></p></div>')
+    return _note([_a("wymagania", L("Requirements", "Wymagania")), L("Checklist")], art)
 
 
 def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
@@ -2061,6 +2114,7 @@ def view_wymagania_temat(d: dict, tid: str, r: dict) -> str:
     for x in r.get("requirements") or []:
         kinds[x.get("kind", "undefined")] += 1
     art = (f'<h1>{_e(r.get("title", tid))} <span class="id">{_e(tid)}</span>{_pl(r.get("title", tid))}</h1>'
+           + f'<p class="js-on"><a class="btn ck-go" href="#checklist" data-ck-add="{_e(tid)}">{_ico("check", 16)}{L("Add to checklist")}</a></p>'
            + _props(L("confidence", "pewność") + f": {_e(r.get('confidence', ''))}", L("verified", "sprawdzono") + f" {_e(r.get('last_verified', ''))}")
            + f'<div class="rkinds">{_kindbar(kinds)}<span class="muted">' + " · ".join(f"{kinds[x]} {x}" for x in KINDS if kinds.get(x)) + "</span></div>"
            + f'<div class="tbl"><table><tr><th>ID</th><th>{L("Strength", "Siła")}</th><th>{L("Requirement", "Wymaganie")}</th>'
@@ -2773,6 +2827,8 @@ h1 .lang{vertical-align:6px}
 .kleg{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin:-6px 0 14px}.kleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bd.kind{color:#fff;border:0}.bd.kind.k-undefined{color:var(--fg)}
 html[data-theme="dark"] .bd.kind{color:#0c0e11}
+html[data-theme="dark"] .bd.kind.k-must{background:var(--accent)}html[data-theme="dark"] .bd.kind.k-should{background:var(--p201)}
+html[data-theme="dark"] .bd.kind.k-may{background:var(--p16)}html[data-theme="dark"] .bd.kind.k-undefined{background:var(--faint)}
 .rcard .pfoot .pact{font-size:12px}
 td.rid{white-space:nowrap}
 /* Database views (Knowledge updates, Company systems, Audit runs, Company processes): badges, filter chips, sync bar */
@@ -3196,6 +3252,38 @@ html.js .vwrap.pw:not(.lmode) .vsteps{display:none}html.js .vwrap.pw.lmode .vpan
 .pr-dots button{flex:1;width:auto;height:6px;border-radius:2px;background:var(--line)}
 .pr-dots button.done{background:#f28c00}.pr-dots button.on{background:var(--fg)}
 .pr-hint{margin-left:auto;font-size:12.5px}
+/* Requirements checklist (UX v3.2, stage U9) */
+.ck [hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ck-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}.ck-head h1{margin:2px 0 0}
+.ck-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.ck .btn,.ck-go{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);border-radius:var(--r-m);padding:6px 14px;font:inherit;font-weight:600;background:var(--card);color:var(--fg);cursor:pointer;text-decoration:none}
+.ck .btn:hover:not(:disabled),.ck-go:hover{border-color:var(--accent);color:var(--fg)}.ck .btn:disabled{opacity:.45;cursor:default}
+.ck-note{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;padding:10px 14px;border-radius:var(--r-m);background:var(--soft);font-size:13px}.ck-note svg{flex:none;margin-top:2px}
+.ck-pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;padding:12px 16px}
+.ck-chips{display:contents}
+.ck-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 4px 0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--card);font:500 13px var(--mono)}
+.ck-chip a{color:var(--fg);text-decoration:none}.ck-chip a:hover{color:var(--accent-ink)}
+.ck-chip button{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}.ck-chip button:hover{background:var(--hover);color:var(--fg)}
+.ck-chip svg{width:14px;height:14px}
+.ck-add{font:inherit;font-size:13px;padding:5px 10px;border:1px dashed var(--line2);border-radius:999px;background:var(--bg);color:var(--accent-ink);max-width:260px}
+.ck-of{margin-left:auto}
+.ck-empty{margin:18px 0;padding:22px;border:1px dashed var(--line2);border-radius:var(--r-l);color:var(--fg2)}.ck-empty p{margin:0}
+.ck-prog{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-top:14px;padding:16px 20px}
+.ck-done{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.ck-barw{flex:1 1 260px;min-width:0}.ck-bar{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}.ck-bar i{display:block;height:100%;background:var(--ok);transition:width .25s}
+.ck-sum{margin-top:6px}
+.ck-topic{margin-top:14px;padding:0;overflow:hidden}
+.ck-th{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ck-tid{text-decoration:none}.ck-tid code{font-weight:600;color:var(--fg)}.ck-tn{margin-left:auto;font-size:12.5px}
+.ck-topic .tbl{margin:0;border:0;border-radius:0}
+.ck-topic td{vertical-align:top}.ck-topic td.rid{white-space:nowrap}.ck-topic td:nth-child(4){min-width:300px;width:50%}.ck-topic td:first-child{width:34px}
+.ck-cb{width:17px;height:17px;accent-color:var(--ok);cursor:pointer;margin:2px 0 0}
+.ck-st{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);color:var(--fg)}
+.ck-topic tr[data-st=done] .ck-st{border-color:var(--ok);color:var(--ok)}
+.ck-topic tr[data-st=na]>td:not(:last-child){opacity:.5}.ck-topic tr[data-st=na] .ck-txt{text-decoration:line-through}
+.ck-msg{min-height:1.2em}
+@media print{.ck-acts,.ck-pick,.ck-note,.ck-msg{display:none}}
 /* Command palette (UX v3.2, stage U5): Ctrl K, / or the top search box; one list grouped by kind */
 dialog.pal{width:640px;max-width:calc(100vw - 24px);max-height:min(640px,calc(100vh - 80px));margin:10vh auto auto;padding:0;border:0;border-radius:var(--r-xl);background:var(--card);color:var(--fg);box-shadow:var(--shadow-l);display:none;flex-direction:column;overflow:hidden}
 dialog.pal[open]{display:flex}
@@ -3691,6 +3779,7 @@ def _views(d: dict) -> list[tuple[str, str]]:
     sections += [(f"aktor--{a}", view_aktor(d, a)) for a in actor_ids(d)]
     sections += [(f"protokol--{x}", view_protokol(d, x)) for x in protocol_ids(d)]
     sections += [(f"wymagania--{i}", view_wymagania_temat(d, i, r)) for i, r in kb["requirements"].items()]
+    sections.append(("checklist", view_checklist(d)))
     sections += [("konfiguracje", view_konfiguracje(d)), ("prezentacja", view_prezentacja(d)), ("porownaj", view_porownaj(d))]
     sections += [(compare_id(x["a"], x["b"], n), view_porownanie(d, x["a"], x["b"], n)) for x in compare_pairs(d) for n, _ in x["changed"] + x["notes"] + x["same"]]
     sections += [(f"konfiguracja--{i}", view_konfiguracja(d, i, c)) for i, c in kb["sites"].items()]
@@ -3810,7 +3899,7 @@ def _page(d: dict, sections: list[tuple[str, str]], server: dict | None = None) 
                               "topic": _txt(u.get("topic", ""), "en"), "paid": bool(u.get("paid")),
                               "no_purchase": bool(u.get("no_purchase")), "cited_by": [_txt(x, "en") for x in u.get("cited_by") or []],
                               "links": [{"t": x.get("title") or x.get("name"), "u": x["url"]} for x in (u.get("links") or []) + (u.get("publishers") or [])]}
-    js_data["ico"] = {k: _ico(k, 18) for k in ("flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert", "prev", "next")}
+    js_data["ico"] = {k: _ico(k, 18) for k in ("flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert", "prev", "next", "close")}
     if server:
         js_data["server"] = server
     blob = json.dumps(js_data, ensure_ascii=False).replace("</", "<\\/")
@@ -4293,6 +4382,61 @@ document.addEventListener('click',e=>{const b=e.target.closest('.ptabs button');
   const v=e.target.closest('.vtabs button');if(v){const bar=v.closest('.vtabs');bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===v));
     const w=bar.closest('.vwrap')||bar.parentElement;w.querySelectorAll('.vpanel').forEach(p=>p.classList.toggle('on',p.dataset.v===v.dataset.v));
     if(w.classList.contains('pw'))pwSel(w,w.dataset.sid)}});
+// Requirements checklist (UX v3.2, stage U9): the chosen topics and the marks live in this browser (localStorage).
+const CK={key:'ev-checklist',f:'all'},CKS={todo:'To check',done:'Done',na:'Not applicable'};
+function ckLoad(){try{const o=JSON.parse(localStorage.getItem(CK.key)||'{}');
+  return{topics:Array.isArray(o.topics)?o.topics.filter(t=>typeof t==='string'):[],marks:o.marks&&typeof o.marks==='object'?o.marks:{}}}catch(e){return{topics:[],marks:{}}}}
+function ckSave(s){try{localStorage.setItem(CK.key,JSON.stringify(s))}catch(e){}}
+function ckSec(){return document.getElementById('checklist')}
+function ckRender(sec){sec=sec||ckSec();const root=sec&&sec.querySelector('.ck');if(!root)return;const s=ckLoad();
+  const all=[...root.querySelectorAll('.ck-topic')],known=new Set(all.map(t=>t.dataset.topic));s.topics=s.topics.filter(t=>known.has(t));
+  const box=root.querySelector('.ck-topics');all.forEach(t=>t.hidden=!s.topics.includes(t.dataset.topic));
+  s.topics.forEach(t=>box.appendChild(root.querySelector('.ck-topic[data-topic="'+CSS.escape(t)+'"]')));
+  let tot=0,done=0,na=0,must=0,other=0;
+  root.querySelector('.ck-chips').innerHTML=s.topics.map(t=>{const el=root.querySelector('.ck-topic[data-topic="'+CSS.escape(t)+'"]'),n=el.querySelectorAll('tbody tr').length;
+    return '<span class="ck-chip"><a href="#wymagania--'+esc(t)+'" title="'+esc(el.dataset.title)+'">'+esc(t)+'</a><span class="cnt">'+n+'</span>'
+      +'<button type="button" data-ck-rm="'+esc(t)+'" aria-label="'+T('Remove topic','')+' '+esc(t)+'">'+D.ico.close+'</button></span>'}).join('');
+  root.querySelectorAll('.ck-add option[value]').forEach(o=>{if(o.value)o.disabled=s.topics.includes(o.value)});
+  root.querySelector('.ck-of').textContent=s.topics.length+' '+T('of','')+' '+all.length;
+  all.forEach(t=>{if(t.hidden)return;let td=0,tn=0,tt=0;t.querySelectorAll('tbody tr').forEach(r=>{const st=CKS[s.marks[r.dataset.id]]?s.marks[r.dataset.id]:'todo';
+      r.dataset.st=st;r.querySelector('.ck-cb').checked=st==='done';r.querySelector('.ck-st').value=st;
+      r.hidden=CK.f!=='all'&&(CK.f==='done'?st!=='done':st!=='todo');tt++;if(st==='done')td++;if(st==='na')tn++;
+      if(r.dataset.kind==='must')must++;else other++});
+    tot+=tt;done+=td;na+=tn;t.querySelector('.ck-tn').textContent=td+' '+T('of','')+' '+(tt-tn)+' '+T('done','')+(tn?' · '+tn+' '+T('not applicable',''):'')});
+  const has=s.topics.length>0,base=tot-na;root.querySelector('.ck-empty').hidden=has;root.querySelector('.ck-prog').hidden=!has;
+  root.querySelectorAll('.ck-acts button').forEach(b=>b.disabled=!has);
+  root.querySelector('.ck-done').textContent=done+' / '+base;root.querySelector('.ck-bar i').style.width=(base?Math.round(100*done/base):0)+'%';
+  root.querySelector('.ck-sum').textContent=tot+' '+T('requirements in','')+' '+s.topics.length+' '+(s.topics.length===1?T('topic',''):T('topics',''))+': '
+    +must+' must, '+other+' '+T('should, may or undefined','')+(na?'; '+na+' '+T('not applicable',''):'')+'. '+T('Musts first.','');
+  root.querySelectorAll('[data-ckf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ckf===CK.f))}
+function ckMark(id,st){const s=ckLoad();if(st==='todo')delete s.marks[id];else s.marks[id]=st;ckSave(s);ckRender()}
+function ckTopic(t,add){const s=ckLoad();s.topics=s.topics.filter(x=>x!==t);if(add)s.topics.push(t);ckSave(s);ckRender()}
+function ckRows(){const s=ckLoad(),root=ckSec(),out=[];if(!root)return out;
+  s.topics.forEach(t=>{const el=root.querySelector('.ck-topic[data-topic="'+CSS.escape(t)+'"]');if(!el)return;
+    el.querySelectorAll('tbody tr').forEach(r=>{const st=CKS[s.marks[r.dataset.id]]?s.marks[r.dataset.id]:'todo';
+      out.push({topic:t,title:el.dataset.title,id:r.dataset.id,kind:r.dataset.kind,text:r.querySelector('.ck-txt').textContent.trim(),
+        for:r.querySelector('.ck-for').textContent.trim(),src:[...r.querySelectorAll('.ck-src .tag')].map(x=>x.textContent.trim()).join(' '),st})})});return out}
+function ckFile(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function ckSay(m){const e=ckSec()&&ckSec().querySelector('.ck-msg');if(e)e.textContent=m}
+function ckCSV(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=ckRows();
+  const lines=[['topic','id','strength','requirement','for','sources','state'].join(',')].concat(rows.map(r=>[r.topic,r.id,r.kind,r.text,r.for,r.src,CKS[r.st]].map(q).join(',')));
+  ckFile('requirements-checklist.csv','\ufeff'+lines.join('\r\n')+'\r\n','text/csv;charset=utf-8');ckSay(T('Exported','')+' '+rows.length+' '+T('requirements to CSV.',''))}
+function ckMD(){const rows=ckRows();let md='# '+T('Requirements checklist','')+'\n',cur='';
+  rows.forEach(r=>{if(r.topic!==cur){cur=r.topic;md+='\n## '+r.topic+' · '+r.title+'\n\n'}
+    const t='**'+r.id+'** ('+r.kind+') '+r.text+(r.src?' '+r.src:'');md+=(r.st==='na'?'- [ ] ~~'+t+'~~ ('+T('not applicable','')+')':'- ['+(r.st==='done'?'x':' ')+'] '+t)+'\n'});
+  const ok=()=>ckSay(T('Copied','')+' '+rows.length+' '+T('requirements as Markdown.','')),
+    fail=()=>{ckFile('requirements-checklist.md',md,'text/markdown;charset=utf-8');ckSay(T('The clipboard is not available here: the Markdown was downloaded as a file.',''))};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(md).then(ok,fail);else fail()}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-ck-add]');if(a){const s=ckLoad();if(!s.topics.includes(a.dataset.ckAdd)){s.topics.push(a.dataset.ckAdd);ckSave(s)}return}
+  const r=e.target.closest('[data-ck-rm]');if(r){ckTopic(r.dataset.ckRm,false);return}
+  const f=e.target.closest('[data-ckf]');if(f){CK.f=f.dataset.ckf;ckRender();return}
+  if(e.target.closest('.ck-csv'))ckCSV();else if(e.target.closest('.ck-md'))ckMD();
+  else if(e.target.closest('.ck-clear')&&confirm(T('Clear all marks of this checklist? The topics stay.',''))){const s=ckLoad();s.marks={};ckSave(s);ckRender();ckSay(T('Marks cleared.',''))}});
+document.addEventListener('change',e=>{const t=e.target;if(t.matches('.ck-cb'))ckMark(t.closest('tr').dataset.id,t.checked?'done':'todo');
+  else if(t.matches('.ck-st'))ckMark(t.closest('tr').dataset.id,t.value);
+  else if(t.matches('.ck-add')&&t.value){ckTopic(t.value,true);t.value=''}});
+window.addEventListener('storage',e=>{if(e.key===CK.key)ckRender()});
 // Process page scenarios (UX v3.2, stage U8): scenario filter, Diagram or Steps list, and the step inspector.
 const PW={want:null};
 function pwPanel(w){return w.querySelector('.vpanel.on')||w.querySelector('.vpanel')}
@@ -4460,7 +4604,7 @@ PEEK.addEventListener('click',e=>{if(e.target===PEEK||e.target.closest('#peekx')
 // Compare versions (UX v3.2, stage U7): "Changes only" hides the rows without a difference
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmp]');if(!b)return;const t=b.closest('section').querySelector('.tbl.cmp');
   b.parentElement.querySelectorAll('[data-cmp]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(t)t.classList.toggle('only-chg',b.dataset.cmp==='changes')});
-function applyLens(sec){if(!sec)return;vtabsInit(sec);pwInit(sec);const id=sec.id,off=!STACK.length||LALL.has(id);
+function applyLens(sec){if(!sec)return;vtabsInit(sec);pwInit(sec);if(sec.id==='checklist')ckRender(sec);const id=sec.id,off=!STACK.length||LALL.has(id);
   sec.querySelectorAll('[data-lens]').forEach(c=>{const items=[...c.querySelectorAll('[data-protos]')];let hid=[];
     items.forEach(el=>{const h=!off&&!inStack(el);el.hidden=h;if(h)hid.push(el)});
     c.querySelectorAll('.lgroup').forEach(g=>{const it=[...g.querySelectorAll('[data-protos]')];g.hidden=it.length>0&&it.every(x=>x.hidden)});
@@ -4487,7 +4631,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LP.hidden){lensOpe
 lensChips();if(new URLSearchParams(location.search).has('stack'))saveStack();
 // "Continue" on Explore (UX v3.2, stage U3): the pages opened last, kept in this browser only (local storage ev-recent).
 const KIND=[['proces--','Process'],['akcja--','Action'],['komunikat--','Message'],['wymagania--','Requirements'],['aktor--','Actor'],
-  ['protokol--','Protocol'],['porownaj--','Comparison'],['konfiguracja--','Site configuration'],['skill--','Skill'],['plik--','File'],['zrodlo--','Source'],['dom--','Domain'],['sub--','Subdomain']];
+  ['protokol--','Protocol'],['porownaj--','Comparison'],['checklist','Checklist'],['konfiguracja--','Site configuration'],['skill--','Skill'],['plik--','File'],['zrodlo--','Source'],['dom--','Domain'],['sub--','Subdomain']];
 function recent(){try{return JSON.parse(localStorage.getItem('ev-recent')||'[]').filter(r=>r&&r.id&&known(r.id))}catch(e){return[]}}
 function remember(id,s){if(navOf(id).sp==='explore')return;const h=s.querySelector('h1');if(!h)return;const c=h.cloneNode(true);
   c.querySelectorAll('.lang,.id,.pchip,button').forEach(x=>x.remove());const t=c.textContent.replace(/\s+/g,' ').trim();if(!t)return;

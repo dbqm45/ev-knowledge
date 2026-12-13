@@ -545,7 +545,7 @@ class TestModelViews(unittest.TestCase):
             self.assertIn(needle, self.page)
         self.assertNotIn("$('#q').focus();$('#q').select()", self.page)
         blob = json.loads(self.page[self.page.index('<script id="data" type="application/json">') + 42:].split("</script>")[0])
-        self.assertEqual(sorted(blob["ico"]), sorted(["flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert", "prev", "next"]))
+        self.assertEqual(sorted(blob["ico"]), sorted(["flow", "bolt", "code", "check", "book", "file", "search", "sync", "alert", "prev", "next", "close"]))
         # the PL mark follows the cards: a Polish title gets it, an English one does not
         kb = self.data["kb"]
         marked = {(x["k"], x["id"]) for x in blob["kb"] if x.get("pl")}
@@ -665,6 +665,29 @@ class TestModelViews(unittest.TestCase):
         self.assertNotIn('href="#prezentacja"', rs.tree(self.data))
         self.assertIn('class="btn pr-exit"', dict(rs._views(self.data))["prezentacja"])
         for fn in ("function pwSel", "function pwInit", "PR.wantI"):
+            self.assertIn(fn, self.page)
+
+    def test_requirements_checklist(self):
+        # UX v3.2, stage U9 (board Checklist): every topic with its requirements, musts first; marks kept in the browser
+        reqs = self.data["kb"]["requirements"]
+        page = rs.view_checklist(self.data)
+        self.assertEqual(page.count('class="card ck-topic"'), len(reqs))
+        self.assertEqual(page.count('<tr data-id="'), sum(len(r.get("requirements") or []) for r in reqs.values()))
+        for tid, r in reqs.items():
+            t = page[page.index(f'data-topic="{tid}"'):]
+            t = t[:t.index("</table>")]
+            kinds = re.findall(r'<tr data-id="[^"]+" data-kind="([^"]*)"', t)
+            order = [rs.KINDS.index(k) if k in rs.KINDS else len(rs.KINDS) for k in kinds]
+            self.assertEqual(order, sorted(order), tid)                   # musts first
+            self.assertEqual(sorted(re.findall(r'<tr data-id="([^"]+)"', t)), sorted(x["id"] for x in r["requirements"]))
+        self.assertIn('<option value="na">Not applicable</option>', page)
+        self.assertIn("kept in this browser only", page)
+        tid = next(iter(reqs))
+        self.assertIn(f'href="#checklist" data-ck-add="{tid}"', rs.view_wymagania_temat(self.data, tid, reqs[tid]))
+        self.assertIn('href="#checklist"', rs.view_wymagania(self.data))
+        self.assertEqual(rs.space_of("checklist"), "reference")
+        self.assertIn('<section id="checklist">', self.page)
+        for fn in ("function ckRender", "function ckCSV", "function ckMD", "'ev-checklist'"):
             self.assertIn(fn, self.page)
 
     def test_every_view_has_a_space(self):

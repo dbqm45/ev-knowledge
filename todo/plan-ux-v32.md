@@ -171,6 +171,29 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
     - Steps show as a segmented bar, with "Next step" and the keys.
     - "Processes step by step" left the context panel; the view stays at `#prezentacja`.
 
+- **U9 done (2026-12-13).**
+  - **Checklist page** (`#checklist`, in Reference under Requirements). Topics as chips with their counts, with a
+    list to add a topic and "N of 54". Each chosen topic is a table with every requirement, musts first:
+    - a check box;
+    - ID, strength, text and the check hint;
+    - "For";
+    - source tags;
+    - a state: To check, Done or Not applicable.
+  - **Progress.** "Done x / y", where y leaves out the requirements marked Not applicable. A bar, a line with the
+    counts, and a filter: All, To check, Done.
+  - **Where the marks live.** In this browser only (`localStorage` key `ev-checklist`: the topics and the marks). The
+    page says so. Saving to Workspace waits for the server. Another tab sees the changes.
+  - **Export.**
+    - CSV (UTF-8 with BOM, one row per requirement, with the topic, the sources and the state).
+    - Markdown, copied to the clipboard; where the clipboard is not available, it is downloaded as a file.
+    - "Clear marks" keeps the topics.
+  - **Entry points.**
+    - A "Checklist" button on the Requirements page.
+    - "Add to checklist" on each topic page.
+    - The recent pages list it. The palette does not: it lists the context panel items, and the checklist is not one.
+  - **Fix on the way.** In the dark theme the strength badges lost their colour (`.bd` overrode `.k-must`); they have
+    it again on the topic pages too.
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
