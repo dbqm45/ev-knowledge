@@ -3,8 +3,8 @@ name: ev-domain-expert
 description: Użyj, gdy zadanie EV obejmuje kilka obszarów — dobór domen taksonomii, skilli i kolejności, luki w bazie, norma kontra praktyka. Nie do doboru person i zespołu.
 metadata:
   przeglad: "2027-05-07"
-  katalog: "Użyj na początku zadania z elektromobilności (CPMS, ładowarki, roaming, operacje, taryfy, energia, regulacje), gdy trzeba ustalić, których domen i poddomen taksonomii EV Intelligence ono dotyczy, które skille wczytać i w jakiej kolejności, czego baza jeszcze nie obejmuje (priorytet P2/P3, flaga do weryfikacji) oraz gdzie zapisać nową wiedzę — norma, dokumentacja producenta, obserwacja z wdrożenia czy decyzja produktowa. Także identyfikatory (EVSE ID, contract ID, party_id, kody IDRO i EIPA) i role rynkowe według AFIR, ustawy, OCPI i OICP. Nie do merytorycznej odpowiedzi o protokole (skille ev-ocpp-expert, ev-ocpi-roaming-expert) ani do doboru person i składu zespołu (core-problem-routing)."
-  slowa: "EV Intelligence, taksonomia EV, które domeny, jakie obszary wiedzy, które skille użyć, od czego zacząć zadanie EV, kolejność skilli, mapa wiedzy EV, czy baza to obejmuje, luka w bazie wiedzy, brak wiedzy w bazie, gdzie zapisać wiedzę, gdzie to umieścić w taksonomii, norma czy praktyka, deklaracja producenta, obserwacja z wdrożenia, vendor quirk, zadanie przekrojowe EV, projekt CPMS, ładowarki i roaming razem, router EV, EVSE ID, eMA ID, EMAID, contract_id, party_id, country_code, IDRO, EvseID, EvcoID, OperatorID, ProviderID, kod operatora, rola CPO, rola eMSP, MSP, roaming hub, role rynkowe, ev_id_check, walidator identyfikatorów, sprawdź EVSE ID, sprawdź EvcoID"
+  katalog: "Użyj na początku zadania z elektromobilności (CPMS, ładowarki, roaming, operacje, taryfy, energia, regulacje), gdy trzeba ustalić, których domen i poddomen taksonomii EV Intelligence ono dotyczy, które skille wczytać i w jakiej kolejności, czego baza jeszcze nie obejmuje (priorytet P2/P3, flaga do weryfikacji) oraz gdzie zapisać nową wiedzę — norma, dokumentacja producenta, obserwacja z wdrożenia czy decyzja produktowa. Także identyfikatory (EVSE ID, contract ID, party_id, kody IDRO i EIPA) i role rynkowe według AFIR, ustawy, OCPI i OICP oraz słownik pojęć o tym samym znaczeniu (CSMS, CPMS, Central System, CSO, CPO). Nie do merytorycznej odpowiedzi o protokole (skille ev-ocpp-expert, ev-ocpi-roaming-expert) ani do doboru person i składu zespołu (core-problem-routing)."
+  slowa: "EV Intelligence, taksonomia EV, które domeny, jakie obszary wiedzy, które skille użyć, od czego zacząć zadanie EV, kolejność skilli, mapa wiedzy EV, czy baza to obejmuje, luka w bazie wiedzy, brak wiedzy w bazie, gdzie zapisać wiedzę, gdzie to umieścić w taksonomii, norma czy praktyka, deklaracja producenta, obserwacja z wdrożenia, vendor quirk, zadanie przekrojowe EV, projekt CPMS, ładowarki i roaming razem, router EV, EVSE ID, eMA ID, EMAID, contract_id, party_id, country_code, IDRO, EvseID, EvcoID, OperatorID, ProviderID, kod operatora, rola CPO, rola eMSP, MSP, roaming hub, role rynkowe, ev_id_check, walidator identyfikatorów, sprawdź EVSE ID, sprawdź EvcoID, słownik, glossary, CSMS czy CPMS, CSMS a CPMS, Central System, Charge Point Management System, Charging Station Management System, CSO, Charging Station Operator"
 ---
 
 # EV Domain Expert — router taksonomii
@@ -14,7 +14,7 @@ kolejności i czego baza jeszcze nie ma. Źródło prawdy w repozytorium: `taxon
 drzewo `references/taksonomia-drzewo.md` i zasady `references/taksonomia-zasady.md` (granice: sekcja 5). Sieć: brak.
 
 **Zasada źródeł.** Skill nie podaje faktów o protokołach ani przepisach, poza identyfikatorami i rolami rynkowymi
-(`references/identyfikatory-i-role.md`, każdy fakt ze znacznikiem). Domeny, poddomeny, priorytety i flagi
+(`references/identyfikatory-i-role.md`, każdy fakt ze znacznikiem) oraz słownika pojęć (`references/glossary.md`). Domeny, poddomeny, priorytety i flagi
 bierzesz wyłącznie z taksonomii, a fakty dostarczają wskazane skille ze znacznikami `[dokument §sekcja]`
 (`sources/*.yaml`). Czego taksonomia nie zawiera, nazywasz luką, a nie uzupełniasz z pamięci.
 
@@ -29,6 +29,7 @@ np. `ev-ocpp-expert`. Sam identyfikator nic nie mówi czytelnikowi.
 | Plik | Kiedy |
 |---|---|
 | `references/identyfikatory-i-role.md` | identyfikatory EV (`country_code` + `party_id`, `evse_id`, `uid`, `contract_id`, EvseID, EvcoID, OperatorID, ProviderID, UID RFID, ID punktu AFIR i EIPA), kto nadaje kody operatorów i dostawców (IDRO, rejestry krajowe, EIPA), role rynkowe CPO, eMSP, hub, NAP, NSP, SCSP, PTP, PSP, OSD według AFIR, ustawy o elektromobilności, OCPI i OICP, rozbieżności formatów |
+| `references/glossary.md` | słownik pojęć o tym samym znaczeniu: CSMS, CPMS i Central System (OCPP 1.6, 2.0.1, 2.1, AFIR), CSO i CPO; który termin pisać w faktach z protokołu, a który w tekście architektonicznym |
 | `references/walidator-identyfikatorow.md` | sprawdzenie identyfikatora skryptem `scripts/ev_id_check.py`: EvseID, OperatorID, ProviderID, EvcoID, UID i ChargingPoolID według wyrażeń OICP 2.3, długości `CiString` w OCPI 2.3.0/2.2.1, kody punktu i bazy EIPA, AFIR; statusy, kody wyjścia, wielkość liter, rozbieżności dokumentów i czego nie da się sprawdzić (eMA ID, cyfra kontrolna) |
 
 ## Procedura
