@@ -24,6 +24,13 @@ COPY taxonomy/ /app/taxonomy/
 COPY i18n/ /app/i18n/
 COPY VERSION /app/VERSION
 COPY tools/ev_kb.py tools/ev_kb_model.py tools/ev_kb_mcp.py tools/ev_kb_poufne.py tools/ev_profile.py tools/ev_web.py tools/render_site.py tools/export_structurizr.py /app/tools/
+# Moduły importowane przez powyższe narzędzia i przez evplatform/ (pilnuje tego tests/test_deploy_dockerfile.py).
+COPY tools/ev_answer.py tools/ev_envelope.py tools/ev_iso.py tools/ev_limits.py tools/ev_policy.py \
+     tools/ev_process_check.py tools/ev_process_fsm.py tools/ev_process_tests.py tools/ev_servers.py \
+     tools/ev_test_links.py tools/ev_trace.py tools/schema_check.py /app/tools/
+# Warstwa bazy danych i logika procesów, audytu i roamingu, ładowane przez narzędzia MCP dopiero przy wywołaniu.
+# Narzędzia bazodanowe wymagają psycopg, którego nie ma w requirements.lock: bez niego zwracają NOT_CONFIGURED.
+COPY evplatform/ /app/evplatform/
 # Pliki danych, które narzędzia czytają obok siebie (Path(__file__)): słownik rozwijania zapytań wyszukiwania
 # (ev_kb.glossary) i fonty strony (render_site.FONT_DIR). Bez nich wyszukiwanie i strona działają po cichu gorzej.
 COPY tools/search_glossary.yaml /app/tools/
