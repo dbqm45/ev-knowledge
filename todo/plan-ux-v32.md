@@ -64,6 +64,17 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
   5.6:1 on a card (dark theme: 6.5 and 6.0). Left for later stages: the orange highlight of the site pictures and of
   Present mode (`#f28c00`) changes with U11, the hero grid texture with U3.
 
+- **U2 done (2026-12-13).** The rail holds the four spaces with their names and a "Sections" button; every view id
+  belongs to a space (`SPACES`, `SPACE_VIEWS`, `SPACE_PREFIXES`, `space_of()`), and the space follows the URL hash.
+  The former tree panel (`#tree-panel`) is the context panel: one group per space with counts from the data. Reference
+  lists processes, actions, requirements, actors, site configurations, step by step and the protocols; Knowledge holds
+  the overview, coverage map, graph, sources, unavailable standards and the taxonomy and skills trees; Workspace the four
+  server views. From 1100 px the panel is docked next to the content (hidden on Explore, which keeps the full width), and
+  the reader can hide it (`ev-ctx` in local storage); narrower screens open it over the content. The bottom bar on
+  phones has the same four spaces and "Sections". The breadcrumb starts with the space. Not done here: a Settings item
+  (there is no settings view to open; the theme stays in the top bar), a Messages list (no such view exists yet) and
+  "Step by step" as the Present button of a process (U8).
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
@@ -129,6 +140,8 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
 - Scenario groups in the context column, diagram without tags, step inspector on the right, steps list as the text
   alternative (boards `Process` and `States`).
 - Present mode keeps its behaviour and gets the new look (board `Present`).
+- The "Processes step by step" item leaves the context panel; the process page gets a Present button that opens
+  the same view at its first step (board `IA`, rule 2).
 
 ### U9. Requirements checklist
 
