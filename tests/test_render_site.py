@@ -53,11 +53,13 @@ class TestRenderSite(unittest.TestCase):
         """Układ „Soft”: biały panel boczny z marką, górny pasek z okruszkami i wyszukiwarką, jasny motyw."""
         page = rs.render(self.data)
         for needle in ('class="treewrap sidebar"', 'class="brand"', 'class="topbar"', 'id="crumbs"', 'id="q"',
-                       "--bg:#f6f7f9", "--accent:#0f766e", "color-scheme:light"):
+                       "--bg:#f2f3f5", "--accent:#0a4f9e", "color-scheme:light"):
             self.assertIn(needle, page)
         self.assertNotIn('data-theme="dark"><', page)                       # jasny jest domyślny: atrybut ustawia dopiero JS
-        self.assertIn('html[data-theme="dark"]{', page)                    # tryb ciemny z dawną paletą
-        self.assertIn("--accent:#5ee0c6", page)
+        self.assertIn('html[data-theme="dark"]{', page)                    # tryb ciemny (paleta UX v3.2)
+        self.assertIn("--accent:#86b5f2", page)
+        self.assertEqual(page.count('@font-face{font-family:"Instrument Sans"'), 2)   # latin and latin-ext, embedded
+        self.assertIn('--font:"Instrument Sans"', page)
         self.assertIn('id="theme"', page)                                  # przełącznik w górnym pasku
         self.assertIn("localStorage.getItem('ev-theme')", page)
         self.assertEqual(page.count('class="crumb"'), page.count('<div class="cols'))   # każda notatka ma okruszki
@@ -503,7 +505,8 @@ class TestModelViews(unittest.TestCase):
             self.assertIn(needle, self.page)
         for h in ("start", "procesy", "akcje", "aktorzy", "techniczny", "wymagania", "mapa", "graf", "zrodla"):
             self.assertIn(f'class="ri" href="#{h}"', self.page)
-        self.assertIn("--accent:#0f766e", self.page)
+        self.assertIn("--accent:#0a4f9e", self.page)                      # UX v3.2 accent (decision D1)
+        self.assertIn("--on-bg:#0a4f9e", self.page)                       # the filled current item
         self.assertIn('href="#protokol--ocpp-2.1" style="--c:var(--p21)"', self.page)
 
     def test_explore_hero_stats_and_protocol_cards(self):
