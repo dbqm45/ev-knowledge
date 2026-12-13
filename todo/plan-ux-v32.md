@@ -53,6 +53,17 @@ Opened 2026-12-13 at the owner's request. Nothing from this plan is implemented 
 | D5 | Dark theme | derive from the new tokens in U1; drop it | derive in U1 |
 | D6 | Order | look first (U1 to U3), behaviour after; or one space at a time | look first: visible result early, small diffs |
 
+The owner accepted the proposals D1 to D6 on 2026-12-13.
+
+## Progress
+
+- **U1 done (2026-12-13).** New values of the variables in `CSS` (light and dark), the variables `--on-bg` and
+  `--on-fg` for the filled current item, Instrument Sans in `tools/fonts/` (latin and latin-ext, variable weight,
+  `OFL.txt`) embedded as `@font-face` by `font_css()`, and one block of overrides at the end of `CSS` for the card
+  layout. No markup changed. The static page grows by about 58 kB. Contrast of `--muted` is 5.1:1 on the canvas and
+  5.6:1 on a card (dark theme: 6.5 and 6.0). Left for later stages: the orange highlight of the site pictures and of
+  Present mode (`#f28c00`) changes with U11, the hero grid texture with U3.
+
 ## Stages
 
 ### U1. Tokens and the card layout (CSS only)
