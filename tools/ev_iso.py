@@ -450,6 +450,79 @@ def anchors(variant_id: str) -> dict[str, tuple[float, float]]:
     return dict(scene(variant_id).anchors)
 
 
+# ---------- the Explore hero: a whole charging pool as line art (UX v3.2 follow-up) ----------
+# An illustration only: it links nothing and states no facts. Kit objects as in the site configurations.
+LINE_INK, LINE_BLUE, LINE_GLASS = "#2a4a6b", "#0a4f9e", "#c9d6e6"
+LINE_CARS = [("#dce8f7", "#b7cbe4", "#c9d9ee"), ("#eef3fa", "#c3d1e2", "#dbe5f1"), ("#dce8f7", "#b7cbe4", "#c9d9ee")]
+EXPLORE_VIEWBOX = "100 120 1000 630"
+
+
+def explore_pool(s: Scene, cars=None) -> None:
+    """A charging pool: grid connection, power cabinet with dispensers, all-in-one stations, a payment kiosk, EMS,
+    storage, a local controller and PV; four vehicles plugged in."""
+    cars = cars or CAR
+    W, D = 800, 360
+    s.plinth(-14, -14, W + 28, D + 28)
+    s.area(0, 0, W, 132, PAVING)
+    s.area(0, 150, W, D - 150, PARKING)
+    s.path([(-14, 26, 0), (24, 26, 0)], ORANGE, sw=4)
+    s.path([(140, 30, 0), (176, 30, 0)], "#ffffff", sw=3, dash="7 6")
+    dx, sx = [96, 172, 248], [380, 500, 620]
+    for i, x in enumerate(dx):
+        s.path([(208 + i * 14, 44, 0), (208 + i * 14, 112 - i * 6, 0), (x + 7, 112 - i * 6, 0), (x + 7, 150, 0)],
+               ORANGE, sw=2.4, dash="7 6")
+    for x in sx:
+        s.path([(300, 30, 0), (x + 13, 30, 0), (x + 13, 150, 0)], "#ffffff", sw=2.6, dash="7 6")
+        s.path([(312, 40, 0), (x + 13, 130, 0)], LINK, sw=1.6, dash="1 6")
+    s.bays(76, 324, 180, 330, 76)
+    s.bays(360, 720, 180, 330, 120)
+    s.transformer(24, 6)
+    s.switchboard(100, 14)
+    s.cabinet(176, 8)
+    s.ems(300, 20)
+    s.storage(350, 8)
+    s.local_controller(440, 40)
+    s.pv(560, 4, rows=2, cols=5)
+    for x in dx:
+        s.dispenser(x, 150)
+    for x in sx:
+        s.station(x, 150)
+    s.kiosk(744, 160)
+    for i, x in enumerate(dx + sx):
+        if i in (0, 2, 3, 5):
+            inlet = s.vehicle(x - 62 if x > 300 else x - 46, 198, cars[i % len(cars)])
+            s.cable((x + 2 if x > 300 else x, 164, 34), inlet)
+    s.person(770, 214)
+    s.person(470, 330)
+
+
+def line_art(body: str) -> str:
+    """Turns a filled scene into line art: white faces with ink outlines, the orange accent in blue, no shadows."""
+    tints = {c for m in LINE_CARS for c in m}
+    keep = "|".join(c.lstrip("#") for c in (LINE_BLUE, LINE_INK, LINE_GLASS, *tints))
+    outline = f"stroke='{LINE_INK}' stroke-width='1.1' stroke-linejoin='round'"
+    out = re.sub(r"<polygon points='[^']*' fill='rgba\([^)]*\)'/>", "", body)
+    out = out.replace(f"fill='{ORANGE}'", f"fill='{LINE_BLUE}' stroke='{LINE_BLUE}' stroke-width='1.1'")
+    out = out.replace(f"stroke='{ORANGE}'", f"stroke='{LINE_BLUE}'")
+    out = out.replace(f"stroke='{SCREEN}' stroke-width='3.2'", f"stroke='{LINE_INK}' stroke-width='2'")
+    out = out.replace(f"fill='{SCREEN}'", f"fill='{LINE_GLASS}' stroke='{LINE_INK}' stroke-width='1.1'")
+    out = out.replace(f"fill='{HOLSTER}'", f"fill='{LINE_INK}'")
+    out = re.sub(rf"fill='#(?!{keep})[0-9a-fA-F]{{6}}'(?! stroke)", f"fill='#ffffff' {outline}", out)
+    for c in tints:
+        out = out.replace(f"fill='{c}'", f"fill='{c}' {outline}")
+    return re.sub(r"stroke='#(?!0a4f9e|2a4a6b)[0-9a-fA-F]{6}' stroke-width='([0-9.]+)'(?= stroke-linecap)",
+                  lambda m: f"stroke='#9fb3c8' stroke-width='{min(float(m.group(1)), 1.4)}'", out)
+
+
+def render_explore_hero() -> str:
+    """The Explore hero drawing as one SVG that fills and crops its box."""
+    s = Scene(420, 170, k=0.92)
+    explore_pool(s, LINE_CARS)
+    body = line_art(re.sub(r"<g class='illustrative-label'.*?</g>", "", s.render()))
+    return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{EXPLORE_VIEWBOX}' width='100%' height='100%' "
+            f"preserveAspectRatio='xMidYMid slice' aria-hidden='true' focusable='false'>{body}</svg>")
+
+
 def _yaml(path: Path) -> dict:
     import yaml
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}

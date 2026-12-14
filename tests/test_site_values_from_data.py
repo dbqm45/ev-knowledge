@@ -57,24 +57,17 @@ class ValuesFromData(unittest.TestCase):
         d["kb"]["processes"].pop(next(iter(d["kb"]["processes"])))
         self.assertIn(f'<b>{len(kb["processes"]) - 1}</b>', rs.view_explore(d))
 
-    def test_hotspots_come_from_their_cards(self):
-        spots = {s["key"]: s for s in rs.hero_spots(self.d)}
-        m = self.d["kb"]["messages"]["ocpp-2.0.1/TransactionEvent"]
-        self.assertEqual(spots["station"]["sub"], f'TransactionEvent · {len(m["fields"])} fields')
-        self.assertEqual(spots["station"]["href"], "komunikat--ocpp-2.0.1--TransactionEvent")
-        self.assertEqual(spots["connector"]["sub"], "UnlockConnector · OCPP 2.0.1")
-        self.assertEqual(spots["car"]["href"], "proces--ac-charging-rfid")
+    def test_explore_hero_is_a_drawing_without_links(self):
         html = rs.view_explore(self.d)
-        for s in spots.values():                          # on the photo and, for phones, as a list under it
-            self.assertEqual(html.count(f'href="#{s["href"]}"'), 2)
-        d = copy.deepcopy(self.d)
-        m2 = d["kb"]["messages"]["ocpp-2.0.1/TransactionEvent"]
-        m2["fields"] = m2["fields"][:-1]
-        del d["kb"]["actions"]["unlock-connector"]        # a missing target is not drawn
-        spots2 = {s["key"]: s for s in rs.hero_spots(d)}
-        self.assertNotIn("connector", spots2)
-        self.assertEqual(spots2["station"]["sub"], f'TransactionEvent · {len(m["fields"]) - 1} fields')
-        self.assertNotIn("akcja--unlock-connector", rs.view_explore(d).split('class="stats')[0])
+        hero = html[html.index('class="hero xhero"'):html.index('class="stats xstats"')]
+        art = hero[hero.index('class="hero-art"'):hero.index('class="hero-text"')]
+        self.assertIn("<svg", art)
+        self.assertNotIn("href=", art)                   # an illustration only: the entry points are the search and tiles
+        self.assertNotIn("data-actor='csms'", art)       # no CSMS cloud
+        for kind in ("kiosk", "dispenser", "cabinet", "station", "storage", "ems", "pv"):
+            self.assertIn(f"data-kit='{kind}'", art)
+        self.assertNotIn("illustrative-label", art)
+        self.assertNotIn("#f28c00", art)                 # line art: the orange accent is drawn in blue
 
     def test_recently_verified_uses_the_verification_dates(self):
         rows = rs._recent_cards(self.d)

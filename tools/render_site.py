@@ -2379,45 +2379,15 @@ EXAMPLE_QUERIES = ("QR code payment", "BootNotification Pending", "CDR correctio
 
 SITE_DIR = Path(__file__).resolve().parent / "site"
 HERO_IMG = ("explore-hero-768.webp", "explore-hero-1536.webp")   # origin and licence: tools/site/explore-hero.md
-# Hotspots on the Explore photo (UX v3.2, stage U3): (key, left %, top %, kind, target). The positions belong to the
-# image; the labels and the links come from the data, and a hotspot whose target is missing is not drawn.
-HERO_SPOTS = (("station", 80.5, 30.0, "message", "ocpp-2.0.1/TransactionEvent"),
-              ("connector", 91.5, 41.0, "action", "unlock-connector"),
-              ("car", 64.0, 59.0, "process", "ac-charging-rfid"))
-_HERO_B64: str | None = None
+_HERO_SVG: str | None = None
 
 
-def hero_data_uri() -> str:
-    """The small Explore photo as a data URI (the static page needs no network); empty when the file is missing."""
-    global _HERO_B64
-    if _HERO_B64 is None:
-        f = SITE_DIR / HERO_IMG[0]
-        _HERO_B64 = "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode() if f.is_file() else ""
-    return _HERO_B64
-
-
-def hero_spots(d: dict) -> list[dict]:
-    """The hotspots whose target exists, each with the view it opens, a title and a line built from the target card."""
-    kb, out = d["kb"], []
-    for key, x, y, kind, target in HERO_SPOTS:
-        if kind == "message" and target in kb["messages"]:
-            m = kb["messages"][target]
-            out.append({"key": key, "x": x, "y": y, "href": "komunikat--" + target.replace("/", "--"),
-                        "title": f'{_actor_name(m.get("sender", ""))} → {_actor_name(m.get("receiver", ""))}',
-                        "sub": f'{m.get("name", target)} · {_n(len(m.get("fields") or []), "field")}', "pl": ""})
-        elif kind == "action" and target in kb["actions"]:
-            a = kb["actions"][target]
-            vs = [v for v in a.get("variants") or [] if v.get("messages") and v.get("protocol")]   # the station side first
-            v = min(vs, key=lambda v: (v["protocol"] != "ocpp-2.0.1", not v["protocol"].startswith("ocpp")), default=None)
-            sub = (f'{v["messages"][0].rpartition("/")[2]} · {_proto_name(v["protocol"])}' if v and v.get("protocol")
-                   else str(a.get("title", target)))
-            out.append({"key": key, "x": x, "y": y, "href": "akcja--" + target, "title": "Connector",
-                        "sub": sub, "pl": ""})
-        elif kind == "process" and target in kb["processes"]:
-            t = str(kb["processes"][target].get("title", target))
-            out.append({"key": key, "x": x, "y": y, "href": "proces--" + target, "title": "Charging session",
-                        "sub": _split_title(t)[0], "pl": t})
-    return out
+def hero_drawing() -> str:
+    """The Explore hero drawing: a whole charging pool as line art from tools/ev_iso.py (an illustration, no links)."""
+    global _HERO_SVG
+    if _HERO_SVG is None:
+        _HERO_SVG = _ev_iso().render_explore_hero()
+    return _HERO_SVG
 
 
 def _recent_cards(d: dict, n: int = 6) -> list[tuple[str, str, str, str, str]]:
@@ -2457,24 +2427,16 @@ def view_explore(d: dict) -> str:
     n_un = sum(1 for p in kb["processes"].values() for s in p.get("steps") or [] if s.get("unavailable"))
     most = max(protocol_ids(d), key=lambda x: (sum(1 for m in kb["messages"].values() if m.get("protocol") == x), x), default="")
 
-    # the hero: heading, search and example queries on the left, the photo with its hotspots on the right
+    # the hero: the pool drawing fills the card and the card crops it; heading, search and example queries sit on a
+    # glass panel over its left part
     chips = "".join(f'<button type="button" class="qchip" data-q="{_e(q)}">{_e(q)}</button>' for q in EXAMPLE_QUERIES)
-    spots = hero_spots(d)
-    dots = "".join(f'<a class="hs hs-{s["key"]}" href="#{_e(s["href"])}" style="left:{s["x"]}%;top:{s["y"]}%">'
-                   f'<span class="hs-card"><b>{_e(s["title"])}</b><span>{_e(s["sub"])}{_pl(s["pl"]) if s["pl"] else ""}</span></span>'
-                   f'<span class="hs-dot" aria-hidden="true"></span></a>' for s in spots)
-    src = hero_data_uri()
-    photo = (f'<div class="hero-photo"><div class="hero-frame"><img class="hero-img" src="{src}" width="768" height="432" alt="" '
-             f'data-big="{HERO_IMG[1]}">{dots}</div></div>') if src else ""
-    hero = (f'<section class="hero xhero{" has-photo" if src else ""}"><div class="hero-text">'
+    hero = (f'<section class="hero xhero"><div class="hero-art">{hero_drawing()}</div><div class="hero-text">'
             f'<div class="xeyebrow">Explore · every fact with its source</div>'
             f'<h1>What do you need to check?</h1>'
             f'<p class="sub">Messages, processes and requirements, each traced to the clause of the source document.</p>'
             f'<form class="ask js-on" role="search" id="askf">{_ico("search", 20)}'
             f'<input type="search" id="ask" autocomplete="off" placeholder="A message, requirement ID or question" aria-label="Ask the knowledge base">'
-            f'<kbd class="kbd">Enter</kbd></form><div class="qchips js-on">{chips}</div></div>{photo}</section>')
-    hs_list = ("" if not spots else '<ul class="hs-list" aria-label="On the photo">' + "".join(
-        f'<li><a href="#{_e(s["href"])}"><b>{_e(s["title"])}</b><span>{_e(s["sub"])}</span></a></li>' for s in spots) + "</ul>")
+            f'<kbd class="kbd">Enter</kbd></form><div class="qchips js-on">{chips}</div></div></section>')
 
     def stat(href: str, icon: str, label: str, n: int, sub: str) -> str:
         return (f'<a class="stat" href="#{href}"><span class="sl">{label}{_ico(icon, 16)}</span><b>{n}</b>'
@@ -2500,7 +2462,7 @@ def view_explore(d: dict) -> str:
             '<button type="button" class="linkbtn" id="cont-clear" hidden>Clear</button></div>'
             '<p class="muted cont-note">Recently viewed, kept in this browser only.</p><ul id="cont-list"></ul>'
             '<p class="muted cont-empty" id="cont-empty">Pages you open appear here.</p></div>')
-    art = (hero + hs_list + f'<div class="stats xstats">{stats}</div>'
+    art = (hero + f'<div class="stats xstats">{stats}</div>'
            + f'<div class="xgrid"><div class="xmain"><div class="tasks">{tasks}</div>{verified}</div>{cont}</div>'
            + f'<h2>{L("By protocol", "Według protokołu")}</h2><div class="protos">{"".join(protos)}</div>'
            + f'<h2>{L("By role", "Według roli")}</h2><div class="tiles">{roles}</div>'
@@ -3128,27 +3090,21 @@ html.js .shell[data-space=knowledge] .ctx[data-space=knowledge],html.js .shell[d
   html.js .sidebar .ctx-h{padding-top:10px}
 }
 /* UX v3.2, stage U3: Explore with the photo, hotspots from the data, stat tiles, tasks, recently verified, continue */
-.xhero{padding:0;background:var(--card);min-height:440px;display:flex;align-items:center}
+.xhero{padding:24px;background:var(--card);min-height:470px;display:flex;align-items:flex-start}
 .xhero::after{display:none}
-.xhero .hero-text{position:relative;z-index:2;padding:52px 48px 48px;max-width:640px}
+.xhero .hero-art{position:absolute;z-index:0;top:-150px;right:-90px;width:1200px;height:756px;pointer-events:none}
+.hero-art svg{display:block}
+html[data-theme="dark"] .hero-art svg{filter:invert(.9) hue-rotate(180deg) brightness(.92)}
+.xhero .hero-text{position:relative;z-index:2;box-sizing:border-box;width:600px;max-width:100%;padding:32px 30px 30px;border-radius:22px;background:rgba(255,255,255,.52);-webkit-backdrop-filter:blur(6px) saturate(1.4);backdrop-filter:blur(6px) saturate(1.4);border:1px solid rgba(255,255,255,.75);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 18px 40px -18px rgba(20,40,70,.28)}
+html[data-theme="dark"] .xhero .hero-text{background:rgba(22,26,33,.6);border-color:rgba(255,255,255,.1);box-shadow:0 18px 40px -18px rgba(0,0,0,.6)}
 .xeyebrow{font-size:14px;color:var(--fg2)}
-.xhero h1{font-size:clamp(34px,4.2vw,54px);line-height:1.04;letter-spacing:-.035em;margin:16px 0 16px;max-width:560px}
+.xhero h1{font-size:clamp(34px,4.2vw,54px);line-height:1.04;letter-spacing:-.035em;margin:16px 0 16px;color:var(--accent-ink)}
 .xhero .sub{font-size:16.5px;max-width:470px;margin:0 0 26px;color:var(--fg2)}
-.xhero .ask{border-color:transparent;box-shadow:var(--shadow);border-radius:16px;max-width:520px}
-.xhero .qchips{max-width:560px}
-.hero-photo{position:absolute;top:0;right:0;bottom:0;aspect-ratio:16/9;z-index:1}
-.hero-frame{position:absolute;inset:0}
-.hero-img{display:block;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.06) 8%,rgba(0,0,0,.25) 17%,rgba(0,0,0,.6) 28%,rgba(0,0,0,.9) 38%,#000 46%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.06) 8%,rgba(0,0,0,.25) 17%,rgba(0,0,0,.6) 28%,rgba(0,0,0,.9) 38%,#000 46%)}
-html[data-theme="dark"] .hero-img{filter:brightness(.78) saturate(.9)}
-.hs{position:absolute;display:flex;align-items:center;gap:10px;transform:translate(calc(-100% + 12px),-50%);text-decoration:none!important;color:#151a21}
-.hs-card{display:flex;flex-direction:column;background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:12px;padding:8px 13px;box-shadow:0 6px 20px -8px rgba(17,24,39,.35);font-size:12.5px;line-height:1.35;white-space:nowrap}
-.hs-card b{font-size:13.5px;font-weight:600}.hs-card>span{color:#4b5563}
-.hs-card .lang{margin-left:6px;color:#4b5563;background:#fff;border-color:#d3d8df}
-.hs-dot{flex:none;position:relative;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(10,79,158,.22),0 4px 12px rgba(17,24,39,.3)}
-.hs-dot::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#0a4f9e}
-.hs:hover .hs-card,.hs:focus-visible .hs-card{box-shadow:0 0 0 2px #0a4f9e,0 6px 20px -8px rgba(17,24,39,.35)}
-.hs:focus-visible{outline:0}
-.hs-list{display:none}
+.xhero .ask{border-color:transparent;box-shadow:var(--shadow);border-radius:16px}
+.xhero .ask:hover,.xhero .ask:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 0 5px var(--accent-dim);background:#f7faff}
+html[data-theme="dark"] .xhero .ask:hover,html[data-theme="dark"] .xhero .ask:focus-within{background:#1a212c}
+.xhero .qchip{background:var(--card);border:1px solid #c9d3df;box-shadow:0 1px 2px rgba(20,40,70,.08)}
+html[data-theme="dark"] .xhero .qchip{border-color:var(--line)}
 .xstats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:16px 0}
 .xstats .stat{padding:18px 20px 16px;border-radius:18px}
 .xstats .stat .sl{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--muted)}
@@ -3177,18 +3133,12 @@ html[data-theme="dark"] .hero-img{filter:brightness(.78) saturate(.9)}
 .linkbtn{font:inherit;font-size:13px;color:var(--accent-ink);background:none;border:0;padding:2px 6px;cursor:pointer}
 .linkbtn:hover{text-decoration:underline}
 @media (max-width:1180px){
-  .xhero{flex-direction:column;align-items:stretch;min-height:0}
-  .hero-photo{position:relative;inset:auto;width:100%;order:-1}
-  .hero-img{-webkit-mask-image:linear-gradient(180deg,#000 70%,transparent 100%);mask-image:linear-gradient(180deg,#000 70%,transparent 100%)}
-  .xhero .hero-text{max-width:none;padding:8px 32px 32px}
   .xgrid{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:860px){
-  .hs{display:none}
-  .hs-list{display:grid;gap:8px;list-style:none;margin:12px 0 0;padding:0}
-  .hs-list a{display:flex;flex-direction:column;background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:10px 14px;color:var(--fg);text-decoration:none}
-  .hs-list b{font-size:14px}.hs-list span{font-size:13px;color:var(--muted)}
-  .xhero .hero-text{padding:4px 18px 22px}
+  .xhero{padding:12px;min-height:0}
+  .xhero .hero-art{top:-40px;right:-260px;width:860px;height:542px}
+  .xhero .hero-text{padding:22px 18px 20px;background:rgba(255,255,255,.72)}
   .xstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .xstats .stat b{font-size:28px}
   .tasks{grid-template-columns:minmax(0,1fr)}
@@ -4854,7 +4804,6 @@ function showContinue(s){const ul=s.querySelector('#cont-list');if(!ul)return;co
   s.querySelector('#cont-empty').hidden=list.length>0;s.querySelector('#cont-clear').hidden=!list.length}
 MAIN.addEventListener('click',e=>{if(!e.target.closest('#cont-clear'))return;try{localStorage.removeItem('ev-recent')}catch(x){}showContinue(e.target.closest('section'))});
 // The server also serves the large Explore photo; the static page keeps the small one embedded.
-function bigHero(){const im=document.querySelector('.hero-img[data-big]');if(im&&SRV&&!im.srcset){im.sizes='(min-width:861px) 60vw, 100vw';im.srcset=im.getAttribute('src')+' 768w, '+BASE+'img/'+im.dataset.big+' 1536w'}}
 // "Knowledge synced" (F5-15): computed from last_successful_sync_at of the sources in the platform database, from
 // /site/api/status. A static file has no such data, so the indicator stays hidden there.
 function ago(iso){const m=Math.round((Date.now()-Date.parse(iso))/60000);
@@ -4872,7 +4821,7 @@ function syncState(){if(!SRV)return;get('api/status','json').then(st=>{const el=
   .catch(()=>{})}
 if(SRV){syncState();setInterval(()=>{if(!document.hidden)syncState()},300000)}
 const NARROW=matchMedia('(max-width:860px)').matches;TW.open=false;markNav(curId());   // open only for a page without JavaScript
-addEventListener('hashchange',onHash);onHash().then(bigHero);   // :target bywa gotowe dopiero po load
+addEventListener('hashchange',onHash);onHash();   // :target bywa gotowe dopiero po load
 </script></body></html>
 """
 

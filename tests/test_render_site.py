@@ -785,7 +785,7 @@ class TestModelViews(unittest.TestCase):
         self.assertNotIn('href="#dom--', ref)
 
     def test_explore_hero_stats_and_protocol_cards(self):
-        for needle in ('class="hero xhero has-photo"', 'class="hero-img"', 'class="hs-list"', 'id="continue"',
+        for needle in ('class="hero xhero"', 'class="hero-art"', 'data-kit=\'kiosk\'', 'id="continue"',
                        'id="askf"', 'id="ask"', 'class="qchip" data-q="QR code payment"', 'class="stats xstats"',
                        'class="proto" href="#protokol--ocpp-2.1" style="--c:var(--p21)"'):
             self.assertIn(needle, self.body)
