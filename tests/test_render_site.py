@@ -713,6 +713,35 @@ class TestModelViews(unittest.TestCase):
             for j, _, _, _ in rs.WS_VIEWS:
                 self.assertIn(f'href="#{j}"', v)
 
+    def test_site_configuration_numbered_objects_and_filter(self):
+        # UX v3.2, stage U11 (board SiteConfiguration)
+        import ev_iso
+        views = dict(rs._views(self.data))
+        sites = self.data["kb"]["sites"]
+        ill = sum(1 for i in sites if ev_iso.variant_for_site(i))
+        for v in ev_iso.VARIANTS.values():
+            page = views[f"konfiguracja--{v.site}"]
+            nums = dict(re.findall(r'<li data-key="([^"]+)" data-n="(\d+)"', page))
+            self.assertEqual(sorted(map(int, nums.values())), list(range(1, len(nums) + 1)), v.id)
+            marks = dict(re.findall(r"<g class='iso-mk' data-key='([^']+)' data-n='(\d+)'", page))
+            for kind in ev_iso.kinds_in(v.id):                   # every drawn object has a marker with the list number
+                key = ev_iso.KIT[kind] or f"kit:{kind}"
+                self.assertEqual(marks.get(key), nums[key], (v.id, key))
+            self.assertIn(f'<span class="muted small">{len(nums)} objects</span>', page)
+            self.assertIn('aria-current=page>', page)
+            self.assertIn(f'data-scf-f="ill" aria-pressed="false">Illustrated <span>{ill}</span>', page)
+            self.assertEqual(page.count("data-scf-item"), len(sites))
+        plain = views["konfiguracja--der-controlled-station"]
+        self.assertNotIn("iso-mk", plain)
+        self.assertIn("No drawing for this configuration", plain)
+        self.assertIn('data-ill="0"', plain)
+        overview = views["konfiguracje"]
+        self.assertEqual(overview.count("data-scf-item"), len(sites))
+        self.assertIn(f"{len(sites)} of {len(sites)} shown", overview)
+        page = rs.render(self.data)
+        for fn in ("function isoStep", "function scfApply", "ArrowDown"):
+            self.assertIn(fn, page)
+
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]
         self.assertEqual([i for i in ids if rs.space_of(i) is None], [])

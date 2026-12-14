@@ -210,6 +210,21 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
     - "For administrators: how to start the server";
     - "Go to Reference".
     In the server the four views render as before: not configured, no answer, or the data.
+- **U11 done (2026-12-13).**
+  - **Three columns on a configuration page.** The configurations list on the left, the drawing in the middle, the
+    objects on the right. Below 1080 px of content width the list moves under the drawing; on a phone everything is one
+    column.
+  - **Configurations list with filter.** A text filter and the chips All / Illustrated, with counts from the data.
+    Configurations without a drawing say "text only". The filter state is shared by every list, so it follows the
+    reader between pages; the overview page has the same filter over its cards.
+  - **Numbered objects.** Each drawn object has a marker on its first drawing, with the same number as in the objects
+    list. Equipment of the configuration that is not drawn is numbered after the drawn objects and says "not drawn".
+    Selecting a marker or a list row opens the entry below the list; the list stays visible.
+  - **Keyboard.** The arrow keys move between objects (Home and End to the first and last), on the drawing or in the
+    list, whichever has focus; Escape clears the selection.
+  - **Without a drawing.** The middle column says so and shows the summary; the objects are listed on the right.
+  - Equipment entries and tags are unchanged. The board's "Full screen" and "Link to this object" buttons are not part
+    of this stage.
 
 ## Stages
 
