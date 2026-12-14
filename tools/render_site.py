@@ -2590,7 +2590,7 @@ html[data-theme="dark"]{
 html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
 a{color:var(--fg);text-decoration:none}
 a:hover{text-decoration:underline}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
 ::selection{background:var(--accent-dim)}
 .muted{color:var(--muted)}
 .warn{color:var(--warn)}
@@ -2830,7 +2830,7 @@ html[data-theme="dark"] .bd{background:rgba(255,255,255,.07);color:var(--fg2);bo
 .tabs>input{position:absolute;opacity:0;pointer-events:none}
 .tabs>label{display:inline-block;padding:8px 14px 7px;margin:0;border-bottom:3px solid transparent;cursor:pointer;color:var(--muted);font-weight:600;font-size:13px}
 .tabs>input:checked+label{border-bottom-color:var(--accent);color:var(--fg)}
-.tabs>input:focus-visible+label{outline:2px solid var(--accent)}
+.tabs>input:focus-visible+label{outline:3px solid var(--accent)}
 .tabs>.tp{display:none;border-top:1px solid var(--line2);margin-top:-1px;padding-top:12px}
 .tabs>input.k0:checked~.tp.k0,.tabs>input.k1:checked~.tp.k1,.tabs>input.k2:checked~.tp.k2,.tabs>input.k3:checked~.tp.k3,.tabs>input.k4:checked~.tp.k4,.tabs>input.k5:checked~.tp.k5,.tabs>input.k6:checked~.tp.k6,.tabs>input.k7:checked~.tp.k7,.tabs>input.k8:checked~.tp.k8,.tabs>input.k9:checked~.tp.k9,.tabs>input.k10:checked~.tp.k10,.tabs>input.k11:checked~.tp.k11,.tabs>input.k12:checked~.tp.k12,.tabs>input.k13:checked~.tp.k13,.tabs>input.k14:checked~.tp.k14,.tabs>input.k15:checked~.tp.k15,.tabs>input.k16:checked~.tp.k16,.tabs>input.k17:checked~.tp.k17,.tabs>input.k18:checked~.tp.k18,.tabs>input.k19:checked~.tp.k19{display:block}
 a.sk{white-space:nowrap}
@@ -2841,7 +2841,7 @@ a.sk{white-space:nowrap}
 .pcard .pchips{margin:0 0 4px;position:relative;z-index:1}
 .pcard h3{font-size:16px;line-height:1.35;font-weight:600;margin:0;letter-spacing:-.005em}
 .pcard h3 a{text-decoration:none}.pcard h3 a::after{content:"";position:absolute;inset:0;border-radius:inherit}
-.pcard h3 a:focus-visible{outline:none}.pcard:has(h3 a:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.pcard h3 a:focus-visible{outline:none}.pcard:has(h3 a:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 .pcard .lang{margin-left:8px;vertical-align:2px}
 .pcard .psub{font:12px/1.5 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcard .clamp{-webkit-line-clamp:3;color:var(--fg2);font-size:13.5px;margin:4px 0 0}
@@ -3342,6 +3342,15 @@ html.js .vwrap.pw:not(.lmode) .vsteps{display:none}html.js .vwrap.pw.lmode .vpan
 .ws-card b{display:inline-flex;align-items:center;gap:8px}.ws-card b svg{color:var(--muted)}.ws-card .muted{font-size:13px;line-height:1.5}
 .ws-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.ws-card:hover{border-color:var(--accent)}
 .ws-admin{margin-top:22px}.ws-admin summary{font-weight:600;cursor:pointer}.ws-admin p{font-size:13.5px}
+/* States, keyboard, phone (UX v3.2, stage U12, boards States and Mobile) */
+a.tag:focus-visible,.pchip:focus-visible,.ck-chip a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+dialog.keys{width:520px;max-width:calc(100vw - 24px);margin:12vh auto auto;padding:0;border:0;border-radius:var(--r-xl);background:var(--card);color:var(--fg);box-shadow:var(--shadow-l)}
+dialog.keys::backdrop{background:rgba(15,20,28,.38)}
+.keys-t{width:100%;border-collapse:collapse;margin:6px 0 0}.keys-t td{padding:9px 20px;border-top:1px solid var(--line);font-size:14px}
+.keys-t td:last-child{text-align:right;white-space:nowrap}.keys-t kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;margin-left:4px;color:var(--fg2);background:var(--bg)}
+.keys-n{margin:0;padding:12px 20px 16px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+@media (max-width:640px){.pr-hint,.peek-esc{display:none}}
+@media (max-width:640px){dialog.keys{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:var(--r-xl) var(--r-xl) 0 0}}
 /* Site configurations (UX v3.2, stage U11) */
 .scf [hidden]{display:none!important}
 .scf-bar{display:flex;flex-direction:column;gap:10px}
@@ -3371,7 +3380,7 @@ html.js .vwrap.pw:not(.lmode) .vsteps{display:none}html.js .vwrap.pw.lmode .vpan
 .iso-list li{align-items:center;justify-content:flex-start}.iso-list .iso-nm{flex:1;min-width:0}
 .iso-n{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--accent);font-weight:700;font-size:11px;line-height:1;color:var(--accent-ink)}
 .iso-list li.sel .iso-n{background:var(--accent);color:var(--bg)}
-.iso-list li:focus-visible,.iso-mk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.iso-list li:focus-visible,.iso-mk:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .iso-mk{cursor:pointer}.iso-mk circle{fill:#fff;stroke:#0a4f9e;stroke-width:2.5;transition:r .15s}
 .iso-mk text{font:700 13px system-ui,sans-serif;fill:#0a4f9e;pointer-events:none}
 .iso-mk.hot circle{stroke-width:3.5}.iso-mk.sel circle{fill:#0a4f9e;r:17px;filter:drop-shadow(0 0 4px rgba(10,79,158,.45))}.iso-mk.sel text{fill:#fff}
@@ -4281,11 +4290,12 @@ __BNAV__
 <input type="text" id="palq" role="combobox" aria-expanded="true" aria-controls="pallist" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search or type an ID" aria-label="Search and jump"><span class="pal-stack" id="palstack"></span><button type="button" class="linkbtn pal-x" id="palx">Close</button></div>
 <div class="pal-f" id="palf" role="group" aria-label="Filter by type"></div>
 <div class="pal-list" id="pallist" role="listbox" aria-label="Results"></div>
-<div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> filter by type</span><span><kbd>Shift</kbd><kbd>Enter</kbd> peek a source</span><span><kbd>Esc</kbd> close</span>
+<div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> filter by type</span><span><kbd>Shift</kbd><kbd>Enter</kbd> peek a source</span><span><kbd>Esc</kbd> close</span><span><kbd>?</kbd> all shortcuts</span>
 <span class="pal-hint">Type an ID such as <code>unlock-connector</code> or <code>201-P2</code> to jump to it</span></div></dialog>
 <dialog class="peek" id="peek" aria-labelledby="peekh"><div class="peek-bar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h7v15H4z"/><path d="M13 5h7v15h-7z"/></svg>
 <b id="peekh">Source</b><span class="peek-esc">Esc to close</span><button type="button" class="peek-x" id="peekx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg></button></div>
 <div class="peek-body" id="peekb"></div></dialog>
+<dialog class="keys" id="keys" aria-labelledby="keysh"><div class="peek-bar"><b id="keysh">Keyboard shortcuts</b><span class="peek-esc">Esc to close</span><button type="button" class="peek-x" id="keysx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg></button></div><table class="keys-t"><tbody><tr><td>Search and jump</td><td><kbd>Ctrl</kbd><kbd>K</kbd></td></tr><tr><td>Filter the list on this page (search when there is none)</td><td><kbd>/</kbd></td></tr><tr><td>Previous and next version tab or scenario</td><td><kbd>[</kbd><kbd>]</kbd></td></tr><tr><td>Next and previous step</td><td><kbd>J</kbd><kbd>K</kbd></td></tr><tr><td>Move between objects, tabs and steps in a list</td><td><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></td></tr><tr><td>Peek a source (on a clause tag)</td><td><kbd>Shift</kbd><kbd>Enter</kbd></td></tr><tr><td>Close a panel</td><td><kbd>Esc</kbd></td></tr><tr><td>Show this list</td><td><kbd>?</kbd></td></tr></tbody></table><p class="keys-n">Shortcuts with one key work when the cursor is not in a text field.</p></dialog>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent);
@@ -4396,7 +4406,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='askf'){e.preventDefault
 document.addEventListener('click',e=>{const c=e.target.closest('.qchip');if(c)ask(c.dataset.q)});
 let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj').then(()=>szukaj(e.target.value));if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
-  if((e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();palOpen($('#q').value)}
+  if(e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();const f=pageFilter();if(f){f.focus();f.select&&f.select()}else palOpen($('#q').value)}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palOpen($('#q').value)}
   else if(e.key==='Escape'&&t.id==='q')t.blur()});
 // Command palette (UX v3.2, stage U5): one search for the whole site over the same index and ranking as the search
 // page, grouped by kind, with the lens; the top search box and Ctrl K or / open it. "See all results" opens the page.
@@ -4631,7 +4642,8 @@ function pwSel(w,sid){const P=pwPanel(w);if(!P)return;const seq=(P.dataset.seq||
 function pwInit(sec){sec.querySelectorAll('.vwrap.pw').forEach(w=>{const want=PW.want&&sec.id==='proces--'+PW.want.pid?PW.want:null;
   if(want){PW.want=null;const P=w.querySelector('.vpanel[data-vid="'+CSS.escape(want.vid||'')+'"]'),b=P&&w.querySelector('.vtabs button[data-v="'+P.dataset.v+'"]');
     if(b)b.click();pwSel(w,want.sid);const g=want.sid&&w.querySelector('.vpanel.on .sq-step.sel');if(g)g.scrollIntoView({block:'center'})}
-  else if(!w.dataset.sid)pwSel(w)})}
+  else if(!w.dataset.sid)pwSel(w);
+  if(!w.dataset.vm0){w.dataset.vm0='1';if(matchMedia('(max-width:640px)').matches){const l=w.querySelector('[data-vm="l"]');if(l)l.click()}}})}
 MAIN.addEventListener('click',e=>{const w=e.target.closest('.vwrap.pw');if(!w)return;
   const s=e.target.closest('.sq-step,.vs-b');if(s){pwSel(w,s.dataset.step);return}
   const nv=e.target.closest('.vi-nav');if(nv){const seq=(pwPanel(w).dataset.seq||'').split(' ').filter(Boolean),k=seq.indexOf(w.dataset.sid)+ +nv.dataset.d;
@@ -4778,6 +4790,29 @@ PEEK.addEventListener('click',e=>{if(e.target===PEEK||e.target.closest('#peekx')
   const c=e.target.closest('[data-copy]');if(c){const v=c.dataset.copy,done=()=>{c.textContent='Copied';setTimeout(()=>c.textContent='Copy citation',1500)};
     if(navigator.clipboard)navigator.clipboard.writeText(v).then(done,()=>{});return}
   if(e.target.closest('a[href^="#"]'))PEEK.close()});
+// Keyboard (UX v3.2, stage U12, board States): one-key shortcuts outside text fields; the list is in the "?" dialog.
+const KEYS=$('#keys');
+function curSec(){return MAIN.querySelector('section:not([hidden])')}
+function pageFilter(){const s=curSec();if(!s)return null;
+  return [...s.querySelectorAll('.scf-q,.vfilter,input[type=search],input.filter')].find(x=>x.offsetParent!==null)||null}
+function keyTabs(d){const s=curSec();if(!s)return false;
+  const o=[...s.querySelectorAll('.otabs')].find(x=>x.offsetParent!==null);
+  if(o){const all=[...o.querySelectorAll('button[role=tab]')],i=all.findIndex(b=>b.getAttribute('aria-selected')==='true'),n=all[(i+d+all.length)%all.length];if(n){n.focus();vsel(n)}return true}
+  const v=[...s.querySelectorAll('.vtabs')].find(x=>x.offsetParent!==null);
+  if(v){const all=[...v.querySelectorAll('button[data-v]')].filter(b=>!b.hidden),i=all.findIndex(b=>b.getAttribute('aria-pressed')==='true'),n=all[(i+d+all.length)%all.length];
+    if(n){const g=n.closest('details');if(g)g.open=true;n.click();n.focus()}return true}
+  const p=[...s.querySelectorAll('.ptabs')].find(x=>x.offsetParent!==null);
+  if(p){const all=[...p.querySelectorAll('button')],i=all.findIndex(b=>b.getAttribute('aria-selected')==='true'||b.classList.contains('on')),n=all[(i+d+all.length)%all.length];if(n){n.focus();ptab(n)}return true}
+  return false}
+function keyStep(d){const s=curSec(),b=s&&s.querySelector('.vwrap.pw .vi-nav[data-d="'+d+'"]');if(b&&!b.disabled){b.click();return true}return false}
+document.addEventListener('keydown',e=>{const t=e.target;
+  if(e.key==='Enter'&&e.shiftKey&&t.matches&&t.matches('a.tag[href^="#zrodlo--"],button.tag-bad,button.ndpeek')&&!t.closest('#peek')){e.preventDefault();peekOpen(t);return}
+  if(e.ctrlKey||e.metaKey||e.altKey||t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||document.querySelector('dialog[open]:not(#keys)'))return;
+  if(e.key==='?'){e.preventDefault();if(KEYS.open)KEYS.close();else{KEYS.showModal();$('#keysx').focus()}return}
+  if(KEYS.open)return;
+  if((e.key==='['||e.key===']')&&keyTabs(e.key===']'?1:-1)){e.preventDefault();return}
+  if((e.key==='j'||e.key==='k')&&keyStep(e.key==='j'?1:-1))e.preventDefault()});
+KEYS.addEventListener('click',e=>{if(e.target===KEYS||e.target.closest('#keysx'))KEYS.close()});
 // Compare versions (UX v3.2, stage U7): "Changes only" hides the rows without a difference
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmp]');if(!b)return;const t=b.closest('section').querySelector('.tbl.cmp');
   b.parentElement.querySelectorAll('[data-cmp]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(t)t.classList.toggle('only-chg',b.dataset.cmp==='changes')});
