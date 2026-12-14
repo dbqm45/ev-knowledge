@@ -36,13 +36,12 @@ sys.dont_write_bytecode = True
 PATHS = ("/", "/index.html", "/site", "/site/")
 VIEWS_PREFIX, API_TEXTS, API_STATUS = "/site/views/", "/site/api/texts", "/site/api/status"
 REPORTS_PREFIX, REPORT_VIEW = "/site/reports/", "audit-report--"
-IMG_PREFIX = "/site/img/"   # the images of the page (tools/site/), only the names render_site.HERO_IMG lists
 REPORT_FORMATS = {"json": "application/json", "md": "text/markdown; charset=utf-8", "pdf": "application/pdf"}
 CODE_ROOT = Path(__file__).resolve().parent.parent          # the evplatform package lives next to tools/
 STATUS_TTL = 30.0                                            # seconds: the sync indicator of many pages asks one query
 WATCH = (("skills", "*.md"), ("knowledge", "*.yaml"), ("sources", "*.yaml"), ("taxonomy", "taxonomy.yaml"), ("i18n", "*.yaml"))
-# font-src data: lets the embedded page font load; img-src 'self' serves the large Explore photo from /site/img/.
-CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src data:; "
+# font-src data: lets the embedded page font load.
+CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
@@ -302,8 +301,6 @@ class WebSite:
             return "view"
         if path.startswith(REPORTS_PREFIX):
             return "report"
-        if path.startswith(IMG_PREFIX):
-            return "img"
         return {API_TEXTS: "texts", API_STATUS: "status"}.get(path)
 
     async def _status_json(self) -> bytes:
@@ -377,15 +374,6 @@ class WebSite:
         headers = dict(scope.get("headers") or [])
         if route == "report":
             await self._report_download(send, unquote(scope["path"][len(REPORTS_PREFIX):]), scope["method"] == "HEAD")
-            return
-        if route == "img":
-            name, rs = unquote(scope["path"][len(IMG_PREFIX):]), _render_site()
-            f = rs.SITE_DIR / name
-            if name not in rs.HERO_IMG or not f.is_file():
-                await self._send(send, 404, b"Unknown image\n", "text/plain; charset=utf-8")
-                return
-            body = f.read_bytes()
-            await self._send(send, 200, b"" if scope["method"] == "HEAD" else body, "image/webp")
             return
         if self.cache.get() is None:
             await self._send(send, 503, "Strona nie została wygenerowana.\n".encode(), "text/plain; charset=utf-8")

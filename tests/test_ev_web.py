@@ -115,17 +115,13 @@ class Web(unittest.TestCase):
         self.assertEqual(call(self.site(), method="POST", headers=basic(TOKEN))["status"], 405)
         self.assertEqual(call(self.site(), method="HEAD", headers=basic(TOKEN))["body"], b"")
 
-    def test_explore_photo_is_served_and_allowed_by_the_policy(self):
-        # UX v3.2, stage U3: only the images render_site lists, behind the same login as the page
-        self.assertEqual(call(self.site(), path="/site/img/explore-hero-1536.webp")["status"], 401)
+    def test_no_image_route_and_policy_allows_only_embedded_images(self):
+        # The Explore photo was replaced by an inline drawing: /site/img/ is no longer served by the page.
         r = call(self.site(), path="/site/img/explore-hero-1536.webp", headers=basic(TOKEN))
-        self.assertEqual(r["status"], 200)
-        self.assertEqual(r["headers"]["content-type"], "image/webp")
-        self.assertEqual(r["body"][:4] + r["body"][8:12], b"RIFFWEBP")
-        for bad in ("/site/img/explore-hero.md", "/site/img/../ev_web.py", "/site/img/x.webp"):
-            self.assertEqual(call(self.site(), path=bad, headers=basic(TOKEN))["status"], 404)
-        csp = r["headers"]["content-security-policy"]
-        self.assertIn("img-src 'self' data:", csp)
+        self.assertNotEqual(r.get("headers", {}).get("content-type"), "image/webp")
+        csp = call(self.site(), headers=basic(TOKEN))["headers"]["content-security-policy"]
+        self.assertIn("img-src data:;", csp)
+        self.assertNotIn("img-src 'self'", csp)
         self.assertIn("font-src data:", csp)          # the embedded page font (stage U1)
 
     def test_page_is_cached_and_refreshed_after_change(self):

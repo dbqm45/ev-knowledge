@@ -2377,8 +2377,6 @@ def view_prezentacja(d: dict) -> str:
 EXAMPLE_QUERIES = ("QR code payment", "BootNotification Pending", "CDR correction", "offline authorization", "reservation expired")
 
 
-SITE_DIR = Path(__file__).resolve().parent / "site"
-HERO_IMG = ("explore-hero-768.webp", "explore-hero-1536.webp")   # origin and licence: tools/site/explore-hero.md
 _HERO_SVG: str | None = None
 
 
