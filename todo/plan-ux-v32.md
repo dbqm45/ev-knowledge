@@ -225,6 +225,29 @@ The owner accepted the proposals D1 to D6 on 2026-12-13.
   - **Without a drawing.** The middle column says so and shows the summary; the objects are listed on the right.
   - Equipment entries and tags are unchanged. The board's "Full screen" and "Link to this object" buttons are not part
     of this stage.
+- **U12 done (2026-12-14).**
+  - **Keyboard (board States).**
+    - `/` focuses the filter of the current page: configurations, scenarios, or the search field of a list. On a page
+      without a filter it opens the search, as before.
+    - `[` and `]` move to the previous or next version tab of an object page, or the scenario of a process page.
+    - `J` and `K` move to the next or previous step of a process.
+    - Shift+Enter on a clause tag opens the source peek. Before, the browser opened the link in a new window.
+    - `?` opens a "Keyboard shortcuts" dialog with every shortcut. The search footer points to it.
+    - One-key shortcuts work only when the cursor is not in a text field and no other dialog is open.
+  - **Focus ring.** A 3 px accent ring with a 2 px gap on every control, clause tags and protocol chips included.
+  - **Empty and error states.** Already in place from earlier stages:
+    - a search with no match in your stack names the versions where the answer is (U4);
+    - the checklist without topics, filters with no match (U10, U11), Workspace without the server (U10).
+  - **`prefers-reduced-motion`.** Already switched off all animation and transitions; the Present animation stops
+    as well.
+  - **Phone (board Mobile).**
+    - The search is full screen and the source peek is a bottom sheet, both since U5 and U6.
+    - New: a process opens on the steps list instead of the diagram.
+    - The keyboard hints of Present and the peek are hidden.
+    - The shortcuts dialog is a bottom sheet.
+  - **Last pass.** Screenshots of the pages of every board, in both themes, at 1440 px and 390 px. No JS errors.
+    Nothing needed a fix beyond the above. The isometric drawings keep their light background in the dark theme:
+    they are pictures.
 
 ## Stages
 

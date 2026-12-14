@@ -742,6 +742,21 @@ class TestModelViews(unittest.TestCase):
         for fn in ("function isoStep", "function scfApply", "ArrowDown"):
             self.assertIn(fn, page)
 
+    def test_keyboard_shortcuts_focus_ring_and_phone_steps(self):
+        # UX v3.2, stage U12 (boards States and Mobile)
+        page = rs.render(self.data)
+        self.assertIn('<dialog class="keys" id="keys"', page)
+        for label in ("Search and jump", "Filter the list on this page", "Previous and next version tab or scenario",
+                      "Next and previous step", "Peek a source", "Close a panel", "Show this list"):
+            self.assertIn(label, page)
+        for fn in ("function pageFilter", "function keyTabs", "function keyStep", "e.key==='?'", "e.shiftKey&&t.matches"):
+            self.assertIn(fn, page)
+        self.assertIn(":focus-visible{outline:3px solid var(--accent);outline-offset:2px", page)
+        self.assertNotIn("outline:2px solid var(--accent)", page)
+        self.assertIn("prefers-reduced-motion:reduce", page)
+        self.assertIn("matchMedia('(max-width:640px)').matches){const l=w.querySelector('[data-vm=\"l\"]')", page)
+        self.assertIn("<kbd>?</kbd> all shortcuts", page)
+
     def test_every_view_has_a_space(self):
         ids = [i for i, _ in rs._views(self.data)]
         self.assertEqual([i for i in ids if rs.space_of(i) is None], [])
