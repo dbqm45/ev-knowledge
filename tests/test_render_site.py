@@ -697,11 +697,11 @@ class TestModelViews(unittest.TestCase):
         dom = next(x for x in self.data["domains"] if any(not s["skills"] for s in x["subdomains"]))
         page = rs.view_dom(self.data, dom)
         gaps = [s["id"] for s in dom["subdomains"] if not s["skills"]]
-        self.assertEqual(page.count('<tr data-f="gap">'), len(gaps))
-        self.assertEqual(page.count('<tr data-f="covered">'), len(dom["subdomains"]) - len(gaps))
+        self.assertEqual(page.count('class="c4acc k5acc" data-f="gap"'), len(gaps))       # UX v4 V6: accordions
+        self.assertEqual(page.count('class="c4acc k5acc" data-f="covered"'), len(dom["subdomains"]) - len(gaps))
         self.assertIn(f'data-f="gap" aria-pressed=false>Gaps only<span>{len(gaps)}</span>', page)
         for sid in gaps:
-            self.assertIn(f"<code>{sid}</code>", page)
+            self.assertIn(f'<span class="k5id">{sid}</span>', page)
         # Table / Map / Graph on the four Knowledge pages, the current one marked
         views = dict(rs._views(self.data))
         for vid, cur in (("techniczny", "Table"), ("mapa", "Map"), ("graf", "Graph"), (f"dom--{dom['id']}", "Table")):
@@ -818,6 +818,34 @@ class TestModelViews(unittest.TestCase):
             self.assertIn(needle, sec)
             self.assertIn('data-acc="open"', sec)
         self.assertIn("t.tagName==='DETAILS')t.open=true", self.page)   # a jump chip opens its accordion
+
+    def test_knowledge_detail_pages_as_on_the_canvas(self):
+        """UX v4, stage V6: info cards, subdomain accordions, file cards, document bars, the metadata box."""
+        def sec(sid):
+            x = self.body[self.body.index(f'<section id="{sid}">'):]
+            return x[:x.index("</section>")]
+        dom = sec("dom--D01")
+        for needle in ('class="k6cards"', 'class="c4acc k5acc" data-f="gap"', 'data-tab="files"', 'data-tab="src"', "Open subdomain D01.01"):
+            self.assertIn(needle, dom)
+        sub = sec("sub--D01.01")
+        self.assertIn('class="k6tcards"', sub)
+        self.assertIn("Other subdomains in D01", sub)
+        skill = sec("skill--ev-ocpp-expert")
+        for needle in ("Not for, ask instead", 'class="k6docs"', 'class="k6bar"', "Last reviewed"):
+            self.assertIn(needle, skill)
+        f = sec("plik--ev-ocpp-expert--SKILL.md")
+        for needle in ("On this page", 'data-jump="h-ev-ocpp-expert-SKILL-2"', "Linked from (", 'class="k6body"'):
+            self.assertIn(needle, f)
+        src = sec("zrodlo--201-P1")
+        self.assertIn('class="k6meta"', src)
+        self.assertIn("Open ev-cpms-architect / SKILL", src)
+        self.assertIn("details[data-f]", self.page)                     # the gap filter reaches the accordions
+
+    def test_not_for_split_falls_back_to_the_sentence(self):
+        use, items = rs._not_for("Use for A. Not for B (ev-x), C (ev-y, ev-z) or D (core-routing).")
+        self.assertEqual(use, "Use for A.")
+        self.assertEqual(items, [("B", ["ev-x"], ""), ("C", ["ev-y", "ev-z"], ""), ("D", [], "core-routing")])
+        self.assertEqual(rs._not_for("Use for A. Not for anything odd.")[1], "Not for anything odd.")
 
     def test_mobile_navigation_skip_link_and_polish_marker(self):
         for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):

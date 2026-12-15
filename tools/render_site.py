@@ -876,88 +876,213 @@ def _khead(title: str, cur: str, dom: str = "", ident: str = "") -> str:
     return f'<div class="khead">{_kseg(cur, dom)}</div><h1>{title}{ident}</h1>'
 
 
+def _icards(items) -> str:
+    """Info cards under a Knowledge page title (UX v4, stage V6): (label, markup)."""
+    return '<div class="k6cards">' + "".join(f'<div class="k6c"><span class="kl">{_e(t)}</span><div class="k6v">{v}</div></div>'
+                                             for t, v in items) + "</div>"
+
+
+def _sk_chip(n: str) -> str:
+    return _a(f"skill--{n}", n, "k6sk")
+
+
+def _prio(p: str) -> str:
+    return f'<span class="k6prio">{_e(str(p).upper() if len(str(p)) <= 4 else str(p).capitalize())}</span>' if p else "—"
+
+
+def _fcard(d: dict, f: dict, mx: int = 0, with_skill: bool = False) -> str:
+    """A skill file as a card: the icon, its title, the file name and, with `mx`, a bar of its tags."""
+    n = int(f["tags"] or 0)
+    bar = (f'<div class="k6bar"><span class="a4track"><i style="width:{100 * n / mx:.0f}%"></i></span>'
+           f'<span>{_n(n, "tag")}</span></div>' if mx else "")
+    sub = (f'{_e(f["skill"])} / ' if with_skill else "") + _e(f["file"])
+    return (f'<a class="k6file" href="#plik--{_e(f["skill"])}--{_e(f["file"])}"><span class="k6fi">{_ico("file", 16)}</span>'
+            f'<span class="k6ft"><b>{_e(f["title"])}</b><span>{sub}</span>{bar}</span></a>')
+
+
+def _docgrid(d: dict, counts: dict) -> str:
+    """Source documents with their citation counts, the most cited first, each with a bar."""
+    ids = [i for i in sorted(counts, key=lambda i: (-counts[i], _natkey(i))) if i in d["sources"] and counts[i]]
+    mx = max((counts[i] for i in ids), default=1)
+    return '<div class="k6docs">' + "".join(
+        f'<div class="k6doc"><div class="k6dh">{_a_src(i)}<b>{counts[i]}</b></div>'
+        f'<span class="k6dt" title="{_e(_src_title(d["sources"][i]))}">{_e(_cut(_src_title(d["sources"][i]), 60))}</span>'
+        f'<span class="a4track"><i style="width:{100 * counts[i] / mx:.0f}%"></i></span></div>' for i in ids) + "</div>"
+
+
+def _doclist6(d: dict, counts: dict) -> str:
+    """The same as a narrow list for a side card."""
+    ids = [i for i in sorted(counts, key=lambda i: (-counts[i], _natkey(i))) if i in d["sources"] and counts[i]]
+    mx = max((counts[i] for i in ids), default=1)
+    return '<div class="k6dl">' + "".join(
+        f'<div class="k6dli" title="{_e(_src_title(d["sources"][i]))}"><div class="k6dh">{_a_src(i)}<b>{counts[i]}</b></div>'
+        f'<span class="a4track"><i style="width:{100 * counts[i] / mx:.0f}%"></i></span></div>' for i in ids) + "</div>"
+
+
 def view_dom(d: dict, dom: dict) -> str:
+    """A domain (UX v4, stage V6, as on the canvas board): info cards, then tabs for its subdomains as accordions,
+    its content files and its source documents."""
     files = [f for f in d["files"] if f["skill"] in dom["skills"]]
+    subs = dom["subdomains"]
+    n_gap = sum(1 for s in subs if not s["skills"])
+    n = len(subs)
     gap_html = f'<span class="gap kgap">{_ico("alert", 12)}{L("Gap: no skill")}</span>'
-    rows = "".join(f'<tr data-f="{"gap" if not s["skills"] else "covered"}"><td class="rid"><code>{_e(s["id"])}</code></td><td>{_a_sub(s)}</td>'
-                   f'<td>{", ".join(_a_skill(k) for k in s["skills"]) or gap_html}'
-                   f'</td><td>{"; ".join(_e(t) for t in s["topics"])}</td></tr>' for s in dom["subdomains"])
-    n_gap = sum(1 for s in dom["subdomains"] if not s["skills"])
-    chips = _fchips(f"dt-{dom['id']}", [("", L("All"), len(dom["subdomains"])), ("gap", L("Gaps only"), n_gap),
-                                        ("covered", L("Covered"), len(dom["subdomains"]) - n_gap)])
-    art = (_khead(_e(dom["name"]), "table", dom["id"], f' <span class="id" title="{ID_TITLE}">{_e(dom["id"])}</span>')
-           + _props(L("priority", "priorytet") + f": {_e(dom['priority'])}",
-                    L("skills", "skille") + ": " + (", ".join(_a_skill(k) for k in dom["skills"]) or "—"))
-           + _tags(L("domain", "domena"), dom["id"], dom["priority"]) + f'<p>{_e(dom["description"])}</p>'
-           + f'<h2>{L("Subdomains", "Poddomeny")}</h2>{chips}<div class="tbl"><table id="dt-{_e(dom["id"])}"><tr><th>ID</th><th>{L("Subdomain", "Poddomena")}</th>'
-             f'<th>{L("Skill", "Skill")}</th><th>{L("Topics", "Tematy")}</th></tr>{rows}</table></div>'
-           + f'<h2>{L("Content files", "Pliki z treścią")}</h2><ul>'
-           + "".join(f'<li>{_a_file(f["skill"], f["file"], f["skill"] + " / " + _stem(f["file"]))}'
-                     f' <span class="muted">— {_e(f["title"])} ({L(f"{f["tags"]} tags", f"{f["tags"]} znaczników")})</span></li>'
-                     for f in files) + "</ul>")
+    chips = _fchips(f"dt-{dom['id']}", [("", L("All"), n), ("gap", L("Gaps only"), n_gap), ("covered", L("Covered"), n - n_gap)])
+    accs = []
+    for k, s in enumerate(subs):
+        accs.append(f'<details class="c4acc k5acc" data-f="{"gap" if not s["skills"] else "covered"}"{" open" if k == 0 else ""}><summary>'
+                    f'<span class="k5id">{_e(s["id"])}</span><span class="a4t">{_e(s["name"])}</span>'
+                    f'<span class="k6sks">{"".join(_sk_chip(x) for x in s["skills"]) or gap_html}</span>'
+                    f'<span class="a4chev">{_ico("chev", 18)}</span></summary><div class="c4wide">'
+                    f'<div class="k6topics">{"".join(f"<span>{_e(t)}</span>" for t in s["topics"])}</div>'
+                    f'<div class="k6foot"><span>Skill: {", ".join(_a_skill(x) for x in s["skills"]) or L("none (gap)")}</span>'
+                    f'<a href="#sub--{_e(s["id"])}">Open subdomain {_e(s["id"])}</a></div></div></details>')
     counts: dict[str, int] = defaultdict(int)
-    for i, s in d["sources"].items():
-        n = sum(1 for c in s["cites"] if c["skill"] in dom["skills"])
-        if n:
-            counts[i] = n
-    ids = sorted(counts, key=lambda i: -counts[i])
-    gaps = [s for s in dom["subdomains"] if not s["skills"]]
-    aside = (_panel(L("Documents the domain is based on", "Dokumenty, na których opiera się domena"), _doc_list(d, ids, counts))
+    for i, src in d["sources"].items():
+        c = sum(1 for x in src["cites"] if x["skill"] in dom["skills"])
+        if c:
+            counts[i] = c
+    mx = max((int(f["tags"] or 0) for f in files), default=0)
+    tabs = [("sub", f'{L("Subdomains", "Poddomeny")} <span class="cnt">{n}</span>',
+             f'<div class="a4head"><h2>{L("Subdomains", "Poddomeny")} <span class="cnt">{n}</span></h2>{chips}{_ACC_BTNS}</div>'
+             f'<div class="a4list" id="dt-{_e(dom["id"])}">{"".join(accs)}</div>'),
+            ("files", f'{L("Content files", "Pliki z treścią")} <span class="cnt">{len(files)}</span>',
+             f'<div class="k6files">{"".join(_fcard(d, f, mx, True) for f in files)}</div>' if files else '<p class="muted">—</p>'),
+            ("src", f'{L("Sources", "Źródła")} <span class="cnt">{len(counts)}</span>',
+             f'<p class="muted">{_n(sum(counts.values()), "citation")} in the skills of this domain, most cited first.</p>'
+             + _docgrid(d, counts) if counts else '<p class="muted">—</p>')]
+    cover = (f'<b>{n - n_gap} of {n}</b> {"subdomain has" if n == 1 else "subdomains have"} a skill'
+             f'<span class="a4track"><i style="width:{100 * (n - n_gap) / (n or 1):.0f}%"></i></span>')
+    art = (_khead(_e(dom["name"]), "table", dom["id"], f' <span class="id" title="{ID_TITLE}">{_e(dom["id"])}</span>')
+           + f'<p class="k6lead">{_e(dom["description"])}</p>'
+           + _icards([("Priority", _prio(dom["priority"])), ("Coverage", cover),
+                      ("Skills", "".join(_sk_chip(x) for x in dom["skills"]) or "—")])
+           + _ptabs(f"dom-{dom['id']}", tabs))
+    gaps = [s for s in subs if not s["skills"]]
+    aside = (_panel(L("Documents the domain is based on", "Dokumenty, na których opiera się domena"),
+                    _doc_list(d, sorted(counts, key=lambda i: -counts[i]), counts))
              + (_panel(L("Gaps", "Luki"), "".join(f'<div class="li">{_a_sub(s)}</div>' for s in gaps)) if gaps else ""))
     return _note([L("Categories", "Kategorie"), _e(dom["name"])], art, aside)
 
 
 def view_sub(d: dict, dom: dict, s: dict) -> str:
-    owner = (", ".join(_a_skill(k) for k in s["skills"]) if s["skills"]
-             else f'<span class="gap">{L("gap: no skill covers this subdomain", "luka: żaden skill nie obejmuje tej poddomeny")}</span>')
+    """A subdomain (UX v4, stage V6): info cards, its topics and skill files as cards, the other subdomains aside."""
     files = [f for f in d["files"] if f["skill"] in s["skills"]]
-    art = (f'<h1>{_e(s["name"])} <span class="id" title="{ID_TITLE}">{_e(s["id"])}</span></h1>'
-           + _props(L("domain", "domena") + ": " + _a_dom(dom), L("priority", "priorytet") + f": {_e(s['priority'])}",
-                    "skill: " + owner)
-           + _tags(L("subdomain", "poddomena"), dom["id"], s["id"], L("gap", "luka") if not s["skills"] else "")
-           + f'<h2>{L("Topics", "Tematy")}</h2><ul>' + "".join(f"<li>{_e(t)}</li>" for t in s["topics"]) + "</ul>"
-           + (f'<h2>{L("Skill files of this subdomain", "Pliki skilli tej poddomeny")}</h2><ul>' + "".join(
-               f'<li>{_a_file(f["skill"], f["file"], f["skill"] + " / " + _stem(f["file"]))} <span class="muted">— '
-               f'{_e(f["title"])}</span></li>' for f in files) + "</ul>" if files else "")
-           + '<p class="muted">' + LH("A skill is responsible for the subdomain according to the taxonomy; not every topic has "
-                                      "to be described yet.",
-                                      "Skill odpowiada za poddomenę według taksonomii; nie każdy temat musi być już opisany.") + '</p>')
-    sib = "".join(f'<div class="li{" cur" if x is s else ""}">{_a_sub(x)}</div>' for x in dom["subdomains"])
-    return _note([L("Categories", "Kategorie"), _a(f"dom--{dom["id"]}", dom["name"]), _e(s["name"])], art,
-                 _panel(L("Other subdomains", "Inne poddomeny"), sib))
+    owner = ("".join(_sk_chip(k) for k in s["skills"]) if s["skills"]
+             else f'<span class="gap">{L("gap: no skill covers this subdomain", "luka: żaden skill nie obejmuje tej poddomeny")}</span>')
+    main = (_icards([("Priority", _prio(s["priority"])), ("Responsible skill", owner),
+                     ("In this subdomain", f'<b>{_n(len(s["topics"]), "topic")}</b> · {_n(len(files), "skill file")}')])
+            + f'<h2 class="k6h">{L("Topics", "Tematy")} <span class="cnt">{len(s["topics"])}</span></h2>'
+            + '<div class="k6tcards">' + "".join(f"<div>{_e(t)}</div>" for t in s["topics"]) + "</div>"
+            + (f'<h2 class="k6h">{L("Skill files", "Pliki skilli")} <span class="cnt">{len(files)}</span></h2>'
+               f'<div class="k6files">{"".join(_fcard(d, f) for f in files)}</div>' if files else "")
+            + '<p class="muted k6note">' + LH("A skill is responsible for the subdomain according to the taxonomy; not every topic has "
+                                               "to be described yet.",
+                                               "Skill odpowiada za poddomenę według taksonomii; nie każdy temat musi być już opisany.") + '</p>')
+    sib = '<div class="k6sib">' + "".join(
+        f'<a class="{"cur" if x is s else ""}" href="#sub--{_e(x["id"])}"><span class="k5id">{_e(x["id"])}</span>'
+        f'<span>{_e(x["name"])}</span>{"" if x["skills"] else "<span class=u5paid>Gap</span>"}</a>' for x in dom["subdomains"]) + "</div>"
+    art = (f'<a class="k6back" href="#dom--{_e(dom["id"])}">{_ico("chev", 14)}{_e(dom["name"])} <span class="muted">{_e(dom["id"])}</span></a>'
+           f'<h1>{_e(s["name"])} <span class="id" title="{ID_TITLE}">{_e(s["id"])}</span></h1>'
+           + f'<div class="r4wrap k6wrap"><div class="r4main">{main}</div><aside class="r4aside">'
+           + _side(f"Other subdomains in {dom['id']}", sib) + "</aside></div>")
+    return _note([L("Categories", "Kategorie"), _a(f"dom--{dom["id"]}", dom["name"]), _e(s["name"])], art)
+
+
+_NOT_FOR = re.compile(r"\s*(?:or\s+)?(?:for\s+)?(.+?) \(([^()]*)\)(?:,|\s+or\b|\.?\s*$)")
+
+
+def _not_for(katalog: str) -> tuple[str, list[tuple[str, list[str], str]] | str]:
+    """Split a skill's catalogue text into what it is for and the "Not for … (skill)" items. When the items do not
+    cover the whole sentence, the sentence comes back as it is."""
+    i = katalog.find("Not for ")
+    if i < 0:
+        return katalog, ""
+    use, rest = katalog[:i].strip(), katalog[i + 8:].strip()
+    items, pos = [], 0
+    for m in _NOT_FOR.finditer(rest):
+        if m.start() != pos:
+            return use, katalog[i:]
+        pos = m.end()
+        inside = m.group(2)
+        sks = re.findall(r"ev-[a-z0-9-]+", inside)
+        items.append((m.group(1).strip(), sks, "" if sks else inside))
+    if pos != len(rest) or not items:
+        return use, katalog[i:]
+    return use, items
 
 
 def view_skill(d: dict, n: str) -> str:
+    """A skill (UX v4, stage V6): stat tiles, what to use it for and what to ask instead, its taxonomy, its files with
+    their tags and its source documents."""
     s = d["skills"][n]
     files = {(f["skill"], f["file"]): f for f in d["files"]}
-    art = (f'<h1>{_e(n)}</h1>' + _props(L(f"{s['tags']} tags", f"{s['tags']} znaczników"),
-                                        L("reviewed", "przegląd") + f" {_e(s['przeglad'])}")
-           + f'<p>{_e(s["description"])}</p><p class="muted">{_e(s["katalog"])}</p><h2>{L("Files", "Pliki")}</h2><ul>'
-           + "".join(f'<li>{_a_file(n, f)} <span class="muted">— {_e(files[(n, f)]["title"])} · '
-                     f'{L(f"{files[(n, f)]["tags"]} tags", f"{files[(n, f)]["tags"]} znaczników")}</span></li>'
-                     for f in s["files"]) + "</ul>")
+    fl = [files[(n, f)] for f in s["files"] if (n, f) in files]
+    use, nf = _not_for(s["katalog"])
+    if isinstance(nf, list):
+        nf_html = "".join(f'<div class="k6nf"><span>{t}</span><div>{"".join(_sk_chip(x) for x in sks)}'
+                          f'{f"<code>{other}</code>" if other else ""}</div></div>' for t, sks, other in nf)
+    else:
+        nf_html = f"<p>{nf}</p>" if nf else ""
     subs = [x for dom in d["domains"] for x in dom["subdomains"] if n in x["skills"]]
-    aside = (_panel(L("Categories", "Kategorie"), "".join(f'<div class="li">{_a_dom(x)}</div>' for x in _skill_domains(d, n))
-                    + "".join(f'<div class="li sub">{_a_sub(x)}</div>' for x in subs))
-             + _panel(L("Source documents", "Dokumenty źródłowe"),
-                      _doc_list(d, s["docs"], {i: sum(1 for c in d["sources"][i]["cites"] if c["skill"] == n)
-                                               for i in s["docs"]})))
-    return _note([L("Skills", "Skille"), _e(n)], art, aside)
+    tax = "".join(f'<div class="k6tax"><span class="k5id">{_e(dom["id"])}</span>{_a_dom(dom)}</div>'
+                  + "".join(f'<div class="k6tax sub"><span class="k5id">{_e(x["id"])}</span>{_a_sub(x)}</div>'
+                            for x in dom["subdomains"] if n in x["skills"]) for dom in _skill_domains(d, n))
+    counts = {i: sum(1 for c in d["sources"][i]["cites"] if c["skill"] == n) for i in s["docs"] if i in d["sources"]}
+    mx = max((int(f["tags"] or 0) for f in fl), default=0)
+    art = (f'<div class="k6title"><span class="k6big">{_ico("code", 22)}</span><div><h1>{_e(n)}</h1>'
+           f'<p class="k6lead">{_e(s["description"])}</p></div></div>'
+           + _kstats([("Tags", s["tags"], ""), ("Files", len(fl), ""), ("Source documents", len(counts), ""),
+                      ("Last reviewed", _e(s["przeglad"]) or "—", "")])
+           + '<div class="k6three">'
+           + f'<div class="r4side"><h4>Use it for</h4><p>{use}</p></div>'
+           + (f'<div class="r4side"><h4>Not for, ask instead</h4>{nf_html}</div>' if nf_html else "")
+           + f'<div class="r4side"><h4>Taxonomy</h4>{tax or "—"}</div></div>'
+           + f'<h2 class="k6h">{L("Files", "Pliki")} <span class="cnt">{len(fl)}</span></h2>'
+           + f'<div class="k6files">{"".join(_fcard(d, f, mx) for f in fl)}</div>'
+           + f'<h2 class="k6h">{L("Source documents", "Dokumenty źródłowe")} <span class="cnt">{len(counts)}</span>'
+             f'<span class="muted k6hn">{_n(sum(counts.values()), "citation")}, most cited first</span></h2>'
+           + _docgrid(d, counts))
+    return _note([L("Skills", "Skille"), _e(n)], art)
 
 
 def view_file(d: dict, f: dict) -> str:
+    """A skill file (UX v4, stage V6): info cards, the text in a card, and aside the headings of the page, the source
+    documents it cites and the files that link to it."""
     doms = _skill_domains(d, f["skill"])
-    art = (_props("skill: " + _a_skill(f["skill"]), L("categories", "kategorie") + ": " + ", ".join(_a_dom(x) for x in doms),
-                  L(f"{f['tags']} tags", f"{f['tags']} znaczników")) + _tags(*[x["id"] for x in doms]) + f["html"])
-    counts = defaultdict(int)
+    counts = {}
     for i, s in d["sources"].items():
-        counts[i] = sum(1 for c in s["cites"] if c["skill"] == f["skill"] and c["file"] == f["file"])
+        c = sum(1 for x in s["cites"] if x["skill"] == f["skill"] and x["file"] == f["file"])
+        if c:
+            counts[i] = c
+    base = f'h-{f["skill"]}-{_stem(f["file"])}'
+    toc, k = [], 0
+
+    def anchor(m: re.Match) -> str:
+        nonlocal k
+        k += 1
+        toc.append((m.group(1), f"{base}-{k}", re.sub(r"<[^>]+>", "", m.group(2))))
+        return f'<{m.group(1)} id="{_e(base)}-{k}">{m.group(2)}</{m.group(1)}>'
+    body = re.sub(r"<(h[23])>(.*?)</\1>", anchor, f["html"])
+    toc = toc[1:] if toc and toc[0][0] == "h2" and len(toc) > 1 else toc     # the first heading repeats the title
+    here = f'plik--{f["skill"]}--{f["file"]}'
+    toc_html = '<div class="k6toc">' + "".join(f'<a href="#{_e(here)}" data-jump="{_e(i)}">{t}</a>' for _, i, t in toc) + "</div>"
+    nb = len(f["backlinks"])
     back = "".join(f'<div class="li">{_a_file(b["skill"], b["file"], b["skill"] + " / " + _stem(b["file"]))}'
                    f'<div class="snip">…{_e(b["snippet"])}…</div></div>' for b in f["backlinks"])
-    nb = len(f["backlinks"])
-    aside = (_panel(L(f"Backlinks ({nb})", f"Linki zwrotne ({nb})"), back)
-             + _panel(L("Outgoing links: sources", "Linki wychodzące — źródła"), _doc_list(d, f["docs"], counts)))
-    return _note([L("Skills", "Skille"), _a(f"skill--{f["skill"]}", f["skill"]), _e(_stem(f["file"]))], art, aside)
+    cat = "".join(f'<div class="k6tax"><span class="k5id">{_e(x["id"])}</span>{_a_dom(x)}</div>' for x in doms) or "—"
+    side = ((_side("On this page", toc_html) if toc else "")
+            + (_side("Source documents", f'<p class="muted k6sn">{_n(sum(counts.values()), "citation")} in this file</p>'
+                     + _doclist6(d, counts)) if counts else "")
+            + (_side(f"Linked from ({nb})", back) if nb else ""))
+    art = (f'<a class="k6back" href="#skill--{_e(f["skill"])}">{_ico("chev", 14)}{_e(f["skill"])}</a>'
+           f'<div class="k6title"><span class="k6big">{_ico("file", 22)}</span><div><h1>{_e(f["title"])}</h1>'
+           f'<p class="k6lead muted">File <b>{_e(f["file"])}</b> of the skill {_e(f["skill"])}</p></div></div>'
+           + _icards([("Skill", _sk_chip(f["skill"])), ("Category", cat), ("Tags", f'<b class="k6num">{_e(f["tags"])}</b>'),
+                      ("Linked from", f'<b class="k6num">{nb}</b> {"file" if nb == 1 else "files"}')])
+           + f'<div class="r4wrap k6wrap"><div class="r4main"><div class="k6body">{body}</div></div>'
+           + (f'<aside class="r4aside">{side}</aside>' if side else "") + "</div>")
+    return _note([L("Skills", "Skille"), _a(f"skill--{f["skill"]}", f["skill"]), _e(_stem(f["file"]))], art)
 
 
 def _stats(items) -> str:
@@ -1032,24 +1157,32 @@ def view_zrodla(d: dict) -> str:
 
 
 def view_zrodlo(d: dict, i: str, s: dict) -> str:
+    """A source document (UX v4, stage V6): its registry entry in a box, then one accordion per citing file."""
     url = f'<a href="{_e(s["url"])}" target="_blank" rel="noopener noreferrer">{_e(s["url"])}</a>' if s["url"] else "—"
     by = defaultdict(list)
     for c in s["cites"]:
         by[(c["skill"], c["file"])].append(c)
-    art = (f'<h1>{_e(i)}</h1><p><b>{_e(s["title"])}</b></p>'
-           + _props(L("document date", "data dokumentu") + f" {_e(s['published'])}" if s.get("published") else "",
-                    L("retrieved", "pobrano") + f" {_e(s.get('retrieved') or '—')}",
-                    L("registry", "rejestr") + f" <code>sources/{_e(s['registry'])}</code>",
-                    L("package", "pakiet") + f" {_e(s['package'])}" if s["package"] else "")
-           + f'<p>URL: {url}</p><p>{L("Licence", "Licencja")}: {_e(s["licence"]) or "—"}</p>'
-             f'<p class="muted">SHA-256: <code>{_e(s["sha256"]) or "—"}</code></p>'
+    rows = [(L("Title", "Tytuł"), _e(s["title"]) if s["title"] else ""),
+            (L("Document date", "Data dokumentu"), _e(s.get("published") or "")),
+            (L("Retrieved", "Pobrano"), _e(s.get("retrieved") or "—")),
+            (L("Registry", "Rejestr"), f'<code>sources/{_e(s["registry"])}</code>'),
+            (L("Package", "Pakiet"), _e(s["package"]) if s["package"] else ""),
+            ("URL", url), (L("Licence", "Licencja"), _e(s["licence"]) or "—"),
+            ("SHA-256", f'<code>{_e(s["sha256"]) or "—"}</code>')]
+    meta = '<dl class="k6meta">' + "".join(f"<dt>{t}</dt><dd>{v}</dd>" for t, v in rows if v) + "</dl>"
+    accs = "".join(
+        f'<details class="c4acc k5acc"{" open" if k == 0 else ""}><summary><span class="a4t">{_e(sk)} / {_e(_stem(fl))}</span>'
+        f'<span class="c4n">{_n(len(cs), "citation")}</span><span class="a4chev">{_ico("chev", 18)}</span></summary>'
+        f'<div class="c4wide"><ul class="k6cites">' + "".join(
+            f'<li><code>[{_e(c["tag"])}]</code> <span class="muted">{L("line", "linia")} {c["line"]}</span></li>' for c in cs)
+        + f'</ul><div class="k6foot"><span></span>{_a(f"plik--{sk}--{fl}", "Open " + sk + " / " + _stem(fl))}</div></div></details>'
+        for k, ((sk, fl), cs) in enumerate(by.items()))
+    art = (f'<h1>{_e(i)}</h1>' + meta
            + (f'<p class="muted">{_e(s["note"])}</p>' if s["note"] else "")
            + (f'<p class="warn-box">{L("A newer snapshot of this data set is registered")}: {_a_src(s["superseded_by"])}. '
               f'{L("Figures cited from this entry keep its date.")}</p>' if s.get("superseded_by") else "")
-           + f'<h2>{L(f"Cited in ({len(s["cites"])})", f"Cytowany w ({len(s["cites"])})")}</h2>'
-           + "".join(f'<details class="card"><summary>{_a_file(sk, f, sk + " / " + _stem(f))} <span class="muted">· {len(cs)}</span>'
-                     "</summary><ul>" + "".join(f'<li><code>[{_e(c["tag"])}]</code> <span class="muted">{L("line", "linia")} {c["line"]}</span></li>'
-                                                for c in cs) + "</ul></details>" for (sk, f), cs in by.items()))
+           + f'<div class="a4head"><h2>{L(f"Cited in ({len(s["cites"])})", f"Cytowany w ({len(s["cites"])})")}</h2>'
+           + (_ACC_BTNS if accs else "") + f'</div><div class="a4list">{accs}</div>')
     per_skill = defaultdict(int)
     for c in s["cites"]:
         per_skill[c["skill"]] += 1
@@ -3975,6 +4108,69 @@ html[data-theme="dark"] .u5paid{color:#FBBF24;background:rgba(245,158,11,.16)}
 .u5dl dt{color:var(--fg2);font-weight:500}.u5dl dd{margin:0;color:var(--fg)}
 @media (max-width:860px){.k5acc>summary{flex-wrap:wrap;padding:12px 14px;gap:6px 10px}.k5acc .c4n{width:100%;text-align:left}
   .u5dl{grid-template-columns:minmax(0,1fr);gap:2px 0;margin:0 14px}.u5dl dd{margin-bottom:8px}.k5acc .c4wide{margin:0 14px}}
+/* UX v4, stage V6: the Knowledge detail pages. Info cards, file cards, document bars, the skill and file headers. */
+.k6lead{margin:6px 0 0;max-width:72ch;color:var(--fg2);font-size:14.5px;line-height:1.6}
+.k6cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:18px 0 20px}
+.k6c{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0}
+.k6c .kl{font-size:13px;font-weight:500;color:var(--fg2)}
+.k6v{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--fg)}.k6v .a4track{flex-basis:100%;margin-top:4px}
+.k6num{font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.k6prio{font-size:12px;font-weight:700;color:var(--accent-ink);background:var(--act);border-radius:6px;padding:2px 8px}
+a.k6sk{font-size:12.5px;font-weight:500;color:var(--accent-ink);background:var(--act);border-radius:6px;padding:2px 8px;text-decoration:none!important;white-space:nowrap}
+a.k6sk:hover{background:var(--accent);color:#fff}
+.k6sks{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.k6topics{display:flex;flex-wrap:wrap;gap:6px}
+.k6topics span{font-size:13px;line-height:1.45;color:var(--fg2);background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:4px 10px}
+.k6foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:12px;font-size:13px;color:var(--fg2)}
+.k6foot a{text-decoration:none}
+.k6h{display:flex;align-items:baseline;gap:8px;border:0;padding:0;margin:26px 0 12px;font-size:17px}
+.k6h .cnt,.a4head h2 .cnt{font:600 12px var(--mono);color:var(--muted);background:var(--chip);border-radius:999px;padding:1px 7px}
+.k6hn{font-size:13px;font-weight:400}
+.a4head .fchips{margin:0 auto 0 0}
+.k6tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.k6tcards div{position:relative;padding:12px 14px 12px 28px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:13.5px;line-height:1.5}
+.k6tcards div::before{content:"";position:absolute;left:13px;top:19px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.k6files{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+a.k6file{display:flex;gap:12px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--fg);text-decoration:none!important;min-width:0}
+a.k6file:hover{border-color:#BFD3FB;background:var(--act)}
+.k6fi{flex:none;width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:var(--raise);color:var(--fg2)}
+.k6ft{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.k6ft b{font-size:14px;font-weight:600;line-height:1.4}
+.k6ft>span{font:12px/1.5 var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k6bar{display:flex;align-items:center;gap:10px;margin-top:6px}.k6bar .a4track{flex:1}.k6bar>span:last-child{font-size:12px;color:var(--muted);white-space:nowrap}
+.k6docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px 22px;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.k6doc{display:flex;flex-direction:column;gap:4px;min-width:0}
+.k6dh{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}.k6dh a{font-weight:600;text-decoration:none}.k6dh b{font-weight:600;font-variant-numeric:tabular-nums}
+.k6dt{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k6dl{display:flex;flex-direction:column;gap:9px}.k6dli{display:flex;flex-direction:column;gap:4px}
+.k6sn{margin:-6px 0 12px;font-size:12.5px}
+.k6title{display:flex;align-items:flex-start;gap:14px}.k6title h1{margin:0}
+.k6big{flex:none;width:44px;height:44px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;margin-top:2px}
+.k6three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:start}
+.k6three p{margin:0;font-size:13.5px;line-height:1.6;color:var(--fg2)}
+.k6nf{display:flex;flex-direction:column;gap:5px;font-size:13.5px;color:var(--fg2);padding:6px 0}.k6nf+.k6nf{border-top:1px solid var(--line)}
+.k6nf>div{display:flex;flex-wrap:wrap;gap:4px}
+.k6tax{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:4px 0}.k6tax.sub{padding-left:18px}.k6tax a{text-decoration:none;color:var(--fg)}
+.k6back{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;text-decoration:none;margin-bottom:6px}.k6back svg{transform:rotate(90deg)}
+.k6wrap{margin-top:4px}.k6wrap .r4aside{margin-top:0}
+.k6sib{display:flex;flex-direction:column;gap:2px}
+.k6sib a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13.5px;color:var(--fg);text-decoration:none}
+.k6sib a:hover{background:var(--hover)}.k6sib a.cur{background:var(--act);color:var(--accent-ink);font-weight:500}
+.k6sib a>span:nth-child(2){flex:1;min-width:0}
+.k6note{margin-top:22px;font-size:13px}
+article .k6sib a,article .k6toc a,article .k6back,article .k6foot a,article .k6tax a,article .k6dh a,article .k6file,article a.k6sk,article .k5acc .a4t a{text-decoration:none!important}
+.k6sib a{align-items:flex-start}.k6sib .k5id{margin-top:1px}
+.k6body{padding:22px 26px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0;overflow-x:auto}
+.k6body>h2:first-child{margin-top:0;border:0;padding:0}
+.k6body h2,.k6body h3{scroll-margin-top:76px}
+.k6toc{display:flex;flex-direction:column;gap:2px}.k6toc a{font-size:13.5px;padding:5px 8px;border-radius:7px;color:var(--fg2);text-decoration:none}.k6toc a:hover{background:var(--hover);color:var(--fg)}
+.k6meta{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 18px;margin:16px 0 24px;padding:16px 20px;background:var(--act);border:1px solid #BFD3FB;border-radius:12px;font-size:14px;line-height:1.5}
+html[data-theme="dark"] .k6meta{border-color:var(--line2)}
+.k6meta dt{color:var(--fg2)}.k6meta dd{margin:0;min-width:0;overflow-wrap:anywhere}.k6meta code{background:var(--card)}
+.k6cites{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+@media (max-width:860px){.k6body{padding:16px}.k6meta{grid-template-columns:minmax(0,1fr);gap:2px}.k6meta dd{margin-bottom:8px}
+  .k6sks{flex:1;justify-content:flex-start}.k6title{gap:10px}.k6big{width:36px;height:36px}
+  .k5acc .a4chev{margin-left:auto}.a4head{flex-wrap:wrap}.a4head .fchips{order:3;width:100%}
+  .k6cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.k6c:has(.k6tax),.k6c:has(.k6sk+.k6sk){grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
@@ -5030,7 +5226,7 @@ document.addEventListener('click',e=>{
     g.querySelectorAll(':scope>details').forEach(x=>x.open=open);xb.setAttribute('aria-expanded',open);xb.textContent=open?T('Collapse all','Zwiń wszystkie'):T('Expand all','Rozwiń wszystkie')}});
 document.addEventListener('click',e=>{const b=e.target.closest('.fchips button');if(!b)return;const g=b.parentElement,t=document.getElementById(g.dataset.target);
   g.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
-  if(t)t.querySelectorAll('tr[data-f]').forEach(r=>r.hidden=!!b.dataset.f&&!r.dataset.f.split(' ').includes(b.dataset.f))});
+  if(t)t.querySelectorAll('tr[data-f],details[data-f]').forEach(r=>r.hidden=!!b.dataset.f&&!r.dataset.f.split(' ').includes(b.dataset.f))});
 const G={};
 document.addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(!j)return;e.preventDefault();
   const t=document.getElementById(j.dataset.jump);if(t&&t.tagName==='DETAILS')t.open=true;if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
