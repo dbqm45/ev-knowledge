@@ -525,11 +525,11 @@ class TestModelViews(unittest.TestCase):
             self.assertIn(f"{n_m} messages" if n_m != 1 else "1 message", row[:row.index("</label>")])
         # lists and the action page mark their items with the protocols, so the script can filter them
         for i, p in kb["processes"].items():
-            self.assertIn(f'data-protos="{" ".join(rs._proc_protocols(p))}"><div class="pchips">', self.body)
+            self.assertIn(f'class="card pcard p4card" data-protos="{" ".join(rs._proc_protocols(p))}" data-t=', self.body)
         akcje = self.body[self.body.index('<section id="akcje">'):]
         akcje = akcje[:akcje.index("</section>")]
         self.assertIn('data-lens="actions"', akcje)
-        self.assertEqual(akcje.count("<li data-protos="), len(kb["actions"]))
+        self.assertEqual(akcje.count('<div class="a4row" data-protos='), len(kb["actions"]))
         # the action page keeps its version cards marked; since U6 they are tabs, and the lens picks the first one
         a = rs.view_akcja(self.data, "unlock-connector", kb["actions"]["unlock-connector"])
         self.assertEqual(a.count('role="tabpanel" aria-labelledby="vt-av-unlock-connector-'), len(kb["actions"]["unlock-connector"]["variants"]))

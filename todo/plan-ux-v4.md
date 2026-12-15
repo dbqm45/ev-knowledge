@@ -67,6 +67,7 @@ Board `Workspace · static copy`, and the server views in the same style.
 
 - V1: done on 2026-12-15 (Inter embedded, palette, one sidebar with the spaces, white top bar, base components).
 - V2: done on 2026-12-15 (Explore hero as a split card with the drawing, outlined protocol cards, quick tasks as buttons; the search page with a big query field, kind tabs, best match, grouped result cards and an aside counted from the results).
+- V3: done on 2026-12-15 (Processes with stat tiles, a toolbar for filter, protocol, unavailable steps, sort and grid or list, and cards with counts; Actions with protocol tabs, category accordions with icons and an aside per protocol; Compare versions with a tab per version pair, a composition bar, diff cards and accordions; site configurations as process cards; requirement stat tiles. Actors and the checklist keep their layout, which already matches the light style. The canvas groups of processes and the "Paid standards" badge are left out: neither is in the data.)
 
 ## Not in this plan
 
