@@ -2409,7 +2409,7 @@ def view_explore(d: dict) -> str:
     by_cat: dict[str, int] = defaultdict(int)
     for a in kb["actions"].values():
         by_cat[a.get("category", "")] += 1
-    tiles = "".join(f'<a class="tile" href="#akcje"><b>{L(en, pl)}</b><span class="muted">{L(f"{by_cat[c]} actions", f"{by_cat[c]} akcji")}</span></a>'
+    tiles = "".join(f'<a class="tile" href="#akcje"><b>{L(en, pl)}</b><span class="muted">{L(_n(by_cat[c], "action"), f"{by_cat[c]} akcji")}</span></a>'
                     for c, (en, pl) in CATEGORIES.items() if by_cat[c])
     protos = []
     for x in sorted(protocol_ids(d), key=lambda x: (not x.startswith("ocpp"), [int(n) if n.isdigit() else n for n in re.split(r"[.-]", x)])):
@@ -2417,8 +2417,7 @@ def view_explore(d: dict) -> str:
         n_m = sum(1 for m in kb["messages"].values() if m.get("protocol") == x)
         name, _, ver = _proto_name(x).partition(" ")
         v = PROTO_VAR.get(x)
-        protos.append(f'<a class="proto" href="#protokol--{_e(x)}"{f' style="--c:var({v})"' if v else ""}><span class="pn">{_e(name)}</span>'
-                      f'<span class="pv">{_e(ver)}</span>'
+        protos.append(f'<a class="proto" href="#protokol--{_e(x)}"{f' style="--c:var({v})"' if v else ""}><span class="pv"><span class="pn">{_e(name)}</span> {_e(ver)}</span>'
                       f'<span class="muted">{" · ".join(t for t in (_n(n_p, "process", "processes") if n_p else "", _n(n_m, "message") if n_m else "") if t)}</span></a>')
     roles = "".join(f'<a class="tile" href="#aktor--{_e(a)}"><b>{_e(_actor_name(a))}</b><span class="muted">{_n(n, "step")}</span></a>'
                     for a in actor_ids(d) for n in [len(_actor_steps(d, a))] if n)
@@ -2429,35 +2428,36 @@ def view_explore(d: dict) -> str:
     n_un = sum(1 for p in kb["processes"].values() for s in p.get("steps") or [] if s.get("unavailable"))
     most = max(protocol_ids(d), key=lambda x: (sum(1 for m in kb["messages"].values() if m.get("protocol") == x), x), default="")
 
-    # the hero: the pool drawing fills the card and the card crops it; heading, search and example queries sit on a
-    # glass panel over its left part
+    # the hero (UX v4, stage V2): a card split in two, heading, search and example queries on the left, the pool
+    # drawing on a dotted panel on the right, as on the canvas board Explore
     chips = "".join(f'<button type="button" class="qchip" data-q="{_e(q)}">{_e(q)}</button>' for q in EXAMPLE_QUERIES)
-    hero = (f'<section class="hero xhero"><div class="hero-art">{hero_drawing()}</div><div class="hero-text">'
+    hero = (f'<section class="hero xhero x4hero"><div class="hero-text">'
             f'<div class="xeyebrow">Explore · every fact with its source</div>'
             f'<h1>What do you need to check?</h1>'
             f'<p class="sub">Messages, processes and requirements, each traced to the clause of the source document.</p>'
-            f'<form class="ask js-on" role="search" id="askf">{_ico("search", 20)}'
+            f'<form class="ask js-on" role="search" id="askf">{_ico("search", 18)}'
             f'<input type="search" id="ask" autocomplete="off" placeholder="A message, requirement ID or question" aria-label="Ask the knowledge base">'
-            f'<kbd class="kbd">Enter</kbd></form><div class="qchips js-on">{chips}</div></div></section>')
+            f'<kbd class="kbd">Enter</kbd></form><div class="qchips js-on">{chips}</div></div>'
+            f'<div class="hero-art" aria-hidden="true">{hero_drawing()}</div></section>')
 
-    def stat(href: str, icon: str, label: str, n: int, sub: str) -> str:
-        return (f'<a class="stat" href="#{href}"><span class="sl">{label}{_ico(icon, 16)}</span><b>{n}</b>'
-                f'<span>{sub}</span></a>')
-    stats = (stat("procesy", "flow", "Processes", n_proc, _n(n_var, "variant"))
-             + stat(f"protokol--{most}" if most else "start", "code", "Messages", n_msg, f"in {n_ver} protocol versions")
-             + stat("wymagania", "check", "Requirements", n_req, f"in {_n(len(kb['requirements']), 'topic')}")
-             + stat("niedostepne", "lock", "Steps on unavailable standards", n_un, "marked on every diagram"))
+    def stat(href: str, label: str, n: int, sub: str) -> str:
+        return f'<a class="stat" href="#{href}"><span class="sl">{label}</span><b>{n}</b><span>{sub}</span></a>'
+    stats = (stat("procesy", "Processes", n_proc, _n(n_var, "variant"))
+             + stat(f"protokol--{most}" if most else "start", "Messages", n_msg, f"in {n_ver} protocol versions")
+             + stat("wymagania", "Requirements", n_req, f"in {_n(len(kb['requirements']), 'topic')}")
+             + stat("niedostepne", "Steps on unavailable standards", n_un, "marked on every diagram"))
 
     def task(href: str, icon: str, title: str, sub: str) -> str:
-        return f'<a class="task" href="#{href}"><span class="task-i">{_ico(icon, 18)}</span><span><b>{title}</b><span>{sub}</span></span></a>'
+        return f'<a class="task" href="#{href}" title="{_e(sub)}">{_ico(icon, 17)}<b>{title}</b></a>'
     tasks = ((task(f"protokol--{most}", "code", "Look up a message", f"Fields, direction and the clause, e.g. {_proto_name(most)}") if most else "")
              + task("procesy", "flow", "Follow a process", "Steps, variants and gaps on paid standards")
              + task("wymagania", "check", "Check requirements", _n(len(kb["requirements"]), "topic") + ", each point with its clause")
              + (task("konfiguracje", "home", "See a station layout", _n(len(kb["sites"]), "site configuration") + " with the equipment")
                 if kb["sites"] else ""))
-    recent = _recent_cards(d)
-    rows = "".join(f'<li><span class="rv-t"><a href="#{_e(i)}">{_e(t)}</a>{_pl(t)}</span><span class="rv-k">{_a_proto(x) if x else kind}</span>'
-                   f'<time datetime="{_e(day)}">{_e(day)}</time></li>' for day, i, t, kind, x in recent)
+    recent = _recent_cards(d, 5)
+    rows = "".join(f'<li><span class="rv-t"><a href="#{_e(i)}" title="{_e(t)}">{_e(_split_title(t)[0])}</a>{_pl(t)}</span>'
+                   f'<time datetime="{_e(day)}">{_e(day)}</time><span class="rv-k">{_a_proto(x) if x else kind}</span></li>'
+                   for day, i, t, kind, x in recent)
     verified = (f'<div class="xcard rv"><div class="xcard-h"><h2>Recently verified</h2>'
                 f'<span class="muted">from the verification dates of the cards</span></div><ul>{rows}</ul></div>') if rows else ""
     cont = ('<div class="xcard cont js-on" id="continue"><div class="xcard-h"><h2>Continue</h2>'
@@ -2465,8 +2465,9 @@ def view_explore(d: dict) -> str:
             '<p class="muted cont-note">Recently viewed, kept in this browser only.</p><ul id="cont-list"></ul>'
             '<p class="muted cont-empty" id="cont-empty">Pages you open appear here.</p></div>')
     art = (hero + f'<div class="stats xstats">{stats}</div>'
-           + f'<div class="xgrid"><div class="xmain"><div class="tasks">{tasks}</div>{verified}</div>{cont}</div>'
-           + f'<h2>{L("By protocol", "Według protokołu")}</h2><div class="protos">{"".join(protos)}</div>'
+           + f'<div class="x4h"><h2>{L("By protocol", "Według protokołu")}</h2><span class="muted">{_n(len(protos), "protocol version")} in this base</span></div>'
+           + f'<div class="protos">{"".join(protos)}</div>'
+           + f'<div class="xgrid"><div class="xmain"><div class="xcard qt"><div class="xcard-h"><h2>Quick tasks</h2></div><div class="tasks">{tasks}</div></div>{cont}</div>{verified}</div>'
            + f'<h2>{L("By role", "Według roli")}</h2><div class="tiles">{roles}</div>'
            + f'<h2>{L("Action categories", "Kategorie akcji")}</h2><div class="tiles">{tiles}</div>')
     return _note(L("Explore", "Przeglądaj"), art)
@@ -2482,7 +2483,10 @@ VIEW_GRAF = (_khead(L("Dependency graph", "Graf zależności"), "graph") + '<p c
              f'<span id="ginfo" class="muted"></span></div><details id="glegwrap"><summary>{L("Colours: source registries", "Kolory: rejestry źródeł")}</summary><div id="glegend" class="muted"></div></details>'
              f'<canvas id="gc" role="img" aria-label="{L("Dependency graph of skills and source documents; the same links are listed on each skill and source page.", "Graf zależności skilli i dokumentów źródłowych.")}"></canvas>')
 
-VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
+VIEW_SZUKAJ = (f'<h1>{L("Search", "Wyszukiwanie")}</h1>'
+               f'<form class="sbig" id="sbigf" role="search">{_ico("search", 18)}'
+               '<input type="search" id="sq" autocomplete="off" aria-label="Search" placeholder="A message, requirement ID or question"></form>'
+               '<div id="wyniki"></div>')
 
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
@@ -2651,7 +2655,7 @@ input[type=number],input[type=search]{font:inherit;color:var(--fg);background:va
 .pr-panel h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .pr-plist{list-style:none;margin:0;padding:0}.pr-plist button{border:0;background:none;color:var(--accent);cursor:pointer;padding:4px 0;font:inherit;text-align:left}
 .iso-chips code{display:inline-block;margin:0 4px 4px 0}.iso-entry h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.cols:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
+.cols:not(:has(>aside)){grid-template-columns:minmax(0,1fr)}
 .cols>article{position:relative;padding:28px 32px 64px;min-width:0}
 .cols>article p,.cols>article>ul,.cols>article>ol{max-width:82ch}
 .cols>article .card p,.card .warn-box{max-width:none}   /* inside a card the text uses the card width, like its lists */
@@ -3497,6 +3501,104 @@ article h2 a:not(.tag),article h3 a:not(.tag),.card h3 a{text-decoration:none!im
 .tree details details{margin-left:4px}
 .brand-text span{display:none}
 @media (max-width:860px){.spaces{display:none}.ctx{border-top:0;margin-top:0}.cols>article{padding:20px 16px 40px}.cols>aside{padding:0 16px 40px}article h1,h1.ptitle{font-size:24px}}
+/* UX v4, stage V2: Explore as on the canvas board. The hero is a card split in two (text and search, the drawing on a
+   dotted panel); stats without icons; protocol cards outlined in the protocol colour; quick tasks as buttons. */
+.x4hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);padding:0;min-height:268px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin:0 0 18px;align-items:stretch}
+.x4hero .hero-text{position:static;width:auto;padding:30px 30px 26px;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-theme="dark"] .x4hero .hero-text{background:none;box-shadow:none}
+.x4hero .hero-art{position:relative;inset:auto;top:auto;right:auto;width:auto;height:auto;min-height:240px;border-left:1px solid var(--line);
+  background-color:var(--raise);background-image:radial-gradient(#D6DEE9 1px,transparent 1px);background-size:16px 16px;padding:8px}
+html[data-theme="dark"] .x4hero .hero-art{background-image:radial-gradient(rgba(255,255,255,.1) 1px,transparent 1px)}
+.x4hero .hero-art svg{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.x4hero .xeyebrow{font:500 11.5px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink)}
+.x4hero h1{font-size:32px;line-height:1.15;font-weight:600;letter-spacing:-.02em;margin:10px 0 0;color:var(--fg)}
+.x4hero .sub{font-size:15px;margin:8px 0 0;color:var(--fg2);max-width:none}
+.x4hero .ask{height:44px;margin-top:20px;padding:0 8px 0 14px;gap:10px;border:1px solid var(--line);border-radius:9px;box-shadow:none;max-width:none;background:var(--card)}
+.x4hero .ask svg{color:var(--muted)}
+.x4hero .ask input{font-size:15px}
+.x4hero .ask:hover,.x4hero .ask:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim);background:var(--card)}
+.x4hero .qchips{gap:8px;margin-top:12px}
+.x4hero .qchip{font-size:13px;color:var(--fg2);background:var(--card);border:1px solid var(--line);box-shadow:none;border-radius:999px;padding:4px 11px}
+.x4hero .qchip::before{content:none}.x4hero .qchip:hover{border-color:#BFD3FB;color:var(--accent-ink)}
+.xstats{gap:14px;margin:0 0 22px}
+.xstats .stat{padding:16px 18px;border-radius:12px}
+.xstats .stat .sl{font-size:13px;color:var(--fg2)}
+.xstats .stat b{font-size:26px;margin:6px 0 2px;letter-spacing:-.01em}
+.xstats .stat>span:last-child{font-size:13px;color:var(--fg2)}
+.xstats .stat:hover{border-color:#BFD3FB}
+.x4h{display:flex;flex-direction:column;gap:2px;margin:0 0 10px}
+.x4h h2{font-size:16px;margin:0;padding:0;border:0}.x4h .muted{font-size:13px}
+.protos{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:22px}
+.proto{border:2px solid var(--c);border-radius:12px;padding:14px 16px;box-shadow:none}
+.proto::before{content:none}
+.proto .pv{font-size:15px;font-weight:600;letter-spacing:0;line-height:1.3}
+.proto .pn{font:inherit;letter-spacing:0;color:inherit}
+.proto .muted{font-size:13px;margin-top:2px}
+.proto:hover{box-shadow:0 0 0 3px var(--accent-dim)}
+.xgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;margin-bottom:12px}
+.xmain{display:flex;flex-direction:column;gap:14px}
+.xcard{border-radius:12px;border:1px solid var(--line);padding:18px 18px 8px}
+.xcard h2{font-size:16px}
+.qt{padding-bottom:18px}
+.qt .tasks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qt .task{align-items:center;gap:10px;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:8px;box-shadow:none;font-weight:500}
+.qt .task svg{flex:none;color:var(--fg2)}
+.qt .task b{font-size:14px;font-weight:500}
+.qt .task:hover{border-color:#BFD3FB;box-shadow:none;background:var(--raise)}
+.rv li{grid-template-columns:minmax(0,1fr) auto auto;padding:10px 0}
+.cols>article .rv-t a{font-weight:400;color:var(--fg);text-decoration:none!important}
+.cols>article .rv-t a:hover{color:var(--accent-ink)}
+.rv time{font-size:12.5px;color:var(--faint)}
+.cols>article .x4hero~h2{font-size:16px;margin:26px 0 10px;padding:0;border:0}
+@media (max-width:1100px){.xgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.x4hero{grid-template-columns:minmax(0,1fr)}.x4hero .hero-art{display:none}.x4hero .hero-text{padding:22px 18px}
+  .x4hero h1{font-size:26px}.xstats{grid-template-columns:repeat(2,minmax(0,1fr))}.qt .tasks{grid-template-columns:minmax(0,1fr)}}
+/* UX v4, stage V2: the search page. A big query field, kind tabs with counts, the best match, grouped result cards
+   with a kind icon and protocol chips, and an aside counted from the results. */
+.sbig{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;margin:14px 0 12px;background:var(--card);border:1px solid var(--line2);border-radius:10px}
+.sbig svg{color:var(--muted);flex:none}
+.sbig input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--fg)}
+.sbig:focus-within{border:2px solid var(--accent);padding:0 13px;box-shadow:0 0 0 3px var(--accent-dim)}
+.s4sum{color:var(--fg2);font-size:14px;margin:0 0 12px}.s4sum b{color:var(--fg);font-weight:600}
+.s4tabs{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;margin:0 0 18px;background:var(--chip);border-radius:10px}
+.s4tabs button{border:0;background:none;border-radius:8px;height:30px;padding:0 12px;font-size:13.5px;color:var(--fg2)}
+.s4tabs button .n{font-size:12px;color:var(--muted);margin-left:2px}
+.s4tabs button[aria-pressed=true]{background:var(--card);color:var(--fg);border:0;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.s4tabs button:hover{color:var(--fg)}
+.s4wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:22px;align-items:start}
+.s4main{min-width:0;display:flex;flex-direction:column;gap:20px}
+.cols>article a.s4best{display:flex;flex-direction:column;gap:6px;padding:18px 20px;background:var(--card);border:1px solid #BFD3FB;border-radius:12px;
+  box-shadow:0 0 0 3px var(--accent-dim);color:var(--fg);text-decoration:none!important}
+.s4bl{font-size:12px;font-weight:600;color:var(--accent-ink)}
+.s4best>b{font-size:18px;font-weight:600}
+.s4bd{color:var(--fg2);font-size:14px;line-height:1.5}
+.s4m{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.s4m .pchip{margin:0}
+.s4g h2{font-size:15px;margin:0 0 8px;padding:0;border:0;display:flex;align-items:center;gap:8px}
+.s4g h2 .n,.s4tabs .n{font-variant-numeric:tabular-nums}
+.s4g h2 .n{font-size:12px;font-weight:500;color:var(--fg2);background:var(--chip);border-radius:999px;padding:1px 8px}
+.s4card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cols>article a.s4hit{display:flex;gap:12px;padding:13px 16px;border-top:1px solid var(--line);color:var(--fg);text-decoration:none!important}
+.s4hit:first-child{border-top:0}.s4hit:hover{background:var(--hover)}
+.s4i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent-dim);color:var(--accent-ink)}
+.s4i svg{width:16px;height:16px}
+.s4b{display:flex;flex-direction:column;gap:4px;min-width:0}
+.s4b>b{font-weight:600;font-size:14.5px}
+.s4b>.muted{font-size:13.5px;line-height:1.5;color:var(--fg2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.s4b mark,.s4best mark{background:#FEF3C7;color:inherit;border-radius:2px;padding:0 1px}
+.s4more{align-self:flex-start;margin:10px 16px 12px;font-size:13px}
+.s4aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:76px}
+.s4side{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.s4side h3{font-size:13px;font-weight:600;margin:0 0 10px}
+.s4pr{display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:13px;color:var(--fg2);font-variant-numeric:tabular-nums}
+.s4pr .pchip{margin:0}
+.cols>article a.s4sk{position:relative;display:flex;justify-content:space-between;gap:8px;padding:6px 0 9px;font-size:13px;color:var(--fg);text-decoration:none!important}
+.s4sk>span:last-of-type{color:var(--muted);flex:none}
+.s4skn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s4sk i{position:absolute;left:0;bottom:3px;height:3px;border-radius:2px;background:var(--accent);opacity:.55}
+.s4sk:hover .s4skn{color:var(--accent-ink)}
+.s4tip p{font-size:13px;color:var(--fg2);margin:0;line-height:1.55}
+html[data-theme="dark"] .s4b mark,html[data-theme="dark"] .s4best mark{background:rgba(250,204,21,.28)}
+@media (max-width:1100px){.s4wrap{grid-template-columns:minmax(0,1fr)}.s4aside{position:static}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
@@ -4427,20 +4529,45 @@ function szukaj(q){
   const lensOn=STACK.length&&!LALL.has('szukaj'),inS=x=>!(x.p||[]).length||x.p.some(p=>STACK.includes(p));
   const kb=lensOn?kbF.filter(([x])=>inS(x)):kbF,out2=kbF.length-kb.length;
   const oth=[...new Set(kbF.filter(([x])=>!inS(x)).flatMap(([x])=>x.p))].sort().map(p=>LNAME[p]||p);
-  const h=(n,en,pl)=>n?`<h3>${T(en,pl)} <span class="muted">· ${n}</span></h3>`:'';
-  let html=`<p class="muted">${esc(q)}: ${cnt.all} ${T('results','wyników')}</p><div class="sfilter" role="group" aria-label="${T('Filter results','Filtruj wyniki')}">`
-    +F.filter(([k])=>k==='all'||cnt[k]).map(([k,l])=>`<button type="button" data-sf="${k}" aria-pressed="${SF===k}">${l} <span class="muted">${cnt[k]}</span></button>`).join('')+'</div>';
+  // UX v4, stage V2: a summary line, kind tabs with counts, the best match, results grouped by kind in cards,
+  // and an aside with the protocols of the results and the skills whose files mention the query.
+  const KN={proces:'Processes',akcja:'Actions',komunikat:'Messages',wymagania:'Requirements'},KI={proces:'flow',akcja:'bolt',komunikat:'code',wymagania:'check'};
+  const sq=$('#sq');if(sq&&document.activeElement!==sq)sq.value=q;
+  let html=`<p class="s4sum"><b>${cnt.all}</b> ${cnt.all===1?'result':'results'} for <b>“${esc(q)}”</b> across `+esc(andList(F.slice(1).filter(([k])=>cnt[k]).map(([,l])=>l.toLowerCase()))||'the base')+`</p><div class="sfilter s4tabs" role="group" aria-label="${T('Filter results','Filtruj wyniki')}">`
+    +F.filter(([k])=>k==='all'||cnt[k]).map(([k,l])=>`<button type="button" data-sf="${k}" aria-pressed="${SF===k}">${l} <span class="n">${cnt[k]}</span></button>`).join('')+'</div>';
   if(out2&&kb.length)html+='<div class="lensbar"><span>Your stack first: '+out2+' more '+(out2===1?'result':'results')+' in '+esc(andList(oth))+'.</span><button type="button" class="linkbtn" data-lens-all>Show all</button></div>';
   else if(out2)html+='<div class="lensbar lens-empty"><span><b>No match for “'+esc(q)+'” in your stack.</b> It exists in other versions of this base.</span><button type="button" class="lens-other" data-lens-all>Show '+out2+' '+(out2===1?'result':'results')+' in '+esc(andList(oth))+'</button></div>';
   else if(STACK.length&&LALL.has('szukaj'))html+='<div class="lensbar"><span>Showing all versions.</span><button type="button" class="linkbtn" data-lens-back>Back to your stack</button></div>';
-  html+=h(kb.length,'Processes, actions, messages, requirements','Procesy, akcje, komunikaty, wymagania')+kb.slice(0,40).map(([x])=>`<div class="hit"><a href="${esc(href(x))}">${esc(x.title)}</a> <span class="muted">— ${esc(T(...KIND[x.k]))} · ${esc(x.id)}</span>${psnip(x)}</div>`).join('');
-  if(show('src'))html+=h(src.length,'Source documents','Dokumenty źródłowe')+src.slice(0,15).map(([i,s])=>`<div class="hit"><a href="#zrodlo--${esc(i)}">${esc(i)}</a> <span class="muted">— ${esc(T(s.title_en,s.title))}</span></div>`).join('');
-  if(show('files'))html+=h(hits.length,'Skill files','Pliki skilli')+hits.slice(0,40).map(([f,low])=>`<div class="hit"><a href="#plik--${esc(f.skill)}--${esc(f.file)}">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</a> <span class="muted">— ${esc(T(f.title_en,f.title))}</span>${snip(f.text,low)}</div>`).join('');
-  if(SRV&&!TX)html+='<p class="muted">'+T('Searching skill files…','')+'</p>';
+  const lo=q.toLowerCase(),idq=i=>{i=i.toLowerCase();return i===lo||i.split('/').pop()===lo};
+  const best=SF==='all'||KIND[SF]?(kb.find(([x])=>idq(x.id))||kb[0]):null;
+  const row=x=>`<a class="s4hit" href="${esc(href(x))}"><span class="s4i">${_svg(KI[x.k])}</span><span class="s4b"><b>${esc(x.title)}</b>`
+    +`<span class="s4m">${esc(T(...KIND[x.k]))} · ${esc(x.id)} ${(x.p||[]).map(chip).join('')}</span>${psnip(x).replace('<br>','')}</span></a>`;
+  const more=(k,n,lim)=>n>lim?`<button type="button" class="linkbtn s4more" data-sf="${k}">Show all ${n}</button>`:'';
+  const sec=(k,title,n,body)=>n?`<section class="s4g"><h2>${title} <span class="n">${n}</span></h2><div class="s4card">${body}</div></section>`:'';
+  let main='';
+  if(best){const [x]=best;main+=`<a class="s4best" href="${esc(href(x))}"><span class="s4bl">${lensOn?'Best match in your stack':'Best match'}</span>`
+    +`<b>${esc(x.title)}</b>${x.snip?'<span class="s4bd">'+esc(x.snip.slice(0,220))+(x.snip.length>220?'…':'')+'</span>':''}`
+    +`<span class="s4m">${esc(T(...KIND[x.k]))} · ${esc(x.id)} ${(x.p||[]).map(chip).join('')}</span></a>`}
+  const lim=SF==='all'?6:40;
+  for(const k of ['komunikat','proces','akcja','wymagania']){if(!show(k))continue;const l=kb.filter(([x])=>x.k===k&&(!best||x!==best[0]));
+    main+=sec(k,KN[k],l.length,l.slice(0,lim).map(([x])=>row(x)).join('')+(SF==='all'?more(k,l.length,lim):''))}
+  if(show('src'))main+=sec('src','Sources',src.length,src.slice(0,SF==='all'?6:15).map(([i,s])=>`<a class="s4hit" href="#zrodlo--${esc(i)}"><span class="s4i">${_svg('book')}</span><span class="s4b"><b>${esc(i)}</b><span class="s4m">${esc(T(s.title_en,s.title))}</span></span></a>`).join('')+(SF==='all'?more('src',src.length,6):''));
+  if(show('files'))main+=sec('files','Skill files',hits.length,hits.slice(0,lim).map(([f,low])=>`<a class="s4hit" href="#plik--${esc(f.skill)}--${esc(f.file)}"><span class="s4i">${_svg('file')}</span><span class="s4b"><b>${esc(T(f.title_en,f.title))}</b><span class="s4m">${esc(f.skill)} / ${esc(f.file.replace(/\.md$/,''))}</span>${snip(f.text,low).replace('<br>','')}</span></a>`).join('')+(SF==='all'?more('files',hits.length,lim):''));
+  if(SRV&&!TX)main+='<p class="muted">'+T('Searching skill files…','')+'</p>';
+  // aside: counted from the results themselves
+  const pc={};for(const [x] of kb)for(const p of x.p||[])pc[p]=(pc[p]||0)+1;
+  const sk={};for(const [f] of hits)sk[f.skill]=(sk[f.skill]||0)+1;
+  const skl=Object.entries(sk).sort((a,b)=>b[1]-a[1]).slice(0,6),skm=skl.length?skl[0][1]:1;
+  let side='';
+  if(Object.keys(pc).length)side+='<div class="s4side"><h3>Protocols in these results</h3>'+LIDS.filter(p=>pc[p]).map(p=>`<div class="s4pr">${chip(p)}<span>${pc[p]}</span></div>`).join('')+'</div>';
+  if(skl.length)side+='<div class="s4side"><h3>Skills that mention it</h3>'+skl.map(([k,n])=>`<a class="s4sk" href="#skill--${esc(k)}"><span class="s4skn">${esc(k)}</span><span>${n} ${n===1?'file':'files'}</span><i style="width:${Math.round(100*n/skm)}%"></i></a>`).join('')+'</div>';
+  side+='<div class="s4side s4tip"><h3>Tip</h3><p>Type an ID such as <code>unlock-connector</code> or <code>201-P2</code> and press <kbd class="kbd">Ctrl K</kbd> to jump straight to it.</p></div>';
+  html+=`<div class="s4wrap"><div class="s4main">${main||'<p class="muted">No results. Try another word or an ID.</p>'}</div><aside class="s4aside">${side}</aside></div>`;
   out.innerHTML=html}
 // The query box on the Explore page and its example questions run the same search as the box at the top.
 function ask(v){v=(v||'').trim();if(!v)return;$('#q').value=v;$('#q').dispatchEvent(new Event('input'))}
-document.addEventListener('submit',e=>{if(e.target.id==='askf'){e.preventDefault();ask($('#ask').value)}});
+document.addEventListener('submit',e=>{if(e.target.id==='askf'){e.preventDefault();ask($('#ask').value)}else if(e.target.id==='sbigf')e.preventDefault()});
+document.addEventListener('input',e=>{if(e.target.id==='sq'){$('#q').value=e.target.value;$('#q').dispatchEvent(new Event('input'))}});
 document.addEventListener('click',e=>{const c=e.target.closest('.qchip');if(c)ask(c.dataset.q)});
 let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{SF='all';show('szukaj').then(()=>szukaj(e.target.value));if(location.hash!=='#szukaj')location.hash='#szukaj'},250)});
 document.addEventListener('keydown',e=>{const t=e.target,typing=t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
