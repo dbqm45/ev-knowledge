@@ -1,0 +1,73 @@
+# Plan: apply the light design with the blue accent (UX v4)
+
+Goal: the knowledge site (`tools/render_site.py`) gets the look and the page layouts of the canvas
+"EV Intelligence — wszystkie strony (jasny styl)". Nothing in the knowledge base changes; this is a change of the
+page only.
+
+Opened 2026-12-15 at the owner's request ("zaaplikuj design z artefaktu … do aplikacji").
+
+## Design source
+
+- Canvas "EV Intelligence — wszystkie strony (jasny styl)" (33 boards, one per page or tab). Every board is the real
+  page of 2026-12-13 restyled; twelve boards also have a new layout (accordions, tabs, hero, meta cards).
+- Canvas "EV Intelligence — jasny styl z niebieskim akcentem": the tokens and the shell (sidebar, top bar).
+
+## Rules for every stage
+
+- The rules of `todo/plan-ux-v32.md` still hold: values come from the data, never from a board; view ids and URLs stay;
+  protocol badge colours stay; both delivery modes (static file, server shell) work after each stage; the dark theme
+  keeps working.
+- Where a board shows a value the data does not have, the page leaves the element out.
+- Accordions and tabs work without JavaScript as far as the static page allows (`<details>`, every panel visible).
+- One stage is one pull request, opened on the owner's request.
+
+## Stages
+
+### V1. Tokens, font and shell (every page)
+
+- Palette of the canvas: background `#F5F7FA`, text `#0F172A`, secondary `#475569`, lines `#E3E8EF`, accent
+  `#2563EB` / ink `#1D4ED8`, accent tint `#EEF4FF`; radius 8/12 px; a light shadow.
+- Font Inter (SIL OFL 1.1), variable weight 400 to 700, embedded as two subsets (Latin, Latin Extended) like the
+  previous font, so the static page needs no network.
+- Shell: one white sidebar (brand, the four spaces, the sections of the current space), a white top bar with the
+  search, the stack lens and an icon theme button. The rail and its "Sections" button are hidden on wide screens; the
+  phone bar stays.
+- Base components: cards, tables, chips, pills, buttons, segmented controls, tabs, form fields.
+
+### V2. Explore
+
+Boards `Explore`, `Explore · Search results`.
+
+### V3. Reference lists
+
+Boards `Processes`, `Actions` (protocol tabs, category icons, per-protocol aside), `Actors`, `Requirements`,
+`Requirements checklist`, `Site configurations`, `Compare versions` (tabs per version pair, composition bar, diff
+chips, accordions).
+
+### V4. Reference detail pages
+
+Boards `Process`, `Processes step by step`, `Action`, `Message`, `Actor`, `Protocol` (tabs Processes / Actions /
+Messages, accordions), `Requirement topic`, `Site configuration`, `Comparison of one message`.
+
+### V5. Knowledge lists
+
+Boards `Skills and taxonomy`, `Coverage map` (domain accordion), `Dependency graph`, `Source documents` (registry
+accordion), `Unavailable standards` (accordion with topic and type badge).
+
+### V6. Knowledge detail pages
+
+Boards `Domain` (tabs Subdomains / Content files / Sources), `Subdomain`, `Skill`, `Skill file`, `Source document`
+(metadata box, "Cited in" accordion).
+
+### V7. Workspace
+
+Board `Workspace · static copy`, and the server views in the same style.
+
+## Progress
+
+- V1: done on 2026-12-15 (Inter embedded, palette, one sidebar with the spaces, white top bar, base components).
+
+## Not in this plan
+
+- The "Settings" item of the canvas sidebar: the page has no settings.
+- JetBrains Mono for identifiers: the page keeps the system monospace font, so no second web font is embedded.
