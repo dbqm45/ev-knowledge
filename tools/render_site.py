@@ -793,7 +793,11 @@ def tree(d: dict) -> str:
         k.append("</details>")
     k.append("</details>")
     groups["knowledge"] = k
-    return "".join(f'<div class="ctx" data-space="{sp}"><div class="ctx-h"><b>{_e(label)}</b><span>{_e(about)}</span></div>'
+    # UX v4, stage V1: the four spaces at the top of the sidebar, as on the canvas; the rail keeps them on narrow screens
+    spaces = ('<nav class="spaces js-on" aria-label="Spaces"><div class="sp-h">Spaces</div>'
+              + "".join(f'<a class="sp" href="#{first}" data-sp="{sp}" title="{_e(about)}">{_ico(icon, 18)}<span>{_e(label)}</span></a>'
+                        for sp, icon, label, first, about in SPACES) + '</nav>')
+    return spaces + "".join(f'<div class="ctx" data-space="{sp}"><div class="ctx-h"><b>{_e(label)}</b><span>{_e(about)}</span></div>'
                    f'<nav class="tree" aria-label="{_e(label)}">{"".join(groups[sp])}</nav></div>'
                    for sp, _, label, _, about in SPACES)
 
@@ -2482,11 +2486,12 @@ VIEW_SZUKAJ = f'<h1>{L("Search", "Wyszukiwanie")}</h1><div id="wyniki"></div>'
 
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
-# Instrument Sans (SIL OFL 1.1, tools/fonts/OFL.txt), variable weight, embedded so the static page needs no network.
-FONT_FACES = (("instrument-sans-latin-ext-wght-normal.woff2",
+# Inter 4.1 (SIL OFL 1.1, tools/fonts/OFL.txt), text optical size, variable weight 400 to 700, embedded so the static page
+# needs no network (UX v4, stage V1 of todo/plan-ux-v4.md).
+FONT_FACES = (("inter-latin-ext-wght-normal.woff2",
                "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,"
                "U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"),
-              ("instrument-sans-latin-wght-normal.woff2",
+              ("inter-latin-wght-normal.woff2",
                "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,"
                "U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"))
 _FONT_CSS: str | None = None
@@ -2501,7 +2506,7 @@ def font_css() -> str:
             f = FONT_DIR / name
             if f.exists():
                 b64 = base64.b64encode(f.read_bytes()).decode("ascii")
-                rules.append(f'@font-face{{font-family:"Instrument Sans";font-style:normal;font-weight:400 700;font-display:swap;'
+                rules.append(f'@font-face{{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;'
                              f'src:url(data:font/woff2;base64,{b64}) format("woff2");unicode-range:{rng}}}')
         _FONT_CSS = "\n".join(rules) + "\n"
     return _FONT_CSS
@@ -2524,7 +2529,7 @@ CSS = """
   --ok:#15803d; --ok-bg:#ecfdf3;
   --hover:#f3f5f8; --brand-bg:#0a4f9e; --brand-fg:#ffffff; --num-bd:#a9c5e8; --thumb:#d0d5dd; --topbar-bg:rgba(242,243,245,.86);
   --r-s:8px; --r-m:10px; --r-l:18px; --r-xl:20px;
-  --font:"Instrument Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   color-scheme:light;
 }
@@ -3407,6 +3412,91 @@ dialog.pal::backdrop{background:rgba(15,20,28,.38)}
   .lens{order:2}.lens-l{display:none}.lens-btn{height:38px;padding:0 8px 0 10px}
   .lenspop{position:fixed;left:12px;right:12px;top:64px;width:auto;max-height:calc(100vh - 150px);overflow:auto}
 }
+/* UX v4, stage V1 (todo/plan-ux-v4.md): the light style with the blue accent of the canvas "wszystkie strony (jasny
+   styl)". Tokens, Inter, one white sidebar with the spaces and the sections, a white top bar, quieter cards. Protocol
+   colours stay. The dark theme keeps its own tokens and takes the new accent and radii. */
+:root{
+  --bg:#F5F7FA; --side:#ffffff; --card:#ffffff; --raise:#F8FAFC; --frame:#F8FAFC;
+  --fg:#0F172A; --fg2:#475569; --muted:#64748B; --faint:#94A3B8;
+  --line:#E3E8EF; --line2:#D5DCE5;
+  --accent:#2563EB; --accent-ink:#1D4ED8; --accent-dim:#EEF4FF; --act:#EEF4FF; --soft:#F1F4F8; --chip:#F1F4F8;
+  --on-bg:#2563EB; --on-fg:#ffffff; --brand-bg:#2563EB; --num-bd:#BFD3FB; --hover:#F1F5F9; --topbar-bg:#ffffff;
+  --r-s:8px; --r-m:8px; --r-l:12px; --r-xl:14px;
+  --shadow:0 1px 2px rgba(15,23,42,.04);
+}
+html[data-theme="dark"]{--accent:#7AA7FF; --accent-ink:#9DBEFF; --on-bg:#2563EB; --brand-bg:#2563EB; --topbar-bg:var(--side); --shadow:0 0 0 1px rgba(255,255,255,.06)}
+html,body{font-size:14px}
+h1,h2,h3,article h1{letter-spacing:-.015em}
+/* sidebar: brand, spaces, sections of the current space */
+.spaces{padding:0 0 6px}
+.sp-h,.ctx-h b{display:block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 10px 8px}
+.spaces a.sp{display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 10px;border-radius:8px;color:var(--fg2);font-weight:500;font-size:14px;text-decoration:none}
+.spaces a.sp:hover{background:var(--hover);color:var(--fg)}
+.spaces a.sp.cur{background:var(--act);color:var(--accent-ink)}
+.ctx-h{padding:0}.ctx-h span{display:none}
+html.js .ctx[data-space=explore]{display:none!important}
+.ctx{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+.tree a.top{gap:9px;min-height:34px;padding:6px 10px;border-radius:8px;font-size:14px;font-weight:500;color:var(--fg2);margin:0}
+.tree a.top svg{width:17px;height:17px}
+.tree a.top.cur,.tree a.cur{background:var(--act);color:var(--accent-ink)}
+.tree a.top.cur .cnt,.tree a.top .cnt{font-size:11.5px;font-weight:400;border:1px solid var(--line);border-radius:999px;padding:0 6px;line-height:18px;margin-left:auto}
+.tree a.top.cur .cnt{color:var(--accent-ink)}
+.ctx-sub{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:14px 10px 8px}
+.ctx-sub .cnt{text-transform:none;letter-spacing:0}
+.tree a.ctx-proto{font-size:14px;font-weight:500;color:var(--fg2);min-height:34px;padding:6px 10px}
+.tree a.ctx-proto::before{width:8px;height:8px;margin:0 6px 0 5px}
+.brand{padding:4px 6px 10px}.brand-mark{width:28px;height:28px;border-radius:8px}.brand-mark svg{width:17px;height:17px}
+.brand-text strong{font-size:16px;font-weight:700}
+@media (min-width:861px){
+  html.js .rail{display:none}
+  html.js .shell,html.js .shell.dock{padding-left:244px}
+  html.js .sidebar,html.js .shell.dock .sidebar{left:0;top:0;width:244px;height:100vh;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none;padding:18px 14px 28px;z-index:5}
+  html.js .sidebar .brand{display:flex}
+}
+/* top bar */
+.topbar{background:var(--topbar-bg);border-bottom:1px solid var(--line);min-height:60px;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (min-width:861px){.topbar{padding:12px 28px}}
+.crumb-current{background:none;padding:0;font-weight:500;color:var(--fg)}
+.top-search{height:36px;border:1px solid var(--line);box-shadow:none;border-radius:8px;background:var(--card)}
+@media (min-width:861px){.top-search{width:min(330px,34vw)}}
+.lens-btn{height:36px;border:1px solid var(--line);box-shadow:none;border-radius:8px}
+.theme-btn{width:38px;height:36px;padding:0;justify-content:center;border:1px solid var(--line);box-shadow:none;border-radius:8px}
+#theme-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.kbd{border-bottom-width:1px;border-radius:5px;font-family:var(--font);font-size:11px}
+/* content */
+.cols>article{padding:24px 28px 48px}
+.cols>aside{padding:24px 28px 24px 0}
+article h1,h1.ptitle{font-size:30px;font-weight:600;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
+article h2{font-size:18px;font-weight:600;letter-spacing:-.005em}
+article h3{font-size:15px}
+.card,.proto,.tile,.stat,.pane,.tbl,.vwrap,.cols>article .acard,.cols>article .vcard{border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.stat{border-radius:12px}
+.card:hover,.tile:hover{border-color:#BFD3FB}
+html[data-theme="dark"] .card:hover,html[data-theme="dark"] .tile:hover{border-color:var(--line2)}
+th{font-size:12px;color:var(--fg2);background:var(--raise)}
+th,td{padding:10px 14px}
+td{border-bottom:1px solid var(--line)}
+a.tag{font-family:var(--font);font-size:12px;font-weight:500;color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 6px}
+a.tag:hover{border-color:#BFD3FB;color:var(--accent-ink);text-decoration:none}
+.pchip{font-family:var(--font)!important;font-weight:600;border-radius:6px}
+.id,code{font-size:12px;border-radius:6px}
+.lang{border-radius:5px;font-size:10.5px}
+button{border-radius:8px;font-weight:500}
+.vtabs button,.sfilter button{border-radius:999px;height:28px;padding:0 12px;font-size:13px}
+.seg{border-radius:8px}.seg button{border-radius:6px;font-weight:500}
+.otabs .vtab[aria-selected=true],.otabs .vtab.on{color:var(--accent-ink)}
+input[type=number],input[type=search],input[type=text],select{border-radius:8px;border-color:var(--line)}
+article a:not(.tag):not(.jump a):not(.dtile):not(.stat):not(.proto):not(.pchip){text-decoration-color:#BFD3FB}
+article p a:not(.tag),article li a:not(.tag),article td a:not(.tag){color:var(--accent-ink)}
+article h2 a:not(.tag),article h3 a:not(.tag),.card h3 a{text-decoration:none!important}
+.tree a.top>span:not(.cnt){flex:1 1 auto;min-width:0;white-space:normal;line-height:1.25}.tree a.top .cnt{flex:none}
+.tree>details>summary{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:14px 10px 8px}
+.tree>details>summary .cnt{text-transform:none;letter-spacing:0;font-weight:400}
+.tree details details>summary{font-size:13px;padding:1px 0 1px 4px}
+.tree details details>summary a,.tree .leaf a{display:block;min-width:0;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;padding:4px 6px;font-size:13px;color:var(--fg2)}
+.tree details details{margin-left:4px}
+.brand-text span{display:none}
+@media (max-width:860px){.spaces{display:none}.ctx{border-top:0;margin-top:0}.cols>article{padding:20px 16px 40px}.cols>aside{padding:0 16px 40px}article h1,h1.ptitle{font-size:24px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
@@ -4619,14 +4709,14 @@ __GRAPH__
 // reader hid it; narrower screens open it over the content from the rail or the bottom bar.
 function navOf(id){const N=D.nav;if(N.views[id])return{sp:N.views[id],up:''};
   const p=N.prefixes.find(x=>id.startsWith(x[0]));return p?{sp:p[1],up:p[2]}:{sp:'explore',up:''}}
-const SHELL=$('.shell'),TW=$('.treewrap'),DOCK=()=>matchMedia('(min-width:1100px)').matches;
-let ctxHidden=false;try{ctxHidden=localStorage.getItem('ev-ctx')==='hidden'}catch(e){}
-function docked(){return DOCK()&&SHELL.dataset.space!=='explore'}
+const SHELL=$('.shell'),TW=$('.treewrap'),DOCK=()=>matchMedia('(min-width:861px)').matches;   // UX v4: docked from 861 px
+let ctxHidden=false;   // UX v4: the sidebar is always shown on wide screens
+function docked(){return DOCK()}
 function setTree(o){TW.open=o}
 let wasDock=false;   // leaving a docked page (e.g. for Explore) closes the panel instead of leaving it over the content
 function layoutCtx(){const d=docked();SHELL.classList.toggle('dock',d&&!ctxHidden);SHELL.classList.toggle('overlay',!d);if(d)setTree(!ctxHidden);else if(wasDock)setTree(false);wasDock=d}
 function markNav(id){const n=navOf(id);SHELL.dataset.space=n.sp;
-  document.querySelectorAll('.bnav a,.rail a.ri').forEach(a=>{const on=a.dataset.space===n.sp;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+  document.querySelectorAll('.bnav a,.rail a.ri,.spaces a.sp').forEach(a=>{const on=(a.dataset.space||a.dataset.sp)===n.sp;a.classList.toggle('cur',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
   layoutCtx();return n}
 $('#bmenu').addEventListener('click',()=>{setTree(!TW.open);if(TW.open)window.scrollTo(0,0)});
 $('#ctxbtn').addEventListener('click',e=>{e.stopPropagation();
@@ -4635,7 +4725,7 @@ TW.addEventListener('click',e=>{if(e.target.closest('.tree a[href],.brand')&&!do
 TW.addEventListener('toggle',()=>{$('#bmenu').setAttribute('aria-expanded',TW.open);$('#ctxbtn').setAttribute('aria-expanded',TW.open)});
 document.addEventListener('click',e=>{if(TW.open&&WIDE()&&!docked()&&!e.target.closest('.treewrap,#ctxbtn'))setTree(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&TW.open&&WIDE()&&!docked()){setTree(false);$('#ctxbtn').focus()}});
-matchMedia('(min-width:1100px)').addEventListener('change',()=>{if(!docked())setTree(false);layoutCtx()});
+matchMedia('(min-width:861px)').addEventListener('change',()=>{if(!docked())setTree(false);layoutCtx()});
 function WIDE(){return !matchMedia('(max-width:860px)').matches}
 $('.skip').addEventListener('click',e=>{e.preventDefault();const s=CUR(),h=s&&s.querySelector('h1');
   if(h){h.tabIndex=-1;h.focus();h.scrollIntoView({block:'start'})}});

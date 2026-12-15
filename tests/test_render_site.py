@@ -58,8 +58,8 @@ class TestRenderSite(unittest.TestCase):
         self.assertNotIn('data-theme="dark"><', page)                       # jasny jest domyślny: atrybut ustawia dopiero JS
         self.assertIn('html[data-theme="dark"]{', page)                    # tryb ciemny (paleta UX v3.2)
         self.assertIn("--accent:#86b5f2", page)
-        self.assertEqual(page.count('@font-face{font-family:"Instrument Sans"'), 2)   # latin and latin-ext, embedded
-        self.assertIn('--font:"Instrument Sans"', page)
+        self.assertEqual(page.count('@font-face{font-family:"Inter"'), 2)   # latin and latin-ext, embedded
+        self.assertIn('--font:Inter,', page)
         self.assertIn('id="theme"', page)                                  # przełącznik w górnym pasku
         self.assertIn("localStorage.getItem('ev-theme')", page)
         self.assertEqual(page.count('class="crumb"'), page.count('<div class="cols'))   # każda notatka ma okruszki
