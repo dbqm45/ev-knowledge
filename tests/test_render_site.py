@@ -162,7 +162,7 @@ class TestRenderSite(unittest.TestCase):
                                                               "last_successful_sync_at": "2026-12-10T10:00:00+00:00",
                                                               "oldest_successful_sync_at": None},
                                 "sources": [src, ok], "changes": []})
-        for text in ('<div class="stat warn"><b>1</b><span>failed or waiting for a person</span></div>',
+        for text in ('<div class="kst warn"><span class="kl">Failed or waiting for a person</span><b>1</b></div>',
                      '<span class="bd st st-bad">needs a person</span>', '<span class="bd st st-ok">ok</span>',
                      '<i style="width:50.0%">', 'data-target="sync-sources"', '<tr data-f="attention never">',
                      '<tr data-f="synced">', 'data-f="attention" aria-pressed=false>Needs attention<span>1</span>'):
@@ -187,7 +187,7 @@ class TestRenderSite(unittest.TestCase):
             "dependencies": [{"source": "gateway", "target": "<b>", "type": "calls_api"}]}]})
         self.assertIn("calls the API of <code>&lt;b&gt;</code>", sys_page)
         self.assertIn("proposals with evidence", sys_page)
-        self.assertIn('<b>1</b><span>inferred dependencies</span>', sys_page)
+        self.assertIn('<span class="kl">Inferred dependencies</span><b>1</b>', sys_page)
         self.assertIn('<span class="htag" title="Commit of the latest ready snapshot">cccccccccccc</span>', sys_page)
         self.assertNotIn("<code><b>", sys_page)
         runs = rs.view_audits({"database": "ok", "runs": [{
@@ -195,7 +195,7 @@ class TestRenderSite(unittest.TestCase):
             "process": None, "input": "trace.json", "created_at": "2026-12-08T10:00:00+00:00", "completed_at": None,
             "error": "the input trace.json is missing", "findings_by_status": {"open": 2}}]})
         for text in ("2026-12-08 10:00 UTC", "ocpp-2.0.1 · trace.json", '<span class="bd st st-bad">failed</span>', "open 2",
-                     '<div class="stat warn"><b>1</b><span>failed</span></div>', '<tr data-f="failed">',
+                     '<div class="kst warn"><span class="kl">Failed</span><b>1</b></div>', '<tr data-f="failed">',
                      "01234567"):
             self.assertIn(text, runs)
         more = rs.view_audits({"database": "ok", "runs": [{
@@ -221,7 +221,7 @@ class TestRenderSite(unittest.TestCase):
                          {"version": 1, "status": "approved", "valid_from": None, "steps": 3, "format": "yaml",
                           "imported_by": None}]}]})
         for text in ("ACME &lt;boot&gt;", '<span class="bd st st-warn">in review</span>', 'v1 <span class="bd st st-ok">approved</span>',
-                     '<b>1</b><span>versions in review</span>', '1 domain without a company process',
+                     '<div class="kst warn"><span class="kl">Versions in review</span><b>1</b></div>', '1 domain without a company process',
                      '<span class="gap">1 fail</span>', "structure", "approve nothing", "Coverage per domain",
                      '<a href="#dom--D03">D03 Charging</a>', '<a href="#sub--D03.02">D03.02 Sessions</a>',
                      '<tr data-dom="D03">', '<option value="D03">D03 Charging (1)</option>'):
@@ -840,6 +840,30 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('class="k6meta"', src)
         self.assertIn("Open ev-cpms-architect / SKILL", src)
         self.assertIn("details[data-f]", self.page)                     # the gap filter reaches the accordions
+
+    def test_workspace_views_as_on_the_canvas(self):
+        """UX v4, stage V7: the static Workspace page keeps the four cards, the server views use the stat tiles of the
+        reference lists with their tone, a run id stays on one line and the domain filter is a styled select."""
+        static = rs.view_updates(None)
+        self.assertEqual(static.count('class="card ws-card'), 4)
+        self.assertIn('class="card ws-card on" href="#aktualizacje" aria-current="page"', static)
+        self.assertIn('<a class="btn pbtn" href="#procesy">', static)
+        runs = rs.view_audits({"database": "ok", "runs": [{
+            "audit_run_id": "0123456789", "audit_type": "message_trace", "run_status": "completed", "protocol": None,
+            "process": None, "input": None, "created_at": None, "completed_at": None, "error": None,
+            "findings_by_status": {}}]})
+        self.assertIn('<div class="kstats wstats">', runs)
+        self.assertIn('<div class="kst ok"><span class="kl">Completed</span><b>1</b></div>', runs)
+        self.assertIn('<div class="kst"><span class="kl">Awaiting review</span><b>0</b></div>', runs)
+        self.assertIn('<td class="nw"><a href="#audit-report--0123456789"', runs)
+        self.assertNotIn('class="stat', runs)
+        procs = rs.view_company_processes({"database": "ok", "domains": [
+            {"domain": "D03", "name": "Charging", "processes": 1, "approved": 0, "skills": []}], "processes": [{
+            "process": "p", "name": "P", "domain": "D03", "owner_team": None, "domain_top": "D03", "domain_name": None,
+            "domain_level": 1, "validation": None, "versions": []}]})
+        self.assertIn('<p class="wsel"><label>Domain <select', procs)
+        for rule in (".kst.warn b{", ".wsel select{", "table.wkv th{"):
+            self.assertIn(rule, rs.CSS)
 
     def test_not_for_split_falls_back_to_the_sentence(self):
         use, items = rs._not_for("Use for A. Not for B (ev-x), C (ev-y, ev-z) or D (core-routing).")

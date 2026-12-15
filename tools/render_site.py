@@ -1453,6 +1453,18 @@ def _kstats(items) -> str:
     return '<div class="kstats">' + "".join(out) + "</div>"
 
 
+def _wstats(items) -> str:
+    """Stat tiles of the Workspace views (UX v4, stage V7), drawn like the reference lists: (number, label, href, tone)."""
+    out = []
+    for it in items:
+        n, t, h = it[:3]
+        tone = f" {it[3]}" if len(it) > 3 and it[3] else ""
+        t = str(t)
+        inner = f'<span class="kl">{_e(t[:1].upper() + t[1:])}</span><b>{n}</b>'
+        out.append(f'<a class="kst{tone}" href="#{_e(h)}">{inner}</a>' if h else f'<div class="kst{tone}">{inner}</div>')
+    return '<div class="kstats wstats">' + "".join(out) + "</div>"
+
+
 def _proc_card(i: str, p: dict) -> str:
     """Process card (UX v4, stage V3, as on the canvas board): protocol chips, the title, the id, the counts of steps,
     variants and roles, and a footer with the steps that need an unavailable standard and the date of the last check.
@@ -4171,6 +4183,19 @@ html[data-theme="dark"] .k6meta{border-color:var(--line2)}
   .k6sks{flex:1;justify-content:flex-start}.k6title{gap:10px}.k6big{width:36px;height:36px}
   .k5acc .a4chev{margin-left:auto}.a4head{flex-wrap:wrap}.a4head .fchips{order:3;width:100%}
   .k6cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.k6c:has(.k6tax),.k6c:has(.k6sk+.k6sk){grid-column:1/-1}}
+/* UX v4, stage V7: Workspace views like the reference lists */
+.kst.warn b{color:var(--gap)}.kst.ok b{color:var(--ok)}
+.wstats{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.wstats .kl{flex:1}
+.ws-static .btn,.ws-card{text-decoration:none!important}.ws-static .btn{color:var(--fg)}
+.ws-card b{font-size:15px}.ws-card.on{box-shadow:0 0 0 1px var(--accent),var(--shadow)}
+.wsel label{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:500;color:var(--fg2)}
+.wsel select{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:14px var(--font,Inter),sans-serif;padding:0 10px;min-width:220px}
+details.more-doms>summary{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--fg2);list-style:none}
+details.more-doms>summary::-webkit-details-marker{display:none}
+details.finding{box-shadow:var(--shadow)}details.finding>summary{list-style:none;min-height:30px}details.finding>summary::-webkit-details-marker{display:none}
+details.finding>summary>span:last-child{font-weight:600}
+.syncbar{margin:-4px 0 18px}
+.dl .btn{text-decoration:none!important;color:var(--fg)}table.wkv th{width:220px;background:var(--raise,#F8FAFC)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
@@ -4266,7 +4291,7 @@ def view_updates(state: dict | None = None, known=frozenset()) -> str:
     if sm["pending_versions"]:
         tiles.append((sm["pending_versions"], L("versions waiting for review"), "", "warn"))
     share = 100 * sm["synced"] / sm["enabled"] if sm["enabled"] else 0
-    h = [head, _stats(tiles),
+    h = [head, _wstats(tiles),
          f'<div class="syncbar"><span class="cov" title="{sm["synced"]}/{sm["enabled"]}"><i style="width:{share:.1f}%"></i></span>'
          f'<span>{sm["synced"]} {L("of")} {sm["enabled"]} {L("fetched sources synced")}</span></div>',
          f'<p>{L("Last successful sync")}: {_when(sm["last_successful_sync_at"])}'
@@ -4396,7 +4421,7 @@ def view_systems(state: dict | None = None) -> str:
         return _note(crumb, head + f'<p class="muted">{LH("No repository has been imported yet "
                                                           "(<code>python -m evplatform.system.catalog import</code>).")}</p>')
     comps = [c for r in repos for c in r["components"]]
-    h = [head, _stats([(len(repos), L("repositories"), ""), (len(comps), L("components"), ""),
+    h = [head, _wstats([(len(repos), L("repositories"), ""), (len(comps), L("components"), ""),
                        (sum(c["endpoints"] for c in comps), L("endpoints"), ""), (sum(c["tables"] for c in comps), L("tables"), ""),
                        (sum(len(r["dependencies"]) for r in repos), L("inferred dependencies"), "")])]
     if len(repos) > 1:
@@ -4442,7 +4467,7 @@ def view_audits(state: dict | None = None) -> str:
         return _note(crumb, head + f'<p class="muted">{L("No audit run yet.")}</p>')
     by = Counter(r["run_status"] for r in runs)
     open_f = sum((r["findings_by_status"] or {}).get("open", 0) for r in runs)
-    h = [head, _stats([(len(runs), L("runs"), ""),
+    h = [head, _wstats([(len(runs), L("runs"), ""),
                        (by["awaiting_review"], L("awaiting review"), "", "warn" if by["awaiting_review"] else ""),
                        (open_f, L("open findings"), "", "warn" if open_f else ""),
                        (by["completed"], L("completed"), "", "ok" if by["completed"] else ""),
@@ -4470,7 +4495,7 @@ def view_audits(state: dict | None = None) -> str:
         sk = " ".join(f'<a class="skill" href="#skill--{_e(s)}"><code>{_e(s)}</code></a>' for s in r.get("skills") or [])
         h.append(f'<tr data-f="{_e(r["run_status"])}"><td class="nw">{_when(r["created_at"])}</td><td>{_e(r["audit_type"])}<br><span class="muted">{scope}</span>'
                  + (f"<br>{sk}" if sk else "") + f'</td><td>{st}{err}</td><td>{counts}</td><td>{unav}</td>'
-                 f'<td><a href="#audit-report--{_e(r["audit_run_id"])}" title="{L("Report of this run")}">'
+                 f'<td class="nw"><a href="#audit-report--{_e(r["audit_run_id"])}" title="{L("Report of this run")}">'
                  f'<code>{_e(r["audit_run_id"][:8])}</code></a></td></tr>')
     h.append("</table></div>")
     return _note(crumb, "".join(h))
@@ -4514,12 +4539,12 @@ def view_audit_report(state: dict | None, run_id: str) -> str:
               "only reads.") + "</p>", f'<p class="dl">{dl}</p>']
     st = _badge(RUN_STATUS.get(run["status"], run["status"]), RUN_TONE.get(run["status"], "muted"))
     bs = s["by_status"]
-    h.append(_stats([(s["findings"], L("findings"), ""),
+    h.append(_wstats([(s["findings"], L("findings"), ""),
                      (s["awaiting_review"], L("awaiting review"), "", "warn" if s["awaiting_review"] else ""),
                      (bs.get("confirmed", 0), L("confirmed by a reviewer"), "", "warn" if bs.get("confirmed") else ""),
                      (bs.get("rejected", 0), L("rejected by a reviewer"), ""),
                      (s["proposed_tests"], L("proposed tests"), "")]))
-    h.append(f'<div class="tbl"><table><tr><th>{L("Audit type")}</th><td><code>{_e(run["type"])}</code></td></tr>'
+    h.append(f'<div class="tbl"><table class="wkv"><tr><th>{L("Audit type")}</th><td><code>{_e(run["type"])}</code></td></tr>'
              f'<tr><th>{L("Status")}</th><td>{st}</td></tr>' + _scope_rows(run.get("scope") or {})
              + f'<tr><th>{L("Requested by")}</th><td>{_e(run.get("requested_by") or "—")}</td></tr>'
              f'<tr><th>{L("Started")}</th><td>{_when(run.get("started_at"))}</td></tr>'
@@ -4594,7 +4619,7 @@ def view_company_processes(state: dict | None = None) -> str:
              (in_review, L("versions in review"), "", "warn" if in_review else "")]
     if doms:
         tiles.append((f'{sum(1 for dm in doms if dm["processes"])}/{len(doms)}', L("domains with a company process"), ""))
-    h = [head, _stats(tiles)]
+    h = [head, _wstats(tiles)]
     if doms:
         def dom_rows(rows):
             out = []
@@ -4615,7 +4640,7 @@ def view_company_processes(state: dict | None = None) -> str:
                      f'<div class="tbl"><table>{th}{dom_rows(empty)}</table></div></details>')
         opts = "".join(f'<option value="{_e(dm["domain"])}">{_e(dm["domain"])} {_e(dm["name"])} ({dm["processes"]})</option>'
                        for dm in doms if dm["processes"])
-        h.append(f'<p><label>{L("Domain")}: <select onchange="for(const r of this.closest(\'section\')'
+        h.append(f'<p class="wsel"><label>{L("Domain")} <select onchange="for(const r of this.closest(\'section\')'
                  f'.querySelectorAll(\'tr[data-dom]\'))r.hidden=!!this.value&&r.dataset.dom!==this.value">'
                  f'<option value="">{L("all")}</option>{opts}</select></label></p>')
     h.append(f'<div class="tbl"><table><tr><th>{L("Process")}</th><th>{L("Domain")}</th><th>{L("Versions")}</th>'
