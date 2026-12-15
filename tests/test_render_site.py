@@ -809,6 +809,16 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('data-jump="reg-', self.body)                     # jump chips on the sources page
         self.assertIn('class="gbar"', self.body)
 
+    def test_knowledge_lists_use_accordions(self):
+        """UX v4, stage V5: domains, registry files and unavailable entries are accordions with Expand/Collapse all."""
+        for view, needle in (("mapa", 'id="map-D00" open'), ("zrodla", 'class="c4acc k5acc" id="reg-'),
+                             ("niedostepne", 'class="u5paid"')):
+            sec = self.body[self.body.index(f'<section id="{view}">'):]
+            sec = sec[:sec.index("</section>")]
+            self.assertIn(needle, sec)
+            self.assertIn('data-acc="open"', sec)
+        self.assertIn("t.tagName==='DETAILS')t.open=true", self.page)   # a jump chip opens its accordion
+
     def test_mobile_navigation_skip_link_and_polish_marker(self):
         for needle in ('class="bnav"', 'href="#procesy"', 'id="bmenu"', 'class="skip" href="#start"'):
             self.assertIn(needle, self.page)

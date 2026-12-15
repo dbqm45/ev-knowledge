@@ -998,6 +998,10 @@ def _kindbar(counts: dict) -> str:
         f'<i class="k-{k}" style="width:{100 * counts[k] / tot:.1f}%"></i>' for k in KINDS if counts.get(k)) + "</div>")
 
 
+_ACC_BTNS = ('<span class="a4btns js-on"><button type="button" class="btn" data-acc="open">Expand all</button>'
+             '<button type="button" class="btn" data-acc="close">Collapse all</button></span>')
+
+
 def view_zrodla(d: dict) -> str:
     by = defaultdict(list)
     for i, s in d["sources"].items():
@@ -1014,12 +1018,16 @@ def view_zrodla(d: dict) -> str:
     if n_zero:
         h.append(f'<p class="muted">{_n(n_zero, "document")} not cited yet (marked 0).</p>')
     h.append('<div class="jump">' + "".join(f'<a href="#zrodla" data-jump="reg-{_e(r)}">{_e(r)} <span>{len(items)}</span></a>' for r, items in by.items()) + "</div>")
-    for r, items in by.items():
-        h.append(f'<h2 id="reg-{_e(r)}">{_e(r)}</h2><div class="tbl"><table><tr><th>ID</th><th>{L("Document", "Dokument")}</th>'
+    h.append(f'<div class="a4head"><h2>Registry files</h2>{_ACC_BTNS}</div><div class="a4list">')
+    for k, (r, items) in enumerate(by.items()):          # UX v4, stage V5: one accordion per registry file
+        h.append(f'<details class="c4acc k5acc" id="reg-{_e(r)}"{" open" if k == 0 else ""}><summary><span class="a4t">{_e(r)}</span>'
+                 f'<span class="c4n">{_n(len(items), "document")}</span><span class="a4chev">{_ico("chev", 18)}</span></summary>'
+                 f'<div class="c4wide"><div class="tbl"><table><tr><th>ID</th><th>{L("Document", "Dokument")}</th>'
                  f'<th>{L("Citations", "Cytowań")}</th></tr>')
         h += [f'<tr><td>{_a_src(i)}</td><td>{_e(s["title"])}</td><td>{len(s["cites"]) or "<span class=warn>0</span>"}</td></tr>'
               for i, s in items]
-        h.append("</table></div>")
+        h.append("</table></div></div></details>")
+    h.append("</div>")
     return _note(L("Sources", "Źródła"), "".join(h))
 
 
@@ -1065,22 +1073,25 @@ def _where(u: dict) -> str:
 def view_niedostepne(d: dict) -> str:
     badge = lambda u: (f'<span class=gap>{L("paid standard", "norma płatna")}</span> ' if u["paid"] else "")   # noqa: E731
     nobuy = lambda u: (f'<br><span class=muted>{L("No purchase planned (owner decision)", "Zakup nie jest planowany (decyzja właściciela)")}</span>' if u["no_purchase"] else "")   # noqa: E731
-    rows = "".join(f'<tr><td>{badge(u)}{_e(u["name"])}{f"<br><span class=muted>{_e(u["note"])}</span>" if u["note"] else ""}</td>'
-                   f'<td>{_e(u["access"])}{nobuy(u)}</td><td>{_e(u["topic"])}</td><td>{"<br>".join(_e(x) for x in u["cited_by"])}</td>'
-                   f'<td>{"<br>".join(_a_skill(x) if x in d["skills"] else _e(x) for x in u["skills"])}</td>'
-                   f'<td>{_where(u)}</td></tr>'
-                   for u in d["unavailable"])
+    def entry(k: int, u: dict) -> str:               # UX v4, stage V5: one accordion per entry, the topic in the summary
+        rows = [(L("Document", "Dokument"), _e(u["name"]) + (f'<br><span class=muted>{_e(u["note"])}</span>' if u["note"] else "")),
+                (L("Access", "Dostęp"), _e(u["access"]) + nobuy(u)),
+                (L("Referenced by", "Przywołany przez"), "<br>".join(_e(x) for x in u["cited_by"])),
+                (L("In skills", "W skillach"), "<br>".join(_a_skill(x) if x in d["skills"] else _e(x) for x in u["skills"])),
+                (L("Where to look", "Gdzie szukać"), _where(u))]
+        tag = f'<span class="u5paid">{L("Paid standard", "Norma płatna")}</span>' if u["paid"] else ""
+        return (f'<details class="c4acc k5acc"{" open" if k == 0 else ""}><summary><span class="a4t">{_e(u["topic"] or u["name"])}</span>{tag}'
+                f'<span class="a4chev">{_ico("chev", 18)}</span></summary><dl class="c4wide u5dl">'
+                + "".join(f"<dt>{t}</dt><dd>{v or '—'}</dd>" for t, v in rows) + "</dl></details>")
+    rows = "".join(entry(k, u) for k, u in enumerate(d["unavailable"]))
     return _note(L("Unavailable", "Niedostępne"),
                  f'<h1>{L("Unavailable standards and documents", "Normy i dokumenty niedostępne")}</h1><p class="muted">'
                  + LH("Entries from <code>sources/niedostepne.yaml</code>. These are not sources: the knowledge base does not "
                       "describe their content and says so in the first sentence of an answer.",
                       "Wpisy z <code>sources/niedostepne.yaml</code>. To nie są źródła: baza nie opisuje ich treści i mówi o tym "
                       "w pierwszym zdaniu odpowiedzi.")
-                 + '</p><div class="tbl"><table>'
-                 f'<tr><th>{L("Document", "Dokument")}</th><th>{L("Access", "Dostęp")}</th><th>{L("Topic", "Temat")}</th>'
-                 f'<th>{L("Referenced by", "Przywołany przez")}</th><th>{L("In skills", "W skillach")}</th>'
-                 f'<th>{L("Where to look", "Gdzie szukać")}</th></tr>'
-                 + rows + "</table></div>")
+                 + f'</p><div class="a4head"><h2>{_n(len(d["unavailable"]), "entry", "entries")}</h2>{_ACC_BTNS}</div>'
+                 + f'<div class="a4list">{rows}</div>')
 
 
 def view_mapa(d: dict) -> str:
@@ -1100,13 +1111,19 @@ def view_mapa(d: dict) -> str:
                      f'<span class="muted">{n - g}/{n} {"subdomain" if n == 1 else "subdomains"} covered'
                      + (f' · <span class="gap">{g} {"gap" if g == 1 else "gaps"}</span>' if g else "") + "</span></a>")
     h.append(f'<div class="dtiles">{"".join(tiles)}</div>')
-    for dom in d["domains"]:
-        g = _gaps(dom)
-        h.append(f'<h2 id="map-{_e(dom["id"])}">{_a_dom(dom)}{f" <span class=gap>· {L(f"{g} gaps", f"{g} luk")}</span>" if g else ""}</h2>'
-                 f'<div class="tbl"><table><tr><th>{L("Subdomain", "Poddomena")}</th><th>Skill</th><th>{L("Topics", "Tematy")}</th></tr>')
+    h.append(f'<div class="a4head"><h2>{L("Domains", "Domeny")}</h2>{_ACC_BTNS}</div><div class="a4list">')
+    for k, dom in enumerate(d["domains"]):           # UX v4, stage V5: one accordion per domain
+        n, g = len(dom["subdomains"]), _gaps(dom)
+        h.append(f'<details class="c4acc k5acc" id="map-{_e(dom["id"])}"{" open" if k == 0 else ""}><summary>'
+                 f'<span class="k5id">{_e(dom["id"])}</span><span class="a4t">{_a_dom(dom)}</span>'
+                 f'<span class="c4n">{n - g} of {n} {"subdomain" if n == 1 else "subdomains"} covered'
+                 + (f' · <span class="gap">{L(f"{g} gaps", f"{g} luk")}</span>' if g else "")
+                 + f'</span><span class="a4chev">{_ico("chev", 18)}</span></summary>'
+                 f'<div class="c4wide"><div class="tbl"><table><tr><th>{L("Subdomain", "Poddomena")}</th><th>Skill</th><th>{L("Topics", "Tematy")}</th></tr>')
         h += [f'<tr><td>{_a_sub(s)}</td><td>{", ".join(_a_skill(k) for k in s["skills"]) or gap_html}</td>'
               f'<td class="muted">{"; ".join(_e(t) for t in s["topics"])}</td></tr>' for s in dom["subdomains"]]
-        h.append("</table></div>")
+        h.append("</table></div></div></details>")
+    h.append("</div>")
     return _note(L("Coverage map", "Mapa pokrycia"), "".join(h))
 
 
@@ -3946,6 +3963,18 @@ a.nch:hover{border-color:#BFD3FB;color:var(--accent-ink)}
 .p4head .pbtn{margin-left:auto}.p4tags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 @media (min-width:861px){html.js .has-aside>article>.p4head{padding-right:230px}html.js.pin-aside .has-aside>article>.p4head{padding-right:0}}
 .pmeta4{font-size:13px;margin:8px 0 4px}
+/* UX v4, stage V5: the Knowledge lists. Domains, registry files and unavailable entries as accordions. */
+.k5acc{margin-bottom:0;scroll-margin-top:76px}.k5acc>summary{min-height:58px}
+.k5acc .a4t a{color:var(--fg);text-decoration:none}.k5acc .a4t a:hover{color:var(--accent-ink)}
+.k5acc .c4wide .tbl{margin:0}
+.k5acc .c4n{min-width:0}
+.k5id{flex:none;font:600 12px/1.5 var(--mono);color:var(--fg2);background:var(--raise);border-radius:6px;padding:2px 7px}
+.u5paid{flex:none;font-size:12px;font-weight:600;color:#B45309;background:#FDEEDC;border-radius:6px;padding:2px 8px}
+html[data-theme="dark"] .u5paid{color:#FBBF24;background:rgba(245,158,11,.16)}
+.u5dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px 18px;margin:0 18px;font-size:14px;line-height:1.55}
+.u5dl dt{color:var(--fg2);font-weight:500}.u5dl dd{margin:0;color:var(--fg)}
+@media (max-width:860px){.k5acc>summary{flex-wrap:wrap;padding:12px 14px;gap:6px 10px}.k5acc .c4n{width:100%;text-align:left}
+  .u5dl{grid-template-columns:minmax(0,1fr);gap:2px 0;margin:0 14px}.u5dl dd{margin-bottom:8px}.k5acc .c4wide{margin:0 14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
@@ -5004,7 +5033,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.fchips button')
   if(t)t.querySelectorAll('tr[data-f]').forEach(r=>r.hidden=!!b.dataset.f&&!r.dataset.f.split(' ').includes(b.dataset.f))});
 const G={};
 document.addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(!j)return;e.preventDefault();
-  const t=document.getElementById(j.dataset.jump);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
+  const t=document.getElementById(j.dataset.jump);if(t&&t.tagName==='DETAILS')t.open=true;if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
 // The right panel: the button opens it, Escape or a click outside closes it, Pin keeps it beside the content.
 try{if(localStorage.getItem('ev-aside-pin')==='1')document.documentElement.classList.add('pin-aside')}catch(e){}
 function pinLabels(){const on=document.documentElement.classList.contains('pin-aside');document.querySelectorAll('.aside-pin').forEach(b=>{b.setAttribute('aria-pressed',on);b.textContent=on?'Unpin':'Pin'})}
