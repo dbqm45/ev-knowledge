@@ -622,7 +622,26 @@ ICONS = {
     "play": ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M10 8.5v7l5.5-3.5z"],
     "prev": ["m15 6-6 6 6 6"],
     "next": ["m9 6 6 6-6 6"],
+    # action categories (UX v4, stage V3)
+    "plug": ["M9 3v5", "M15 3v5", "M6 8h12v3a6 6 0 0 1-12 0z", "M12 17v4"],
+    "key": ["M8 15a4 4 0 1 0 0-8a4 4 0 0 0 0 8z", "M11 10l9-6", "M17 6l2 3", "M14 8l2 3"],
+    "arrow": ["M5 12h14", "m13 6 6 6-6 6"],
+    "gear": ["M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z", "M12 2v3", "M12 19v3", "M2 12h3", "M19 12h3", "m4.9 4.9 2.1 2.1", "m17 17 2.1 2.1", "m4.9 19.1 2.1-2.1", "m17 7 2.1-2.1"],
+    "power": ["M12 3v8", "M6.3 7.3a8 8 0 1 0 11.4 0"],
+    "calendar": ["M4 6h16v14H4z", "M4 10h16", "M8 3v4", "M16 3v4"],
+    "card": ["M3 6h18v12H3z", "M3 10h18", "M7 15h4"],
+    "gauge": ["M4 18a8 8 0 1 1 16 0", "m12 14 4-4"],
+    "trend": ["m3 17 6-6 4 4 8-8", "M15 7h6v6"],
+    "chip": ["M7 7h10v10H7z", "M10 3v4", "M14 3v4", "M10 17v4", "M14 17v4", "M3 10h4", "M3 14h4", "M17 10h4", "M17 14h4"],
+    "shield": ["M12 3 5 6v6c0 4 3 7.5 7 9c4-1.5 7-5 7-9V6z"],
+    "pulse": ["M3 12h4l3-7 4 14 3-7h4"],
+    "globe": ["M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z", "M3 12h18", "M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"],
+    "chev": ["m6 9 6 6 6-6"],
 }
+CAT_ICON = {"charging": "plug", "authorization": "key", "remote-control": "arrow", "device-management": "gear",
+            "availability": "power", "reservation": "calendar", "payments-tariffs": "card", "metering": "gauge",
+            "smart-charging": "trend", "firmware": "chip", "certificates-security": "shield", "connectivity": "pulse",
+            "roaming": "globe", "error-handling": "alert"}
 
 
 def _ico(name: str, size: int = 20) -> str:
@@ -1262,28 +1281,71 @@ def protocol_ids(d: dict) -> list[str]:
     return sorted(out)
 
 
+def _proto_order(x: str) -> tuple:
+    """OCPP before OCPI, then by version: the order of the protocol filters."""
+    fam, _, ver = x.partition("-")
+    return (fam != "ocpp", [int(n) if n.isdigit() else n for n in ver.split(".")])
+
+
+def _unav_steps(p: dict) -> int:
+    return sum(1 for s in p.get("steps") or [] if s.get("unavailable"))
+
+
+def _kstats(items) -> str:
+    """Stat tiles of the reference lists (UX v4, stage V3): (label, number, note, optional href)."""
+    out = []
+    for it in items:
+        t, n, note = it[:3]
+        h = it[3] if len(it) > 3 else ""
+        inner = f'<span class="kl">{_e(t)}</span><b>{n}</b><span class="kn">{_e(note)}</span>'
+        out.append(f'<a class="kst" href="#{_e(h)}">{inner}</a>' if h else f'<div class="kst">{inner}</div>')
+    return '<div class="kstats">' + "".join(out) + "</div>"
+
+
 def _proc_card(i: str, p: dict) -> str:
-    """Process card (redesign stage 3): protocol chips on top, the title, the messages or use cases in a grey line, the
-    summary cut to three lines, and a footer with the participants and the counts. The whole card opens the process."""
-    main, sub = _split_title(str(p.get("title", i)))
-    sub = sub.partition(":")[2].strip()               # the protocol is in the chips; the list of messages stays
-    steps, variants = p.get("steps") or [], p.get("variants") or []
-    actors = " · ".join(_e(_actor_name(a)) for a in p.get("actors") or [])
-    return (f'<div class="card pcard" data-protos="{" ".join(_proc_protocols(p))}"><div class="pchips">{"".join(_a_proto(x) for x in _proc_protocols(p))}</div>'
-            f'<h3><a href="#proces--{_e(i)}">{_e(main)}</a>{_pl(str(p.get("title", i)) + " " + str(p.get("summary", "")))}</h3>'
-            + (f'<div class="psub muted" title="{_e(sub)}">{_e(sub)}</div>' if sub else "")
-            + f'<p class="clamp">{_e(p.get("summary", ""))}</p>'
-            f'<div class="pfoot"><span class="pact">{actors}</span><span class="pnum"><b>{len(steps)}</b> {"step" if len(steps) == 1 else "steps"}'
-            f' · <b>{len(variants)}</b> {"variant" if len(variants) == 1 else "variants"}</span></div></div>')
+    """Process card (UX v4, stage V3, as on the canvas board): protocol chips, the title, the id, the counts of steps,
+    variants and roles, and a footer with the steps that need an unavailable standard and the date of the last check.
+    The summary shows in the list layout. The whole card opens the process."""
+    title = str(p.get("title", i))
+    main, _ = _split_title(title)
+    steps, variants, actors = p.get("steps") or [], p.get("variants") or [], p.get("actors") or []
+    un = _unav_steps(p)
+    num = lambda n, one, many: f'<span><b>{n}</b>{one if n == 1 else many}</span>'   # noqa: E731
+    hay = " ".join([i, title, str(p.get("summary", ""))]).lower()
+    return (f'<div class="card pcard p4card" data-protos="{" ".join(_proc_protocols(p))}" data-t="{_e(hay)}" '
+            f'data-s="{_e(str(main).lower())}" data-v="{_e(p.get("last_verified", ""))}" data-u="{un}">'
+            f'<div class="pchips">{"".join(_a_proto(x) for x in sorted(_proc_protocols(p), key=_proto_order))}</div>'
+            f'<h3><a href="#proces--{_e(i)}">{_e(main)}</a>{_pl(title + " " + str(p.get("summary", "")))}</h3>'
+            f'<div class="psub muted">{_e(i)}</div><p class="clamp p4sum">{_e(p.get("summary", ""))}</p>'
+            f'<div class="p4num">{num(len(steps), "step", "steps")}{num(len(variants), "variant", "variants")}{num(len(actors), "role", "roles")}</div>'
+            f'<div class="pfoot">' + (f'<span class="ubadge">{_n(un, "unavailable step")}</span>' if un else "<span></span>")
+            + f'<span class="pdate">{_e(p.get("last_verified", ""))}</span></div></div>')
 
 
 def view_procesy(d: dict) -> str:
-    cards = "".join(_proc_card(i, p) for i, p in d["kb"]["processes"].items())
-    art = (f'<h1>{L("Processes", "Procesy")}</h1><p class="muted">'
-           + LH("End-to-end flows with the communication boundaries between participants. Every step has a source tag or the "
-                "mark that the source does not specify it.",
-                "Przepływy od początku do końca z granicami komunikacji między uczestnikami. Każdy krok ma znacznik źródła "
-                "albo informację, że źródło go nie określa.") + '</p><div class="grid" data-lens="processes">' + (cards or "—") + "</div>")
+    procs = d["kb"]["processes"]
+    order = sorted(procs.items(), key=lambda x: str(_split_title(str(x[1].get("title", x[0])))[0]).lower())
+    cards = "".join(_proc_card(i, p) for i, p in order)
+    protos = sorted({x for p in procs.values() for x in _proc_protocols(p)}, key=_proto_order)
+    n_var = sum(len(p.get("variants") or []) for p in procs.values())
+    n_steps = sum(len(p.get("steps") or []) for p in procs.values())
+    n_un = sum(_unav_steps(p) for p in procs.values())
+    seg = lambda label, attr, opts: (f'<div class="seg" role="group" aria-label="{label}">' + "".join(   # noqa: E731
+        f'<button type="button" {attr}="{_e(v)}" aria-pressed="{"true" if k == 0 else "false"}">{_e(t)}</button>' for k, (v, t) in enumerate(opts)) + "</div>")
+    bar = (f'<div class="p4bar js-on" data-pf><label class="p4q">{_ico("search", 16)}<input type="search" '
+           f'placeholder="Filter {len(procs)} processes" aria-label="Filter processes"></label>'
+           + seg("Protocol", "data-pf-p", [("", "All")] + [(x, _proto_name(x)) for x in protos])
+           + '<button type="button" class="p4tog" data-pf-u aria-pressed="false">With unavailable steps</button>'
+           + seg("Sort", "data-pf-s", [("az", "A–Z"), ("v", "Verified")])
+           + seg("Layout", "data-pf-l", [("grid", "Grid"), ("list", "List")]) + "</div>")
+    art = (f'<h1>{L("Processes", "Procesy")}</h1><p class="muted">From plugging in to settlement: who sends which message '
+           "to whom, step by step, each step with its source or the mark that the source does not specify it.</p>"
+           + _kstats([("Processes", len(procs), f"across {_n(len(protos), 'protocol version')}"),
+                      ("Variants", n_var, "scenarios across all processes"),
+                      ("Steps", n_steps, "each with who sends it to whom"),
+                      ("Unavailable standards", n_un, "steps that need a standard this base cannot check", "niedostepne")])
+           + bar + '<p class="p4none muted" hidden>No process matches the filter.</p>'
+           + '<div class="grid p4grid" data-lens="processes">' + (cards or "—") + "</div>")
     return _note(L("Processes", "Procesy"), art)
 
 
@@ -1679,23 +1741,59 @@ def _action_protocols(a: dict) -> list[str]:
     return sorted({v["protocol"] for v in a.get("variants") or [] if v.get("protocol")})
 
 
+def _side(title: str, body: str) -> str:
+    """A side card inside the article of a reference list (UX v4, stage V3)."""
+    return f'<div class="r4side"><h4>{_e(title)}</h4>{body}</div>'
+
+
 def view_akcje(d: dict) -> str:
+    """Actions (UX v4, stage V3, as on the canvas board): protocol tabs with counts, one accordion per category with its
+    icon, protocols and count, and an aside with the actions per protocol and how many titles are still in Polish."""
+    acts = d["kb"]["actions"]
     by: dict[str, list] = defaultdict(list)
-    for i, a in d["kb"]["actions"].items():
+    for i, a in acts.items():
         by[a.get("category", "")].append((i, a))
-    h = [f'<h1>{L("Actions", "Akcje")}</h1><p class="muted">'
-         + LH("Operations the CSMS or the station performs, by category. A card shows the behaviour per protocol and version.",
-              "Operacje, które wykonuje CSMS albo stacja, według kategorii. Karta pokazuje zachowanie dla protokołu i wersji.") + "</p>"]
-    h.append('<div data-lens="actions">')
-    for cat, (en, pl) in CATEGORIES.items():
-        items = by.get(cat, [])
-        h.append(f'<div class="lgroup"><h2>{L(en, pl)} <span class="muted">· {len(items)}</span></h2>')
-        h.append("<ul>" + "".join(f'<li data-protos="{_e(" ".join(_action_protocols(a)))}"><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))} <span class="muted">— {_e(a.get("summary", ""))}</span></li>'
-                                  for i, a in items) + "</ul>" if items
-                 else f'<p class="muted">{L("Not described yet.", "Jeszcze nieopisane.")}</p>')
-        h.append("</div>")
-    h.append("</div>")
-    return _note(L("Actions", "Akcje"), "".join(h))
+    per = defaultdict(int)
+    for a in acts.values():
+        for x in _action_protocols(a):
+            per[x] += 1
+    protos = sorted(per, key=_proto_order)
+    cats = [c for c in CATEGORIES if by.get(c)]
+    tabs = ('<div class="a4tabs js-on" role="group" aria-label="Protocol" data-af>'
+            + f'<button type="button" data-af-p="" aria-pressed="true">All protocols <span class="tn">{len(acts)}</span></button>'
+            + "".join(f'<button type="button" data-af-p="{_e(x)}" aria-pressed="false">{_e(_proto_name(x))} <span class="tn">{per[x]}</span></button>' for x in protos)
+            + "</div>")
+    groups = []
+    for k, c in enumerate(cats):
+        en, pl = CATEGORIES[c]
+        items = by[c]
+        cp = sorted({x for _, a in items for x in _action_protocols(a)}, key=_proto_order)
+        chips = "".join(f'<span class="pchip" style="--c:var({PROTO_VAR.get(x, "--muted")})">{_e(_proto_name(x))}</span>' for x in cp)
+        rows = "".join(
+            f'<div class="a4row" data-protos="{_e(" ".join(_action_protocols(a)))}"><h3><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>'
+            f'{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))}</h3>'
+            f'<div class="a4meta"><span>Action · <code>{_e(i)}</code></span>{"".join(_a_proto(x) for x in sorted(_action_protocols(a), key=_proto_order))}</div>'
+            f'<p>{_e(a.get("summary", ""))}</p></div>' for i, a in items)
+        groups.append(f'<details class="lgroup a4acc"{" open" if k == 0 else ""}><summary><span class="a4ic">{_ico(CAT_ICON.get(c, "bolt"), 18)}</span>'
+                      f'<span class="a4t">{L(en, pl)}</span><span class="a4chips">{chips}</span>'
+                      f'<span class="a4n" data-n="{len(items)}">{_n(len(items), "action")}</span><span class="a4chev">{_ico("chev", 18)}</span></summary>'
+                      f'<div class="a4body">{rows}</div></details>')
+    art = (f'<h1>{L("Actions", "Akcje")}</h1><p class="muted">'
+           + LH("Operations the CSMS or the station performs, by category. A card shows the behaviour per protocol and version.",
+                "Operacje, które wykonuje CSMS albo stacja, według kategorii. Karta pokazuje zachowanie dla protokołu i wersji.") + "</p>"
+           + f'<p class="a4sum"><b>{_n(len(acts), "action")}</b> in {_n(len(cats), "category", "categories")}</p>' + tabs
+           + '<div class="r4wrap"><div class="r4main"><div class="a4head"><h2>Categories</h2><span class="a4btns js-on"><button type="button" class="btn" data-acc="open">Expand all</button>'
+           '<button type="button" class="btn" data-acc="close">Collapse all</button></span></div>'
+           + f'<div class="a4list" data-lens="actions">{"".join(groups)}</div></div>ASIDE</div>')
+    top = max(per.values() or [1])
+    bars = "".join(f'<div class="a4bar">{_a_proto(x)}<b>{per[x]}</b><span class="a4track"><i style="width:{round(100 * per[x] / top)}%;background:var({PROTO_VAR.get(x, "--accent")})"></i></span></div>'
+                   for x in protos)
+    n_pl = sum(1 for a in acts.values() if _pl(str(a.get("title", ""))))
+    aside = ('<aside class="r4aside">' + _side("Actions per protocol", bars + '<p class="a4note muted">An action counts for every protocol whose behaviour its card describes.</p>')
+             + _side("Translation", f'<p class="a4tr"><b>{n_pl} of {len(acts)}</b> action titles are still in Polish, marked {_PL_BADGE.strip()}.</p>'
+                     f'<span class="a4track"><i style="width:{round(100 * (len(acts) - n_pl) / max(len(acts), 1))}%"></i></span>'
+                     f'<p class="a4note muted">{len(acts) - n_pl} in English</p>') + "</aside>")
+    return _note(L("Actions", "Akcje"), art.replace("ASIDE", aside))
 
 
 def _family(x: str) -> str:
@@ -1884,28 +1982,73 @@ def _vname(x: str) -> str:
     return _proto_name(x).split(" ", 1)[-1]
 
 
+def _dchips(c: dict[str, int]) -> str:
+    """The counts of one compared message as chips: + added, − removed, required or type changed, notes differ."""
+    out = []
+    if c["added"]:
+        out.append(f'<span class="dch dadd">+{c["added"]}</span>')
+    if c["removed"]:
+        out.append(f'<span class="dch drem">−{c["removed"]}</span>')
+    if c["type"]:
+        out.append(f'<span class="dch dtyp">{c["type"]} type</span>')
+    if c["note"]:
+        out.append(f'<span class="dch dnote">{_n(c["note"], "note")}</span>')
+    return '<span class="dchs">' + "".join(out) + "</span>"
+
+
 def view_porownaj(d: dict) -> str:
-    """The overview: every pair of adjacent versions with its changed messages and the cards that exist in one only."""
-    blocks = []
-    for x in compare_pairs(d):
+    """The overview (UX v4, stage V3, as on the canvas board): one tab per pair of adjacent versions. A panel shows the
+    composition of the compared messages, the messages whose fields changed as cards with their counts, those that do
+    not differ or have no fields, and the cards that exist in one version only."""
+    tabs, panels = [], []
+    for k, x in enumerate(compare_pairs(d)):
         a, b = x["a"], x["b"]
-        items = "".join(f'<li><a href="#{_e(compare_id(a, b, n))}"><code>{_e(n)}</code></a> <span class="muted">{_e(_cmp_summary(c))}</span></li>'
-                        for n, c in x["changed"])
-        same = ", ".join(f'<a href="#{_e(compare_id(a, b, n))}"><code>{_e(n)}</code></a>' for n, _ in x["same"])
-        notes = "".join(f'<li><a href="#{_e(compare_id(a, b, n))}"><code>{_e(n)}</code></a> <span class="muted">{_e(_cmp_summary(c))}</span></li>'
-                        for n, c in x["notes"])
-        only = lambda v, names: (f'<h4>Card only for {_e(_proto_name(v))} ({len(names)})</h4><p class="muted">'   # noqa: E731
-                                 + ", ".join(_a_msg(f"{v}/{n}") for n in names) + "</p>") if names else ""
-        blocks.append(f'<div class="card cmp-pair" id="cmp-{_e(a)}-{_e(b)}"><h2>{_a_proto(a)} → {_a_proto(b)}</h2>'
-                      + (f'<h4>Fields added, removed or changed ({len(x["changed"])})</h4><ul class="cmp-list">{items}</ul>' if items else "")
-                      + (f'<h4>Only the notes differ ({len(x["notes"])})</h4><p class="muted">The same fields; the notes are worded '
-                         f'differently, which can be only a translation between a Polish and an English card.</p><ul class="cmp-list">{notes}</ul>' if notes else "")
-                      + (f'<h4>No differences ({len(x["same"])})</h4><p>{same}</p>' if same else "")
-                      + (f'<h4>No fields on either card ({len(x["empty"])})</h4><p class="muted">' + ", ".join(f"<code>{_e(n)}</code>" for n in x["empty"]) + "</p>" if x["empty"] else "")
-                      + only(a, x["only_a"]) + only(b, x["only_b"]) + "</div>")
+        pid = f"cmp-{a}-{b}"
+        badge = lambda v: f'<span class="pchip" style="--c:var({PROTO_VAR.get(v, "--muted")})">{_e(_proto_name(v))}</span>'   # noqa: E731
+        tabs.append(f'<button type="button" role="tab" id="t-{_e(pid)}" aria-controls="{_e(pid)}" aria-selected="{"true" if k == 0 else "false"}" '
+                    f'data-ct="{_e(pid)}">{_e(_proto_name(a))} → {_e(_proto_name(b))}</button>')
+        both = len(x["changed"]) + len(x["notes"]) + len(x["same"]) + len(x["empty"])
+        segs = [("Fields changed", len(x["changed"]), "var(--c4chg)"), ("Only the notes differ", len(x["notes"]), "var(--c4note)"),
+                ("No differences", len(x["same"]), "var(--c4same)"), ("No fields on either card", len(x["empty"]), "var(--c4empty)"),
+                (f"Card only for {_proto_name(a)}", len(x["only_a"]), f"var({PROTO_VAR.get(a, '--muted')})"),
+                (f"Card only for {_proto_name(b)}", len(x["only_b"]), f"var({PROTO_VAR.get(b, '--muted')})")]
+        total = sum(n for _, n, _ in segs) or 1
+        bar = "".join(f'<span class="cseg" style="flex:{n};background:{c}" title="{_e(t)}: {n}"></span>' for t, n, c in segs if n)
+        legend = "".join(f'<span><i style="background:{c}"></i>{_e(t)} <b>{n}</b></span>' for t, n, c in segs if n)
+        card = lambda n, c: (f'<a class="dcard" href="#{_e(compare_id(a, b, n))}"><span class="dn">{_e(n)}</span>{_dchips(c)}</a>')   # noqa: E731
+        nchips = lambda names, link: "".join(link(n) for n in names)   # noqa: E731
+        cmp_chip = lambda n: f'<a class="nch" href="#{_e(compare_id(a, b, n))}">{_e(n)}</a>'   # noqa: E731
+        body = (f'<div class="card c4head"><div class="pvs">{badge(a)}<span class="c4arr">{_ico("arrow", 18)}</span>{badge(b)}'
+                f'<span class="muted">{_n(both, "message")} with a card in both versions, {len(x["only_a"]) + len(x["only_b"])} with a card in one</span></div>'
+                f'<div class="comp" role="img" aria-label="Composition of {total} compared message names">{bar}</div><div class="legend">{legend}</div></div>')
+        if x["changed"]:
+            body += (f'<div class="c4blk"><h3>Fields added, removed or changed <span class="gc">{len(x["changed"])}</span></h3>'
+                     '<p class="muted">+ added, − removed, type: required or type changed, note: the notes differ. A card opens the field-by-field comparison.</p>'
+                     f'<div class="dgrid">{"".join(card(n, c) for n, c in x["changed"])}</div></div>')
+        if x["notes"]:
+            body += (f'<div class="c4blk"><h3>Only the notes differ <span class="gc">{len(x["notes"])}</span></h3>'
+                     '<p class="muted">The same fields; the notes are worded differently, which can be only a translation between a Polish and an English card.</p>'
+                     f'<div class="dgrid">{"".join(card(n, c) for n, c in x["notes"])}</div></div>')
+        smalls = ""
+        if x["same"]:
+            smalls += f'<div class="card c4small"><h4>No differences <span class="gc">{len(x["same"])}</span></h4><div class="nchs">{nchips([n for n, _ in x["same"]], cmp_chip)}</div></div>'
+        if x["empty"]:
+            smalls += (f'<div class="card c4small"><h4>No fields on either card <span class="gc">{len(x["empty"])}</span></h4>'
+                       f'<div class="nchs">{"".join(f"<span class=nch>{_e(n)}</span>" for n in x["empty"])}</div></div>')
+        if smalls:
+            body += f'<div class="c4smalls">{smalls}</div>'
+        accs = "".join(
+            f'<details class="c4acc"><summary>{badge(v)}<span class="a4t">Card only in this version</span><span class="c4n">{_n(len(names), "message")}</span>'
+            f'<span class="a4chev">{_ico("chev", 18)}</span></summary><div class="nchs c4wide">'
+            + "".join(f'<a class="nch" href="#komunikat--{_e(v)}--{_e(n)}">{_e(n)}</a>' for n in names) + "</div></details>"
+            for v, names in ((a, x["only_a"]), (b, x["only_b"])) if names)
+        if accs:
+            body += ('<div class="c4blk"><div class="c4head2"><h3>Other messages</h3><span class="c4btns js-on"><button type="button" class="btn" data-acc="open">Expand all</button>'
+                     f'<button type="button" class="btn" data-acc="close">Collapse all</button></span></div>{accs}</div>')
+        panels.append(f'<div class="c4panel{" on" if k == 0 else ""}" id="{_e(pid)}" role="tabpanel" aria-labelledby="t-{_e(pid)}">{body}</div>')
     art = ('<h1>Compare versions</h1><p class="muted">One message in two adjacent versions of its protocol, field by field, '
            "computed from the message cards of this base. A card missing in one version is a gap in this base, not a change "
-           "in the standard.</p>" + "".join(blocks))
+           "in the standard.</p>" + f'<div class="c4tabs js-on" role="tablist" aria-label="Version pairs">{"".join(tabs)}</div>' + "".join(panels))
     return _note("Compare versions", art)
 
 
@@ -2068,7 +2211,8 @@ def view_wymagania(d: dict) -> str:
            f'<a class="btn pbtn js-on" href="#checklist">{_ico("check", 16)}{L("Checklist")}</a></div><p class="muted">'
            + LH("Checkable requirements as paraphrases of official documents, by topic. The strength (must, should, may, undefined) comes from the source.",
                 "Sprawdzalne wymagania jako parafrazy dokumentów oficjalnych, według tematów. Siła (must, should, may, undefined) pochodzi ze źródła.")
-           + "</p>" + _stats([(sum(allk.values()), f"requirements in {len(reqs)} topics", "")] + [(allk[k], k, "") for k in KINDS[:3]])
+           + "</p>" + _kstats([("Requirements", sum(allk.values()), f"in {_n(len(reqs), 'topic')}")]
+                     + [(k.capitalize(), allk[k], f"the source says {k}") for k in KINDS[:3]])
            + f'<div class="kleg">' + "".join(f'<span><i class="k-{k}"></i>{k}</span>' for k in KINDS) + "</div>"
            + f'<div class="grid">{"".join(cards)}</div>')
     return _note(L("Requirements", "Wymagania"), art)
@@ -2187,13 +2331,14 @@ def view_konfiguracje(d: dict) -> str:
     items, cards = _site_items(d), []
     for i, c, ill in items:
         meta = ", ".join(_e(_actor_name(a)) for a in c.get("actors") or [])
-        if ill:
-            meta = f'{L("illustrated")} · ' + meta
-        cards.append(f'<div class="card pcard" data-scf-item data-ill="{int(ill)}" '
-                     f'data-text="{_e((c.get("title", i) + " " + i).lower())}"><div class="pmeta muted">{meta}</div>'
-                     f'<a href="#konfiguracja--{_e(i)}"><b>{_e(c.get("title", i))}</b></a>'
-                     f'<div class="pchips">{"".join(_a_proto(x) for x in c.get("protocols") or [])}</div>'
-                     f'<p class="clamp">{_e(c.get("summary", ""))}</p></div>')
+        # UX v4, stage V3: the card of the process list (chips, title, id, summary) with the roles and the drawing mark
+        cards.append(f'<div class="card pcard p4card s4cfg" data-scf-item data-ill="{int(ill)}" '
+                     f'data-text="{_e((c.get("title", i) + " " + i).lower())}">'
+                     f'<div class="pchips">{"".join(_a_proto(x) for x in sorted(c.get("protocols") or [], key=_proto_order))}</div>'
+                     f'<h3><a href="#konfiguracja--{_e(i)}">{_e(c.get("title", i))}</a></h3><div class="psub muted">{_e(i)}</div>'
+                     f'<p class="clamp">{_e(c.get("summary", ""))}</p>'
+                     f'<div class="pfoot"><span class="pact">{meta}</span>'
+                     + (f'<span class="ibadge">{_ico("overview", 14)}{L("Illustrated")}</span>' if ill else "") + "</div></div>")
     art = (f'<h1>{L("Site configurations")}</h1><p class="muted">'
            + LH("How a charging site is put together: equipment, supply, controllers and back office, each configuration "
                 "with its sources. Illustrated configurations have a drawing with numbered objects: select one on the "
@@ -3599,6 +3744,137 @@ html[data-theme="dark"] .x4hero .hero-art{background-image:radial-gradient(rgba(
 .s4tip p{font-size:13px;color:var(--fg2);margin:0;line-height:1.55}
 html[data-theme="dark"] .s4b mark,html[data-theme="dark"] .s4best mark{background:rgba(250,204,21,.28)}
 @media (max-width:1100px){.s4wrap{grid-template-columns:minmax(0,1fr)}.s4aside{position:static}}
+/* UX v4, stage V3: the reference lists as on the canvas boards. Stat tiles with a label, the number and a note;
+   the processes toolbar (filter, protocol, unavailable steps, sort, layout) and the process cards with counts. */
+.kstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0 20px}
+@media (max-width:860px){.kstats{gap:10px}.kst{padding:12px 14px}.kst b{font-size:24px}}
+.kst{display:flex;flex-direction:column;gap:2px;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--fg);text-decoration:none!important}
+a.kst:hover{border-color:#BFD3FB}
+.kst .kl{font-size:13px;font-weight:500;color:var(--fg2)}
+.kst b{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.kst .kn{font-size:12.5px;color:var(--muted)}
+.p4bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 18px}
+.p4q{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--muted);flex:0 1 220px;min-width:160px}
+.p4q:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.p4q input{border:0!important;outline:0;background:none;font:inherit;font-size:14px;color:var(--fg);min-width:0;flex:1;padding:0;box-shadow:none!important}
+.p4bar .seg{background:var(--chip);border-radius:8px;padding:3px}
+.p4bar .seg button{height:30px;padding:0 11px;font-size:13.5px}
+.p4tog{font:inherit;font-size:13.5px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--fg2);cursor:pointer}
+.p4tog[aria-pressed=true]{border-color:#F5C26B;background:#FFF7E6;color:#92400E}
+html[data-theme="dark"] .p4tog[aria-pressed=true]{background:rgba(245,158,11,.14);color:#FBBF24;border-color:rgba(245,158,11,.4)}
+.pf-off{display:none!important}
+.p4grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.p4card{gap:6px;padding:16px 18px}
+.p4card .psub{font-size:12px}
+.p4card .p4sum{display:none}
+.p4num{display:flex;gap:26px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}
+.p4num span{display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)}
+.p4num b{font-size:18px;font-weight:600;color:var(--fg);line-height:1.3;font-variant-numeric:tabular-nums}
+.p4card .pfoot{border-top:0;padding-top:14px;align-items:center}
+.ubadge{display:inline-block;font-size:12px;font-weight:600;color:#92400E;background:#FEF3C7;border-radius:6px;padding:2px 8px}
+html[data-theme="dark"] .ubadge{background:rgba(245,158,11,.16);color:#FBBF24}
+.pdate{font:12px/1.4 var(--mono);color:var(--muted);margin-left:auto}
+.p4list{grid-template-columns:minmax(0,1fr);gap:10px}
+.p4list .p4card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;row-gap:4px;align-items:start}
+.p4list .p4card>*{grid-column:1}
+.p4list .p4card .p4sum{display:-webkit-box;-webkit-line-clamp:2;margin:2px 0 0}
+.p4list .p4card .p4num{grid-column:2;grid-row:1/span 3;border-top:0;margin:0;padding:0}
+.p4list .p4card .pfoot{grid-column:2;grid-row:4/span 2;padding-top:0;gap:12px}
+@media (max-width:860px){.p4list .p4card{grid-template-columns:minmax(0,1fr)}.p4list .p4card .p4num,.p4list .p4card .pfoot{grid-column:1;grid-row:auto}
+  .p4q{flex:1 1 100%}}
+/* UX v4, stage V3: Actions. Protocol tabs with counts, one accordion per category, the aside bars per protocol. */
+.a4sum{margin:14px 0 10px;font-size:14px;color:var(--fg2)}.a4sum b{color:var(--fg)}
+.a4tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--chip);border-radius:10px;width:max-content;max-width:100%}
+.a4tabs button{font:inherit;font-size:14px;font-weight:500;height:36px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--fg2);display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.a4tabs button[aria-pressed=true]{background:var(--card);color:var(--accent-ink);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.tn{font-size:12px;font-weight:500;color:var(--muted);background:var(--raise);border-radius:999px;padding:1px 7px}
+button[aria-pressed=true] .tn{background:var(--act);color:var(--accent-ink)}
+.a4head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}.a4head h2{margin:0}
+.a4btns{display:flex;gap:8px}
+.a4btns .btn,.c4btns .btn{font:inherit;font-size:13.5px;font-weight:500;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--accent-ink);cursor:pointer}
+.a4btns .btn:hover,.c4btns .btn:hover{border-color:#BFD3FB}
+.a4list{display:flex;flex-direction:column;gap:10px}
+.a4acc,.c4acc{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.a4acc[open],.c4acc[open]{border-color:#BFD3FB}
+html[data-theme="dark"] .a4acc[open],html[data-theme="dark"] .c4acc[open]{border-color:var(--line2)}
+.a4acc>summary,.c4acc>summary{display:flex;align-items:center;gap:14px;min-height:64px;padding:0 18px;cursor:pointer;list-style:none}
+.a4acc>summary::-webkit-details-marker,.c4acc>summary::-webkit-details-marker{display:none}
+.a4acc>summary:focus-visible,.c4acc>summary:focus-visible{border-radius:12px}
+.a4ic{flex:none;width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:var(--act);color:var(--accent-ink)}
+.a4t{flex:1;min-width:0;font-size:16px;font-weight:600;color:var(--fg)}
+.a4chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.a4chips .pchip{margin:0}
+.a4n,.c4n{flex:none;font-size:13.5px;color:var(--fg2);min-width:64px;text-align:right}
+.a4chev{flex:none;display:inline-flex;color:var(--muted);transition:transform .15s}
+details[open]>summary .a4chev{transform:rotate(180deg)}
+.a4body{margin:0 18px;border-top:1px solid var(--line)}
+.a4row{padding:16px 2px;border-top:1px solid var(--line)}.a4row:first-child{border-top:0}
+.a4row h3{margin:0;font-size:15px;font-weight:600}.a4row h3 a{color:var(--fg)}.a4row h3 a:hover{color:var(--accent-ink)}
+.a4meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 6px;font-size:13px;color:var(--muted)}
+.a4meta code{background:none;padding:0;font-size:12.5px;color:var(--muted)}.a4meta .pchip{margin:0}
+.a4row p{margin:0;font-size:14px;line-height:1.55;color:var(--fg2)}
+.a4bar{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;padding:6px 0}
+.a4bar .pchip{margin:0;justify-self:start}.a4bar b{justify-self:end;font-size:14px;font-weight:600}
+.a4bar .a4track{grid-column:1/-1}
+.a4track{display:block;height:6px;background:var(--raise);border-radius:999px;overflow:hidden}
+.a4track i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.a4note{font-size:12.5px;line-height:1.5;margin:10px 0 0}
+.a4tr{font-size:13.5px;line-height:1.55;margin:0 0 10px}
+@media (max-width:860px){.a4acc>summary{flex-wrap:wrap;padding:12px 14px;gap:8px 12px}.a4chips{order:5;width:100%;justify-content:flex-start;padding-left:48px}
+  .a4body{margin:0 14px}.a4tabs{width:auto}}
+.r4wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
+.r4main{min-width:0}
+.r4aside{display:flex;flex-direction:column;gap:16px;position:sticky;top:76px;margin-top:62px}
+.r4side{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:16px 18px}
+.r4side h4{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--fg)}
+.a4head h2,.c4head h2{border:0;padding:0;margin:0}
+@media (max-width:1100px){.r4wrap{grid-template-columns:minmax(0,1fr)}.r4aside{position:static;margin-top:0}}
+/* UX v4, stage V3: Compare versions. Tabs per pair of versions, the composition bar, cards per changed message. */
+:root{--c4chg:#2563EB;--c4note:#93C5FD;--c4same:#94A3B8;--c4empty:#E2E8F0}
+html[data-theme="dark"]{--c4empty:#334155;--c4same:#64748B}
+.c4tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--chip);border-radius:10px;width:max-content;max-width:100%;margin:20px 0 16px}
+.c4tabs button{font:inherit;font-size:14.5px;font-weight:500;height:40px;padding:0 16px;border:0;border-radius:7px;background:none;color:var(--fg2);cursor:pointer}
+.c4tabs button[aria-selected=true]{background:var(--card);color:var(--accent-ink);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+html.js .c4panel:not(.on){display:none}
+.c4panel{display:flex;flex-direction:column;gap:20px;margin-bottom:28px}
+.c4head{padding:18px 20px}
+.pvs{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13.5px}.pvs .pchip{margin:0;font-size:13px}
+.pvs .muted{margin-left:8px}.c4arr{display:inline-flex;color:var(--fg)}
+.comp{display:flex;gap:2px;height:12px;border-radius:999px;overflow:hidden;margin:16px 0 12px}
+.cseg{min-width:3px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--fg2)}
+.legend span{display:inline-flex;align-items:center;gap:7px}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.legend b{color:var(--fg);font-weight:600}
+.c4blk h3,.c4small h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:16px;font-weight:600}
+.c4small h4{font-size:14px;margin-bottom:10px}
+.c4blk>p.muted{margin:0 0 12px;font-size:13px}
+.gc{font-size:12px;font-weight:600;color:var(--fg2);background:var(--raise);border-radius:999px;padding:2px 8px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.dcard{display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;text-decoration:none!important;color:var(--fg)}
+.dcard:hover{border-color:#BFD3FB;background:var(--act)}
+.dn{font:600 13px/1.4 var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dchs{display:flex;flex-wrap:wrap;gap:5px}
+.dch{font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px}
+.dadd{background:#DCFCE7;color:#15803D}.drem{background:#FEE2E2;color:#B91C1C}.dtyp{background:#FEF3C7;color:#92400E}.dnote{background:#E0F2FE;color:#0369A1}
+html[data-theme="dark"] .dadd{background:rgba(34,197,94,.16);color:#4ADE80}html[data-theme="dark"] .drem{background:rgba(239,68,68,.16);color:#F87171}
+html[data-theme="dark"] .dtyp{background:rgba(245,158,11,.16);color:#FBBF24}html[data-theme="dark"] .dnote{background:rgba(14,165,233,.16);color:#7DD3FC}
+.c4smalls{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.c4small{padding:16px 18px}
+.nchs{display:flex;flex-wrap:wrap;gap:6px}
+.nch{font:12.5px/1.5 var(--mono);padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--raise);color:var(--fg2);text-decoration:none!important}
+a.nch:hover{border-color:#BFD3FB;color:var(--accent-ink)}
+.c4head2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.c4head2 h3{margin:0}
+.c4btns{display:flex;gap:8px}
+.c4acc{margin-bottom:10px}.c4acc>summary{min-height:56px}.c4acc .pchip{margin:0}
+.c4wide{margin:0 18px;padding:14px 0 16px;border-top:1px solid var(--line)}
+/* UX v4, stage V3: site configurations as process cards; the filter bar in one row as on the processes page. */
+.scf:not(.sc-list) .scf-bar{flex-direction:row;flex-wrap:wrap;align-items:center}
+.scf:not(.sc-list) .scf-box{flex:0 1 300px;height:36px;border-color:var(--line);border-radius:8px;background:var(--card)}
+.scf:not(.sc-list) .scf-chips{background:var(--chip);border-radius:8px;padding:3px;gap:2px}
+.scf:not(.sc-list) .scf-chips button{border:0;border-radius:6px;height:30px;padding:0 11px;background:none;color:var(--fg2);font-weight:500}
+.scf:not(.sc-list) .scf-chips button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:var(--shadow)}
+.s4cfg .clamp{-webkit-line-clamp:3;color:var(--fg2);font-size:13.5px;margin:4px 0 0}
+.s4cfg .pfoot{border-top:1px solid var(--line);margin-top:auto;padding-top:12px}
+.ibadge{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--accent-ink);background:var(--act);border-radius:6px;padding:2px 8px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
@@ -4966,6 +5242,8 @@ function keyTabs(d){const s=curSec();if(!s)return false;
   const v=[...s.querySelectorAll('.vtabs')].find(x=>x.offsetParent!==null);
   if(v){const all=[...v.querySelectorAll('button[data-v]')].filter(b=>!b.hidden),i=all.findIndex(b=>b.getAttribute('aria-pressed')==='true'),n=all[(i+d+all.length)%all.length];
     if(n){const g=n.closest('details');if(g)g.open=true;n.click();n.focus()}return true}
+  const c=[...s.querySelectorAll('.c4tabs')].find(x=>x.offsetParent!==null);
+  if(c){const all=[...c.querySelectorAll('button[data-ct]')],i=all.findIndex(b=>b.getAttribute('aria-selected')==='true'),n=all[(i+d+all.length)%all.length];if(n){n.click();n.focus()}return true}
   const p=[...s.querySelectorAll('.ptabs')].find(x=>x.offsetParent!==null);
   if(p){const all=[...p.querySelectorAll('button')],i=all.findIndex(b=>b.getAttribute('aria-selected')==='true'||b.classList.contains('on')),n=all[(i+d+all.length)%all.length];if(n){n.focus();ptab(n)}return true}
   return false}
@@ -4981,6 +5259,39 @@ KEYS.addEventListener('click',e=>{if(e.target===KEYS||e.target.closest('#keysx')
 // Compare versions (UX v3.2, stage U7): "Changes only" hides the rows without a difference
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cmp]');if(!b)return;const t=b.closest('section').querySelector('.tbl.cmp');
   b.parentElement.querySelectorAll('[data-cmp]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(t)t.classList.toggle('only-chg',b.dataset.cmp==='changes')});
+// Processes toolbar (UX v4, stage V3): a text filter, one protocol, only processes with unavailable steps, the sort
+// (A to Z or the most recently verified first) and the layout (grid or list, kept in this browser). The filter hides
+// with a class, so the lens "Your stack" keeps its own hidden state.
+function pfApply(bar){const sec=bar.closest('section'),g=sec&&sec.querySelector('.p4grid');if(!g)return;
+  const q=bar.querySelector('input').value.trim().toLowerCase(),p=bar.dataset.p||'',u=bar.dataset.u==='1';let n=0;
+  [...g.children].forEach(c=>{const ok=(!q||c.dataset.t.includes(q))&&(!p||c.dataset.protos.split(' ').includes(p))&&(!u||+c.dataset.u>0);
+    c.classList.toggle('pf-off',!ok);if(ok&&!c.hidden)n++});
+  const none=sec.querySelector('.p4none');if(none)none.hidden=n>0}
+function pfSort(bar,k){const g=bar.closest('section').querySelector('.p4grid');if(!g)return;
+  [...g.children].sort((a,b)=>k==='v'?(b.dataset.v.localeCompare(a.dataset.v)||a.dataset.s.localeCompare(b.dataset.s)):a.dataset.s.localeCompare(b.dataset.s)).forEach(c=>g.appendChild(c))}
+function pfLayout(bar,l){const g=bar.closest('section').querySelector('.p4grid');if(g)g.classList.toggle('p4list',l==='list');
+  bar.querySelectorAll('[data-pf-l]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.pfL===l))}
+function pfInit(sec){sec.querySelectorAll('[data-pf]').forEach(bar=>{let l='grid';try{l=localStorage.getItem('ev-plist')||'grid'}catch(e){}pfLayout(bar,l);pfApply(bar)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pf-p],[data-pf-u],[data-pf-s],[data-pf-l]');if(!b)return;const bar=b.closest('[data-pf]');
+  const press=a=>bar.querySelectorAll('['+a+']').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(b.hasAttribute('data-pf-p')){press('data-pf-p');bar.dataset.p=b.dataset.pfP}
+  else if(b.hasAttribute('data-pf-u')){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);bar.dataset.u=on?'1':''}
+  else if(b.hasAttribute('data-pf-s')){press('data-pf-s');pfSort(bar,b.dataset.pfS)}
+  else{try{localStorage.setItem('ev-plist',b.dataset.pfL)}catch(e){}pfLayout(bar,b.dataset.pfL)}
+  pfApply(bar)});
+document.addEventListener('input',e=>{const bar=e.target.closest('[data-pf]');if(bar)pfApply(bar)});
+// Actions (UX v4, stage V3): the protocol tabs keep the actions of one protocol, a category with none left is hidden and
+// the counts follow; "Expand all" and "Collapse all" open or close every category of the page.
+document.addEventListener('click',e=>{const b=e.target.closest('[data-af-p]');if(!b)return;const sec=b.closest('section'),p=b.dataset.afP;
+  b.parentElement.querySelectorAll('[data-af-p]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  sec.querySelectorAll('.a4acc').forEach(g=>{let n=0;g.querySelectorAll('.a4row').forEach(r=>{const ok=!p||r.dataset.protos.split(' ').includes(p);r.classList.toggle('pf-off',!ok);if(ok)n++});
+    g.classList.toggle('pf-off',!n);const c=g.querySelector('.a4n');if(c)c.textContent=n+' '+(n===1?'action':'actions')})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(!b)return;
+  b.closest('section').querySelectorAll('details.a4acc,details.c4acc').forEach(x=>x.open=b.dataset.acc==='open')});
+// Compare versions (UX v4, stage V3): one tab per pair of versions; without the script every pair shows.
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ct]');if(!b)return;const sec=b.closest('section');
+  sec.querySelectorAll('[data-ct]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  sec.querySelectorAll('.c4panel').forEach(p=>p.classList.toggle('on',p.id===b.dataset.ct))});
 function applyLens(sec){if(!sec)return;vtabsInit(sec);pwInit(sec);if(sec.id==='checklist')ckRender(sec);if(typeof scfApply==='function')scfApply(sec.querySelector('[data-scf]'));const id=sec.id,off=!STACK.length||LALL.has(id);
   sec.querySelectorAll('[data-lens]').forEach(c=>{const items=[...c.querySelectorAll('[data-protos]')];let hid=[];
     items.forEach(el=>{const h=!off&&!inStack(el);el.hidden=h;if(h)hid.push(el)});
@@ -4993,7 +5304,7 @@ function applyLens(sec){if(!sec)return;vtabsInit(sec);pwInit(sec);if(sec.id==='c
     else if(hid.length&&shown)t='<span>'+(c.dataset.lens==='versions'?'Your stack first. '+nn(hid.length)+' outside it: '+esc(andList(other))+'.'
         :'Showing '+nn(shown)+' in your stack; '+hid.length+' more in '+esc(andList(other))+'.')+'</span><button type="button" class="linkbtn" data-lens-all>Show all '+items.length+'</button>';
     else if(hid.length)t='<span><b>No '+n[1]+' in your stack.</b> They exist in other versions of this base.</span><button type="button" class="lens-other" data-lens-all>Show '+nn(hid.length)+' in '+esc(andList(other))+'</button>';
-    bar.innerHTML=t?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>'+t:'';bar.hidden=!t})}
+    bar.innerHTML=t?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>'+t:'';bar.hidden=!t});pfInit(sec)}
 MAIN.addEventListener('click',e=>{const a=e.target.closest('[data-lens-all],[data-lens-back]');if(!a)return;const sec=a.closest('section');
   if(a.hasAttribute('data-lens-all'))LALL.add(sec.id);else LALL.delete(sec.id);
   if(sec.id==='szukaj')szukaj($('#q').value);else applyLens(sec)});
