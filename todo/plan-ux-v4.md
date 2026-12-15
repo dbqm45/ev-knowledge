@@ -66,6 +66,7 @@ Board `Workspace · static copy`, and the server views in the same style.
 ## Progress
 
 - V1: done on 2026-12-15 (Inter embedded, palette, one sidebar with the spaces, white top bar, base components).
+- V2: done on 2026-12-15 (Explore hero as a split card with the drawing, outlined protocol cards, quick tasks as buttons; the search page with a big query field, kind tabs, best match, grouped result cards and an aside counted from the results).
 
 ## Not in this plan
 

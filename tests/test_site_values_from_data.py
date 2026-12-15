@@ -48,7 +48,7 @@ class ValuesFromData(unittest.TestCase):
     def test_explore_hero_and_tiles_follow_the_data(self):
         # UX v3.2, stage U3: the numbers of the stat tiles are counted from the cards, not taken from the board
         html, kb = rs.view_explore(self.d), self.d["kb"]
-        tiles = dict(re.findall(r'class="sl">([^<]+)<svg.*?</span><b>(\d+)</b>', html))
+        tiles = dict(re.findall(r'class="sl">([^<]+)</span><b>(\d+)</b>', html))
         self.assertEqual(tiles, {"Processes": str(len(kb["processes"])), "Messages": str(len(kb["messages"])),
                                  "Requirements": str(sum(len(r.get("requirements") or []) for r in kb["requirements"].values())),
                                  "Steps on unavailable standards": str(sum(1 for p in kb["processes"].values()
@@ -59,8 +59,8 @@ class ValuesFromData(unittest.TestCase):
 
     def test_explore_hero_is_a_drawing_without_links(self):
         html = rs.view_explore(self.d)
-        hero = html[html.index('class="hero xhero"'):html.index('class="stats xstats"')]
-        art = hero[hero.index('class="hero-art"'):hero.index('class="hero-text"')]
+        hero = html[html.index('class="hero xhero'):html.index('class="stats xstats"')]
+        art = hero[hero.index('class="hero-art"'):]      # UX v4 V2: the drawing is the right half of the hero card
         self.assertIn("<svg", art)
         self.assertNotIn("href=", art)                   # an illustration only: the entry points are the search and tiles
         self.assertNotIn("data-actor='csms'", art)       # no CSMS cloud

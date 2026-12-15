@@ -427,7 +427,9 @@ class TestModelViews(unittest.TestCase):
         self.assertIn("H01.FR.18", text)                    # znaczniki źródeł są w indeksie wyszukiwania
         self.assertIn("RESERVE_NOW", text)
         self.assertIn("function szukaj(q)", self.page)
-        self.assertIn("Processes, actions, messages, requirements", self.page)
+        # UX v4 V2: the search page has its own query field, a best match, grouped cards and an aside from the results
+        for needle in ('id="sq"', 's4best', 's4hit', 'Protocols in these results', 'Skills that mention it'):
+            self.assertIn(needle, self.page)
 
     def test_search_snippets_skip_actor_lists_and_tags(self):
         p = self.data["kb"]["processes"]["ac-charging-rfid"]
@@ -785,7 +787,7 @@ class TestModelViews(unittest.TestCase):
         self.assertNotIn('href="#dom--', ref)
 
     def test_explore_hero_stats_and_protocol_cards(self):
-        for needle in ('class="hero xhero"', 'class="hero-art"', 'data-kit=\'kiosk\'', 'id="continue"',
+        for needle in ('class="hero xhero x4hero"', 'class="x4h"', 'class="task" href', 'class="hero-art"', 'data-kit=\'kiosk\'', 'id="continue"',
                        'id="askf"', 'id="ask"', 'class="qchip" data-q="QR code payment"', 'class="stats xstats"',
                        'class="proto" href="#protokol--ocpp-2.1" style="--c:var(--p21)"'):
             self.assertIn(needle, self.body)
