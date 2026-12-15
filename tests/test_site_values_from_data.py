@@ -82,9 +82,9 @@ class ValuesFromData(unittest.TestCase):
         s = ev_kb.load_sources(ROOT)["201-P2"]
         self.assertNotEqual(s.published, s.retrieved)
         html = rs.view_zrodlo(self.d, "201-P2", self.d["sources"]["201-P2"])
-        props = re.sub(r"<[^>]+>", " ", re.search(r'class="props">(.*?)</div>', html).group(1))
-        self.assertRegex(props, r"document date\s+" + re.escape(s.published))
-        self.assertRegex(props, r"retrieved\s+" + re.escape(s.retrieved))
+        props = re.sub(r"<[^>]+>", " ", re.search(r'class="k6meta">(.*?)</dl>', html).group(1))   # UX v4 V6: metadata box
+        self.assertRegex(props, r"Document date\s+" + re.escape(s.published))
+        self.assertRegex(props, r"Retrieved\s+" + re.escape(s.retrieved))
 
     def test_every_source_has_a_retrieval_date(self):
         missing = sorted(i for i, s in ev_kb.load_sources(ROOT).items() if not s.retrieved)
