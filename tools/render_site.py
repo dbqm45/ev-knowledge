@@ -1292,12 +1292,13 @@ def _unav_steps(p: dict) -> int:
 
 
 def _kstats(items) -> str:
-    """Stat tiles of the reference lists (UX v4, stage V3): (label, number, note, optional href)."""
+    """Stat tiles of the reference lists (UX v4, stage V3): (label, number, note, optional href, note is markup)."""
     out = []
     for it in items:
         t, n, note = it[:3]
         h = it[3] if len(it) > 3 else ""
-        inner = f'<span class="kl">{_e(t)}</span><b>{n}</b><span class="kn">{_e(note)}</span>'
+        raw = len(it) > 4 and it[4]                      # a note that is already markup (links)
+        inner = f'<span class="kl">{_e(t)}</span><b>{n}</b><span class="kn">{note if raw else _e(note)}</span>'
         out.append(f'<a class="kst" href="#{_e(h)}">{inner}</a>' if h else f'<div class="kst">{inner}</div>')
     return '<div class="kstats">' + "".join(out) + "</div>"
 
@@ -1349,19 +1350,97 @@ def view_procesy(d: dict) -> str:
     return _note(L("Processes", "Procesy"), art)
 
 
+def _act_groups(acts: list[tuple[str, dict]], this: str = "", open_first: bool = True) -> str:
+    """Actions in one accordion per category (UX v4, stages V3 and V4): the icon, the category, its protocols and count;
+    inside, the title, the id and the protocols of each action. With `this` (a protocol page) the chips say where else
+    the action is described."""
+    by: dict[str, list] = defaultdict(list)
+    for i, a in acts:
+        by[a.get("category", "")].append((i, a))
+    out = []
+    for k, c in enumerate(c for c in CATEGORIES if by.get(c)):
+        en, pl = CATEGORIES[c]
+        items = by[c]
+        cp = sorted({x for _, a in items for x in _action_protocols(a)}, key=_proto_order)
+        chips = "" if this else "".join(f'<span class="pchip" style="--c:var({PROTO_VAR.get(x, "--muted")})">{_e(_proto_name(x))}</span>' for x in cp)
+        rows = []
+        for i, a in items:
+            ps = sorted(_action_protocols(a), key=_proto_order)
+            if this:
+                other = [x for x in ps if x != this]
+                meta = (f'<span>Action · <code>{_e(i)}</code></span>'
+                        + (f'<span>Also in</span>{"".join(_a_proto(x) for x in other)}' if other else ""))
+            else:
+                meta = f'<span>Action · <code>{_e(i)}</code></span>{"".join(_a_proto(x) for x in ps)}'
+            rows.append(f'<div class="a4row" data-protos="{_e(" ".join(ps))}"><h3><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>'
+                        f'{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))}</h3>'
+                        f'<div class="a4meta">{meta}</div><p>{_e(a.get("summary", ""))}</p></div>')
+        out.append(f'<details class="lgroup a4acc"{" open" if k == 0 and open_first else ""}><summary><span class="a4ic">{_ico(CAT_ICON.get(c, "bolt"), 18)}</span>'
+                   f'<span class="a4t">{L(en, pl)}</span><span class="a4chips">{chips}</span>'
+                   f'<span class="a4n">{_n(len(items), "action")}</span><span class="a4chev">{_ico("chev", 18)}</span></summary>'
+                   f'<div class="a4body">{"".join(rows)}</div></details>')
+    return "".join(out)
+
+
+def _proto_msg_cards(d: dict, x: str) -> tuple[int, str]:
+    """The messages of one protocol version as cards, a request with its expected response on one card, in
+    accordions by first letter (UX v4, stage V4). Returns the number of cards and the markup."""
+    kbm = d["kb"]["messages"]
+    ms = {i: m for i, m in kbm.items() if m.get("protocol") == x}
+    answered = {m.get("expected_response") for m in ms.values() if m.get("expected_response")}
+    cards = []
+    for i, m in sorted(ms.items(), key=lambda t: str(t[1].get("name", t[0])).lower()):
+        if i in answered:
+            continue
+        links = [(i, str(m.get("role") or "message").capitalize())]
+        r = m.get("expected_response")
+        if r in ms:
+            links.append((r, str(ms[r].get("role") or "response").capitalize()))
+        name = str(m.get("name", i.partition("/")[2]))
+        cards.append((name, f'<div class="mcard"><span class="dn">{_e(name)}</span><span class="mlinks">'
+                      + "".join(f'<a href="#komunikat--{_e(t.replace("/", "--"))}" title="{_e(t.partition("/")[2])}">{_e(lab)}</a>' for t, lab in links)
+                      + "</span></div>"))
+    groups, cur = [], []
+    for k, (name, html) in enumerate(cards):          # about ten cards a group, never splitting one first letter
+        cur.append((name, html))
+        nxt = cards[k + 1][0][:1].upper() if k + 1 < len(cards) else ""
+        if len(cur) >= 8 and nxt != name[:1].upper() or k + 1 == len(cards):
+            groups.append(cur)
+            cur = []
+    out = []
+    for g in groups:
+        a, z = g[0][0][:1].upper(), g[-1][0][:1].upper()
+        names = [n for n, _ in g]
+        title = ", ".join(names[:2]) + (f" and {len(names) - 2} more" if len(names) > 2 else "")
+        out.append(f'<details class="c4acc"><summary><span class="mrng">{_e(a if a == z else a + "–" + z)}</span><span class="a4t">{_e(title)}</span>'
+                   f'<span class="c4n">{_n(len(g), "card")}</span><span class="a4chev">{_ico("chev", 18)}</span></summary>'
+                   f'<div class="mgrid">{"".join(h for _, h in g)}</div></details>')
+    return len(cards), "".join(out)
+
+
 def view_protokol(d: dict, x: str) -> str:
+    """A protocol version (UX v4, stage V4, as on the canvas board): tabs for its processes, its actions by category
+    and its messages as request and response cards."""
     kb = d["kb"]
     procs = [(i, p) for i, p in kb["processes"].items() if x in _proc_protocols(p)]
     acts = [(i, a) for i, a in kb["actions"].items() if any(v.get("protocol") == x for v in a.get("variants") or [])]
     msgs = [i for i, m in kb["messages"].items() if m.get("protocol") == x]
+    n_cards, pairs = _proto_msg_cards(d, x)
+    btns = ('<span class="a4btns js-on"><button type="button" class="btn" data-acc="open">Expand all</button>'
+            '<button type="button" class="btn" data-acc="close">Collapse all</button></span>')
+    tabs = [("proc", f'{L("Processes", "Procesy")} <span class="cnt">{len(procs)}</span>',
+             (f'<div class="grid p4grid">{"".join(_proc_card(i, p) for i, p in procs)}</div>' if procs
+              else f'<p class="muted">{L("No process uses this protocol yet.", "Żaden proces nie używa jeszcze tego protokołu.")}</p>')),
+            ("act", f'{L("Actions", "Akcje")} <span class="cnt">{len(acts)}</span>',
+             (f'<div class="a4head"><span class="muted">Actions whose card describes the behaviour in {_e(_proto_name(x))}, by category.</span>{btns}</div>'
+              f'<div class="a4list">{_act_groups(acts, x)}</div>' if acts else '<p class="muted">No action card describes this protocol yet.</p>')),
+            ("msg", f'{L("Messages", "Komunikaty")} <span class="cnt">{len(msgs)}</span>',
+             (f'<div class="a4head"><span class="muted">{_n(len(msgs), "message")} on {_n(n_cards, "card")}: a request with its '
+              f'expected response together, grouped alphabetically.</span>{btns}</div><div class="a4list">{pairs}</div>' if msgs
+              else '<p class="muted">No message card for this protocol yet.</p>'))]
     art = (f'<h1>{_e(_proto_name(x))} <span class="id">{_e(x)}</span></h1>'
            + _props(_n(len(procs), "process", "processes"), _n(len(acts), "action"), _n(len(msgs), "message"))
-           + f'<h2>{L("Processes", "Procesy")}</h2>'
-           + (f'<div class="grid">{"".join(_proc_card(i, p) for i, p in procs)}</div>' if procs
-              else f'<p class="muted">{L("No process uses this protocol yet.", "Żaden proces nie używa jeszcze tego protokołu.")}</p>')
-           + (f'<h2>{L("Actions", "Akcje")}</h2><ul>' + "".join(f'<li><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a></li>' for i, a in acts) + "</ul>" if acts else "")
-           + (f'<h2>{L("Messages", "Komunikaty")} <span class="muted">· {len(msgs)}</span></h2><p class="mlist">'
-              + " ".join(_a_msg(m) for m in msgs) + "</p>" if msgs else ""))
+           + _ptabs("protokol-" + x, tabs))
     return _note([L("Protocols", "Protokoły"), _e(_proto_name(x))], art)
 
 
@@ -1660,20 +1739,9 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
                     f' (marked UNAVAILABLE): {stds}</summary><ul>{items}</ul></details>')
     xall = f' <button type="button" class="xall js-on" aria-expanded="false">{L("Expand all", "Rozwiń wszystkie")}</button>'
     actors = ", ".join(_a(f"aktor--{a}", _txt(_actor_name(a), "en"), "wl") for a in p.get("actors") or [])
-    # At a glance: who takes part, and where the first variant starts and ends (names of its first and last step).
+    # the first scenario, for the note of the scenarios tile
     seq0 = [by_id[i] for i in (variants_[0].get("sequence") or []) if i in by_id] if variants_ else steps
-    def ends(st: dict) -> str:
-        fr, to = st.get("from"), st.get("to")
-        return _e(_actor_name(fr)) + (f" → {_e(_actor_name(to))}" if to and to != fr else "")
     msgs = list(dict.fromkeys(m for s in steps for m in s.get("messages") or []))
-    glance = ('<div class="glance">'
-              + f'<div class="gl"><span class="gk">{L("Who", "Kto")}</span><div class="gv">{actors}</div></div>'
-              + (f'<div class="gl"><span class="gk">{L("Starts with", "Zaczyna się od")}</span><div class="gv"><b>{_e(seq0[0]["name"])}</b>'
-                 f'<span class="muted">{ends(seq0[0])}</span></div></div>'
-                 f'<div class="gl"><span class="gk">{L("Ends with", "Kończy się")}</span><div class="gv"><b>{_e(seq0[-1]["name"])}</b>'
-                 f'<span class="muted">{ends(seq0[-1])}</span></div></div>' if seq0 else "")
-              + f'<div class="gl"><span class="gk">{L("Size", "Rozmiar")}</span><div class="gv"><b>{_n(len(steps), "step")}</b>'
-                f'<span class="muted">{_n(len(variants_), "scenario")} · {_n(len(msgs), "message")}</span></div></div></div>')
     vars_: dict[str, list] = {}
     for st in steps:
         for v in st.get("variables") or []:
@@ -1698,18 +1766,21 @@ def view_proces(d: dict, pid: str, p: dict, linker: Linker) -> str:
                  + f'<h2>{L("Communication boundaries", "Granice komunikacji")}</h2><p>{legend}</p>'))
     if steps:
         tabs.append(("mm", L("Mind map"), f'<h2>{L("Mind map")}</h2>' + _mind_map(d, pid, p)))
-    head_tags = ("".join(_a_proto(x) for x in _proc_protocols(p))
-                 + f'<span class="htag ok">{L("verified", "sprawdzono")} {_e(p.get("last_verified", ""))}</span>'
-                 + f'<span class="htag">{L("confidence", "pewność")}: {_e(p.get("confidence", ""))}</span><span class="htag id">{_e(pid)}</span>')
     present = (f'<a class="btn pbtn" href="#prezentacja" data-pres="{_e(pid)}" title="{L("Walk through the steps of the chosen scenario")}">'
                f'{_ico("play", 16)}{L("Present")}</a>' if any(s.get("from") or s.get("to") for s in steps) else "")
-    art = (f'<div class="pchips phead">{head_tags}</div>'
-           + f'<div class="ptrow"><h1 class="ptitle">{_e(main)}{_pl(str(p.get("title", pid)) + " " + str(p.get("summary", "")))}</h1>{present}</div>'
-           + (f'<div class="psub2">{_e(sub)}</div>' if sub else "")
+    # UX v4, stage V4: the title with its id and protocols on one row, then stat tiles counted from the process
+    stds = list(dict.fromkeys(x for st in unav_steps for x in st["unavailable"]))
+    stats = _kstats([("Steps", len(steps), _n(len(msgs), "message") + " in the steps"),
+                     ("Scenarios", len(variants_), f"the first starts with {seq0[0]['name']}" if seq0 else ""),
+                     ("Roles", len(p.get("actors") or []), actors, "", True),
+                     ("Steps on unavailable standards", n_unav, ", ".join(stds) if stds else "none: every step has a source here")])
+    art = (f'<div class="ptrow p4head"><h1 class="ptitle">{_e(main)}{_pl(str(p.get("title", pid)) + " " + str(p.get("summary", "")))}</h1>'
+           f'<span class="p4tags"><span class="htag id">{_e(pid)}</span>{"".join(_a_proto(x) for x in sorted(_proc_protocols(p), key=_proto_order))}</span>{present}</div>'
+           + f'<p class="pmeta4 muted">{L("verified", "sprawdzono")} {_e(p.get("last_verified", ""))} · {L("confidence", "pewność")}: {_e(p.get("confidence", ""))}'
+           + (f' · {_e(sub)}' if sub else "") + "</p>"
            + (f'<p class="lead">{_e(summ)}</p>' if len(summ) < 420 else
               f'<div class="leadwrap"><p class="lead long">{_e(summ)}</p><button type="button" class="more js-on" aria-expanded="false">Read more</button></div>')
-           + unav_box
-           + glance
+           + stats + unav_box
            + _structurizr_link(pid, p)
            + _ptabs(pid, tabs))
     rows, used = [], set()
@@ -1763,21 +1834,7 @@ def view_akcje(d: dict) -> str:
             + f'<button type="button" data-af-p="" aria-pressed="true">All protocols <span class="tn">{len(acts)}</span></button>'
             + "".join(f'<button type="button" data-af-p="{_e(x)}" aria-pressed="false">{_e(_proto_name(x))} <span class="tn">{per[x]}</span></button>' for x in protos)
             + "</div>")
-    groups = []
-    for k, c in enumerate(cats):
-        en, pl = CATEGORIES[c]
-        items = by[c]
-        cp = sorted({x for _, a in items for x in _action_protocols(a)}, key=_proto_order)
-        chips = "".join(f'<span class="pchip" style="--c:var({PROTO_VAR.get(x, "--muted")})">{_e(_proto_name(x))}</span>' for x in cp)
-        rows = "".join(
-            f'<div class="a4row" data-protos="{_e(" ".join(_action_protocols(a)))}"><h3><a href="#akcja--{_e(i)}">{_e(a.get("title", i))}</a>'
-            f'{_pl(str(a.get("title", i)) + " " + str(a.get("summary", "")))}</h3>'
-            f'<div class="a4meta"><span>Action · <code>{_e(i)}</code></span>{"".join(_a_proto(x) for x in sorted(_action_protocols(a), key=_proto_order))}</div>'
-            f'<p>{_e(a.get("summary", ""))}</p></div>' for i, a in items)
-        groups.append(f'<details class="lgroup a4acc"{" open" if k == 0 else ""}><summary><span class="a4ic">{_ico(CAT_ICON.get(c, "bolt"), 18)}</span>'
-                      f'<span class="a4t">{L(en, pl)}</span><span class="a4chips">{chips}</span>'
-                      f'<span class="a4n" data-n="{len(items)}">{_n(len(items), "action")}</span><span class="a4chev">{_ico("chev", 18)}</span></summary>'
-                      f'<div class="a4body">{rows}</div></details>')
+    groups = [_act_groups(list(acts.items()))]
     art = (f'<h1>{L("Actions", "Akcje")}</h1><p class="muted">'
            + LH("Operations the CSMS or the station performs, by category. A card shows the behaviour per protocol and version.",
                 "Operacje, które wykonuje CSMS albo stacja, według kategorii. Karta pokazuje zachowanie dla protokołu i wersji.") + "</p>"
@@ -3875,6 +3932,20 @@ a.nch:hover{border-color:#BFD3FB;color:var(--accent-ink)}
 .s4cfg .clamp{-webkit-line-clamp:3;color:var(--fg2);font-size:13.5px;margin:4px 0 0}
 .s4cfg .pfoot{border-top:1px solid var(--line);margin-top:auto;padding-top:12px}
 .ibadge{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--accent-ink);background:var(--act);border-radius:6px;padding:2px 8px}
+/* UX v4, stage V4: the protocol page. Message cards (a request with its response) in accordions by first letter. */
+.mrng{flex:none;font-size:13px;font-weight:700;color:var(--accent-ink);background:var(--act);border-radius:7px;padding:4px 8px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:0 18px;padding:14px 0 18px;border-top:1px solid var(--line)}
+.mcard{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.mlinks{display:flex;flex-wrap:wrap;gap:6px}
+.mlinks a{font-size:12.5px;font-weight:500;color:var(--accent-ink);background:var(--act);border-radius:6px;padding:2px 8px;text-decoration:none!important}
+.mlinks a:hover{background:var(--accent);color:#fff}
+.a4head>.muted{font-size:13.5px}
+/* UX v4, stage V4: the process header (title, id and protocols in one row, the Present button at the end). */
+.p4head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.p4head h1{margin:0}.p4head .ptitle{flex:0 1 auto;min-width:min(100%,280px)}.p4head .pchip{margin:0}.p4head .htag.id{font:12px/1.5 var(--mono);border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--card);color:var(--fg2)}
+.p4head .pbtn{margin-left:auto}.p4tags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+@media (min-width:861px){html.js .has-aside>article>.p4head{padding-right:230px}html.js.pin-aside .has-aside>article>.p4head{padding-right:0}}
+.pmeta4{font-size:13px;margin:8px 0 4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 

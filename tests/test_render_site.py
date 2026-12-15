@@ -448,7 +448,7 @@ class TestModelViews(unittest.TestCase):
         self.assertNotIn(">Kierowca<", sec)
         self.assertIn('class="card vcard vpanel on" data-v="0"', sec)   # the first variant is shown
         self.assertIn('class="ptabs js-on" role="tablist"', sec)
-        self.assertIn('class="glance"', sec)
+        self.assertIn('class="kstats"', sec)                           # stat tiles under the title (UX v4 V4)
         self.assertIn("Technical", self.body[self.body.index('<section id="techniczny">'):][:400])
 
     def test_process_page_has_a_mind_map_tab_built_from_the_process_data(self):
