@@ -54,3 +54,18 @@ sources of facts for `knowledge/`, `skills/` or `taxonomy/`.
 - Clarity check of `knowledge/` and `skills/` files: missing prerequisites, unclear steps, with suggestions for a
   person. It judges the writing, never the facts; facts are checked against the sources.
 - Like `tools/skill_eval.py`: `--dry-run` first, then a run only with the owner's consent.
+
+## Q5. Two answer modes: developer and business (added 2026-12-16)
+
+- The same question can be answered in one of two modes, chosen by the person asking (a switch in the chat and a
+  parameter of the answer tool):
+  - **Technical (developer):** messages and fields, error codes, requirement ids, sequences, impact on code and tests.
+  - **Business:** plain language without field names: what it means for the driver, operations and billing, the risk,
+    and what has to be decided.
+- The mode changes only how the answer is told, never the facts. Both modes keep the source rule: every fact has a tag
+  `[ID §section]`, a recommendation is marked as a conclusion, and an answer that depends on an unavailable standard
+  says so in its first sentence.
+- The business mode must not drop a source tag to read more smoothly: tags may move to the end of a sentence or to a
+  list of sources under the answer, but each fact keeps one.
+- Done when: both modes are covered by retrieval and answer tests on the same questions (same tags in both), and the
+  chat in the application (open decision on model access) offers the switch.
