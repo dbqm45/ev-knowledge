@@ -193,11 +193,53 @@ class ProcessSceneTest(unittest.TestCase):
         self.assertIn("prInit(s)", page)
 
 
+WARM = re.compile(r"#f28c00|#eeeae4|rgba\(70,52,34|rgba\(242,140,0", re.I)
+
+
+class LineArtStyleTest(unittest.TestCase):
+    """UX v4: the site shows the drawings as blue line art like the canvas, not the warm grey picture with orange."""
+
+    def test_site_pictures_carry_no_warm_palette(self):
+        for vid in ev_iso.VARIANTS:
+            with self.subTest(vid=vid):
+                svg = ev_iso.render(vid, framed=False)
+                self.assertIsNone(WARM.search(svg))
+                self.assertIn("stroke='#2a4a6b'", svg)
+        self.assertIsNone(WARM.search(ev_iso.render_process_scene()))
+
+    def test_line_art_keeps_the_hooks_of_the_page_script(self):
+        for vid in ev_iso.VARIANTS:
+            with self.subTest(vid=vid):
+                line, fill = ev_iso.render(vid, framed=False), ev_iso.render(vid, framed=False, style="fill")
+                ElementTree.fromstring(line)
+                kits = lambda s: re.findall(r"data-(?:kit|equipment)='([^']+)'", s)
+                self.assertEqual(kits(line), kits(fill))
+        line, fill = ev_iso.render_process_scene(), ev_iso.render_process_scene(style="fill")
+        ElementTree.fromstring(line)
+        self.assertEqual(re.findall(r"data-actor='([^']+)'", line), re.findall(r"data-actor='([^']+)'", fill))
+        self.assertIn("<g class='pr-flow'></g>", line)
+
+    def test_text_is_never_outlined(self):
+        svg = ev_iso.render("ems-pv-storage", framed=False) + ev_iso.render_process_scene()
+        for t in re.findall(r"<text[^>]*>", svg):
+            self.assertNotIn("stroke=", t)
+
+    def test_fill_style_is_the_earlier_picture_and_unknown_style_fails(self):
+        self.assertIn(ev_iso.ORANGE, ev_iso.render("local-controller", style="fill"))
+        with self.assertRaises(ValueError):
+            ev_iso.render("local-controller", style="neon")
+
+
 class CliTest(unittest.TestCase):
     def test_render_all_writes_one_file_per_variant(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(ev_iso.main(["render", "all", "--out", d]), 0)
             self.assertEqual({p.stem for p in Path(d).glob("*.svg")}, set(ev_iso.VARIANTS))
+
+    def test_render_fill_style(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(ev_iso.main(["render", "local-controller", "--out", d, "--style", "fill"]), 0)
+            self.assertIn(ev_iso.ORANGE, (Path(d) / "local-controller.svg").read_text(encoding="utf-8"))
 
     def test_unknown_variant_fails(self):
         with tempfile.TemporaryDirectory() as d:

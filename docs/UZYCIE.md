@@ -131,7 +131,8 @@ Wynik: `site/ev-intelligence.html` (katalog poza gitem). Otwierasz go w przeglą
   czego źródło nie określa i normy niedostępne. Kliknięcie roli na scenie pokazuje procesy z jej udziałem. Treść
   pochodzi wyłącznie z `knowledge/processes/`.
 - **Ilustracje konfiguracji:** `python3 tools/ev_iso.py render all --out <katalog>` zapisuje izometryczne SVG pięciu
-  wariantów (`list` pokazuje warianty i konfiguracje z `knowledge/site-configurations/`, `check` sprawdza powiązania).
+  wariantów w niebieskim stylu kreskowym strony (`--style fill` daje wcześniejszy szaro-pomarańczowy rysunek; `list`
+  pokazuje warianty i konfiguracje z `knowledge/site-configurations/`, `check` sprawdza powiązania).
   Obiekt z wpisem w `knowledge/equipment/` ma atrybut `data-equipment`; obiekt bez wpisu (szafa mocy, dystrybutor,
   transformator, PV, EMS) ma etykietę „illustrative”.
   `python3 tools/ev_iso.py html --out <plik>` zapisuje stronę interaktywną (bez sieci): najechanie podświetla obiekt
