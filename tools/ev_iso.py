@@ -15,7 +15,7 @@ process role (data-actor), with an anchor for the flow arrow; the steps themselv
 
 Usage:
   python3 tools/ev_iso.py list
-  python3 tools/ev_iso.py render <variant>|all [--out DIR]
+  python3 tools/ev_iso.py render <variant>|all [--out DIR] [--style line|fill]
   python3 tools/ev_iso.py html [--out FILE]      interactive page: hover highlights, click opens the entry
   python3 tools/ev_iso.py check
 """
@@ -36,6 +36,8 @@ C, S = math.cos(math.radians(30)), 0.5
 FONT = "font-family='Inter,Segoe UI,Helvetica,Arial,sans-serif'"
 
 # Warm grey palette (owner's choice for the previews, 2026-12-12). Materials: (top, left face, right face).
+# Since UX v4 the site shows every drawing as blue line art (line_art(), style "line"); this palette stays the
+# source the line art is derived from and the look of style "fill".
 BG, TEXT, MUTED = "#eeeae4", "#3b3733", "#7a736c"
 ORANGE, LINK, SCREEN = "#f28c00", "#7a736c", "#4a4541"
 SHADOW, BAY, HOLSTER = "rgba(70,52,34,0.15)", "#e4dfd8", "#7d766e"
@@ -417,23 +419,34 @@ def scene(variant_id: str) -> Scene:
     return s
 
 
-def render(variant_id: str, W: int = 1040, H: int = 700, framed: bool = True) -> str:
-    """The picture as SVG. framed=False leaves out the title, subtitle and footer (the page around it shows them)."""
+def render(variant_id: str, W: int = 1040, H: int = 700, framed: bool = True, style: str = "line") -> str:
+    """The picture as SVG. framed=False leaves out the title, subtitle and footer (the page around it shows them).
+    style "line" (default, the site's look since UX v4): white faces with blue ink outlines on no background, the
+    page gives the stage colour; "fill": the earlier warm grey picture with the orange accent."""
     v = VARIANTS[variant_id]
-    body = scene(variant_id).render()
+    body, bg, ink, muted, faint = _styled(scene(variant_id).render(), style)
     if not framed:
         return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 96 {W} 580' role='img' "
                 f"aria-label='{_esc(v.title)}' data-variant='{v.id}' data-site='{v.site}'>"
-                f"<rect y='96' width='{W}' height='580' fill='{BG}'/>{body}</svg>")
+                + (f"<rect y='96' width='{W}' height='580' fill='{bg}'/>" if bg else "") + f"{body}</svg>")
     return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' width='{W}' height='{H}' "
             f"data-variant='{v.id}' data-site='{v.site}'>"
-            f"<rect width='{W}' height='{H}' fill='{BG}'/>"
-            f"<text x='40' y='52' font-size='24' font-weight='700' fill='{TEXT}' {FONT}>{_esc(v.title)}</text>"
-            f"<text x='40' y='78' font-size='13' fill='{MUTED}' {FONT}>{_esc(v.subtitle)}</text>"
+            f"<rect width='{W}' height='{H}' fill='{bg or '#ffffff'}'/>"
+            f"<text x='40' y='52' font-size='24' font-weight='700' fill='{ink}' {FONT}>{_esc(v.title)}</text>"
+            f"<text x='40' y='78' font-size='13' fill='{muted}' {FONT}>{_esc(v.subtitle)}</text>"
             + body +
-            f"<text x='40' y='{H - 20}' font-size='11' fill='#a59e95' {FONT}>Schematic illustration, not to scale. "
+            f"<text x='40' y='{H - 20}' font-size='11' fill='{faint}' {FONT}>Schematic illustration, not to scale. "
             f"Objects marked {ILLUSTRATIVE} have no equipment entry. The set of objects is an example, not a "
             f"requirement of any standard.</text></svg>")
+
+
+def _styled(body: str, style: str) -> tuple[str, str | None, str, str, str]:
+    """(body, background or None, title ink, muted text, faint text) for a drawing style."""
+    if style == "fill":
+        return body, BG, TEXT, MUTED, "#a59e95"
+    if style == "line":
+        return line_art(body), None, LINE_INK, LINE_MUTED, LINE_FAINT
+    raise ValueError(f"unknown style {style!r}: use 'line' or 'fill'")
 
 
 def variant_for_site(site_id: str) -> str | None:
@@ -453,6 +466,7 @@ def anchors(variant_id: str) -> dict[str, tuple[float, float]]:
 # ---------- the Explore hero: a whole charging pool as line art (UX v3.2 follow-up) ----------
 # An illustration only: it links nothing and states no facts. Kit objects as in the site configurations.
 LINE_INK, LINE_BLUE, LINE_GLASS = "#2a4a6b", "#0a4f9e", "#c9d6e6"
+LINE_MUTED, LINE_FAINT = "#5b7290", "#9fb3c8"
 LINE_CARS = [("#dce8f7", "#b7cbe4", "#c9d9ee"), ("#eef3fa", "#c3d1e2", "#dbe5f1"), ("#dce8f7", "#b7cbe4", "#c9d9ee")]
 EXPLORE_VIEWBOX = "100 120 1000 630"
 
@@ -499,9 +513,13 @@ def explore_pool(s: Scene, cars=None) -> None:
 def line_art(body: str) -> str:
     """Turns a filled scene into line art: white faces with ink outlines, the orange accent in blue, no shadows."""
     tints = {c for m in LINE_CARS for c in m}
-    keep = "|".join(c.lstrip("#") for c in (LINE_BLUE, LINE_INK, LINE_GLASS, *tints))
+    keep = "|".join(c.lstrip("#") for c in (LINE_BLUE, LINE_INK, LINE_GLASS, LINE_MUTED, *tints))
     outline = f"stroke='{LINE_INK}' stroke-width='1.1' stroke-linejoin='round'"
     out = re.sub(r"<polygon points='[^']*' fill='rgba\([^)]*\)'/>", "", body)
+    # text stays solid ink (titles) or blue-grey (notes and the "illustrative" labels), never outlined
+    out = re.sub(r"(<text[^>]*?fill=')([^']*)'",
+                 lambda m: m.group(1) + (LINE_INK if m.group(2) == TEXT else LINE_MUTED) + "'", out)
+    out = out.replace(f"stroke='{LINK}' stroke-width='1.6'", f"stroke='{LINE_FAINT}' stroke-width='1.4'")
     out = out.replace(f"fill='{ORANGE}'", f"fill='{LINE_BLUE}' stroke='{LINE_BLUE}' stroke-width='1.1'")
     out = out.replace(f"stroke='{ORANGE}'", f"stroke='{LINE_BLUE}'")
     out = out.replace(f"stroke='{SCREEN}' stroke-width='3.2'", f"stroke='{LINE_INK}' stroke-width='2'")
@@ -511,7 +529,7 @@ def line_art(body: str) -> str:
     for c in tints:
         out = out.replace(f"fill='{c}'", f"fill='{c}' {outline}")
     return re.sub(r"stroke='#(?!0a4f9e|2a4a6b)[0-9a-fA-F]{6}' stroke-width='([0-9.]+)'(?= stroke-linecap)",
-                  lambda m: f"stroke='#9fb3c8' stroke-width='{min(float(m.group(1)), 1.4)}'", out)
+                  lambda m: f"stroke='{LINE_FAINT}' stroke-width='{min(float(m.group(1)), 1.4)}'", out)
 
 
 def render_explore_hero() -> str:
@@ -556,7 +574,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Charging site configurations</title>
 <style>
-:root{--bg:#eeeae4;--ink:#3b3733;--muted:#7a736c;--line:#ddd6cc;--card:#fbf9f6;--accent:#f28c00}
+:root{--bg:#FBFCFE;--ink:#0F172A;--muted:#475569;--line:#E3E8EF;--card:#ffffff;--accent:#2563EB}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Helvetica,Arial,sans-serif}
 header{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
 header h1{font-size:16px;margin:0 16px 0 0}
@@ -566,18 +584,18 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:calc(100v
 #stage{position:relative;overflow:hidden}#stage svg{width:100%;height:auto;display:block}
 .kit{cursor:pointer;transition:opacity .15s,filter .15s}
 svg.focus .kit:not(.hot){opacity:.35}svg.focus .illustrative-label:not(.hot){opacity:.25}
-.kit.hot{filter:drop-shadow(0 0 5px rgba(242,140,0,.9)) brightness(1.04)}
-.kit.sel{filter:drop-shadow(0 0 3px #f28c00) drop-shadow(0 0 9px rgba(242,140,0,.8))}
+.kit.hot{filter:drop-shadow(0 0 5px rgba(37,99,235,.7))}
+.kit.sel{filter:drop-shadow(0 0 3px #2563EB) drop-shadow(0 0 9px rgba(37,99,235,.6))}
 #tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;padding:5px 10px;border-radius:8px;font-size:12px;
  white-space:nowrap;transform:translate(-50%,-130%);opacity:0;transition:opacity .1s}
-#tip.on{opacity:1}#tip small{color:#d9d4cc;margin-left:6px}
+#tip.on{opacity:1}#tip small{color:#CBD5E1;margin-left:6px}
 aside{border-left:1px solid var(--line);background:var(--card);padding:18px 20px;overflow:auto;max-height:calc(100vh - 60px)}
 aside h2{font-size:18px;margin:0 0 4px}aside h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 6px}
 .objs{list-style:none;margin:0;padding:0}.objs li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}
-.objs li:hover,.objs li.hot{background:#f1ece5}.objs li.sel{background:#fde7c8}
-.badge{font-size:11px;border-radius:999px;padding:1px 8px;background:#e9e4dc;color:var(--muted);white-space:nowrap}
-.badge.link{background:#fde7c8;color:#8a4b00}
-.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{font:12px ui-monospace,Menlo,monospace;background:#efeae3;border-radius:6px;padding:1px 6px}
+.objs li:hover,.objs li.hot{background:#F1F5F9}.objs li.sel{background:#EEF4FF}
+.badge{font-size:11px;border-radius:999px;padding:1px 8px;background:#F1F5F9;color:var(--muted);white-space:nowrap}
+.badge.link{background:#EEF4FF;color:#1D4ED8}
+.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{font:12px ui-monospace,Menlo,monospace;background:#F1F5F9;border-radius:6px;padding:1px 6px}
 .note{background:#fff5d6;border-left:3px solid #e6b800;padding:6px 10px;border-radius:4px;margin:6px 0}
 .muted{color:var(--muted)}button.back{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font:inherit;margin-bottom:8px}
 @media (max-width:900px){main{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid var(--line);max-height:none}}
@@ -743,11 +761,12 @@ def process_scene() -> tuple[str, dict[str, tuple[float, float]]]:
     return s.render() + "".join(pills), anchors
 
 
-def render_process_scene() -> str:
-    body, _ = process_scene()
+def render_process_scene(style: str = "line") -> str:
+    """The process presentation picture; style as in render()."""
+    body, bg, *_ = _styled(process_scene()[0], style)
     return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1040 560' role='img' "
             f"aria-label='Process roles: driver, vehicle, charging station and back-office systems'>"
-            f"<rect width='1040' height='560' fill='{BG}'/>{body}<g class='pr-flow'></g></svg>")
+            + (f"<rect width='1040' height='560' fill='{bg}'/>" if bg else "") + f"{body}<g class='pr-flow'></g></svg>")
 
 
 def check(root: Path = ROOT) -> list[str]:
@@ -781,6 +800,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("render", help="write SVG files")
     r.add_argument("variant", help="variant id or 'all'")
     r.add_argument("--out", default=".", help="output directory (default: current directory)")
+    r.add_argument("--style", choices=("line", "fill"), default="line",
+                   help="line: blue line art as on the site (default); fill: the earlier warm grey picture")
     h = sub.add_parser("html", help="write the interactive page (all variants, hover and click)")
     h.add_argument("--out", default="site-configurations.html", help="output file")
     sub.add_parser("check", help="check the links to equipment and site configurations")
@@ -798,7 +819,7 @@ def main(argv: list[str] | None = None) -> int:
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         for i in ids:
-            (out / f"{i}.svg").write_text(render(i), encoding="utf-8")
+            (out / f"{i}.svg").write_text(render(i, style=a.style), encoding="utf-8")
             print(out / f"{i}.svg")
         return 0
     if a.cmd == "html":

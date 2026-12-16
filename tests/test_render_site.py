@@ -880,6 +880,20 @@ class TestModelViews(unittest.TestCase):
             self.assertNotIn('class="stats sstats"', sec)
         self.assertNotIn("Last reviewed", page)
 
+    def test_isometric_drawings_are_blue_line_art(self):
+        """The site configuration pictures and the step-by-step process picture use the blue line art of the canvas:
+        no orange or warm grey in the pictures or in their stage, highlight, flow and step styles."""
+        page = rs.render(self.data)
+        for vid in ("konfiguracja--local-controller", "prezentacja"):
+            sec = page[page.index(f'<section id="{vid}">'):]
+            sec = sec[:sec.index("</section>")]
+            self.assertRegex(sec, r"<svg [^>]*>")
+            self.assertNotRegex(sec, r"(?i)#f28c00|#eeeae4|rgba\(70,52,34")
+        self.assertNotRegex(rs.CSS, r"(?i)#f28c00|#eeeae4|rgba\(242,140,0|#c4a27a|#3b3733")
+        for rule in (".pr-stage .pill.on rect{fill:#2563EB;", ".pr-flow path{fill:none;stroke:#0a4f9e;",
+                     ".iso [data-kit].sel{filter:drop-shadow(0 0 3px #2563EB)"):
+            self.assertIn(rule, rs.CSS)
+
     def test_not_for_split_falls_back_to_the_sentence(self):
         use, items = rs._not_for("Use for A. Not for B (ev-x), C (ev-y, ev-z) or D (core-routing).")
         self.assertEqual(use, "Use for A.")

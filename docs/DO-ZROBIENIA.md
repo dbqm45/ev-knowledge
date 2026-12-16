@@ -137,5 +137,11 @@ Nowy wygląd z płótna „EV Intelligence — wszystkie strony (jasny styl)” 
 - **Dla firmy, która buduje własny CPMS (2026-12-16):** etapy C1 do C8 (testy z wymagań, śledzenie wymaganie → kod →
   test, karty modeli ładowarek, wektory testowe taryf i CDR, audyt ruchu z produkcji, roaming, przegląd story w Jirze)
   i decyzje D-C1 do D-C5: `todo/plan-cpms.md`.
+- **Plany na przyszłość (2026-12-16):**
+  - czat odpowiada w dwóch trybach: technicznym (z punktu widzenia dewelopera) i biznesowym (prostym językiem, z punktu
+    widzenia osoby z biznesu), z tą samą zasadą źródeł: Q5 w `todo/plan-answer-quality.md`;
+  - różnice między konkretną ładowarką (model, firmware) a protokołem, który obsługuje: obszary różnic opisane w C3,
+    `todo/plan-cpms.md`;
+  - jak nasz CPMS obsługuje poszczególne procesy: C9 i decyzja D-C6, `todo/plan-cpms.md`.
 - **Za zgodą albo na koniec projektu:** przewodniki po tematach (`todo/plan-guides.md`), tłumaczenie treści (E2 do E6,
   wyżej), płatne ewaluacje na modelu, serwer pod adresem wewnętrznym (wyżej).

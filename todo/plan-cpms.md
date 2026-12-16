@@ -47,6 +47,15 @@ Link requirements to the components and code locations that implement them, and 
 A register per model and firmware: OCPP version, supported features (PICS from the OCA certificate), observed deviations with evidence and confidence, and the workarounds in our code. Shown in the application and usable by the NOC and by onboarding of new stations.
 - Builds on: the D21 deviation register, `ocpp_frame_check.py`, `ocpp_log_analyze.py`, OCA certified products.
 - Company observations stay in the platform database; only the official certificate data may be cited with a source tag.
+- What can differ between a charger model with its firmware and the protocol it supports (added 2026-12-16; checked in the documents named in the tags):
+  - scope: only the Core profile is mandatory for OCPP 2.0.1 certification, the other profiles are optional [201-P5 §2], so a certified charger can lawfully lack, for example, Smart Charging;
+  - certificate: the certificate type (Full, Subset, Core), the certified profiles and the software version the certificate covers [OCA-LIST]; another firmware version is not covered;
+  - the vendor's declaration (PICS): selected profiles and optional features, vendor-specific settings and performance figures [PICS-CS];
+  - values the specification leaves to the implementation, for example the message timeout [J16 §4.1.1];
+  - SHOULD-level behaviour the vendor may leave out;
+  - vendor extensions: own DataTransfer messages and unusual message sequences (D21.01);
+  - real non-conformance seen in traffic, for example wrong error codes, repeated message ids, inconsistent meter values.
+- The first four come from documents. The last three need observations from deployments (D21 register with model, firmware and evidence; an entry without evidence is a hypothesis) and from C6. The OCA certified products table is loaded by a script and cannot be fetched automatically [OCA-LIST]: it is checked by hand.
 
 ### C4. Tariff and CDR test vectors
 Turn the tariff calculator into test vectors: tariff + session timeline → expected cost and CDR. Compare them with the output of the CPMS billing, including the AFIR ad hoc price display.
@@ -71,6 +80,12 @@ Extend the partner profiles with a test of the partner's endpoints before go-liv
 Run `ev-design-review` automatically on new stories: a comment with the requirements a story touches and the edge cases it misses.
 - Needs: a Jira connector and the owner's consent to the access; a model call per story is paid (D-10).
 
+### C9. How our CPMS handles each process (added 2026-12-16)
+Next to each reference process (for example authorization, transaction, smart charging) show a second layer: how each step is done in our CPMS, the components and tests that implement it, and the gaps between the standard and our implementation.
+- Builds on: C2 (requirement → code → test), the systems catalog (`evplatform/system/`), the validation of a company process against the model (`tools/ev_process_fsm.py`, `evplatform/process/`), the Workspace space.
+- Company data stays in the platform database; the process pages show it only to signed-in users of the company.
+- Depends on: C2 and D-C6.
+
 ### Later: regulatory reporting
 Validate the data sent to EIPA and the AFIR data published to the national access point before sending. Full EIPA data needs a reader account (owner's decision, `docs/DO-ZROBIENIA.md`).
 
@@ -83,3 +98,4 @@ C1 and C2: they give a measurable result at every release and use what the base 
 - D-C3: which real tariffs may be used, anonymised, as test vectors (C4).
 - D-C4: production logs: GDPR basis, retention, masking level and who sees the alarms (C6).
 - D-C5: Jira connector and paid model calls for C8 (with D-10).
+- D-C6: which company systems and documents may be loaded to describe how our CPMS handles each process (C9).
