@@ -105,7 +105,7 @@ Pełna lista zablokowanych hostów: `sources/niedostepne.yaml`, sekcja `hosty_za
 
 ## Po zamknięciu planu EV Intelligence (stan 2026-12-03)
 Plan `todo/plan.md` jest wykonany w części dostępnej z tego repozytorium. Zostaje:
-- **Przegląd strony w przeglądarce** (jasny i ciemny motyw, PL i EN): zrzuty sprawdzono w headless Chrome tylko dla jasnego motywu i angielskiego.
+- **Przegląd strony w przeglądarce:** zrobiony 2026-12-16 po nowym wyglądzie (UX v4): ciemny motyw na 1440 px (26 widoków) i na telefonie, bez błędów JS; poprawki w tym samym PR. Wersji PL interfejsu nie ma (od etapu E1 interfejs jest tylko po angielsku), więc „PL” oznacza dziś treść po polsku, oglądaną przy okazji. Co zostało, w sekcji „Po nowym wyglądzie”.
 - **Ewaluacja skilla `ev-design-review` na modelu** (płatna): wymaga zgody właściciela, najpierw `python3 tools/skill_eval.py --dry-run`; scenariusze holdout musi napisać agent bez dostępu do skilla. Do tego próba na prawdziwym epiku z Jiry i ekranie z Figmy oraz poprawa routingu (trzy scenariusze dev nie trafiają do top 3 w `ev_route`).
 - **Eksport Structurizr:** pliki `.dsl` nie zostały otwarte w Structurizr (brak instancji); sprawdzić składnię na Structurizr Lite i zgłosić błędy.
 - **Serwer wewnętrzny:** adres tylko w sieci firmowej, osobne konta (SSO/OAuth), obraz Dockera zbudowany i uruchomiony na docelowym hoście (`docs/DEPLOY.md`).
@@ -116,3 +116,26 @@ Plan `todo/plan.md` jest wykonany w części dostępnej z tego repozytorium. Zos
   zasady i rozmiary: `todo/plan-english.md`. Szacunek: około 15 do 20 godzin pracy (E2 1 h, E3 3 do 4 h, E4 1,5 do 2 h, E5 8 do 11 h,
   E6 2 do 3 h), krócej przy równoległym tłumaczeniu przez agentów (wymaga zgody właściciela). Zalecany start: E2 i E3, potem pomiar czasu
   jednego folderu i dopiero decyzja o reszcie.
+
+## Po nowym wyglądzie (UX v4, stan 2026-12-16)
+Nowy wygląd z płótna „EV Intelligence — wszystkie strony (jasny styl)” jest w aplikacji (etapy V1 do V7,
+`todo/plan-ux-v4.md`). Odłożone decyzją właściciela z 2026-12-16:
+- **Decyzje o kolorach (płótno kolorów):** czy zmienić kolor `--ok` (Thirst Blue) oraz czy rozjaśnić szare wiersze
+  zmienionych pól w Compare versions. Kolory protokołów zostają bez zmian.
+- **Z przeglądu 2026-12-16, większe od poprawki:**
+  - rysunek w „Processes step by step” (prezentacja procesu) zostaje jasny w ciemnym motywie; potrzebna ciemna wersja
+    rysunku, a nie filtr;
+  - długie identyfikatory łamią się w połowie w wąskich kolumnach tabel (np. `iso15118CertificateHashData` w tabeli pól
+    komunikatu, `references/taryfy-ocpi.md` w tabeli pliku skilla); do rozważenia szersza kolumna albo łamanie po
+    wielkich literach i ukośnikach.
+- **Kolejne kroki do wyboru (bez kosztów i bez nowych decyzji):**
+  - jakość odpowiedzi: Q1 (ocena odpowiedzi przez użytkownika) i Q3 (hierarchiczne jednostki wyszukiwania jako wariant
+    benchmarku), `todo/plan-answer-quality.md`; Q2 czeka na D-07, Q4 jest płatne (D-10);
+  - luki z `todo/plan-gaps.md`: G-014 (reszta zmiennych konfiguracji, dalej G-042), G-005 (dokumenty OCPP odrzucone
+    przy indeksowaniu, do rejestru), G-048 (rozszerzenia OCPI 2.3.0 booking i e-accessibility), G-032 (wyrywkowa
+    kontrola zgodności zdań ze źródłem).
+- **Dla firmy, która buduje własny CPMS (2026-12-16):** etapy C1 do C8 (testy z wymagań, śledzenie wymaganie → kod →
+  test, karty modeli ładowarek, wektory testowe taryf i CDR, audyt ruchu z produkcji, roaming, przegląd story w Jirze)
+  i decyzje D-C1 do D-C5: `todo/plan-cpms.md`.
+- **Za zgodą albo na koniec projektu:** przewodniki po tematach (`todo/plan-guides.md`), tłumaczenie treści (E2 do E6,
+  wyżej), płatne ewaluacje na modelu, serwer pod adresem wewnętrznym (wyżej).

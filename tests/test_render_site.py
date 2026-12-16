@@ -831,7 +831,7 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('class="k6tcards"', sub)
         self.assertIn("Other subdomains in D01", sub)
         skill = sec("skill--ev-ocpp-expert")
-        for needle in ("Not for, ask instead", 'class="k6docs"', 'class="k6bar"', "Last reviewed"):
+        for needle in ("Not for, ask instead", 'class="k6docs"', 'class="k6bar"', "Next review"):
             self.assertIn(needle, skill)
         f = sec("plik--ev-ocpp-expert--SKILL.md")
         for needle in ("On this page", 'data-jump="h-ev-ocpp-expert-SKILL-2"', "Linked from (", 'class="k6body"'):
@@ -864,6 +864,21 @@ class TestModelViews(unittest.TestCase):
         self.assertIn('<p class="wsel"><label>Domain <select', procs)
         for rule in (".kst.warn b{", ".wsel select{", "table.wkv th{"):
             self.assertIn(rule, rs.CSS)
+
+    def test_review_fixes_after_the_redesign(self):
+        """Review of 2026-12-16 (dark theme, phone): button-like links have no underline, the coverage map and the
+        source list use the stat tiles of the other lists, the skill date is the next review, and on a phone the skill
+        chips of a subdomain accordion go below its title."""
+        for rule in ("article a.btn,article .seg a,article a.vtab,article .grid>.card>a{text-decoration:none!important}",
+                     ".k5acc>summary .k6sks{order:4;flex:1 1 100%"):
+            self.assertIn(rule, rs.CSS)
+        page = rs.render(self.data)
+        for vid in ("mapa", "zrodla"):
+            sec = page[page.index(f'<section id="{vid}">'):]
+            sec = sec[:sec.index("</section>")]
+            self.assertIn('<div class="kstats wstats">', sec)
+            self.assertNotIn('class="stats sstats"', sec)
+        self.assertNotIn("Last reviewed", page)
 
     def test_not_for_split_falls_back_to_the_sentence(self):
         use, items = rs._not_for("Use for A. Not for B (ev-x), C (ev-y, ev-z) or D (core-routing).")
