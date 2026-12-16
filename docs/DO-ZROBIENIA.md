@@ -134,5 +134,8 @@ Nowy wygląd z płótna „EV Intelligence — wszystkie strony (jasny styl)” 
   - luki z `todo/plan-gaps.md`: G-014 (reszta zmiennych konfiguracji, dalej G-042), G-005 (dokumenty OCPP odrzucone
     przy indeksowaniu, do rejestru), G-048 (rozszerzenia OCPI 2.3.0 booking i e-accessibility), G-032 (wyrywkowa
     kontrola zgodności zdań ze źródłem).
+- **Dla firmy, która buduje własny CPMS (2026-12-16):** etapy C1 do C8 (testy z wymagań, śledzenie wymaganie → kod →
+  test, karty modeli ładowarek, wektory testowe taryf i CDR, audyt ruchu z produkcji, roaming, przegląd story w Jirze)
+  i decyzje D-C1 do D-C5: `todo/plan-cpms.md`.
 - **Za zgodą albo na koniec projektu:** przewodniki po tematach (`todo/plan-guides.md`), tłumaczenie treści (E2 do E6,
   wyżej), płatne ewaluacje na modelu, serwer pod adresem wewnętrznym (wyżej).
