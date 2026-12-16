@@ -1033,7 +1033,7 @@ def view_skill(d: dict, n: str) -> str:
     art = (f'<div class="k6title"><span class="k6big">{_ico("code", 22)}</span><div><h1>{_e(n)}</h1>'
            f'<p class="k6lead">{_e(s["description"])}</p></div></div>'
            + _kstats([("Tags", s["tags"], ""), ("Files", len(fl), ""), ("Source documents", len(counts), ""),
-                      ("Last reviewed", _e(s["przeglad"]) or "—", "")])
+                      ("Next review", _e(s["przeglad"]) or "—", "")])
            + '<div class="k6three">'
            + f'<div class="r4side"><h4>Use it for</h4><p>{use}</p></div>'
            + (f'<div class="r4side"><h4>Not for, ask instead</h4>{nf_html}</div>' if nf_html else "")
@@ -1085,17 +1085,6 @@ def view_file(d: dict, f: dict) -> str:
     return _note([L("Skills", "Skille"), _a(f"skill--{f["skill"]}", f["skill"]), _e(_stem(f["file"]))], art)
 
 
-def _stats(items) -> str:
-    """Row of stat tiles (redesign stage 5): (number, label, optional href[, tone "warn" | "ok"])."""
-    out = []
-    for it in items:
-        n, t, h = it[:3]
-        cls = "stat" + (f" {it[3]}" if len(it) > 3 and it[3] else "")
-        out.append((f'<a class="{cls}" href="#{h}">' if h else f'<div class="{cls}">') + f'<b>{n}</b><span>{_e(t)}</span>'
-                   + ("</a>" if h else "</div>"))
-    return '<div class="stats sstats">' + "".join(out) + "</div>"
-
-
 def _badge(label: str, tone: str = "") -> str:
     """A status badge of the database views: tone ok, warn, bad, run or muted."""
     return f'<span class="bd st{" st-" + tone if tone else ""}">{_e(label)}</span>'
@@ -1138,7 +1127,7 @@ def view_zrodla(d: dict) -> str:
               "przeglądarki.") + '</p>']
     n_cit = sum(len(s["cites"]) for s in d["sources"].values())
     n_zero = sum(1 for s in d["sources"].values() if not s["cites"])
-    h.append(_stats([(len(d["sources"]), "documents in the registry", ""), (len(by), "registry files", ""),
+    h.append(_wstats([(len(d["sources"]), "documents in the registry", ""), (len(by), "registry files", ""),
                      (n_cit, "citations in the skills", ""), (len(d["unavailable"]), "unavailable standards", "niedostepne")]))
     if n_zero:
         h.append(f'<p class="muted">{_n(n_zero, "document")} not cited yet (marked 0).</p>')
@@ -1234,8 +1223,8 @@ def view_mapa(d: dict) -> str:
               "Wszystkie poddomeny z właścicielem z taksonomii; luka = poddomena bez skilla.") + '</p>']
     n_sub = sum(len(x["subdomains"]) for x in d["domains"])
     n_gap = sum(_gaps(x) for x in d["domains"])
-    h.append(_stats([(len(d["domains"]), "domains", ""), (n_sub, "subdomains", ""), (n_sub - n_gap, "covered by a skill", ""),
-                     (n_gap, "gaps without a skill", "")]))
+    h.append(_wstats([(len(d["domains"]), "domains", ""), (n_sub, "subdomains", ""), (n_sub - n_gap, "covered by a skill", ""),
+                      (n_gap, "gaps without a skill", "", "warn" if n_gap else "")]))
     tiles = []
     for dom in d["domains"]:
         n, g = len(dom["subdomains"]), _gaps(dom)
@@ -3223,7 +3212,7 @@ h1 .lang{vertical-align:6px}
 .skip:focus{left:12px}
 .bnav{display:none}
 /* Other views (redesign stage 5) */
-.sstats{margin:10px 0 18px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+
 .cols h2[id]{scroll-margin-top:84px}
 .jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .jump a{font:12px/1.6 var(--mono);color:var(--fg2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 10px;text-decoration:none}
@@ -4195,7 +4184,11 @@ details.more-doms>summary::-webkit-details-marker{display:none}
 details.finding{box-shadow:var(--shadow)}details.finding>summary{list-style:none;min-height:30px}details.finding>summary::-webkit-details-marker{display:none}
 details.finding>summary>span:last-child{font-weight:600}
 .syncbar{margin:-4px 0 18px}
-.dl .btn{text-decoration:none!important;color:var(--fg)}table.wkv th{width:220px;background:var(--raise,#F8FAFC)}
+.dl .btn{text-decoration:none!important;color:var(--fg)}
+/* review after V7: button-like links, segmented views, version tabs and card titles carry no underline */
+article a.btn,article .seg a,article a.vtab,article .grid>.card>a{text-decoration:none!important}
+@media (max-width:860px){.k5acc>summary .a4chev{order:3}.k5acc>summary .k6sks{order:4;flex:1 1 100%;justify-content:flex-start}}
+table.wkv th{width:220px;background:var(--raise,#F8FAFC)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
